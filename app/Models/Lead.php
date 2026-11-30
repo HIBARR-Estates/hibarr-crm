@@ -499,6 +499,16 @@ class Lead extends BaseModel
         return $this->belongsTo(User::class, 'lead_owner')->withoutGlobalScope(ActiveScope::class);
     }
 
+    public function relationshipManagers(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            User::class,
+            'lead_relationship_managers',
+            'lead_id',
+            'user_id'
+        )->withPivot(['source', 'can_see_commission', 'assigned_by'])->withTimestamps();
+    }
+
     public function marketing(): HasOne
     {
         return $this->hasOne(LeadMarketing::class, 'lead_id');

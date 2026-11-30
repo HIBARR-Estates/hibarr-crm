@@ -57,6 +57,8 @@ return [
         'crm.personal-dashboard',
         'crm.manager-dashboard',
         'crm.team-dashboard',
+        'crm.agent-teams',
+        'crm.lead-relationship-managers',
         // Company-wide dashboard (?view=leadership) and its switcher tab (HIB-1330); cleanup HIB-1952.
         'crm.company-dashboard',
         'crm.partner-flag-routing',

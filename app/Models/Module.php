@@ -1060,6 +1060,16 @@ class Module extends BaseModel
                     'is_custom' => 1,
                     'name' => 'manage_qualification_mapping',
                 ],
+                [
+                    'allowed_permissions' => Permission::ALL_NONE,
+                    'is_custom' => 1,
+                    'name' => 'manage_agent_teams',
+                ],
+                [
+                    'allowed_permissions' => Permission::ALL_NONE,
+                    'is_custom' => 1,
+                    'name' => 'manage_lead_relationship_managers',
+                ],
 
                 [
                     'allowed_permissions' => Permission::ALL_ADDED_NONE,
