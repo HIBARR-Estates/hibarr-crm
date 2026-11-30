@@ -49,7 +49,8 @@ ARG INFISICAL_CLI_VERSION=0.43.78
 
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     GRPC_ENABLED=false \
-    INFISICAL_DISABLE_UPDATE_CHECK=true
+    INFISICAL_DISABLE_UPDATE_CHECK=true \
+    TZ=UTC
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
