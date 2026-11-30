@@ -29,8 +29,15 @@ function buildPayload(draft: FieldDraft, original?: SettingsField | null) {
         visible: draft.visible ? "true" : "false",
         display_order: draft.display_order,
         ...(isOptionType ? { value: draft.values.map((v) => v.trim()).filter(Boolean) } : {}),
-        ...(isRepeatable && original
-            ? { value: original.values, linked_field_id: original.linked_field_id }
+        ...(isRepeatable
+            ? original?.type === "repeatable"
+                ? {
+                      value: original.values,
+                      linked_field_id: original.linked_field_id,
+                      // update() nulls display_config when it isn't sent.
+                      ...(original.display_config ? { display_config: original.display_config } : {}),
+                  }
+                : { value: draft.schema, linked_field_id: draft.linked_field_id }
             : {}),
         show_in_lead: draft.show_in_lead,
         show_in_deal: draft.show_in_deal,

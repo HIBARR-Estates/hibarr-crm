@@ -62,7 +62,16 @@ const CustomFieldRenderer: React.FC<Props> = ({
             label={field.label}
             rules={[]}
         >
-            <Input placeholder={`Enter ${field.label}`} />
+            {field.type === "password" ? (
+                <Input.Password placeholder={`Enter ${field.label}`} />
+            ) : (
+                // email / url / datetime fall through here — give them the
+                // matching native input instead of plain text.
+                <Input
+                    type={field.type === "datetime" ? "datetime-local" : field.type === "email" || field.type === "url" ? field.type : "text"}
+                    placeholder={`Enter ${field.label}`}
+                />
+            )}
         </Form.Item>
     );
 

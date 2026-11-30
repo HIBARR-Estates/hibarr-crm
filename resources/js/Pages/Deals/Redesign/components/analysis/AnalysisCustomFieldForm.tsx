@@ -286,6 +286,18 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                 />
             )}
 
+            {field.type === "datetime" && (
+                <input
+                    type="datetime-local"
+                    value={localVal as string}
+                    disabled={!canEdit}
+                    onChange={(e) => { setLocalVal(e.target.value); notifyChange(e.target.value || null); }}
+                    onFocus={() => setFocused(true)}
+                    onBlur={(e) => { setFocused(false); commit(e.target.value); }}
+                    style={inputStyle}
+                />
+            )}
+
             {field.type === "select" && (
                 <SelectInput
                     value={localVal as string}

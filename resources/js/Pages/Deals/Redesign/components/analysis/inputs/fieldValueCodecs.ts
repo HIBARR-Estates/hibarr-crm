@@ -169,6 +169,8 @@ export function toInputValue(type: string, rawValue: any): string | string[] {
         case "multiselect":
         case "multiSelectCountry": return crmToMultiArray(rawValue);
         case "date": return crmToDateString(rawValue);
+        // <input type="datetime-local"> wants "YYYY-MM-DDTHH:mm".
+        case "datetime": return rawValue ? String(rawValue).replace(" ", "T").slice(0, 16) : "";
         case "phone": return plainPhoneToPipe(rawValue);
         default:
             if (rawValue === null || rawValue === undefined) return "";
@@ -184,6 +186,11 @@ export function toSaveValue(type: string, inputVal: string | string[]): any {
         case "currency_range": return pipeToCurrencyRangeObj(inputVal as string);
         case "range": return pipeToRangeObj(inputVal as string);
         case "phone": return pipePhoneToPlain(inputVal as string);
+        // Stored as "YYYY-MM-DD HH:mm:00", the shape formatCompanyDateTime reads.
+        case "datetime": {
+            const v = (inputVal as string).trim();
+            return v ? `${v.replace("T", " ")}:00` : null;
+        }
         case "checkbox":
         case "multiselect":
         case "multiSelectCountry": {
