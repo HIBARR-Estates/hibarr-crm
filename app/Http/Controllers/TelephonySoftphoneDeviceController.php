@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\SoftphoneDevice;
 use App\Services\CallBridge\LineConcurrencyManager;
+use App\Services\CallBridge\SipPlatformResolver;
 use App\Support\FeatureFlags;
 use App\Support\SipProviderRegistry;
 use Illuminate\Http\JsonResponse;
@@ -507,9 +508,12 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
     /**
      * Resolve the connection details from the selected platform.
      *
-     * The form only sends the platform + credentials; the registry owns the
-     * endpoint and the URI format (`sipgate` serves German and Swedish lines
-     * from the same endpoint and derives the URI from the channel username).
+     * The form only sends the platform + credentials; the endpoint and the URI
+     * format come from OL's platform defaults, or the local registry when OL
+     * is unavailable (`sipgate` serves German and Swedish lines from the same
+     * endpoint and derives the URI from the channel username). Platforms
+     * whose defaults are account-specific (3CX's `{fqdn}`) need the admin to
+     * send the WSS URL / SIP URI explicitly.
      * On create the connection always comes from the platform; on update it is
      * kept as stored unless the admin switched the platform or changed the
      * username the URI is built from.
@@ -526,6 +530,12 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
             return;
         }
 
+        $defaults = null;
+        $platformDefaults = function () use (&$defaults, $provider): array {
+            return $defaults ??= app(SipPlatformResolver::class)->defaults($provider) ?? [];
+        };
+        $label = SipProviderRegistry::clientProfile($provider)['label'];
+
         $switched = $device === null
             || (array_key_exists('provider', $validated) && $validated['provider'] !== $device->provider);
 
@@ -533,7 +543,15 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         // explicitly cleared it. An explicit value (custom endpoint) and an
         // untouched stored one are both kept.
         if (($switched || array_key_exists('wss_url', $validated)) && empty($validated['wss_url'])) {
-            $validated['wss_url'] = SipProviderRegistry::wssUrl($provider);
+            $wss = $platformDefaults()['wss'] ?? null;
+
+            if (! SipProviderRegistry::isResolved($wss)) {
+                throw ValidationException::withMessages([
+                    'wss_url' => "Enter this line's WSS URL — {$label} has no shared endpoint.",
+                ]);
+            }
+
+            $validated['wss_url'] = $wss;
         }
 
         $username = array_key_exists('authorization_username', $validated)
@@ -557,11 +575,17 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         $uri = $validated['uri'] ?? null;
 
         if (empty($uri)) {
-            $uri = SipProviderRegistry::sipUri($provider, $username);
+            if (trim((string) $username) === '') {
+                throw ValidationException::withMessages([
+                    'authorization_username' => "A username is required to build the SIP URI for {$provider}.",
+                ]);
+            }
+
+            $uri = SipProviderRegistry::formatSipUri($platformDefaults()['sipUriFormat'] ?? null, $username);
 
             if ($uri === null) {
                 throw ValidationException::withMessages([
-                    'authorization_username' => "A username is required to build the SIP URI for {$provider}.",
+                    'uri' => "Enter this line's SIP URI — {$label} addresses depend on the account.",
                 ]);
             }
 
