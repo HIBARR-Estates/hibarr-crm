@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Lead;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\LeadAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class PermissionService
@@ -12,17 +15,17 @@ class PermissionService
     /**
      * Check if a user has access to a model instance based on their permission scope.
      *
-     * @param User $user The user to check access for.
-     * @param string $permissionName The name of the permission (e.g., 'view_deals').
-     * @param Model|null $model The model instance to check.
-     * @param array $rules An associative array defining the conditions for each scope.
-     *                     Keys should be 'added', 'owned', or 'both'.
-     *                     Values can be:
-     *                     - A boolean (result of a check).
-     *                     - A closure returning a boolean: fn($user, $model) => bool.
-     *                     - A string (field name on the model to compare with user ID).
-     *                     - An array with 'condition' (bool/closure/string) and optional 'reason' (string).
-     * 
+     * @param  User  $user  The user to check access for.
+     * @param  string  $permissionName  The name of the permission (e.g., 'view_deals').
+     * @param  Model|null  $model  The model instance to check.
+     * @param  array  $rules  An associative array defining the conditions for each scope.
+     *                        Keys should be 'added', 'owned', or 'both'.
+     *                        Values can be:
+     *                        - A boolean (result of a check).
+     *                        - A closure returning a boolean: fn($user, $model) => bool.
+     *                        - A string (field name on the model to compare with user ID).
+     *                        - An array with 'condition' (bool/closure/string) and optional 'reason' (string).
+     *
      *                     Example:
      *                     [
      *                         'added' => [
@@ -31,7 +34,6 @@ class PermissionService
      *                         ],
      *                         'owned' => fn($u, $m) => $u->id === $m->lead_owner
      *                     ]
-     * 
      * @return array ['canAccess' => bool, 'errors' => array]
      */
     public static function checkAccess(User $user, string $permissionName, ?Model $model, array $rules = []): array
@@ -50,14 +52,14 @@ class PermissionService
         }
 
         // If no model is provided but permission is restricted (added/owned/both),
-        // we can't validate against a specific instance. 
+        // we can't validate against a specific instance.
         // Usually, this implies we are checking general access, which is true if not 'none'.
-        if (!$model) {
+        if (! $model) {
             return ['canAccess' => true, 'errors' => []];
         }
 
         // Helper to evaluate a rule
-        $evaluate = function ($scope, $rule) use ($user, $model) {
+        $evaluate = function ($scope, $rule) use ($user, $model, $permissionName) {
             $condition = $rule;
             $reason = "You do not have '$scope' access to this resource.";
 
@@ -67,8 +69,11 @@ class PermissionService
             }
 
             if (is_string($condition)) {
-                // Assume it's a field name
-                $result = ($model->{$condition} == $user->id);
+                if ($condition === LeadAccess::OWNER_RULE && $model instanceof Lead) {
+                    $result = LeadAccess::allows($model, $user, Ability::fromPermission($permissionName));
+                } else {
+                    $result = ($model->{$condition} == $user->id); // unchanged
+                }
             } elseif (is_callable($condition)) {
                 $result = $condition($user, $model);
             } else {
@@ -80,11 +85,11 @@ class PermissionService
 
         // 3. 'added' - Check added rule
         if ($permissionScope === 'added') {
-            if (!isset($rules['added'])) {
+            if (! isset($rules['added'])) {
                 // Fallback default
                 $rules['added'] = 'added_by';
             }
-            
+
             $eval = $evaluate('added', $rules['added']);
             if ($eval['pass']) {
                 return ['canAccess' => true, 'errors' => []];
@@ -94,7 +99,7 @@ class PermissionService
 
         // 4. 'owned' - Check owned rule
         if ($permissionScope === 'owned') {
-            if (!isset($rules['owned'])) {
+            if (! isset($rules['owned'])) {
                 // Fallback default
                 $rules['owned'] = 'user_id'; // Common default, but often needs override
             }
@@ -131,12 +136,8 @@ class PermissionService
 
     /**
      * Apply permission scope to a query builder.
-     * 
-     * @param Builder|Relation $query
-     * @param User $user
-     * @param string $permissionName
-     * @param array $rules ['added' => 'added_by', 'owned' => 'lead_owner'] or closures
-     * @return Builder|Relation
+     *
+     * @param  array  $rules  ['added' => 'added_by', 'owned' => 'lead_owner'] or closures
      */
     public static function applyScope(Builder|Relation $query, User $user, string $permissionName, array $rules = []): Builder|Relation
     {
@@ -151,9 +152,14 @@ class PermissionService
             return $query->whereRaw('1 = 0');
         }
 
-        $applyRule = function($q, $rule) use ($user) {
+        $applyRule = function ($q, $rule) use ($user, $permissionName) {
             if (is_string($rule)) {
-                $q->where($rule, $user->id);
+                if ($rule === LeadAccess::OWNER_RULE
+                    && method_exists($q, 'getModel') && $q->getModel() instanceof Lead) {
+                    LeadAccess::applyOwned($q, $user, Ability::fromPermission($permissionName));
+                } else {
+                    $q->where($rule, $user->id); // unchanged
+                }
             } elseif (is_callable($rule)) {
                 $rule($q, $user);
             }
@@ -167,10 +173,10 @@ class PermissionService
         } elseif ($permissionScope === 'owned') {
             $applyRule($query, $ownedRule);
         } elseif ($permissionScope === 'both') {
-            $query->where(function($q) use ($applyRule, $addedRule, $ownedRule) {
-                $q->where(function($subQ) use ($applyRule, $addedRule) {
+            $query->where(function ($q) use ($applyRule, $addedRule, $ownedRule) {
+                $q->where(function ($subQ) use ($applyRule, $addedRule) {
                     $applyRule($subQ, $addedRule);
-                })->orWhere(function($subQ) use ($applyRule, $ownedRule) {
+                })->orWhere(function ($subQ) use ($applyRule, $ownedRule) {
                     $applyRule($subQ, $ownedRule);
                 });
             });

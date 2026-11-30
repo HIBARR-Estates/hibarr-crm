@@ -11,6 +11,8 @@ use App\Models\PipelineStage;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\User;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\LeadAccess;
 use App\Support\ExclusionFilter;
 use App\Support\LeadSearchQuery;
 use App\Support\TaskWallClock;
@@ -638,12 +640,12 @@ class LeadService
                 $query->where('leads.added_by', $userId);
                 break;
             case 'owned':
-                $query->where('leads.lead_owner', $userId);
+                LeadAccess::applyOwned($query, user(), Ability::View);
                 break;
             case 'both':
                 $query->where(function ($q) use ($userId) {
-                    $q->where('leads.added_by', $userId)
-                        ->orWhere('leads.lead_owner', $userId);
+                    LeadAccess::applyOwned($q, user(), Ability::View);
+                    $q->orWhere('leads.added_by', $userId);
                 });
                 break;
             case 'all':

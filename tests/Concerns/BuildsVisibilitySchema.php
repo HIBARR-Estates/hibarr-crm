@@ -33,6 +33,7 @@ trait BuildsVisibilitySchema
             $table->unsignedInteger('lead_owner')->nullable();
             $table->unsignedInteger('added_by')->nullable();
             $table->string('client_name')->nullable();
+            $table->softDeletes(); // Lead uses SoftDeletes; append-only for T03 queries
         });
 
         Schema::create('lead_agents', function (Blueprint $table) {

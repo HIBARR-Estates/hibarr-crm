@@ -5,7 +5,8 @@ namespace App\Services;
 use App\Models\Deal;
 use App\Models\Lead;
 use App\Models\User;
-use App\Services\PermissionService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\LeadAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -29,7 +30,7 @@ class MeetingVisibilityService
     {
         $normalized = array_values(array_unique(array_map('intval', array_filter($participants, 'is_numeric'))));
 
-        if (!in_array($creatorId, $normalized, true)) {
+        if (! in_array($creatorId, $normalized, true)) {
             array_unshift($normalized, $creatorId);
         }
 
@@ -55,7 +56,7 @@ class MeetingVisibilityService
             return $normalized;
         }
 
-        if (!in_array($ownerUserId, $normalized, true)) {
+        if (! in_array($ownerUserId, $normalized, true)) {
             array_unshift($normalized, $ownerUserId);
         }
 
@@ -129,13 +130,13 @@ class MeetingVisibilityService
         }
 
         if ($viewLeadPermission === 'owned') {
-            $leadsQuery->where('lead_owner', user()->id);
+            LeadAccess::applyOwned($leadsQuery, user(), Ability::View);
         } elseif ($viewLeadPermission === 'added') {
             $leadsQuery->where('added_by', user()->id);
         } elseif ($viewLeadPermission === 'both') {
             $leadsQuery->where(function ($query) {
-                $query->where('lead_owner', user()->id)
-                    ->orWhere('added_by', user()->id);
+                LeadAccess::applyOwned($query, user(), Ability::View);
+                $query->orWhere('leads.added_by', user()->id);
             });
         }
 
