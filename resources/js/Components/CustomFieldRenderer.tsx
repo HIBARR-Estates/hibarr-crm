@@ -24,6 +24,7 @@ import RepeatableFieldRenderer from "@/Components/RepeatableFieldRenderer";
 import { getFileUploadService } from "@/Services/FileUploadService";
 import { useCountries } from "@/Hooks/useFormData";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { inputDatetimeToStored, storedDatetimeToInput } from "@/lib/customFieldDatetime";
 
 interface Props {
     fields: CustomField[];
@@ -61,6 +62,13 @@ const CustomFieldRenderer: React.FC<Props> = ({
             name={[namePrefix, `field_${field.id}`]}
             label={field.label}
             rules={[]}
+            // Stored "YYYY-MM-DD HH:mm:ss" ↔ datetime-local "YYYY-MM-DDTHH:mm".
+            {...(field.type === "datetime"
+                ? {
+                      getValueProps: (value: unknown) => ({ value: storedDatetimeToInput(value) }),
+                      normalize: (value: unknown) => inputDatetimeToStored(value),
+                  }
+                : {})}
         >
             {field.type === "password" ? (
                 <Input.Password placeholder={`Enter ${field.label}`} />

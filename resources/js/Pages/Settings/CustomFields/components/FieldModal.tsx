@@ -161,10 +161,12 @@ export default function FieldModal({
     const typeOptions = useMemo(() => {
         // A legacy/unknown type outside CREATABLE_TYPES still renders as itself
         // in the (locked) selector instead of a blank value.
-        const list: string[] = [...CREATABLE_TYPES];
+        // Repeatable needs a linked field + item schema collected up front, and
+        // existing values can't be converted, so only a new field may pick it.
+        const list: string[] = CREATABLE_TYPES.filter((type) => !isEditing || type !== "repeatable");
         if (draft.type && !list.includes(draft.type)) list.push(draft.type);
         return list.map((type) => ({ value: type, label: FIELD_TYPE_LABELS[type] ?? type }));
-    }, [draft.type]);
+    }, [draft.type, isEditing]);
 
     const categoryOptions = useMemo(
         () =>
@@ -225,15 +227,25 @@ export default function FieldModal({
         }
         let toSave = draft;
         if (needsSchemaEditor) {
-            if (!draft.linked_field_id) {
+            // Same filter as the picker: a non-repeatable field of the selected module.
+            if (!draft.linked_field_id || !linkedFieldOptions.some((option) => option.value === draft.linked_field_id)) {
                 message.error(td("Select a linked field", { source: "en" }));
                 return;
             }
             const schema = draft.schema
                 .filter((row) => row.label.trim())
                 .map((row) => ({ ...row, label: row.label.trim(), key: row.key.trim() || schemaKeyFromLabel(row.label) }));
-            if (schema.length === 0 || schema.some((row) => !row.key)) {
+            if (schema.length === 0) {
                 message.error(td("Add at least one item with a label", { source: "en" }));
+                return;
+            }
+            if (schema.some((row) => !row.key)) {
+                message.error(td("Enter a key for each item — a label without Latin letters or digits needs an explicit key", { source: "en" }));
+                return;
+            }
+            // Items are stored per key, so two rows sharing one would overwrite each other.
+            if (new Set(schema.map((row) => row.key)).size !== schema.length) {
+                message.error(td("Each item must have a unique key", { source: "en" }));
                 return;
             }
             toSave = { ...draft, schema };
@@ -326,7 +338,7 @@ export default function FieldModal({
                 <ModalField label={td("Module", { source: "en" })}>
                     <MenuSelect
                         value={draft.module}
-                        onChange={(v) => patch({ module: Number(v), category: "" })}
+                        onChange={(v) => patch({ module: Number(v), category: "", linked_field_id: "" })}
                         options={moduleGroups.map((g) => ({ value: g.id, label: g.name }))}
                         fullWidth
                         disabled={isEditing}
