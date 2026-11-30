@@ -60,6 +60,30 @@ class SipProviderRegistry
                 ],
             ],
         ],
+        // Formats mirror OL's `/call-bridge/integrations/providers/{platform}`.
+        // A `{placeholder}` other than `{username}` is account-specific, so
+        // the admin enters that line's WSS URL / SIP URI (see isResolved()).
+        // Telnyx and Voximplant endpoints speak each vendor's own protocol
+        // rather than SIP over WebSocket; this softphone connects only to
+        // lines with a SIP-over-WebSocket endpoint.
+        'telnyx' => [
+            'wss' => 'wss://rtc.telnyx.com',
+            'sipUriFormat' => 'sip:{username}@sip.telnyx.com',
+            'defaultMaxConcurrentCalls' => 2,
+            'label' => 'Telnyx',
+        ],
+        '3cx' => [
+            'wss' => 'wss://{fqdn}',
+            'sipUriFormat' => 'sip:{username}@{fqdn}',
+            'defaultMaxConcurrentCalls' => 2,
+            'label' => '3CX',
+        ],
+        'voximplant' => [
+            'wss' => 'wss://{host}/platform',
+            'sipUriFormat' => 'sip:{username}@{application}.{account}.voximplant.com',
+            'defaultMaxConcurrentCalls' => 2,
+            'label' => 'Voximplant',
+        ],
     ];
 
     /** Public STUN server every line gets, before the provider's own. */
@@ -114,7 +138,35 @@ class SipProviderRegistry
     /** WebSocket endpoint the browser softphone registers against. */
     public static function wssUrl(?string $platform): ?string
     {
-        return self::defaults($platform)['wss'] ?? null;
+        $wss = self::defaults($platform)['wss'] ?? null;
+
+        return self::isResolved($wss) ? $wss : null;
+    }
+
+    /**
+     * Whether a connection value is concrete, i.e. carries no `{placeholder}`
+     * left for the admin to fill in (3CX's `{fqdn}`, Voximplant's `{host}`).
+     */
+    public static function isResolved(?string $value): bool
+    {
+        return is_string($value) && $value !== '' && ! preg_match('/\{[^}]*\}/', $value);
+    }
+
+    /**
+     * Fill `{username}` into a SIP URI format. Null when the username is
+     * missing or another placeholder is left unresolved.
+     */
+    public static function formatSipUri(?string $format, ?string $username): ?string
+    {
+        $username = trim((string) $username);
+
+        if (! is_string($format) || $format === '' || $username === '') {
+            return null;
+        }
+
+        $uri = str_replace('{username}', $username, $format);
+
+        return self::isResolved($uri) ? $uri : null;
     }
 
     /** Default max concurrent calls for a platform line (default 2). */
@@ -156,7 +208,7 @@ class SipProviderRegistry
 
         $domain = trim(explode(';', substr($format, strpos($format, '@') + 1))[0]);
 
-        return $domain !== '' ? $domain : null;
+        return self::isResolved($domain) ? $domain : null;
     }
 
     /**
@@ -237,18 +289,11 @@ class SipProviderRegistry
 
     /**
      * Concrete SIP identity for a platform line, e.g.
-     * `sip:4711@sipgate.de`. Returns null when the username is missing — the
-     * URI format cannot be resolved without it.
+     * `sip:4711@sipgate.de`. Returns null when the username is missing or the
+     * format needs an account-specific value (3CX's `{fqdn}`).
      */
     public static function sipUri(?string $platform, ?string $username): ?string
     {
-        $defaults = self::defaults($platform);
-        $username = trim((string) $username);
-
-        if ($defaults === null || $username === '') {
-            return null;
-        }
-
-        return str_replace('{username}', $username, $defaults['sipUriFormat']);
+        return self::formatSipUri(self::defaults($platform)['sipUriFormat'] ?? null, $username);
     }
 }
