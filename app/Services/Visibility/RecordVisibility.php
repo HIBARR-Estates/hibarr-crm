@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Services\Visibility;
+
+use App\Enums\TeamVisibilityLevel;
+use App\Models\AgentTeamMember;
+use App\Models\User;
+use App\Support\FeatureFlags;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+final class RecordVisibility
+{
+    /** @var array<int, array{team_id:int, role:string, levels:array<string,TeamVisibilityLevel>, member_ids:list<int>}|null> */
+    private array $teamMemo = [];
+
+    public function teamsEnabled(): bool
+    {
+        return FeatureFlags::enabled('crm.agent-teams');
+    }
+
+    public function rmEnabled(): bool
+    {
+        return FeatureFlags::enabled('crm.lead-relationship-managers');
+    }
+
+    /**
+     * @return array{team_id:int, role:string, levels:array<string,TeamVisibilityLevel>, member_ids:list<int>}|null
+     */
+    public function teamOf(int $userId): ?array
+    {
+        if (array_key_exists($userId, $this->teamMemo)) {
+            return $this->teamMemo[$userId];
+        }
+
+        if (! $this->teamsEnabled()) {
+            return $this->teamMemo[$userId] = null;
+        }
+
+        $member = AgentTeamMember::query()->where('user_id', $userId)->first();
+        if ($member === null) {
+            return $this->teamMemo[$userId] = null;
+        }
+
+        $team = $member->team;
+        if ($team === null) {
+            return $this->teamMemo[$userId] = null;
+        }
+
+        /** @var list<int> $memberIds */
+        $memberIds = AgentTeamMember::query()
+            ->where('team_id', $member->team_id)
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $levels = [];
+        foreach (Entity::cases() as $entity) {
+            $column = $entity->column();
+            $levels[$entity->value] = $member->role === 'lead'
+                ? TeamVisibilityLevel::Manage
+                : ($member->{$column} ?? $team->{$column});
+        }
+
+        return $this->teamMemo[$userId] = [
+            'team_id' => (int) $member->team_id,
+            'role' => (string) $member->role,
+            'levels' => $levels,
+            'member_ids' => $memberIds,
+        ];
+    }
+
+    public function isTeamLead(User|int $user): bool
+    {
+        $userId = $user instanceof User ? (int) $user->id : $user;
+        $team = $this->teamOf($userId);
+
+        return $team !== null && $team['role'] === 'lead';
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function teammateIds(User|int $viewer, Entity $entity, Ability $ability): array
+    {
+        $viewerId = $viewer instanceof User ? (int) $viewer->id : $viewer;
+
+        if ($ability === Ability::Owner) {
+            return [];
+        }
+
+        $team = $this->teamOf($viewerId);
+        if ($team === null) {
+            return [];
+        }
+
+        if (! $team['levels'][$entity->value]->allows($ability)) {
+            return [];
+        }
+
+        return array_values(array_diff($team['member_ids'], [$viewerId]));
+    }
+
+    public function managedLeadIds(int $userId): Builder
+    {
+        $query = DB::table('lead_relationship_managers')->select('lead_id');
+
+        if (! $this->rmEnabled()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('user_id', $userId);
+    }
+
+    public function isRelationshipManager(int $userId, int $leadId): bool
+    {
+        if (! $this->rmEnabled()) {
+            return false;
+        }
+
+        return DB::table('lead_relationship_managers')
+            ->where('user_id', $userId)
+            ->where('lead_id', $leadId)
+            ->exists();
+    }
+}
