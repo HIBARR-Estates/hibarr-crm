@@ -73,6 +73,8 @@ use App\Services\PipelineScopeResolverService;
 use App\Services\Reminders\MeetingReminderSync;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\DealAccess;
 use App\Support\CommissionTerms;
 use App\Support\FeatureFlags;
 use App\Support\UserTimezone;
@@ -302,15 +304,7 @@ class DealController extends AccountBaseController
         $dealRules = [
             'added' => 'deals.added_by',
             'owned' => function ($q, $user) {
-                $q->where(function ($query) use ($user) {
-                    $query->whereHas('leadAgent', function ($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    });
-                });
+                DealAccess::applyOwned($q, $user, Ability::View);
             },
         ];
         PermissionService::applyScope($dealsQuery, user(), 'view_deals', $dealRules);
@@ -371,15 +365,7 @@ class DealController extends AccountBaseController
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function ($q, $user) {
-                    $q->where(function ($query) use ($user) {
-                        $query->whereHas('leadAgent', function ($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
+                    DealAccess::applyOwned($q, $user, Ability::View);
                 },
             ];
             PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
@@ -407,15 +393,7 @@ class DealController extends AccountBaseController
             $dealRules = [
                 'added' => 'added_by',
                 'owned' => function ($q, $user) {
-                    $q->where(function ($query) use ($user) {
-                        $query->whereHas('leadAgent', function ($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
+                    DealAccess::applyOwned($q, $user, Ability::View);
                 },
             ];
             PermissionService::applyScope($totalValueQuery, user(), 'view_deals', $dealRules);

@@ -6,6 +6,7 @@ use App\Models\Deal;
 use App\Models\Lead;
 use App\Models\User;
 use App\Services\Visibility\Ability;
+use App\Services\Visibility\DealAccess;
 use App\Services\Visibility\LeadAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -96,15 +97,7 @@ class MeetingVisibilityService
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function ($q, User $user) {
-                    $q->where(function ($query) use ($user) {
-                        $query->whereHas('leadAgent', function ($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
+                    DealAccess::applyOwned($q, $user, Ability::View);
                 },
             ];
             PermissionService::applyScope($dealsQuery, user(), 'view_deals', $dealRules);

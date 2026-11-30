@@ -2,25 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Helper\Common;
+use App\Helper\Reply;
 use App\Models\Deal;
 use App\Models\Lead;
-use App\Models\User;
-use App\Helper\Reply;
 use App\Models\LeadAgent;
-use App\Models\LeadSource;
 use App\Models\LeadCategory;
 use App\Models\LeadPipeline;
-use Illuminate\Http\Request;
+use App\Models\LeadSource;
 use App\Models\PipelineStage;
 use App\Models\Product;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
 use App\Models\UserLeadboardSetting;
-use App\Helper\Common;
+use App\Services\PermissionService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\DealAccess;
 use App\Support\LeadSearchQuery;
 use App\Traits\DealAutomationTrait;
 use App\Traits\DealFormDataTrait;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
-use App\Services\PermissionService;
 
 class LeadBoardController extends AccountBaseController
 {
@@ -34,14 +36,14 @@ class LeadBoardController extends AccountBaseController
         $this->middleware(function ($request, $next) {
 
             $hasLeadsModule = in_array('leads', user_modules());
-            if(!$hasLeadsModule){
-                if($request->ajax() || $request->header('X-Inertia')) {
+            if (! $hasLeadsModule) {
+                if ($request->ajax() || $request->header('X-Inertia')) {
                     return redirect()->back()->with('error', __('messages.permissionDenied'));
                 } else {
-                    abort_403(!$hasLeadsModule);
+                    abort_403(! $hasLeadsModule);
                 }
             }
-            
+
             return $next($request);
         });
     }
@@ -58,7 +60,7 @@ class LeadBoardController extends AccountBaseController
         $this->viewEmployeePermission = user()->permission('view_employees');
         $this->viewDealLeadPermission = user()->permission('view_lead');
         $this->products = Product::all();
-        
+
         // if (!in_array($viewPermission, ['all', 'added', 'both', 'owned'])) {
         //     if (request()->header('X-Inertia')) {
         //         return redirect()->back()->with('error', __('messages.permissionDenied'));
@@ -99,34 +101,152 @@ class LeadBoardController extends AccountBaseController
         $this->viewStageFilter = false;
 
         // if (request()->ajax()) {
-            $this->pipelineId = ($request->lead_pipeline_id) ? $request->lead_pipeline_id : $this->defaultPipeline->id;
+        $this->pipelineId = ($request->lead_pipeline_id) ? $request->lead_pipeline_id : $this->defaultPipeline->id;
 
-            $startDate = ($request->start_date && $request->start_date != 'null' && $request->start_date != '') ? companyToDateString($request->start_date) : null;
-            $endDate = ($request->end_date && $request->end_date != 'null' && $request->end_date != '') ? companyToDateString($request->end_date) : null;
+        $startDate = ($request->start_date && $request->start_date != 'null' && $request->start_date != '') ? companyToDateString($request->start_date) : null;
+        $endDate = ($request->end_date && $request->end_date != 'null' && $request->end_date != '') ? companyToDateString($request->end_date) : null;
 
-            $this->boardEdit = (request()->has('boardEdit') && request('boardEdit') == 'false') ? false : true;
-            $this->boardDelete = (request()->has('boardDelete') && request('boardDelete') == 'false') ? false : true;
+        $this->boardEdit = (request()->has('boardEdit') && request('boardEdit') == 'false') ? false : true;
+        $this->boardDelete = (request()->has('boardDelete') && request('boardDelete') == 'false') ? false : true;
 
-            $boardColumns = PipelineStage::withCount(['deals as deals_count' => function ($q) use ($startDate, $endDate, $request) {
+        $boardColumns = PipelineStage::withCount(['deals as deals_count' => function ($q) use ($startDate, $endDate, $request) {
+
+            $this->dateFilter($q, $startDate, $endDate, $request);
+            $q->leftJoin('leads as lead1', 'lead1.id', 'deals.lead_id');
+
+            if ($request->product != 'all' && $request->product != '') {
+                $q->leftJoin('lead_products', 'lead_products.deal_id', '=', 'deals.id')
+                    ->where('lead_products.product_id', $request->product);
+            }
+
+            if ($this->pipelineId != 'all' && $this->pipelineId != '') {
+                $q->where('deals.lead_pipeline_id', $this->pipelineId);
+            }
+
+            if ($request->deal_watcher_id !== null && $request->deal_watcher_id != 'all' && $request->deal_watcher_id != '') {
+                $q = $q->whereExists(function ($query) use ($request) {
+                    $query->select(DB::raw(1))
+                        ->from('deal_watchers')
+                        ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                        ->where('deal_watchers.user_id', $request->deal_watcher_id);
+                });
+            }
+
+            if ($request->lead_agent_id !== null && $request->lead_agent_id != 'null' && $request->lead_agent_id != '' && $request->lead_agent_id != 'all') {
+                $q = $q->where('deals.lead_id', $request->lead_agent_id);
+            }
+
+            if ($request->category_id !== null && $request->category_id != 'null' && $request->category_id != '' && $request->category_id != 'all') {
+                $q = $q->where('deals.category_id', $request->category_id);
+            }
+
+            if ($request->search != '') {
+                // Exclude soft-deleted leads from join (HIB-1119 merge)
+                $q->leftJoin('leads', 'leads.id', 'deals.lead_id');
+                $q->whereNull('leads.deleted_at');
+                $q->where(function ($query) {
+                    $safeTerm = Common::safeString(request('search'));
+                    $query->where('leads.client_name', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('leads.client_name', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('leads.client_email', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('leads.company_name', 'like', '%'.$safeTerm.'%');
+                    LeadSearchQuery::applyMobileMatch($query, $safeTerm, 'leads.mobile');
+                    $query->orWhereHas('contact', function ($cq) use ($safeTerm) {
+                        LeadSearchQuery::applyContactMethodMatch($cq, $safeTerm);
+                    });
+                });
+            }
+
+            // Apply permission-based filtering
+            $dealRules = [
+                'added' => 'deals.added_by',
+                'owned' => function ($q, $user) {
+                    $q->where(function ($query) use ($user) {
+                        $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
+
+                        if (! empty($myAgentId)) {
+                            $query->whereIn('agent_id', $myAgentId);
+                        }
+
+                        $query->orWhereExists(function ($subQuery) use ($user) {
+                            $subQuery->select(DB::raw(1))
+                                ->from('deal_watchers')
+                                ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                                ->where('deal_watchers.user_id', $user->id);
+                        });
+                    });
+                },
+            ];
+
+            if ($request->agent_id != 'all' && $request->agent_id != 'undefined' && $request->agent_id != '') {
+                $q->whereHas('leadAgent', function ($q) use ($request) {
+                    $q->where('user_id', $request->agent_id);
+                });
+            }
+
+            PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
+
+            $q->select(DB::raw('count(distinct deals.id)'));
+        }])
+            ->with(['deals' => function ($q) use ($startDate, $endDate, $request) {
+                $q->with(['contact', 'leadAgent', 'leadAgent.user', 'currency', 'dealWatchers'])
+                    // Exclude soft-deleted leads from join (HIB-1119 merge)
+                    ->leftJoin('leads', 'leads.id', 'deals.lead_id')
+                    ->whereNull('leads.deleted_at')
+                    ->groupBy('deals.id');
+
+                if ($request->agent_id != 'all' && $request->agent_id != '' && $request->agent_id != 'undefined') {
+                    $q->whereHas('leadAgent', function ($q) use ($request) {
+                        $q->where('user_id', $request->agent_id);
+                    });
+                }
+
+                // Apply permission-based filtering
+                $dealRules = [
+                    'added' => 'deals.added_by',
+                    'owned' => function ($q, $user) {
+                        $q->where(function ($query) use ($user) {
+                            $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
+
+                            if (! empty($myAgentId)) {
+                                $query->whereIn('agent_id', $myAgentId);
+                            }
+
+                            $query->orWhereExists(function ($subQuery) use ($user) {
+                                $subQuery->select(DB::raw(1))
+                                    ->from('deal_watchers')
+                                    ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                                    ->where('deal_watchers.user_id', $user->id);
+                            });
+                        });
+                    },
+                ];
+                PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
 
                 $this->dateFilter($q, $startDate, $endDate, $request);
-                $q->leftJoin('leads as lead1', 'lead1.id', 'deals.lead_id');
+
+                if ($request->filled('min_value_range') && $request->min_value_range != 'undefined') {
+                    $q->where('deals.value', '>=', $request->min_value_range);
+                }
+                if ($request->filled('max_value_range') && $request->max_value_range != 'undefined') {
+                    $q->where('deals.value', '<=', $request->max_value_range);
+                }
 
                 if ($request->product != 'all' && $request->product != '') {
                     $q->leftJoin('lead_products', 'lead_products.deal_id', '=', 'deals.id')
                         ->where('lead_products.product_id', $request->product);
                 }
 
-                if ($this->pipelineId != 'all' && $this->pipelineId != '') {
+                if ($this->pipelineId != 'all' && $this->pipelineId != '' && $this->pipelineId != null) {
                     $q->where('deals.lead_pipeline_id', $this->pipelineId);
                 }
 
                 if ($request->deal_watcher_id !== null && $request->deal_watcher_id != 'all' && $request->deal_watcher_id != '') {
                     $q = $q->whereExists(function ($query) use ($request) {
                         $query->select(DB::raw(1))
-                              ->from('deal_watchers')
-                              ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                              ->where('deal_watchers.user_id', $request->deal_watcher_id);
+                            ->from('deal_watchers')
+                            ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                            ->where('deal_watchers.user_id', $request->deal_watcher_id);
                     });
                 }
 
@@ -139,292 +259,171 @@ class LeadBoardController extends AccountBaseController
                 }
 
                 if ($request->search != '') {
-                    // Exclude soft-deleted leads from join (HIB-1119 merge)
-                    $q->leftJoin('leads', 'leads.id', 'deals.lead_id');
-                    $q->whereNull('leads.deleted_at');
                     $q->where(function ($query) {
                         $safeTerm = Common::safeString(request('search'));
-                        $query->where('leads.client_name', 'like', '%' . $safeTerm . '%')
-                            ->orWhere('leads.client_name', 'like', '%' . $safeTerm . '%')
-                            ->orWhere('leads.client_email', 'like', '%' . $safeTerm . '%')
-                            ->orWhere('leads.company_name', 'like', '%' . $safeTerm . '%');
+                        $query->where('leads.client_name', 'like', '%'.$safeTerm.'%')
+                            ->orWhere('leads.client_name', 'like', '%'.$safeTerm.'%')
+                            ->orWhere('leads.client_email', 'like', '%'.$safeTerm.'%')
+                            ->orWhere('leads.company_name', 'like', '%'.$safeTerm.'%');
                         LeadSearchQuery::applyMobileMatch($query, $safeTerm, 'leads.mobile');
                         $query->orWhereHas('contact', function ($cq) use ($safeTerm) {
                             LeadSearchQuery::applyContactMethodMatch($cq, $safeTerm);
                         });
                     });
                 }
-
-                // Apply permission-based filtering
-                $dealRules = [
-                    'added' => 'deals.added_by',
-                    'owned' => function($q, $user) {
-                        $q->where(function($query) use ($user) {
-                            $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
-                            
-                            if (!empty($myAgentId)) {
-                                $query->whereIn('agent_id', $myAgentId);
-                            }
-                            
-                            $query->orWhereExists(function ($subQuery) use ($user) {
-                                $subQuery->select(DB::raw(1))
-                                        ->from('deal_watchers')
-                                        ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                        ->where('deal_watchers.user_id', $user->id);
-                            });
-                        });
-                    }
-                ];
-
-                if ($request->agent_id != 'all' && $request->agent_id != 'undefined' && $request->agent_id != '') {
-                    $q->whereHas('leadAgent', function ($q) use ($request) {
-                        $q->where('user_id', $request->agent_id);
-                    });
+            }])->where(function ($query) use ($request) {
+                if ($request->status_id != 'all' && $request->status_id != '' && $request->status_id != 'undefined') {
+                    $query->where('id', $request->status_id);
                 }
+            });
 
-                PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
+        if ($this->pipelineId != 'all' && $this->pipelineId != '') {
+            $boardColumns->where('lead_pipeline_id', $this->pipelineId);
+        }
 
-                $q->select(DB::raw('count(distinct deals.id)'));
-            }])
-                ->with(['deals' => function ($q) use ($startDate, $endDate, $request) {
-                    $q->with(['contact','leadAgent', 'leadAgent.user', 'currency', 'dealWatchers'])
-                        // Exclude soft-deleted leads from join (HIB-1119 merge)
-                        ->leftJoin('leads', 'leads.id', 'deals.lead_id')
-                        ->whereNull('leads.deleted_at')
-                        ->groupBy('deals.id');
+        $boardColumns = $boardColumns->with('userSetting')->orderBy('priority', 'asc')->get();
 
-                    if ($request->agent_id != 'all' && $request->agent_id != '' && $request->agent_id != 'undefined') {
-                        $q->whereHas('leadAgent', function ($q) use ($request) {
-                            $q->where('user_id', $request->agent_id);
-                        });
-                    }
+        $result = [];
 
-                    // Apply permission-based filtering
-                    $dealRules = [
-                        'added' => 'deals.added_by',
-                        'owned' => function($q, $user) {
-                            $q->where(function($query) use ($user) {
-                                $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
-                                
-                                if (!empty($myAgentId)) {
-                                    $query->whereIn('agent_id', $myAgentId);
-                                }
-                                
-                                $query->orWhereExists(function ($subQuery) use ($user) {
-                                    $subQuery->select(DB::raw(1))
-                                            ->from('deal_watchers')
-                                            ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                            ->where('deal_watchers.user_id', $user->id);
-                                });
-                            });
-                        }
-                    ];
-                    PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
+        foreach ($boardColumns as $key => $boardColumn) {
+            $result['boardColumns'][] = $boardColumn;
 
-                    $this->dateFilter($q, $startDate, $endDate, $request);
+            $leads = Deal::select('deals.*', DB::raw("(select next_follow_up_date from lead_follow_up where deal_id = deals.id and deals.next_follow_up  = 'yes' ORDER BY next_follow_up_date desc limit 1) as next_follow_up_date"))
+                // Exclude soft-deleted leads from join (HIB-1119 merge)
+                ->leftJoin('leads', 'leads.id', 'deals.lead_id')
+                ->whereNull('leads.deleted_at')
+                ->with('leadAgent', 'leadAgent.user')
+                ->where('deals.pipeline_stage_id', $boardColumn->id)
+                ->orderBy('deals.column_priority', 'asc')
+                ->groupBy('deals.id');
 
-                    if ($request->filled('min_value_range') && $request->min_value_range != 'undefined') {
-                        $q->where('deals.value', '>=', $request->min_value_range);
-                    }
-                    if ($request->filled('max_value_range') && $request->max_value_range != 'undefined') {
-                        $q->where('deals.value', '<=', $request->max_value_range);
-                    }
+            $this->dateFilter($leads, $startDate, $endDate, $request);
 
-                    if ($request->product != 'all' && $request->product != '') {
-                        $q->leftJoin('lead_products', 'lead_products.deal_id', '=', 'deals.id')
-                            ->where('lead_products.product_id', $request->product);
-                    }
-
-                    if ($this->pipelineId != 'all' && $this->pipelineId != '' && $this->pipelineId != null) {
-                        $q->where('deals.lead_pipeline_id', $this->pipelineId);
-                    }
-
-                    if ($request->deal_watcher_id !== null && $request->deal_watcher_id != 'all' && $request->deal_watcher_id != '') {
-                        $q = $q->whereExists(function ($query) use ($request) {
-                            $query->select(DB::raw(1))
-                                  ->from('deal_watchers')
-                                  ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                  ->where('deal_watchers.user_id', $request->deal_watcher_id);
-                        });
-                    }
-
-                    if ($request->lead_agent_id !== null && $request->lead_agent_id != 'null' && $request->lead_agent_id != '' && $request->lead_agent_id != 'all') {
-                        $q = $q->where('deals.lead_id', $request->lead_agent_id);
-                    }
-
-                    if ($request->category_id !== null && $request->category_id != 'null' && $request->category_id != '' && $request->category_id != 'all') {
-                        $q = $q->where('deals.category_id', $request->category_id);
-                    }
-
-                    if ($request->search != '') {
-                        $q->where(function ($query) {
-                            $safeTerm = Common::safeString(request('search'));
-                            $query->where('leads.client_name', 'like', '%' . $safeTerm . '%')
-                                ->orWhere('leads.client_name', 'like', '%' . $safeTerm . '%')
-                                ->orWhere('leads.client_email', 'like', '%' . $safeTerm . '%')
-                                ->orWhere('leads.company_name', 'like', '%' . $safeTerm . '%');
-                            LeadSearchQuery::applyMobileMatch($query, $safeTerm, 'leads.mobile');
-                            $query->orWhereHas('contact', function ($cq) use ($safeTerm) {
-                                LeadSearchQuery::applyContactMethodMatch($cq, $safeTerm);
-                            });
-                        });
-                    }
-                }])->where(function ($query) use ($request) {
-                    if ($request->status_id != 'all' && $request->status_id != '' && $request->status_id != 'undefined') {
-                        $query->where('id', $request->status_id);
-                    }
-                });
-
-            if ($this->pipelineId != 'all' && $this->pipelineId != '') {
-                $boardColumns->where('lead_pipeline_id', $this->pipelineId);
+            if ($request->filled('min_value_range') && $request->min_value_range != 'undefined') {
+                $leads->where('deals.value', '>=', $request->min_value_range);
+            }
+            if ($request->filled('max_value_range') && $request->max_value_range != 'undefined') {
+                $leads->where('deals.value', '<=', $request->max_value_range);
             }
 
-            $boardColumns = $boardColumns->with('userSetting')->orderBy('priority', 'asc')->get();
+            if ($request->followUp != 'all' && $request->followUp != '' && $request->followUp != 'undefined') {
+                $leads = $leads->leftJoin('lead_follow_up', 'lead_follow_up.deal_id', 'deals.id');
 
-            $result = array();
-
-            foreach ($boardColumns as $key => $boardColumn) {
-                $result['boardColumns'][] = $boardColumn;
-
-                $leads = Deal::select('deals.*', DB::raw("(select next_follow_up_date from lead_follow_up where deal_id = deals.id and deals.next_follow_up  = 'yes' ORDER BY next_follow_up_date desc limit 1) as next_follow_up_date"))
-                    // Exclude soft-deleted leads from join (HIB-1119 merge)
-                    ->leftJoin('leads', 'leads.id', 'deals.lead_id')
-                    ->whereNull('leads.deleted_at')
-                    ->with('leadAgent', 'leadAgent.user')
-                    ->where('deals.pipeline_stage_id', $boardColumn->id)
-                    ->orderBy('deals.column_priority', 'asc')
-                    ->groupBy('deals.id');
-
-
-                $this->dateFilter($leads, $startDate, $endDate, $request);
-
-
-                if ($request->filled('min_value_range') && $request->min_value_range != 'undefined') {
-                    $leads->where('deals.value', '>=', $request->min_value_range);
+                if ($request->followUp == 'yes') {
+                    $leads->where('deals.next_follow_up', 'yes');
+                } else {
+                    $leads->where('deals.next_follow_up', 'no');
                 }
-                if ($request->filled('max_value_range') && $request->max_value_range != 'undefined') {
-                    $leads->where('deals.value', '<=', $request->max_value_range);
-                }
+            }
 
-                if ($request->followUp != 'all' && $request->followUp != '' && $request->followUp != 'undefined') {
-                    $leads = $leads->leftJoin('lead_follow_up', 'lead_follow_up.deal_id', 'deals.id');
+            if ($this->pipelineId != 'all' && $this->pipelineId != '' && $this->pipelineId != null) {
+                $leads->where('deals.lead_pipeline_id', $this->pipelineId);
+            }
 
-                    if ($request->followUp == 'yes') {
-                        $leads->where('deals.next_follow_up', 'yes');
-                    } else {
-                        $leads->where('deals.next_follow_up', 'no');
-                    }
-                }
+            if ($request->product != 'all' && $request->product != '') {
+                $leads->leftJoin('lead_products', 'lead_products.deal_id', '=', 'deals.id')
+                    ->where('lead_products.product_id', $request->product);
+            }
 
-                if ($this->pipelineId != 'all' && $this->pipelineId != '' && $this->pipelineId != null) {
-                    $leads->where('deals.lead_pipeline_id', $this->pipelineId);
-                }
-
-                if ($request->product != 'all' && $request->product != '') {
-                    $leads->leftJoin('lead_products', 'lead_products.deal_id', '=', 'deals.id')
-                        ->where('lead_products.product_id', $request->product);
-                }
-
-
-                            if ($request->deal_watcher_id !== null && $request->deal_watcher_id != 'all' && $request->deal_watcher_id != '') {
+            if ($request->deal_watcher_id !== null && $request->deal_watcher_id != 'all' && $request->deal_watcher_id != '') {
                 $leads->whereExists(function ($query) use ($request) {
                     $query->select(DB::raw(1))
-                          ->from('deal_watchers')
-                          ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                          ->where('deal_watchers.user_id', $request->deal_watcher_id);
+                        ->from('deal_watchers')
+                        ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                        ->where('deal_watchers.user_id', $request->deal_watcher_id);
                 });
             }
 
-                if ($request->lead_agent_id !== null && $request->lead_agent_id != 'null' && $request->lead_agent_id != '' && $request->lead_agent_id != 'all') {
-                    $leads->where('deals.lead_id', $request->lead_agent_id);
-                }
-
-                if ($request->category_id !== null && $request->category_id != 'null' && $request->category_id != '' && $request->category_id != 'all') {
-                    $leads = $leads->where('deals.category_id', $request->category_id);
-                }
-
-                if ($request->searchText != '') {
-
-                    $leads->where(function ($query) {
-                        $safeTerm = Common::safeString(request('searchText'));
-                        $query->where('leads.client_name', 'like', '%' . $safeTerm . '%')
-                            ->orWhere('leads.client_name', 'like', '%' . $safeTerm . '%')
-                            ->orWhere('leads.client_email', 'like', '%' . $safeTerm . '%')
-                            ->orWhere('leads.company_name', 'like', '%' . $safeTerm . '%');
-                        LeadSearchQuery::applyMobileMatch($query, $safeTerm, 'leads.mobile');
-                        $query->orWhereHas('contact', function ($cq) use ($safeTerm) {
-                            LeadSearchQuery::applyContactMethodMatch($cq, $safeTerm);
-                        });
-                    });
-                }
-
-                if (($request->agent != 'all' && $request->agent != '' && $request->agent != 'undefined') || $this->viewLeadPermission == 'added') {
-                    $leads->where(function ($query) use ($request) {
-                        if ($request->agent != 'all' && $request->agent != '') {
-
-                            $query->whereHas('leadAgent', function ($q) use ($request) {
-                                $q->where('user_id', $request->agent);
-                            });
-                        }
-
-                        if ($this->viewLeadPermission == 'added') {
-                            $query->where('deals.added_by', user()->id);
-                        }
-                    });
-                }
-
-                if ($this->viewLeadPermission == 'owned') {
-                    $leads->where(function ($query) {
-                        if (!empty($this->myAgentId)) {
-                            $query->whereIn('agent_id', $this->myAgentId);
-                        }
-
-                        $query->orWhereExists(function ($subQuery) {
-                            $subQuery->select(DB::raw(1))
-                                    ->from('deal_watchers')
-                                    ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                    ->where('deal_watchers.user_id', user()->id);
-                        });
-                    });
-                }
-
-                if ($this->viewLeadPermission == 'both') {
-                    $leads->where(function ($query) {
-                        if (!empty($this->myAgentId)) {
-                            $query->whereIn('agent_id', $this->myAgentId);
-                        }
-
-                        $query->orWhere('deals.added_by', user()->id)
-                            ->orWhereExists(function ($subQuery) {
-                                $subQuery->select(DB::raw(1))
-                                        ->from('deal_watchers')
-                                        ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                        ->where('deal_watchers.user_id', user()->id);
-                            });
-                    });
-                }
-
-                $leads->skip(0)->take($this->taskBoardColumnLength);
-                $leads = $leads->get();
-                $dealIds = $leads->pluck('id')->toArray();
-
-                $result['boardColumns'][$key]['total_value'] = 0;
-
-                if (!empty($dealIds)) {
-                    $statusTotalValue = Deal::whereIn('id', $dealIds)->sum('value');
-                    $result['boardColumns'][$key]['total_value'] = $statusTotalValue;
-                }
-
-                $result['boardColumns'][$key]['deals'] = $leads;
+            if ($request->lead_agent_id !== null && $request->lead_agent_id != 'null' && $request->lead_agent_id != '' && $request->lead_agent_id != 'all') {
+                $leads->where('deals.lead_id', $request->lead_agent_id);
             }
 
-            $this->result = $result;
-            $this->startDate = $startDate;
-            $this->endDate = $endDate;
+            if ($request->category_id !== null && $request->category_id != 'null' && $request->category_id != '' && $request->category_id != 'all') {
+                $leads = $leads->where('deals.category_id', $request->category_id);
+            }
 
-            // $view = view('leads.board.board_data', $this->data)->render();
+            if ($request->searchText != '') {
 
-            // return Reply::dataOnly(['view' => $view]);
+                $leads->where(function ($query) {
+                    $safeTerm = Common::safeString(request('searchText'));
+                    $query->where('leads.client_name', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('leads.client_name', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('leads.client_email', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('leads.company_name', 'like', '%'.$safeTerm.'%');
+                    LeadSearchQuery::applyMobileMatch($query, $safeTerm, 'leads.mobile');
+                    $query->orWhereHas('contact', function ($cq) use ($safeTerm) {
+                        LeadSearchQuery::applyContactMethodMatch($cq, $safeTerm);
+                    });
+                });
+            }
+
+            if (($request->agent != 'all' && $request->agent != '' && $request->agent != 'undefined') || $this->viewLeadPermission == 'added') {
+                $leads->where(function ($query) use ($request) {
+                    if ($request->agent != 'all' && $request->agent != '') {
+
+                        $query->whereHas('leadAgent', function ($q) use ($request) {
+                            $q->where('user_id', $request->agent);
+                        });
+                    }
+
+                    if ($this->viewLeadPermission == 'added') {
+                        $query->where('deals.added_by', user()->id);
+                    }
+                });
+            }
+
+            if ($this->viewLeadPermission == 'owned') {
+                $leads->where(function ($query) {
+                    if (! empty($this->myAgentId)) {
+                        $query->whereIn('agent_id', $this->myAgentId);
+                    }
+
+                    $query->orWhereExists(function ($subQuery) {
+                        $subQuery->select(DB::raw(1))
+                            ->from('deal_watchers')
+                            ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                            ->where('deal_watchers.user_id', user()->id);
+                    });
+                });
+            }
+
+            if ($this->viewLeadPermission == 'both') {
+                $leads->where(function ($query) {
+                    if (! empty($this->myAgentId)) {
+                        $query->whereIn('agent_id', $this->myAgentId);
+                    }
+
+                    $query->orWhere('deals.added_by', user()->id)
+                        ->orWhereExists(function ($subQuery) {
+                            $subQuery->select(DB::raw(1))
+                                ->from('deal_watchers')
+                                ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                                ->where('deal_watchers.user_id', user()->id);
+                        });
+                });
+            }
+
+            $leads->skip(0)->take($this->taskBoardColumnLength);
+            $leads = $leads->get();
+            $dealIds = $leads->pluck('id')->toArray();
+
+            $result['boardColumns'][$key]['total_value'] = 0;
+
+            if (! empty($dealIds)) {
+                $statusTotalValue = Deal::whereIn('id', $dealIds)->sum('value');
+                $result['boardColumns'][$key]['total_value'] = $statusTotalValue;
+            }
+
+            $result['boardColumns'][$key]['deals'] = $leads;
+        }
+
+        $this->result = $result;
+        $this->startDate = $startDate;
+        $this->endDate = $endDate;
+
+        // $view = view('leads.board.board_data', $this->data)->render();
+
+        // return Reply::dataOnly(['view' => $view]);
         // }
 
         $this->leads = Deal::get();
@@ -440,39 +439,39 @@ class LeadBoardController extends AccountBaseController
 
         // For non-AJAX requests, we need to load the board data initially
         // if (!request()->ajax()) {
-            $pipelineId = request('lead_pipeline_id', $this->defaultPipeline->id);
-            $startDate = (request('start_date') && request('start_date') != 'null' && request('start_date') != '') ? companyToDateString(request('start_date')) : null;
-            $endDate = (request('end_date') && request('end_date') != 'null' && request('end_date') != '') ? companyToDateString(request('end_date')) : null;
-            
-            // Load board data using the same logic as AJAX requests
-            $result = $this->getBoardData($request, $pipelineId, $startDate, $endDate);
-            $this->result = $result;
+        $pipelineId = request('lead_pipeline_id', $this->defaultPipeline->id);
+        $startDate = (request('start_date') && request('start_date') != 'null' && request('start_date') != '') ? companyToDateString(request('start_date')) : null;
+        $endDate = (request('end_date') && request('end_date') != 'null' && request('end_date') != '') ? companyToDateString(request('end_date')) : null;
+
+        // Load board data using the same logic as AJAX requests
+        $result = $this->getBoardData($request, $pipelineId, $startDate, $endDate);
+        $this->result = $result;
         // }
 
         // Check if this should be an Inertia response
         // if (request()->header('X-Inertia')) {
         // if (true) {
-            $formData = $this->getDealFormData();
+        $formData = $this->getDealFormData();
 
-            return Inertia::render('LeadBoards/Index', array_merge([
-                'pageTitle' => $this->pageTitle,
-                'result' => $this->result ?? ['boardColumns' => []],
-                'categories' => $this->categories,
-                'sources' => $this->sources,
-                'stages' => $this->stages,
-                'leadAgents' => $this->leadAgents,
-                'dealWatcher' => $this->dealWatcher,
-                'dealLeads' => $this->dealLeads,
-                'products' => $this->products,
-                'currentPipelineName' => $currentPipelineName,
-                'addLeadPermission' => user()->permission('add_deals'),
-                'viewLeadPermission' => $this->viewLeadPermission,
-                'allPipelines' => $this->pipelines,
-                'defaultPipeline' => $this->defaultPipeline,
-                'startDate' => $this->startDate,
-                'endDate' => $this->endDate,
-                'filters' => request()->only(['search', 'lead_pipeline_id', 'category_id', 'product', 'agent_id', 'start_date', 'end_date', 'min_value_range', 'max_value_range']),
-            ], $formData));
+        return Inertia::render('LeadBoards/Index', array_merge([
+            'pageTitle' => $this->pageTitle,
+            'result' => $this->result ?? ['boardColumns' => []],
+            'categories' => $this->categories,
+            'sources' => $this->sources,
+            'stages' => $this->stages,
+            'leadAgents' => $this->leadAgents,
+            'dealWatcher' => $this->dealWatcher,
+            'dealLeads' => $this->dealLeads,
+            'products' => $this->products,
+            'currentPipelineName' => $currentPipelineName,
+            'addLeadPermission' => user()->permission('add_deals'),
+            'viewLeadPermission' => $this->viewLeadPermission,
+            'allPipelines' => $this->pipelines,
+            'defaultPipeline' => $this->defaultPipeline,
+            'startDate' => $this->startDate,
+            'endDate' => $this->endDate,
+            'filters' => request()->only(['search', 'lead_pipeline_id', 'category_id', 'product', 'agent_id', 'start_date', 'end_date', 'min_value_range', 'max_value_range']),
+        ], $formData));
         // }
 
         // For blade template (backward compatibility)
@@ -501,9 +500,9 @@ class LeadBoardController extends AccountBaseController
             if ($request->deal_watcher_id !== null && $request->deal_watcher_id != 'all' && $request->deal_watcher_id != '') {
                 $q = $q->whereExists(function ($query) use ($request) {
                     $query->select(DB::raw(1))
-                          ->from('deal_watchers')
-                          ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                          ->where('deal_watchers.user_id', $request->deal_watcher_id);
+                        ->from('deal_watchers')
+                        ->whereColumn('deal_watchers.deal_id', 'deals.id')
+                        ->where('deal_watchers.user_id', $request->deal_watcher_id);
                 });
             }
 
@@ -520,29 +519,23 @@ class LeadBoardController extends AccountBaseController
                 $q->leftJoin('leads', 'leads.id', 'deals.lead_id');
                 $q->whereNull('leads.deleted_at');
                 $searchTerm = $request->search;
-                $q->where(function($query) use ($searchTerm) {
-                    $query->where('deals.name', 'like', '%' . $searchTerm . '%')
-                          ->orWhereHas('contact', function($q) use ($searchTerm) {
-                              $q->where('client_name', 'like', '%' . $searchTerm . '%')
-                                ->orWhere('client_email', 'like', '%' . $searchTerm . '%')
-                                ->orWhere('company_name', 'like', '%' . $searchTerm . '%');
-                              LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
-                          });
+                $q->where(function ($query) use ($searchTerm) {
+                    $query->where('deals.name', 'like', '%'.$searchTerm.'%')
+                        ->orWhereHas('contact', function ($q) use ($searchTerm) {
+                            $q->where('client_name', 'like', '%'.$searchTerm.'%')
+                                ->orWhere('client_email', 'like', '%'.$searchTerm.'%')
+                                ->orWhere('company_name', 'like', '%'.$searchTerm.'%');
+                            LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
+                        });
                 });
             }
 
             // Apply permission-based filtering
             $dealRules = [
                 'added' => 'deals.added_by',
-                'owned' => function($q, $user) {
-                    $q->where(function($query) use ($user) {
-                        $query->whereHas('leadAgent', function($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealWatchers', function($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
-                }
+                'owned' => function ($q, $user) {
+                    DealAccess::applyOwned($q, $user, Ability::View);
+                },
             ];
 
             if ($request->agent_status == 'unassigned') {
@@ -565,11 +558,11 @@ class LeadBoardController extends AccountBaseController
 
             $q->select(DB::raw('count(distinct deals.id)'));
         }])
-        ->where(function ($query) use ($request, $pipelineId) {
-            if ($pipelineId != 'all' && $pipelineId != '' && $pipelineId != null) {
-                $query->where('lead_pipeline_id', $pipelineId);
-            }
-        });
+            ->where(function ($query) use ($pipelineId) {
+                if ($pipelineId != 'all' && $pipelineId != '' && $pipelineId != null) {
+                    $query->where('lead_pipeline_id', $pipelineId);
+                }
+            });
 
         if ($pipelineId != 'all' && $pipelineId != '') {
             $boardColumns->where('lead_pipeline_id', $pipelineId);
@@ -581,7 +574,7 @@ class LeadBoardController extends AccountBaseController
 
         $boardColumns = $boardColumns->with('userSetting')->orderBy('priority', 'asc')->get();
 
-        $result = array();
+        $result = [];
 
         foreach ($boardColumns as $key => $boardColumn) {
             $result['boardColumns'][] = $boardColumn;
@@ -599,14 +592,14 @@ class LeadBoardController extends AccountBaseController
 
             if ($request->filled('search')) {
                 $searchTerm = $request->search;
-                $leads->where(function($query) use ($searchTerm) {
-                    $query->where('deals.name', 'like', '%' . $searchTerm . '%')
-                          ->orWhereHas('contact', function($q) use ($searchTerm) {
-                              $q->where('client_name', 'like', '%' . $searchTerm . '%')
-                                ->orWhere('client_email', 'like', '%' . $searchTerm . '%')
-                                ->orWhere('company_name', 'like', '%' . $searchTerm . '%');
-                              LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
-                          });
+                $leads->where(function ($query) use ($searchTerm) {
+                    $query->where('deals.name', 'like', '%'.$searchTerm.'%')
+                        ->orWhereHas('contact', function ($q) use ($searchTerm) {
+                            $q->where('client_name', 'like', '%'.$searchTerm.'%')
+                                ->orWhere('client_email', 'like', '%'.$searchTerm.'%')
+                                ->orWhere('company_name', 'like', '%'.$searchTerm.'%');
+                            LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
+                        });
                 });
             }
 
@@ -637,15 +630,9 @@ class LeadBoardController extends AccountBaseController
             // Apply permission-based filtering
             $dealRules = [
                 'added' => 'deals.added_by',
-                'owned' => function($q, $user) {
-                    $q->where(function($query) use ($user) {
-                        $query->whereHas('leadAgent', function($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealWatchers', function($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
-                }
+                'owned' => function ($q, $user) {
+                    DealAccess::applyOwned($q, $user, Ability::View);
+                },
             ];
             PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
 
@@ -676,20 +663,18 @@ class LeadBoardController extends AccountBaseController
             ->orderBy('deals.created_at', 'desc')
             ->groupBy('deals.id');
 
-
-
         $this->dateFilter($leads, $startDate, $endDate, $request);
 
         if ($request->filled('search')) {
             $searchTerm = $request->search;
-            $leads->where(function($query) use ($searchTerm) {
-                $query->where('deals.name', 'like', '%' . $searchTerm . '%')
-                      ->orWhereHas('contact', function($q) use ($searchTerm) {
-                          $q->where('client_name', 'like', '%' . $searchTerm . '%')
-                            ->orWhere('client_email', 'like', '%' . $searchTerm . '%')
-                            ->orWhere('company_name', 'like', '%' . $searchTerm . '%');
-                          LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
-                      });
+            $leads->where(function ($query) use ($searchTerm) {
+                $query->where('deals.name', 'like', '%'.$searchTerm.'%')
+                    ->orWhereHas('contact', function ($q) use ($searchTerm) {
+                        $q->where('client_name', 'like', '%'.$searchTerm.'%')
+                            ->orWhere('client_email', 'like', '%'.$searchTerm.'%')
+                            ->orWhere('company_name', 'like', '%'.$searchTerm.'%');
+                        LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
+                    });
             });
         }
 
@@ -720,15 +705,9 @@ class LeadBoardController extends AccountBaseController
         // Apply permission-based filtering
         $dealRules = [
             'added' => 'deals.added_by',
-            'owned' => function($q, $user) {
-                $q->where(function($query) use ($user) {
-                    $query->whereHas('leadAgent', function($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    })->orWhereHas('dealWatchers', function($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    });
-                });
-            }
+            'owned' => function ($q, $user) {
+                DealAccess::applyOwned($q, $user, Ability::View);
+            },
         ];
         PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
 
@@ -758,7 +737,6 @@ class LeadBoardController extends AccountBaseController
             });
         }
     }
-    
 
     public function loadMore(Request $request)
     {
@@ -816,29 +794,23 @@ class LeadBoardController extends AccountBaseController
 
         if ($request->filled('search')) {
             $searchTerm = $request->search;
-            $leads->where(function($query) use ($searchTerm) {
-                $query->where('deals.name', 'like', '%' . $searchTerm . '%')
-                      ->orWhereHas('contact', function($q) use ($searchTerm) {
-                          $q->where('client_name', 'like', '%' . $searchTerm . '%')
-                            ->orWhere('client_email', 'like', '%' . $searchTerm . '%')
-                            ->orWhere('company_name', 'like', '%' . $searchTerm . '%');
-                          LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
-                      });
+            $leads->where(function ($query) use ($searchTerm) {
+                $query->where('deals.name', 'like', '%'.$searchTerm.'%')
+                    ->orWhereHas('contact', function ($q) use ($searchTerm) {
+                        $q->where('client_name', 'like', '%'.$searchTerm.'%')
+                            ->orWhere('client_email', 'like', '%'.$searchTerm.'%')
+                            ->orWhere('company_name', 'like', '%'.$searchTerm.'%');
+                        LeadSearchQuery::applyContactMethodMatch($q, $searchTerm);
+                    });
             });
         }
 
         // Apply permission-based filtering
         $dealRules = [
             'added' => 'deals.added_by',
-            'owned' => function($q, $user) {
-                $q->where(function($query) use ($user) {
-                    $query->whereHas('leadAgent', function($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    })->orWhereHas('dealWatchers', function($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    });
-                });
-            }
+            'owned' => function ($q, $user) {
+                DealAccess::applyOwned($q, $user, Ability::View);
+            },
         ];
         PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
 
@@ -875,22 +847,23 @@ class LeadBoardController extends AccountBaseController
             }));
 
             foreach ($taskIds as $key => $taskId) {
-                if (!is_null($taskId)) {
+                if (! is_null($taskId)) {
                     $task = Deal::findOrFail($taskId);
 
                     // Mirrors DealController::patch()'s lock + edit_deals scope check —
                     // without this, a locked/unauthorized deal's stage change was silently
                     // reverted by DealObserver while this endpoint still reported success.
                     $hasTeamAccess = $task->hasTeamMemberAccess(user()->id);
-                    $canEdit = !$task->isLocked() && (
+                    $canEdit = ! $task->isLocked() && (
                         $editPermission == 'all'
                         || ($editPermission == 'added' && $task->added_by == user()->id)
                         || ($editPermission == 'owned' && $hasTeamAccess)
                         || ($editPermission == 'both' && ($task->added_by == user()->id || $hasTeamAccess))
                     );
 
-                    if (!$canEdit) {
+                    if (! $canEdit) {
                         $skippedTaskIds[] = $taskId;
+
                         continue;
                     }
 
@@ -900,7 +873,7 @@ class LeadBoardController extends AccountBaseController
                     $task->update(
                         [
                             'pipeline_stage_id' => $boardColumnId,
-                            'column_priority' => $priorities[$key]
+                            'column_priority' => $priorities[$key],
                         ]
                     );
 
@@ -912,7 +885,7 @@ class LeadBoardController extends AccountBaseController
             }
         }
 
-        if (!empty($skippedTaskIds)) {
+        if (! empty($skippedTaskIds)) {
             return Reply::error(__('messages.dealLocked'), null, ['skipped' => $skippedTaskIds]);
         }
 
@@ -934,6 +907,7 @@ class LeadBoardController extends AccountBaseController
     public function getStageSlug(Request $request)
     {
         $stage = PipelineStage::find($request->statusID);
+
         return response()->json(['slug' => $stage->slug]);
     }
 }
