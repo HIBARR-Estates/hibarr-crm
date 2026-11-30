@@ -38,11 +38,45 @@ const CREATABLE_TYPES = [
     "url",
     "phone",
     "file",
+    "password",
+    "country",
+    "multiSelectCountry",
+    "currency",
+    "range",
+    "currency_range",
+    "repeatable",
 ] as const;
+
+/** Item types a repeatable row may hold — StoreCustomField's value.*.type whitelist. */
+const REPEATABLE_ITEM_TYPES = [
+    "text",
+    "number",
+    "password",
+    "textarea",
+    "select",
+    "radio",
+    "date",
+    "checkbox",
+    "country",
+    "currency",
+    "phone",
+    "file",
+] as const;
+
+/** "Unit price" → "unit_price", for a schema row whose key was left blank. */
+function schemaKeyFromLabel(label: string): string {
+    return label
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "");
+}
 
 interface Props {
     open: boolean;
     moduleGroups: ModuleGroup[];
+    /** Every field on the page — the linked-field picker for a new repeatable field lists its module's fields. */
+    fields: SettingsField[];
     categories: SettingsCategory[];
     editingField: SettingsField | null;
     defaultModuleId: number | null;
@@ -67,6 +101,8 @@ function emptyDraft(moduleId: number | null): FieldDraft {
         values: [""],
         show_in_lead: false,
         show_in_deal: true,
+        linked_field_id: "",
+        schema: [{ key: "", label: "", type: "text" }],
     };
 }
 
@@ -83,12 +119,15 @@ function draftFromField(field: SettingsField): FieldDraft {
         values: field.values.length ? [...field.values] : [""],
         show_in_lead: field.show_in_lead,
         show_in_deal: field.show_in_deal,
+        linked_field_id: field.linked_field_id ?? "",
+        schema: [{ key: "", label: "", type: "text" }],
     };
 }
 
 export default function FieldModal({
     open,
     moduleGroups,
+    fields,
     categories,
     editingField,
     defaultModuleId,
@@ -114,15 +153,20 @@ export default function FieldModal({
 
     const isEditing = !!editingField;
     const isRepeatable = draft.type === "repeatable";
+    // An existing repeatable field keeps its saved schema (not editable here);
+    // a field becoming repeatable needs a linked field + item schema up front.
+    const keepsSavedSchema = editingField?.type === "repeatable";
+    const needsSchemaEditor = isRepeatable && !keepsSavedSchema;
     const isOptionType = (OPTION_VALUE_TYPES as readonly string[]).includes(draft.type);
     const typeOptions = useMemo(() => {
-        // Types outside CREATABLE_TYPES (currency, range, country, password, …)
-        // can't be created here, but an existing field of such a type must still
-        // render its own type in the (locked) selector instead of a blank value.
-        const list: string[] = [...CREATABLE_TYPES];
+        // A legacy/unknown type outside CREATABLE_TYPES still renders as itself
+        // in the (locked) selector instead of a blank value.
+        // Repeatable needs a linked field + item schema collected up front, and
+        // existing values can't be converted, so only a new field may pick it.
+        const list: string[] = CREATABLE_TYPES.filter((type) => !isEditing || type !== "repeatable");
         if (draft.type && !list.includes(draft.type)) list.push(draft.type);
         return list.map((type) => ({ value: type, label: FIELD_TYPE_LABELS[type] ?? type }));
-    }, [draft.type]);
+    }, [draft.type, isEditing]);
 
     const categoryOptions = useMemo(
         () =>
@@ -130,6 +174,16 @@ export default function FieldModal({
                 .filter((c) => c.custom_field_group_id === draft.module)
                 .map((c) => ({ value: c.id, label: c.name })),
         [categories, draft.module],
+    );
+
+    // Repeatable fields link to another field on the same module (same list
+    // the Blade admin loads from custom-fields.fields-by-group).
+    const linkedFieldOptions = useMemo(
+        () =>
+            fields
+                .filter((f) => f.custom_field_group_id === draft.module && f.type !== "repeatable" && f.id !== editingField?.id)
+                .map((f) => ({ value: f.id, label: `${f.label} (${FIELD_TYPE_LABELS[f.type] ?? f.type})` })),
+        [fields, draft.module, editingField?.id],
     );
 
     const hasRule = editingField ? fieldHasRule(editingField) : false;
@@ -171,7 +225,32 @@ export default function FieldModal({
             message.error(td("Select a module", { source: "en" }));
             return;
         }
-        const saved = await onSave(draft, editingField);
+        let toSave = draft;
+        if (needsSchemaEditor) {
+            // Same filter as the picker: a non-repeatable field of the selected module.
+            if (!draft.linked_field_id || !linkedFieldOptions.some((option) => option.value === draft.linked_field_id)) {
+                message.error(td("Select a linked field", { source: "en" }));
+                return;
+            }
+            const schema = draft.schema
+                .filter((row) => row.label.trim())
+                .map((row) => ({ ...row, label: row.label.trim(), key: row.key.trim() || schemaKeyFromLabel(row.label) }));
+            if (schema.length === 0) {
+                message.error(td("Add at least one item with a label", { source: "en" }));
+                return;
+            }
+            if (schema.some((row) => !row.key)) {
+                message.error(td("Enter a key for each item — a label without Latin letters or digits needs an explicit key", { source: "en" }));
+                return;
+            }
+            // Items are stored per key, so two rows sharing one would overwrite each other.
+            if (new Set(schema.map((row) => row.key)).size !== schema.length) {
+                message.error(td("Each item must have a unique key", { source: "en" }));
+                return;
+            }
+            toSave = { ...draft, schema };
+        }
+        const saved = await onSave(toSave, editingField);
         if (!saved) return;
 
         if (showPipelinePicker) {
@@ -259,7 +338,7 @@ export default function FieldModal({
                 <ModalField label={td("Module", { source: "en" })}>
                     <MenuSelect
                         value={draft.module}
-                        onChange={(v) => patch({ module: Number(v), category: "" })}
+                        onChange={(v) => patch({ module: Number(v), category: "", linked_field_id: "" })}
                         options={moduleGroups.map((g) => ({ value: g.id, label: g.name }))}
                         fullWidth
                         disabled={isEditing}
@@ -293,7 +372,7 @@ export default function FieldModal({
                         }}
                         options={typeOptions}
                         fullWidth
-                        disabled={isEditing && !(CREATABLE_TYPES as readonly string[]).includes(draft.type)}
+                        disabled={isEditing && (keepsSavedSchema || !(CREATABLE_TYPES as readonly string[]).includes(draft.type))}
                     />
                 </ModalField>
                 <ModalField label={td("Category", { source: "en" })}>
@@ -425,7 +504,73 @@ export default function FieldModal({
                 </SettingsPanel>
             )}
 
-            {isRepeatable && (
+            {needsSchemaEditor && (
+                <SettingsPanel>
+                    <ModalField label={td("Linked field", { source: "en" })}>
+                        <MenuSelect
+                            value={draft.linked_field_id}
+                            onChange={(v) => patch({ linked_field_id: v === "" ? "" : Number(v) })}
+                            options={[
+                                { value: "", label: td("Select a linked field", { source: "en" }) },
+                                ...linkedFieldOptions,
+                            ]}
+                            fullWidth
+                        />
+                    </ModalField>
+                    <SectionLabel style={{ marginTop: 14 }}>{td("Item schema", { source: "en" })}</SectionLabel>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                        {draft.schema.map((row, index) => {
+                            const setRow = (partial: Partial<typeof row>) =>
+                                patch({ schema: draft.schema.map((r, i) => (i === index ? { ...r, ...partial } : r)) });
+                            return (
+                                <div key={index} style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr 1fr 38px", gap: 8, alignItems: "center" }}>
+                                    <input
+                                        className="dr-input"
+                                        style={{ padding: "10px 12px", fontSize: 14 }}
+                                        value={row.label}
+                                        onChange={(e) => setRow({ label: e.target.value })}
+                                        placeholder={td("Label", { source: "en" })}
+                                    />
+                                    <input
+                                        className="dr-input"
+                                        style={{ padding: "10px 12px", fontSize: 14 }}
+                                        value={row.key}
+                                        onChange={(e) => setRow({ key: e.target.value })}
+                                        placeholder={schemaKeyFromLabel(row.label) || td("Key", { source: "en" })}
+                                    />
+                                    <MenuSelect
+                                        value={row.type}
+                                        onChange={(v) => setRow({ type: String(v) })}
+                                        options={REPEATABLE_ITEM_TYPES.map((type) => ({ value: type, label: FIELD_TYPE_LABELS[type] ?? type }))}
+                                        fullWidth
+                                    />
+                                    <button
+                                        type="button"
+                                        aria-label={td("Remove item", { source: "en" })}
+                                        onClick={() => {
+                                            const next = draft.schema.filter((_, i) => i !== index);
+                                            patch({ schema: next.length ? next : [{ key: "", label: "", type: "text" }] });
+                                        }}
+                                        style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 38, height: 38, borderRadius: 8, background: T.WHITE, border: `1px solid ${T.BORDER}`, color: T.TEXT_MUTED, cursor: "pointer" }}
+                                    >
+                                        <Icon name="trash" size={16} />
+                                    </button>
+                                </div>
+                            );
+                        })}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => patch({ schema: [...draft.schema, { key: "", label: "", type: "text" }] })}
+                        style={{ marginTop: 10, display: "inline-flex", alignItems: "center", gap: 6, background: "none", border: "none", color: T.BLUE, fontSize: 13, fontWeight: 600, cursor: "pointer", padding: 0 }}
+                    >
+                        <Icon name="plus" size={15} />
+                        {td("Add item", { source: "en" })}
+                    </button>
+                </SettingsPanel>
+            )}
+
+            {isRepeatable && keepsSavedSchema && (
                 <div style={{ marginTop: 18, padding: "14px 16px", background: T.AMBER_BG, border: `1px solid ${T.AMBER_BORDER}`, borderRadius: 10, fontSize: 13, color: T.AMBER_TEXT }}>
                     {td(
                         "Repeatable fields capture a list of sub-records with their own item schema. That schema isn't editable from this screen — the fields below only change this field's label, category, required/order and visibility settings.",
