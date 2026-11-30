@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Models\User;
 use App\Services\Visibility\Ability;
 use App\Services\Visibility\DealAccess;
+use App\Services\Visibility\FollowUpAccess;
 use App\Services\Visibility\LeadAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -19,6 +20,27 @@ class MeetingVisibilityService
     public static function scopeVisibleToUser(Builder|Relation $query, int $userId): Builder|Relation
     {
         return $query->visibleToUser($userId);
+    }
+
+    /**
+     * Meetings workspace / calendar access: personal visibility plus teammate
+     * creators and participants (agent-teams meetings level ≥ view).
+     */
+    public static function scopeAccessibleToUser(Builder|Relation $query, User $user): Builder|Relation
+    {
+        $ids = FollowUpAccess::addedByIds($user);
+
+        return $query->where(function ($q) use ($ids, $user) {
+            $q->visibleToUser((int) $user->id); // legacy: creator/participant
+            $mates = array_values(array_diff($ids, [(int) $user->id]));
+            if ($mates) {
+                $q->orWhereIn('added_by', $mates);
+                foreach ($mates as $id) {
+                    $q->orWhereJsonContains('participants', $id)
+                        ->orWhereJsonContains('participants', (string) $id);
+                }
+            }
+        });
     }
 
     /**

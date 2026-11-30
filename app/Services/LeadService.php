@@ -12,6 +12,7 @@ use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\User;
 use App\Services\Visibility\Ability;
+use App\Services\Visibility\FollowUpAccess;
 use App\Services\Visibility\LeadAccess;
 use App\Support\ExclusionFilter;
 use App\Support\LeadSearchQuery;
@@ -243,10 +244,13 @@ class LeadService
         $bindings[] = TaskWallClock::utcNowDateTimeString();
 
         // Mirrors LeadContactController@show: with 'added' the user only sees
-        // meetings they created, so those are the only ones that can be "next".
+        // meetings they created (plus teammate creators when agent-teams grants),
+        // so those are the only ones that can be "next".
         if (user()->permission('view_lead_follow_up') === 'added') {
-            $meeting .= ' AND f.added_by = ?';
-            $bindings[] = user()->id;
+            $ids = FollowUpAccess::addedByIds(user());
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $meeting .= " AND f.added_by IN ($placeholders)";
+            array_push($bindings, ...$ids);
         }
 
         $meeting .= ')';
@@ -364,7 +368,7 @@ class LeadService
             ->orderBy('next_follow_up_date');
 
         if (user()->permission('view_lead_follow_up') === 'added') {
-            $meetingQuery->where('added_by', user()->id);
+            $meetingQuery->whereIn('added_by', FollowUpAccess::addedByIds(user()));
         }
 
         // ponytail: no per-lead LIMIT — one page carries tens of open items, so

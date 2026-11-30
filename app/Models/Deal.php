@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Scopes\ActiveScope;
 use App\Services\Visibility\Ability;
 use App\Services\Visibility\DealAccess;
+use App\Services\Visibility\FollowUpAccess;
 use App\Traits\CustomFieldsTrait;
 use App\Traits\HasCompany;
 use App\Traits\HasDynamicTranslations;
@@ -353,7 +354,7 @@ class Deal extends BaseModel
             }
 
             if ($viewLeadFollowUpPermission == 'added') {
-                return $this->hasMany(DealFollowUp::class)->where('added_by', user()->id);
+                return $this->hasMany(DealFollowUp::class)->whereIn('added_by', FollowUpAccess::addedByIds(user()));
             }
 
             return null;

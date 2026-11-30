@@ -9,6 +9,7 @@ use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\MeetingVisibilityService;
 use App\Services\Visibility\Ability;
 use App\Services\Visibility\TaskAccess;
 use Carbon\Carbon;
@@ -183,9 +184,10 @@ class MyCalendarController extends AccountBaseController
 
                 if (in_array('follow_ups', $calendar_type_array)) {
                     // follow ups
-                    $followUps = DealFollowUp::with('lead')->whereHas('lead.leadAgent', function ($query) {
-                        $query->where('user_id', user()->id);
-                    })
+                    $followUps = MeetingVisibilityService::scopeAccessibleToUser(
+                        DealFollowUp::with('lead'),
+                        user()
+                    )
                         ->whereBetween(DB::raw('DATE(next_follow_up_date)'), [$startDate->startOfDay()->toDateTimeString(), $endDate->endOfDay()->toDateTimeString()])
                         ->get();
 

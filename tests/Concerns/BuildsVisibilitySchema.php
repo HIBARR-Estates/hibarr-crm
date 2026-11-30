@@ -93,6 +93,18 @@ trait BuildsVisibilitySchema
             $table->string('taskable_type');
         });
 
+        Schema::create('lead_follow_up', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('company_id')->nullable();
+            $table->unsignedInteger('deal_id')->nullable();
+            $table->unsignedInteger('lead_id')->nullable();
+            $table->unsignedInteger('added_by')->nullable();
+            $table->unsignedInteger('host_id')->nullable();
+            $table->json('participants')->nullable();
+            $table->string('status')->nullable();
+            $table->timestamp('next_follow_up_date')->nullable();
+        });
+
         Schema::create('lead_relationship_managers', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('company_id')->nullable();
@@ -135,6 +147,7 @@ trait BuildsVisibilitySchema
             'agent_team_members',
             'agent_teams',
             'lead_relationship_managers',
+            'lead_follow_up',
             'taskables',
             'task_users',
             'tasks',

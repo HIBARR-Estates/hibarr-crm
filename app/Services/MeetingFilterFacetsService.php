@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\DealFollowUp;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,24 +20,24 @@ class MeetingFilterFacetsService
     /**
      * @return array<string, mixed>
      */
-    public function facets(int $userId): array
+    public function facets(User $user): array
     {
         return [
-            'total' => $this->scoped($userId)->count(),
-            'meeting_type_id' => $this->countBy($userId, 'meeting_type_id'),
-            'status' => $this->countBy($userId, 'status'),
-            'location' => $this->countBy($userId, 'location'),
-            'attendance' => $this->countBy($userId, 'attendance_outcome'),
-            'host_id' => $this->countHosts($userId),
-            'record_type' => $this->countRecordTypes($userId),
+            'total' => $this->scoped($user)->count(),
+            'meeting_type_id' => $this->countBy($user, 'meeting_type_id'),
+            'status' => $this->countBy($user, 'status'),
+            'location' => $this->countBy($user, 'location'),
+            'attendance' => $this->countBy($user, 'attendance_outcome'),
+            'host_id' => $this->countHosts($user),
+            'record_type' => $this->countRecordTypes($user),
         ];
     }
 
-    private function scoped(int $userId)
+    private function scoped(User $user)
     {
-        return MeetingVisibilityService::scopeVisibleToUser(
+        return MeetingVisibilityService::scopeAccessibleToUser(
             DealFollowUp::query(),
-            $userId
+            $user
         );
     }
 
@@ -45,9 +46,9 @@ class MeetingFilterFacetsService
      *
      * @return array<string, int>
      */
-    private function countBy(int $userId, string $column): array
+    private function countBy(User $user, string $column): array
     {
-        return $this->scoped($userId)
+        return $this->scoped($user)
             ->whereNotNull($column)
             ->groupBy($column)
             ->pluck(DB::raw('count(*) as aggregate'), $column)
@@ -62,9 +63,9 @@ class MeetingFilterFacetsService
      *
      * @return array<string, int>
      */
-    private function countHosts(int $userId): array
+    private function countHosts(User $user): array
     {
-        return $this->scoped($userId)
+        return $this->scoped($user)
             ->selectRaw('COALESCE(host_id, added_by) as person_id, count(*) as aggregate')
             ->whereRaw('COALESCE(host_id, added_by) IS NOT NULL')
             ->groupBy('person_id')
@@ -76,12 +77,12 @@ class MeetingFilterFacetsService
     /**
      * @return array<string, int>
      */
-    private function countRecordTypes(int $userId): array
+    private function countRecordTypes(User $user): array
     {
         // Each scoped() call already returns its own fresh builder — nothing
         // shared to protect with a clone.
-        $deals = $this->scoped($userId)->whereNotNull('deal_id')->count();
-        $leads = $this->scoped($userId)
+        $deals = $this->scoped($user)->whereNotNull('deal_id')->count();
+        $leads = $this->scoped($user)
             ->whereNull('deal_id')
             ->whereNotNull('lead_id')
             ->count();

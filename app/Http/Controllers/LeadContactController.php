@@ -51,6 +51,7 @@ use App\Services\LeadService;
 use App\Services\PermissionService;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
+use App\Services\Visibility\FollowUpAccess;
 use App\Support\FeatureFlags;
 use App\Support\LeadExportFields;
 use App\Support\TaskPresenter;
@@ -663,7 +664,7 @@ class LeadContactController extends AccountBaseController
                     ->orderBy('next_follow_up_date', 'desc');
 
                 if (user()->permission('view_lead_follow_up') === 'added') {
-                    $leadFollowUpsQuery->where('added_by', user()->id);
+                    $leadFollowUpsQuery->whereIn('added_by', FollowUpAccess::addedByIds(user()));
                 }
 
                 $leadFollowUps = $leadFollowUpsQuery->get();
