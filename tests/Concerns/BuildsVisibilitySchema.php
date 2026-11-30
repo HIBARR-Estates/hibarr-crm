@@ -20,6 +20,18 @@ trait BuildsVisibilitySchema
 
         $this->dropVisibilitySchema();
 
+        Schema::create('companies', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('company_name')->nullable();
+            $table->string('date_format')->nullable();
+        });
+
+        DB::table('companies')->insert([
+            'id' => 1,
+            'company_name' => 'Test Co',
+            'date_format' => 'Y-m-d',
+        ]);
+
         Schema::create('users', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('company_id')->nullable();
@@ -67,6 +79,7 @@ trait BuildsVisibilitySchema
             $table->unsignedInteger('added_by')->nullable();
             $table->unsignedInteger('created_by')->nullable();
             $table->string('heading')->nullable();
+            $table->softDeletes(); // Task uses SoftDeletes; append-only for T05
         });
 
         Schema::create('task_users', function (Blueprint $table) {
@@ -131,6 +144,7 @@ trait BuildsVisibilitySchema
             'lead_agents',
             'leads',
             'users',
+            'companies',
         ] as $table) {
             Schema::dropIfExists($table);
         }

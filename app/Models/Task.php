@@ -3,19 +3,21 @@
 namespace App\Models;
 
 use App\Enums\IntegrationOrigin;
+use App\Helper\UserService;
 use App\Scopes\ActiveScope;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
+use App\Support\UserTimezone;
 use App\Traits\CustomFieldsTrait;
 use App\Traits\HasCompany;
 use Carbon\Carbon;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
-use App\Helper\UserService;
-use App\Support\UserTimezone;
-use DateTimeInterface;
 
 /**
  * App\Models\Task
@@ -87,6 +89,7 @@ use DateTimeInterface;
  * @property-read int|null $time_logged_count
  * @property-read \Illuminate\Database\Eloquent\Collection|\App\Models\User[] $users
  * @property-read int|null $users_count
+ *
  * @method static \Illuminate\Database\Eloquent\Builder|Task newModelQuery()
  * @method static \Illuminate\Database\Eloquent\Builder|Task newQuery()
  * @method static \Illuminate\Database\Eloquent\Builder|Task pending()
@@ -115,8 +118,11 @@ use DateTimeInterface;
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereStatus($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereTaskCategoryId($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereUpdatedAt($value)
+ *
  * @property string|null $hash
+ *
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereHash($value)
+ *
  * @property int $repeat
  * @property int $repeat_complete
  * @property int|null $repeat_count
@@ -125,39 +131,45 @@ use DateTimeInterface;
  * @property-read \App\Models\ProjectTimeLog|null $activeTimer
  * @property-read \Illuminate\Database\Eloquent\Collection|\App\Models\User[] $activeUsers
  * @property-read int|null $active_users_count
+ *
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereRepeat($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereRepeatComplete($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereRepeatCount($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereRepeatCycles($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereRepeatType($value)
+ *
  * @property string|null $event_id
+ *
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereEventId($value)
+ *
  * @property int|null $company_id
  * @property string|null $task_short_code
  * @property \Illuminate\Support\Carbon|null $deleted_at
  * @property-read \App\Models\Project|null $activeProject
  * @property-read \App\Models\Company|null $company
  * @property-read int|null $task_users_count
+ *
  * @method static \Illuminate\Database\Query\Builder|Task onlyTrashed()
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereCompanyId($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereDeletedAt($value)
  * @method static \Illuminate\Database\Eloquent\Builder|Task whereTaskShortCode($value)
  * @method static \Illuminate\Database\Query\Builder|Task withTrashed()
  * @method static \Illuminate\Database\Query\Builder|Task withoutTrashed()
+ *
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\MentionUser> $mentionTask
  * @property-read int|null $mention_task_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $mentionUser
  * @property-read int|null $mention_user_count
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\MentionUser> $mentionTask
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $mentionUser
+ *
  * @mixin \Eloquent
  */
 class Task extends BaseModel
 {
-
-    use Notifiable, SoftDeletes;
     use CustomFieldsTrait;
     use HasCompany;
+    use Notifiable, SoftDeletes;
 
     protected $casts = [
         'due_date' => 'datetime',
@@ -168,8 +180,11 @@ class Task extends BaseModel
         'is_next_step' => 'boolean',
         'integration_origin' => IntegrationOrigin::class,
     ];
+
     protected $appends = ['due_on', 'create_on'];
+
     protected $guarded = ['id'];
+
     protected $with = ['company:id,date_format', 'project:id,project_name,need_approval_by_admin,project_short_code', 'users:id,name,image'];
 
     const CUSTOM_FIELD_MODEL = 'App\Models\Task';
@@ -497,8 +512,8 @@ class Task extends BaseModel
     }
 
     /**
-     * @param int $projectId
-     * @param null $userID
+     * @param  int  $projectId
+     * @param  null  $userID
      * @return \Illuminate\Support\Collection
      */
     public static function projectOpenTasks($projectId, $userID = null)
@@ -621,7 +636,7 @@ class Task extends BaseModel
         $userId = UserService::getUserId();
         $pin = Pinned::where('user_id', $userId)->where('task_id', $this->id)->first();
 
-        if (!is_null($pin)) {
+        if (! is_null($pin)) {
             return true;
         }
 
@@ -637,7 +652,7 @@ class Task extends BaseModel
             $tasks = Task::select('tasks.id', 'tasks.heading')
                 ->join('task_users', 'task_users.task_id', '=', 'tasks.id');
 
-            if (!is_null($projectId)) {
+            if (! is_null($projectId)) {
                 $tasks->where('tasks.project_id', '=', $projectId);
             }
 
@@ -686,7 +701,7 @@ class Task extends BaseModel
             $taskID = explode('-', $task->task_short_code);
             $taskCode = array_pop($taskID);
 
-            return (int)$taskCode;
+            return (int) $taskCode;
         }
 
         return 0;
@@ -712,17 +727,24 @@ class Task extends BaseModel
                 $id = $clientContact->user_id;
             }
         }
+
         return $permission == 'added' && ($id == $this->added_by || $userId == $this->added_by);
     }
 
-    public function hasOwnedPermission($permission): bool
+    public function hasOwnedPermission($permission, ?Ability $ability = null): bool
     {
         $taskUsers = $this->users->pluck('id')->toArray();
         $userId = UserService::getUserId();
-        return $permission == 'owned' && (in_array(user()->id, $taskUsers) || in_array($userId, $taskUsers) || in_array('client', user_roles()));
+        if ($permission == 'owned' && (in_array(user()->id, $taskUsers) || in_array($userId, $taskUsers) || in_array('client', user_roles()))) {
+            return true;
+        }
+
+        return $permission == 'owned'
+            && $ability !== null
+            && TaskAccess::allows($this, user(), $ability);
     }
 
-    public function hasBothPermission($permission): bool
+    public function hasBothPermission($permission, ?Ability $ability = null): bool
     {
         $taskUsers = $this->users->pluck('id')->toArray();
         $userId = UserService::getUserId();
@@ -735,7 +757,13 @@ class Task extends BaseModel
             }
         }
 
-        return $permission == 'both' && (in_array(user()->id, $taskUsers) || ($this->added_by == $id || $this->added_by == $userId) || in_array('client', user_roles()));
+        if ($permission == 'both' && (in_array(user()->id, $taskUsers) || ($this->added_by == $id || $this->added_by == $userId) || in_array('client', user_roles()))) {
+            return true;
+        }
+
+        return $permission == 'both'
+            && $ability !== null
+            && TaskAccess::allows($this, user(), $ability);
     }
 
     public function projectAdmin(): bool
@@ -745,25 +773,25 @@ class Task extends BaseModel
 
     public function canViewTicket(): bool
     {
-        return $this->hasPermission(user()->permission('view_tasks'));
+        return $this->hasPermission(user()->permission('view_tasks'), Ability::fromPermission('view_tasks'));
     }
 
     public function canDeleteTicket(): bool
     {
-        return $this->hasPermission(user()->permission('delete_tasks'));
+        return $this->hasPermission(user()->permission('delete_tasks'), Ability::fromPermission('delete_tasks'));
     }
 
     public function canEditTicket(): bool
     {
-        return $this->hasPermission(user()->permission('edit_tasks'));
+        return $this->hasPermission(user()->permission('edit_tasks'), Ability::fromPermission('edit_tasks'));
     }
 
-    public function hasPermission($permission): bool
+    public function hasPermission($permission, ?Ability $ability = null): bool
     {
         return $this->hasAllPermission($permission) ||
             $this->hasAddedPermission($permission) ||
-            $this->hasOwnedPermission($permission) ||
-            $this->hasBothPermission($permission) ||
+            $this->hasOwnedPermission($permission, $ability) ||
+            $this->hasBothPermission($permission, $ability) ||
             $this->projectAdmin();
     }
 

@@ -2,29 +2,30 @@
 
 namespace App\Http\Controllers;
 
+use App\Helper\Common;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\TaskCategory;
 use App\Models\TaskLabelList;
 use App\Models\User;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Helper\Common;
-use App\Services\TaskVisibilityService;
 
 class TaskCalendarController extends AccountBaseController
 {
-
     public function __construct()
     {
         parent::__construct();
         $this->pageTitle = 'app.menu.taskCalendar';
         $this->middleware(function ($request, $next) {
-            abort_403(!in_array('tasks', $this->user->modules));
+            abort_403(! in_array('tasks', $this->user->modules));
             $this->viewTaskPermission = user()->permission('view_tasks');
             $this->viewUnassignedTasksPermission = user()->permission('view_unassigned_tasks');
+
             return $next($request);
         });
     }
@@ -40,7 +41,7 @@ class TaskCalendarController extends AccountBaseController
         $this->clients = User::allClients();
         $this->employees = User::allEmployees();
         $this->taskCategories = TaskCategory::all();
-        $this->taskLabels  = TaskLabelList::all();
+        $this->taskLabels = TaskLabelList::all();
         $this->taskBoardStatus = TaskboardColumn::all();
 
         if (request('start') && request('end')) {
@@ -53,7 +54,7 @@ class TaskCalendarController extends AccountBaseController
                 ->leftJoin('users as client', 'client.id', '=', 'projects.client_id')
                 ->join('taskboard_columns', 'taskboard_columns.id', '=', 'tasks.board_column_id');
 
-            if ($this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
+            if ($this->viewUnassignedTasksPermission == 'all' && ! in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
                 $model->leftJoin('task_users', 'task_users.task_id', '=', 'tasks.id')
                     ->leftJoin('users', 'task_users.user_id', '=', 'users.id');
             } else {
@@ -115,21 +116,21 @@ class TaskCalendarController extends AccountBaseController
             if ($request->searchText != '') {
                 $model->where(function ($query) {
                     $safeTerm = Common::safeString(request('searchText'));
-                    $query->where('tasks.heading', 'like', '%' . $safeTerm . '%')
-                        ->orWhere('member.name', 'like', '%' . $safeTerm . '%')
-                        ->orWhere('projects.project_name', 'like', '%' . $safeTerm . '%');
+                    $query->where('tasks.heading', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('member.name', 'like', '%'.$safeTerm.'%')
+                        ->orWhere('projects.project_name', 'like', '%'.$safeTerm.'%');
                 });
             }
 
             if ($this->viewTaskPermission == 'owned') {
                 $model->where(function ($q1) use ($request) {
-                    TaskVisibilityService::scopeVisibleToUser($q1, user()->id);
+                    TaskAccess::applyOwned($q1, user(), Ability::View);
 
                     if (in_array('client', user_roles())) {
                         $q1->orWhere('projects.client_id', '=', user()->id);
                     }
 
-                    if ($this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
+                    if ($this->viewUnassignedTasksPermission == 'all' && ! in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
                         $q1->orWhereDoesntHave('users');
                     }
                 });
@@ -144,13 +145,15 @@ class TaskCalendarController extends AccountBaseController
 
             if ($this->viewTaskPermission == 'both') {
                 $model->where(function ($q1) use ($request) {
-                    TaskVisibilityService::scopeVisibleToUser($q1, user()->id);
+                    TaskAccess::applyOwned($q1, user(), Ability::View);
+                    $q1->orWhere('tasks.added_by', '=', user()->id)
+                        ->orWhere('tasks.created_by', '=', user()->id);
 
                     if (in_array('client', user_roles())) {
                         $q1->orWhere('projects.client_id', '=', user()->id);
                     }
 
-                    if ($this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
+                    if ($this->viewUnassignedTasksPermission == 'all' && ! in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
                         $q1->orWhereDoesntHave('users');
                     }
                 });
@@ -158,15 +161,15 @@ class TaskCalendarController extends AccountBaseController
 
             $tasks = $model->get();
 
-            $taskData = array();
+            $taskData = [];
 
             foreach ($tasks as $key => $value) {
                 $taskData[] = [
                     'id' => $value->id,
                     'title' => $value->heading,
                     'start' => $value->start_date->format('Y-m-d'),
-                    'end' => (!is_null($value->due_date) ? $value->due_date->format('Y-m-d') : $value->start_date->format('Y-m-d')),
-                    'color' => $value->boardColumn->label_color
+                    'end' => (! is_null($value->due_date) ? $value->due_date->format('Y-m-d') : $value->start_date->format('Y-m-d')),
+                    'color' => $value->boardColumn->label_color,
                 ];
             }
 
@@ -174,12 +177,13 @@ class TaskCalendarController extends AccountBaseController
         }
 
         $taskBoardColumn = TaskboardColumn::waitingForApprovalColumn();
-        if (!in_array('admin', user_roles()) && in_array('employee', user_roles())) {
+        if (! in_array('admin', user_roles()) && in_array('employee', user_roles())) {
             $user = User::findOrFail(user()->id);
             $this->waitingApprovalCount = $user->tasks()->where('board_column_id', $taskBoardColumn->id)->count();
         } else {
             $this->waitingApprovalCount = Task::where('board_column_id', $taskBoardColumn->id)->count();
         }
+
         return view('tasks.calendar', $this->data);
     }
 }
