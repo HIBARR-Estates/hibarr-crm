@@ -32,9 +32,9 @@ class LeadImport implements ToArray
             array('id' => 'source', 'name' => __('modules.lead.leadSource'), 'required' => 'No'),
             array('id' => 'category', 'name' => __('modules.lead.leadCategory'), 'required' => 'No'),
             array('id' => 'lifecycle_status', 'name' => __('modules.lead.lifecycleStatusImportField'), 'required' => 'No'),
-            array('id' => 'added_by', 'name' => 'Added By (user ID)', 'required' => 'No'),
-            array('id' => 'referred_by', 'name' => 'Referred By (user ID)', 'required' => 'No'),
-            array('id' => 'lead_owner', 'name' => 'Lead Owner (user ID)', 'required' => 'No'),
+            array('id' => 'added_by', 'name' => __('modules.lead.addedByImportField'), 'required' => 'No'),
+            array('id' => 'referred_by', 'name' => __('modules.lead.referredByImportField'), 'required' => 'No'),
+            array('id' => 'lead_owner', 'name' => __('modules.lead.leadOwnerImportField'), 'required' => 'No'),
         );
     }
 

@@ -216,7 +216,7 @@ class ImportLeadJob implements ShouldQueue
 
                 // LeadObserver::creating() stamps added_by with the current user; apply the imported value after.
                 if ($addedById) {
-                    Lead::whereKey($lead->id)->update(['added_by' => $addedById]);
+                    Lead::withoutGlobalScopes()->whereKey($lead->id)->update(['added_by' => $addedById]);
                     $lead->added_by = $addedById;
                 }
 
