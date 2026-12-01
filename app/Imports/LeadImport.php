@@ -38,6 +38,32 @@ class LeadImport implements ToArray
         );
     }
 
+    /**
+     * Lower-case a spreadsheet header and strip everything but letters/digits, so
+     * "Referred By", "referred_by" and "Referred-By (user ID)" can all be compared.
+     */
+    public static function normalizeHeader(string $header): string
+    {
+        $header = mb_strtolower(trim(strip_tags($header)));
+        $header = preg_replace('/\(\s*user\s*id\s*\)/u', '', $header) ?? $header;
+
+        return preg_replace('/[^\p{L}\p{N}]+/u', '', $header) ?? '';
+    }
+
+    /**
+     * Extra header spellings (already normalised) accepted for a field id.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function headerAliases(): array
+    {
+        return [
+            'added_by' => ['addedby', 'addedbyid', 'addedbyuserid', 'createdby', 'createdbyid'],
+            'referred_by' => ['referredby', 'referredbyid', 'referredbyuserid', 'referrer', 'referrerid'],
+            'lead_owner' => ['leadowner', 'leadownerid', 'leadowneruserid', 'owner', 'ownerid', 'assignedto'],
+        ];
+    }
+
     public function array(array $array): array
     {
         $this->processedData = $array;

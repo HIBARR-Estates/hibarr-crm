@@ -60,6 +60,36 @@ class ImportLeadJob implements ShouldQueue
     }
 
     /**
+     * Excel hands numeric cells back as ints/floats ("7", 7, 7.0, "7.0"); accept those, reject anything else.
+     */
+    private function normalizeIdCell(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+
+        // Plain positive integers only, optionally with a ".0" tail Excel adds to numeric cells.
+        // No signs or exponents ("+7", "7e2").
+        if (preg_match('/^(\d+)(?:\.0+)?$/', $value, $m) && (int) $m[1] > 0) {
+            return (string) (int) $m[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * Strip spaces, underscores and hyphens from a phone number cell ("+49 151-234_567" => "+49151234567").
+     */
+    private function cleanPhone(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $cleaned = preg_replace('/[\s_\-]+/u', '', (string) $value);
+
+        return $cleaned === '' ? null : $cleaned;
+    }
+
+    /**
      * Resolve a user-id cell to an existing user in the company, or null.
      */
     private function resolveUserId(string $column): ?int
@@ -68,9 +98,9 @@ class ImportLeadJob implements ShouldQueue
             return null;
         }
 
-        $id = trim((string) $this->getColumnValue($column));
+        $id = $this->normalizeIdCell($this->getColumnValue($column));
 
-        if (! ctype_digit($id)) {
+        if ($id === null) {
             return null;
         }
 
@@ -121,10 +151,10 @@ class ImportLeadJob implements ShouldQueue
             $referredByAgentId = null;
 
             if ($this->hasValue('referred_by')) {
-                $referredByRaw = trim((string) $this->getColumnValue('referred_by'));
+                $referredByRaw = $this->normalizeIdCell($this->getColumnValue('referred_by'));
 
                 // Digit-only, like resolveUserId(): "42oops" must not resolve to user 42's agent.
-                $referredByAgentId = ctype_digit($referredByRaw)
+                $referredByAgentId = $referredByRaw !== null
                     ? LeadAgent::withoutGlobalScope(CompanyScope::class)
                         ->where('user_id', (int) $referredByRaw)
                         ->where('company_id', $this->company?->id)
@@ -183,12 +213,14 @@ class ImportLeadJob implements ShouldQueue
                 $lead->website = $this->isColumnExists('website')
                     ? $this->getColumnValue('website')
                     : ($this->isColumnExists('company_website') ? $this->getColumnValue('company_website') : null);
-                $lead->mobile = $this->isColumnExists('mobile') ? $this->getColumnValue('mobile') : null;
-                $lead->office = $this->isColumnExists('office_phone')
-                    ? $this->getColumnValue('office_phone')
-                    : ($this->isColumnExists('office')
-                        ? $this->getColumnValue('office')
-                        : ($this->isColumnExists('company_phone') ? $this->getColumnValue('company_phone') : null));
+                $lead->mobile = $this->isColumnExists('mobile') ? $this->cleanPhone($this->getColumnValue('mobile')) : null;
+                $lead->office = $this->cleanPhone(
+                    $this->isColumnExists('office_phone')
+                        ? $this->getColumnValue('office_phone')
+                        : ($this->isColumnExists('office')
+                            ? $this->getColumnValue('office')
+                            : ($this->isColumnExists('company_phone') ? $this->getColumnValue('company_phone') : null))
+                );
                 $lead->country = $this->isColumnExists('country') ? $this->getColumnValue('country') : null;
                 $lead->state = $this->isColumnExists('state') ? $this->getColumnValue('state') : null;
                 $lead->city = $this->isColumnExists('city') ? $this->getColumnValue('city') : null;
