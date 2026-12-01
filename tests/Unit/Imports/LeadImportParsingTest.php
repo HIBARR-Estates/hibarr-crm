@@ -69,6 +69,18 @@ class LeadImportParsingTest extends TestCase
         ];
     }
 
+    public function test_blank_name_falls_back_to_email(): void
+    {
+        $m = new \ReflectionMethod(ImportLeadJob::class, 'resolveLeadName');
+        $m->setAccessible(true);
+        $job = $this->job();
+
+        $this->assertSame('Jane Doe', $m->invoke($job, ' Jane Doe ', 'jane@example.com'));
+        $this->assertSame('jane@example.com', $m->invoke($job, null, 'jane@example.com'));
+        $this->assertSame('jane@example.com', $m->invoke($job, '   ', 'jane@example.com'));
+        $this->assertNull($m->invoke($job, '', ''));
+    }
+
     /**
      * @dataProvider headers
      */
