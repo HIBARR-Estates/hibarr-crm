@@ -333,6 +333,11 @@ trait ImportExcel
             \Illuminate\Queue\Events\JobExceptionOccurred::class,
         ], 'class_exists');
 
+        // getRawListeners() is on the concrete Dispatcher, not the Dispatcher contract.
+        if (! method_exists($events, 'getRawListeners')) {
+            return;
+        }
+
         $raw = $events->getRawListeners();
 
         foreach ($workerEvents as $event) {
