@@ -2,14 +2,12 @@
 
 namespace App\Jobs;
 
-use App\Models\Deal;
 use App\Models\Lead;
+use App\Models\LeadAgent;
 use App\Models\LeadCategory;
 use App\Models\LeadLifecycleStatus;
 use App\Models\LeadNote;
-use App\Models\LeadPipeline;
 use App\Models\LeadSource;
-use App\Models\PipelineStage;
 use App\Models\User;
 use App\Traits\ExcelImportable;
 use App\Traits\RecordsCrmEvents;
@@ -49,6 +47,38 @@ class ImportLeadJob implements ShouldQueue
         $this->importingUserId = user()?->id;
     }
 
+    private function hasValue(string $column): bool
+    {
+        if (! $this->isColumnExists($column)) {
+            return false;
+        }
+
+        $value = $this->getColumnValue($column);
+
+        return $value !== null && trim((string) $value) !== '';
+    }
+
+    /**
+     * Resolve a user-id cell to an existing user in the company, or null.
+     */
+    private function resolveUserId(string $column): ?int
+    {
+        if (! $this->hasValue($column)) {
+            return null;
+        }
+
+        $id = trim((string) $this->getColumnValue($column));
+
+        if (! ctype_digit($id)) {
+            return null;
+        }
+
+        return User::withoutGlobalScopes()
+            ->where('id', (int) $id)
+            ->where('company_id', $this->company?->id)
+            ->value('id');
+    }
+
     /**
      * Execute the job.
      *
@@ -83,9 +113,32 @@ class ImportLeadJob implements ShouldQueue
                 }
             }
 
+            // added_by / lead_owner / referred_by cells hold a user id. The first two are user ids on
+            // the lead; referred_by is stored as the matching LeadAgent id.
+            $addedById = $this->resolveUserId('added_by');
+            $leadOwnerId = $this->resolveUserId('lead_owner');
+            $referredByAgentId = null;
+
+            if ($this->hasValue('referred_by')) {
+                $referredByAgentId = LeadAgent::where('user_id', (int) trim((string) $this->getColumnValue('referred_by')))
+                    ->where('company_id', $this->company?->id)
+                    ->value('id');
+
+                if (! $referredByAgentId) {
+                    $this->failJobWithMessage(__('messages.invalidData') . ' (referred_by) ' . $this->getRowValuesAsString($this->row));
+
+                    return;
+                }
+            }
+
+            if (($this->hasValue('added_by') && ! $addedById) || ($this->hasValue('lead_owner') && ! $leadOwnerId)) {
+                $this->failJobWithMessage(__('messages.invalidData') . ' (added_by/lead_owner) ' . $this->getRowValuesAsString($this->row));
+
+                return;
+            }
+
             DB::beginTransaction();
             Session::put('is_imported', true);
-            Session::put('is_deal', true);
             try {
 
                 $leadSource = null;
@@ -131,6 +184,8 @@ class ImportLeadJob implements ShouldQueue
                 // Leave unset (null) when the cell is blank or doesn't match a known
                 // status — LeadObserver will fill in the company's default status.
                 $lead->lead_lifecycle_status_id = $lifecycleStatus?->id;
+                $lead->lead_owner = $leadOwnerId;
+                $lead->referred_by_agent_id = $referredByAgentId;
 
                 $leads = Session::get('leads', []);
 
@@ -144,6 +199,12 @@ class ImportLeadJob implements ShouldQueue
                 Session::put('leads', $leads);
 
                 $lead->save();
+
+                // LeadObserver::creating() stamps added_by with the current user; apply the imported value after.
+                if ($addedById) {
+                    Lead::whereKey($lead->id)->update(['added_by' => $addedById]);
+                    $lead->added_by = $addedById;
+                }
 
                 if ($leadCategory) {
                     $lead->syncCategories([(int) $leadCategory->id]);
@@ -174,19 +235,6 @@ class ImportLeadJob implements ShouldQueue
                         'user_id' => $importingUserId,
                     ]);
                 }
-
-                $leadPipeline = LeadPipeline::where('default', '1')->where('company_id', $lead->company_id)->first();
-                $leadStage = PipelineStage::where('default', '1')->where('lead_pipeline_id', $leadPipeline->id)->where('company_id', $lead->company_id)->first();
-
-                $deal = new Deal();
-                $deal->company_id = $lead->company_id;
-                $deal->lead_id = $lead->id;
-                $deal->name = $lead->client_name ?? '';
-                $deal->lead_pipeline_id = $leadPipeline->id;
-                $deal->pipeline_stage_id = $leadStage->id;
-                $deal->value = 0;
-                $deal->currency_id = $lead->company?->currency_id;
-                $deal->save();
 
                 // Log search
                 $this->logSearchEntry($lead->id, $lead->client_name, 'lead-contact', 'lead', $lead->company_id);
