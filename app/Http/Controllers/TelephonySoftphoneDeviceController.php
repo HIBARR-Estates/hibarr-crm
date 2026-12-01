@@ -491,8 +491,12 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
 
         // Blank overrides are dropped so the line keeps following the
         // provider's defaults; an absent key leaves a stored value untouched.
-        if (array_key_exists('advanced_settings', $validated)) {
-            $validated['advanced_settings'] = SipAdvancedSettings::normalize($validated['advanced_settings']);
+        // (read from the request: the validator drops an empty array, which is
+        // how the form clears every override.)
+        if ($request->has('advanced_settings')) {
+            $validated['advanced_settings'] = SipAdvancedSettings::normalize(
+                $validated['advanced_settings'] ?? $request->input('advanced_settings') ?? null,
+            );
         }
 
         $this->applyProviderDefaults($validated, $device);

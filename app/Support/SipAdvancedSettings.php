@@ -69,7 +69,7 @@ class SipAdvancedSettings
             'advanced_settings.username_in_contact' => ['nullable', 'boolean'],
             'advanced_settings.username_header' => array_merge(['nullable'], array_slice($header, 1)),
             'advanced_settings.extra_headers' => ['nullable', 'array', 'max:'.self::MAX_EXTRA_HEADERS],
-            'advanced_settings.extra_headers.*.name' => $header,
+            'advanced_settings.extra_headers.*.name' => array_merge(['nullable'], array_slice($header, 1)),
             // No CR/LF: a value must never be able to start a second header.
             'advanced_settings.extra_headers.*.value' => ['nullable', 'string', 'max:255', 'regex:/^[^\r\n]*$/'],
             'advanced_settings.extra_headers.*.on' => ['nullable', 'string', Rule::in(self::HEADER_SCOPES)],

@@ -899,10 +899,10 @@ export default function SoftphoneDeviceManager() {
                         disabled={detailsLoading || !platformDefaults}
                         onClick={() => setAdvancedOpen(true)}
                     >
-                        {td("Advanced settings", { source: "en" })}
+                        {t("pages.call_bridge.softphone_advanced.open")}
                     </Button>
                     {hasAdvancedOverrides && (
-                        <Badge variant="blue">{td("Customised", { source: "en" })}</Badge>
+                        <Badge variant="blue">{t("pages.call_bridge.softphone_advanced.customised")}</Badge>
                     )}
                 </div>
 

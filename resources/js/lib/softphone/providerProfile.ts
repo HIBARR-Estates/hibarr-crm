@@ -115,13 +115,15 @@ export function applyAdvancedToProfile(
 export function lineUsername(
     config: Pick<SoftphoneConfig, "authorization_username" | "uri">,
 ): string {
-    const explicit = (config.authorization_username ?? "").trim();
+    // Goes into the Contact URI and a header: no whitespace/URI delimiters.
+    const clean = (value: string) => value.replace(/[\s<>@;?]/g, "");
+    const explicit = clean(config.authorization_username ?? "");
     if (explicit) {
         return explicit;
     }
     const withoutScheme = (config.uri ?? "").replace(/^sips?:/i, "");
     const at = withoutScheme.indexOf("@");
-    return at >= 0 ? withoutScheme.slice(0, at).trim() : "";
+    return at >= 0 ? clean(withoutScheme.slice(0, at)) : "";
 }
 
 /**
@@ -145,13 +147,46 @@ export function userAgentIdentityOptions(
     };
 }
 
+/**
+ * Headers sip.js builds itself or that carry auth/routing; overriding them
+ * breaks the dialog or the signing. Mirrors SipAdvancedSettings::
+ * RESERVED_HEADERS on the server.
+ */
+export const RESERVED_SIP_HEADERS: ReadonlySet<string> = new Set([
+    "via", "from", "to", "call-id", "cseq", "contact", "max-forwards",
+    "route", "record-route", "content-length", "content-type",
+    "authorization", "proxy-authorization", "www-authenticate",
+    "proxy-authenticate", "require", "supported", "allow",
+]);
+
+/** RFC 3261 token characters, the same set the server accepts. */
+const HEADER_NAME_PATTERN = /^[A-Za-z0-9!%*_+`'~.-]+$/;
+
+/** null when the name can be sent, otherwise why not. */
+export function headerNameProblem(name: string): "invalid" | "reserved" | null {
+    const trimmed = name.trim();
+    if (!HEADER_NAME_PATTERN.test(trimmed) || trimmed.length > 64) {
+        return "invalid";
+    }
+    return RESERVED_SIP_HEADERS.has(trimmed.toLowerCase()) ? "reserved" : null;
+}
+
+/** A value must never be able to start a second SIP header. */
+export function sanitizeHeaderValue(value: string): string {
+    return value.replace(/[\r\n\0]+/g, " ").trim();
+}
+
 function customHeaders(
     profile: SipProviderProfile,
     scope: "invite" | "register",
 ): string[] {
     return profile.extra_headers
-        .filter((h) => h.name.trim() && (h.on === "both" || h.on === scope))
-        .map((h) => `${h.name.trim()}: ${h.value}`);
+        .filter(
+            (h) =>
+                headerNameProblem(h.name) === null &&
+                (h.on === "both" || h.on === scope),
+        )
+        .map((h) => `${h.name.trim()}: ${sanitizeHeaderValue(h.value)}`);
 }
 
 /** Extra headers for the first (and every) INVITE of an outbound call. */
@@ -160,13 +195,16 @@ export function inviteHeaders(
     config: Pick<SoftphoneConfig, "authorization_username" | "uri">,
     identityUri: string | null,
 ): string[] {
-    const username = lineUsername(config);
+    const username = sanitizeHeaderValue(lineUsername(config));
     const headers: string[] = [];
 
     if (profile.identity_header && identityUri) {
-        const identity = profile.caller_id
-            ? identityUri.replace(/^(sips?:)[^@]*@/i, `$1${profile.caller_id}@`)
-            : identityUri;
+        const callerId = profile.caller_id
+            ? sanitizeHeaderValue(profile.caller_id)
+            : "";
+        const identity = callerId
+            ? identityUri.replace(/^(sips?:)[^@]*@/i, `$1${callerId}@`)
+            : sanitizeHeaderValue(identityUri);
         headers.push(`${profile.identity_header}: <${identity}>`);
     }
     // Second carrier of the connection username (used when the Contact user

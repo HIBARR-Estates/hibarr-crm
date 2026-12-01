@@ -3,7 +3,8 @@ import { DeleteOutlined, PlusOutlined, UndoOutlined } from "@ant-design/icons";
 import Button from "@/Components/Redesign/primitives/Button";
 import { Modal } from "@/Components/Redesign/primitives/Modal";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
+import { headerNameProblem } from "@/lib/softphone/providerProfile";
 import type {
     SipExtraHeader,
     SipProviderProfile,
@@ -25,6 +26,11 @@ const IDENTITY_HEADERS = [
 const DIGEST_ALGORITHMS = ["MD5", "SHA-256"] as const;
 
 const MAX_HEADERS = 10;
+
+const MIN_EXPIRES = 30;
+const MAX_EXPIRES = 3600;
+
+const K = "pages.call_bridge.softphone_advanced.";
 
 /** What the Advanced modal edits: the connection overrides + the settings. */
 export interface AdvancedLineValue {
@@ -138,7 +144,12 @@ function draftToValue(defaults: AdvancedDefaults, d: Draft): AdvancedLineValue {
     if (stun.length > 0) advanced.stun_servers = stun;
 
     const headers = d.headers
-        .map((h) => ({ ...h, name: h.name.trim(), value: h.value.trim() }))
+        .map((h) => ({
+            ...h,
+            name: h.name.trim(),
+            // A value must never be able to start a second header.
+            value: h.value.replace(/[\r\n\0]+/g, " ").trim(),
+        }))
         .filter((h) => h.name);
     if (headers.length > 0) advanced.extra_headers = headers;
 
@@ -147,6 +158,13 @@ function draftToValue(defaults: AdvancedDefaults, d: Draft): AdvancedLineValue {
         uri: text(d.uri) === defaults.uri ? "" : text(d.uri),
         advanced,
     };
+}
+
+/** Out-of-range expiry (empty is fine: it keeps the default). */
+function expiresInvalid(expires: string): boolean {
+    if (!expires.trim()) return false;
+    const n = Number(expires);
+    return !Number.isInteger(n) || n < MIN_EXPIRES || n > MAX_EXPIRES;
 }
 
 const fieldLabel: React.CSSProperties = {
@@ -173,7 +191,8 @@ const sectionTitle: React.CSSProperties = {
  * basics — connection endpoints, identity, custom SIP headers, Digest, ICE and
  * dial rules. Every field starts at the provider's default; Apply stores only
  * what the admin changed. The values are saved with the line (Save in the
- * phone line modal), not by this dialog.
+ * phone line modal), not by this dialog. Values the server would refuse
+ * (expiry range, reserved or malformed header names) block Apply here.
  */
 export default function SoftphoneAdvancedModal({
     open,
@@ -184,7 +203,7 @@ export default function SoftphoneAdvancedModal({
     onApply,
     onClose,
 }: Props) {
-    const { td } = useTd();
+    const { t } = useTranslation();
     const [draft, setDraft] = useState<Draft | null>(null);
 
     // Re-seed only when the dialog opens, so a provider's late-loading
@@ -200,7 +219,7 @@ export default function SoftphoneAdvancedModal({
         return null;
     }
 
-    const set = <K extends keyof Draft>(key: K, next: Draft[K]) =>
+    const set = <K2 extends keyof Draft>(key: K2, next: Draft[K2]) =>
         setDraft((current) => (current ? { ...current, [key]: next } : current));
 
     const setHeader = (index: number, patch: Partial<SipExtraHeader>) =>
@@ -217,7 +236,27 @@ export default function SoftphoneAdvancedModal({
                 : [...draft.digestAlgorithms, algorithm],
         );
 
+    const headerProblems = draft.headers.map((h) =>
+        h.name.trim() ? headerNameProblem(h.name) : null,
+    );
+    const usernameHeaderProblem = draft.usernameHeader.trim()
+        ? headerNameProblem(draft.usernameHeader)
+        : null;
+    const expiresError = expiresInvalid(draft.expires);
+    const hasErrors =
+        expiresError ||
+        usernameHeaderProblem !== null ||
+        headerProblems.some((p) => p !== null);
+
+    const problemText = (problem: "invalid" | "reserved" | null) =>
+        problem === "reserved"
+            ? t(`${K}header_reserved`)
+            : problem === "invalid"
+              ? t(`${K}header_invalid`)
+              : undefined;
+
     const apply = () => {
+        if (hasErrors) return;
         onApply(draftToValue(defaults, draft));
         onClose();
     };
@@ -228,7 +267,7 @@ export default function SoftphoneAdvancedModal({
         id: string,
         label: string,
         key: keyof Draft,
-        opts: { placeholder?: string; hint?: string; type?: string } = {},
+        opts: { placeholder?: string; hint?: string; type?: string; error?: string } = {},
     ) => (
         <div style={{ marginTop: 14 }}>
             <label htmlFor={id} style={fieldLabel}>
@@ -243,8 +282,13 @@ export default function SoftphoneAdvancedModal({
                 onChange={(e) => set(key, e.target.value as never)}
                 autoComplete="off"
                 spellCheck={false}
+                aria-invalid={opts.error ? true : undefined}
             />
-            {opts.hint && <Hint>{opts.hint}</Hint>}
+            {opts.error ? (
+                <Hint error>{opts.error}</Hint>
+            ) : (
+                opts.hint && <Hint>{opts.hint}</Hint>
+            )}
         </div>
     );
 
@@ -268,11 +312,8 @@ export default function SoftphoneAdvancedModal({
             open={open}
             zIndex={ADVANCED_MODAL_Z_INDEX}
             maxWidth={640}
-            title={td("Advanced line settings", { source: "en" })}
-            subtitle={`${providerLabel} — ${td(
-                "pre-filled with the provider defaults. Only what you change is saved with the line.",
-                { source: "en" },
-            )}`}
+            title={t(`${K}title`)}
+            subtitle={`${providerLabel} — ${t(`${K}subtitle`)}`}
             onClose={onClose}
             footer={
                 <>
@@ -283,59 +324,57 @@ export default function SoftphoneAdvancedModal({
                         onClick={reset}
                         style={{ marginRight: "auto" }}
                     >
-                        {td("Reset to defaults", { source: "en" })}
+                        {t(`${K}reset`)}
                     </Button>
                     <Button variant="ghost" className="cb-dialog-btn" onClick={onClose}>
-                        {td("Cancel", { source: "en" })}
+                        {t(`${K}cancel`)}
                     </Button>
-                    <Button variant="primary" className="cb-dialog-btn" onClick={apply}>
-                        {td("Apply", { source: "en" })}
+                    <Button variant="primary" className="cb-dialog-btn" onClick={apply} disabled={hasErrors}>
+                        {t(`${K}apply`)}
                     </Button>
                 </>
             }
         >
-            <h4 style={{ ...sectionTitle, marginTop: 0 }}>{td("Connection", { source: "en" })}</h4>
-            {!ownEndpoint && text("sp-adv-wss", td("WebSocket (WSS) URL", { source: "en" }), "wss", {
-                placeholder: defaults.wss,
-                hint: td("Where the browser registers. Must start with wss://.", { source: "en" }),
-            })}
-            {!ownEndpoint && text("sp-adv-uri", td("SIP URI (address of record)", { source: "en" }), "uri", {
-                placeholder: "sip:username@sip.example.com",
-                hint: td("Leave as is to build it from the provider and the username.", { source: "en" }),
-            })}
-            {text("sp-adv-domain", td("SIP domain", { source: "en" }), "sipDomain", {
+            <h4 style={{ ...sectionTitle, marginTop: 0 }}>{t(`${K}section_connection`)}</h4>
+            {!ownEndpoint &&
+                text("sp-adv-wss", t(`${K}wss_url`), "wss", {
+                    placeholder: defaults.wss,
+                    hint: t(`${K}wss_url_hint`),
+                })}
+            {!ownEndpoint &&
+                text("sp-adv-uri", t(`${K}sip_uri`), "uri", {
+                    placeholder: "sip:username@sip.example.com",
+                    hint: t(`${K}sip_uri_hint`),
+                })}
+            {text("sp-adv-domain", t(`${K}sip_domain`), "sipDomain", {
                 placeholder: "sip.example.com",
-                hint: td("Domain put after dialled numbers (sip:number@domain).", { source: "en" }),
+                hint: t(`${K}sip_domain_hint`),
             })}
-            {text("sp-adv-expires", td("Registration expiry (seconds)", { source: "en" }), "expires", {
+            {text("sp-adv-expires", t(`${K}expires`), "expires", {
                 type: "number",
                 placeholder: "600",
-                hint: td("30 – 3600. Empty keeps the default.", { source: "en" }),
+                hint: t(`${K}expires_hint`),
+                error: expiresError ? t(`${K}expires_error`) : undefined,
             })}
-            {text("sp-adv-ua", td("User-Agent", { source: "en" }), "userAgent", {
-                placeholder: td("Default SIP.js user agent", { source: "en" }),
+            {text("sp-adv-ua", t(`${K}user_agent`), "userAgent", {
+                placeholder: t(`${K}user_agent_placeholder`),
             })}
 
-            <h4 style={sectionTitle}>{td("Identity & username", { source: "en" })}</h4>
+            <h4 style={sectionTitle}>{t(`${K}section_identity`)}</h4>
             {check(
                 "sp-adv-contact",
-                td("Send the SIP username as the Contact user part", { source: "en" }),
+                t(`${K}username_in_contact`),
                 "usernameInContact",
-                td(
-                    "Identifies the connection from the very first INVITE (required for Telnyx credential connections: correct authentication and AnchorSite routing).",
-                    { source: "en" },
-                ),
+                t(`${K}username_in_contact_hint`),
             )}
-            {text("sp-adv-userheader", td("Username header", { source: "en" }), "usernameHeader", {
+            {text("sp-adv-userheader", t(`${K}username_header`), "usernameHeader", {
                 placeholder: "X-Telnyx-Username",
-                hint: td(
-                    "Also sends the SIP username in this header on every INVITE. Use when the Contact user part cannot be set.",
-                    { source: "en" },
-                ),
+                hint: t(`${K}username_header_hint`),
+                error: problemText(usernameHeaderProblem),
             })}
             <div style={{ marginTop: 14 }}>
                 <label htmlFor="sp-adv-identity" style={fieldLabel}>
-                    {td("Caller identity header", { source: "en" })}
+                    {t(`${K}identity_header`)}
                 </label>
                 <select
                     id="sp-adv-identity"
@@ -345,59 +384,58 @@ export default function SoftphoneAdvancedModal({
                 >
                     {IDENTITY_HEADERS.map((header) => (
                         <option key={header} value={header}>
-                            {header === "none" ? td("None (send no identity header)", { source: "en" }) : header}
+                            {header === "none" ? t(`${K}identity_none`) : header}
                         </option>
                     ))}
                 </select>
             </div>
-            {text("sp-adv-callerid", td("Caller ID override", { source: "en" }), "callerId", {
+            {text("sp-adv-callerid", t(`${K}caller_id`), "callerId", {
                 placeholder: "+4930123456",
-                hint: td("User part of the identity header instead of the SIP username.", { source: "en" }),
+                hint: t(`${K}caller_id_hint`),
             })}
 
-            <h4 style={sectionTitle}>{td("Custom SIP headers", { source: "en" })}</h4>
-            <Hint>
-                {td("Added to the requests you choose. Headers the softphone manages itself (Via, From, To, Contact, Authorization…) are refused.", { source: "en" })}
-            </Hint>
+            <h4 style={sectionTitle}>{t(`${K}section_headers`)}</h4>
+            <Hint>{t(`${K}headers_hint`)}</Hint>
             {draft.headers.map((header, index) => (
-                <div
-                    key={index}
-                    style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr 110px 32px", gap: 8, marginTop: 8 }}
-                >
-                    <input
-                        className="dr-input"
-                        aria-label={td("Header name", { source: "en" })}
-                        placeholder="X-Header-Name"
-                        value={header.name}
-                        onChange={(e) => setHeader(index, { name: e.target.value })}
-                        spellCheck={false}
-                    />
-                    <input
-                        className="dr-input"
-                        aria-label={td("Header value", { source: "en" })}
-                        placeholder={td("value", { source: "en" })}
-                        value={header.value}
-                        onChange={(e) => setHeader(index, { value: e.target.value })}
-                        spellCheck={false}
-                    />
-                    <select
-                        className="dr-input"
-                        aria-label={td("Send on", { source: "en" })}
-                        value={header.on}
-                        onChange={(e) => setHeader(index, { on: e.target.value as SipExtraHeader["on"] })}
-                    >
-                        <option value="invite">INVITE</option>
-                        <option value="register">REGISTER</option>
-                        <option value="both">{td("Both", { source: "en" })}</option>
-                    </select>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={<DeleteOutlined />}
-                        aria-label={td("Remove header", { source: "en" })}
-                        onClick={() => set("headers", draft.headers.filter((_, i) => i !== index))}
-                        style={{ color: T.RED }}
-                    />
+                <div key={index} style={{ marginTop: 8 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr 110px 32px", gap: 8 }}>
+                        <input
+                            className="dr-input"
+                            aria-label={t(`${K}header_name`)}
+                            aria-invalid={headerProblems[index] ? true : undefined}
+                            placeholder="X-Header-Name"
+                            value={header.name}
+                            onChange={(e) => setHeader(index, { name: e.target.value })}
+                            spellCheck={false}
+                        />
+                        <input
+                            className="dr-input"
+                            aria-label={t(`${K}header_value`)}
+                            placeholder={t(`${K}header_value_placeholder`)}
+                            value={header.value}
+                            onChange={(e) => setHeader(index, { value: e.target.value })}
+                            spellCheck={false}
+                        />
+                        <select
+                            className="dr-input"
+                            aria-label={t(`${K}header_send_on`)}
+                            value={header.on}
+                            onChange={(e) => setHeader(index, { on: e.target.value as SipExtraHeader["on"] })}
+                        >
+                            <option value="invite">INVITE</option>
+                            <option value="register">REGISTER</option>
+                            <option value="both">{t(`${K}header_both`)}</option>
+                        </select>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            icon={<DeleteOutlined />}
+                            aria-label={t(`${K}header_remove`)}
+                            onClick={() => set("headers", draft.headers.filter((_, i) => i !== index))}
+                            style={{ color: T.RED }}
+                        />
+                    </div>
+                    {headerProblems[index] && <Hint error>{problemText(headerProblems[index])}</Hint>}
                 </div>
             ))}
             <div style={{ marginTop: 10 }}>
@@ -410,13 +448,13 @@ export default function SoftphoneAdvancedModal({
                         set("headers", [...draft.headers, { name: "", value: "", on: "invite" }])
                     }
                 >
-                    {td("Add header", { source: "en" })}
+                    {t(`${K}header_add`)}
                 </Button>
             </div>
 
-            <h4 style={sectionTitle}>{td("Authentication", { source: "en" })}</h4>
+            <h4 style={sectionTitle}>{t(`${K}section_auth`)}</h4>
             <div style={{ marginTop: 14 }}>
-                <span style={fieldLabel}>{td("Digest algorithms", { source: "en" })}</span>
+                <span style={fieldLabel}>{t(`${K}digest_algorithms`)}</span>
                 <div style={{ display: "flex", gap: 16 }}>
                     {DIGEST_ALGORITHMS.map((algorithm) => (
                         <label key={algorithm} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: T.TEXT }}>
@@ -430,15 +468,15 @@ export default function SoftphoneAdvancedModal({
                     ))}
                 </div>
             </div>
-            {text("sp-adv-realm", td("Extra digest realm", { source: "en" }), "digestRealm", {
+            {text("sp-adv-realm", t(`${K}digest_realm`), "digestRealm", {
                 placeholder: "sip.example.com",
-                hint: td("Only needed when the provider challenges with a realm other than its domain.", { source: "en" }),
+                hint: t(`${K}digest_realm_hint`),
             })}
 
-            <h4 style={sectionTitle}>{td("Media & dialling", { source: "en" })}</h4>
+            <h4 style={sectionTitle}>{t(`${K}section_media`)}</h4>
             <div style={{ marginTop: 14 }}>
                 <label htmlFor="sp-adv-stun" style={fieldLabel}>
-                    {td("Extra STUN servers (one per line)", { source: "en" })}
+                    {t(`${K}stun`)}
                 </label>
                 <textarea
                     id="sp-adv-stun"
@@ -450,22 +488,22 @@ export default function SoftphoneAdvancedModal({
                     spellCheck={false}
                 />
             </div>
-            {text("sp-adv-prefix", td("Dial prefix", { source: "en" }), "dialPrefix", {
+            {text("sp-adv-prefix", t(`${K}dial_prefix`), "dialPrefix", {
                 placeholder: "00",
-                hint: td("Digits put in front of every dialled number.", { source: "en" }),
+                hint: t(`${K}dial_prefix_hint`),
             })}
-            {check(
-                "sp-adv-strip",
-                td("Remove the leading + from dialled numbers", { source: "en" }),
-                "stripPlus",
-            )}
+            {check("sp-adv-strip", t(`${K}strip_plus`), "stripPlus")}
         </Modal>
     );
 }
 
-function Hint({ children }: { children: React.ReactNode }) {
+function Hint({ children, error = false }: { children: React.ReactNode; error?: boolean }) {
     return (
-        <p className="text-xs" style={{ marginTop: 4, color: T.TEXT_MUTED }}>
+        <p
+            className="text-xs"
+            role={error ? "alert" : undefined}
+            style={{ marginTop: 4, color: error ? T.RED : T.TEXT_MUTED }}
+        >
             {children}
         </p>
     );
