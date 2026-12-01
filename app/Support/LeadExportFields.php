@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\PreferredContactTime;
 use App\Models\Lead;
+use App\Services\FinancialAssessment\LeadFinancialFilters;
 use BackedEnum;
 use Carbon\CarbonInterface;
 
@@ -20,7 +21,7 @@ class LeadExportFields
      */
     public static function definitions(): array
     {
-        return [
+        $definitions = [
             // Meta
             'id' => ['label' => 'ID', 'group' => 'Meta'],
             'created_at' => ['label' => 'Created at', 'group' => 'Meta'],
@@ -105,7 +106,28 @@ class LeadExportFields
                 'relations' => ['marketing'],
             ],
         ];
+
+        // Figures from the lead's current final assessment (admin-only export, like every column here).
+        if (LeadFinancialFilters::enabled()) {
+            foreach (self::FINANCIAL_COLUMNS as $key => $label) {
+                $definitions[$key] = ['label' => $label, 'group' => 'Financial', 'relations' => ['financialSummary']];
+            }
+        }
+
+        return $definitions;
     }
+
+    /** Export key => heading. Mirrored in resources/js/Features/Leads/BulkActions/exportFieldConfig.ts. */
+    public const FINANCIAL_COLUMNS = [
+        'fa_available_now' => 'Available now',
+        'fa_income_monthly' => 'Monthly income',
+        'fa_commitments_monthly' => 'Monthly commitments',
+        'fa_disposable_monthly' => 'Disposable per month',
+        'fa_currency' => 'Financial currency',
+        'fa_verified' => 'Financially verified',
+        'fa_as_of_date' => 'Assessed as of',
+        'fa_refresh_due_on' => 'Refresh due on',
+    ];
 
     /**
      * @return list<string>
@@ -235,8 +257,23 @@ class LeadExportFields
             'has_joined_the_facebook_group',
             'has_joined_the_whatsapp_group' => self::formatBool($lead->marketing?->{$key}),
             'last_webinar_date' => self::formatDate($lead->marketing?->last_webinar_date),
+            'fa_available_now',
+            'fa_income_monthly',
+            'fa_commitments_monthly',
+            'fa_disposable_monthly' => self::financialNumber($lead, substr($key, 3)),
+            'fa_currency' => $lead->financialSummary?->currency,
+            'fa_verified' => $lead->financialSummary === null ? null : self::formatBool($lead->financialSummary->verified),
+            'fa_as_of_date' => self::formatDate($lead->financialSummary?->as_of_date),
+            'fa_refresh_due_on' => self::formatDate($lead->financialSummary?->refresh_due_on),
             default => null,
         };
+    }
+
+    private static function financialNumber(Lead $lead, string $column): ?float
+    {
+        $summary = $lead->financialSummary;
+
+        return $summary === null ? null : (float) $summary->{$column};
     }
 
     private static function enumLabel(mixed $value): ?string

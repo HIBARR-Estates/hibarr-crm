@@ -52,6 +52,7 @@ use App\Services\PermissionService;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
 use App\Support\FeatureFlags;
+use App\Services\FinancialAssessment\LeadFinancialFilters;
 use App\Support\LeadExportFields;
 use App\Support\TaskPresenter;
 use App\Traits\ImportExcel;
@@ -161,6 +162,14 @@ class LeadContactController extends AccountBaseController
 
         // Filter modal chrome — only the v2 filter UI consumes these, and the
         // facet counts are several GROUP BY queries, so skip them when it is off.
+        // Line-type and certainty choices for the financial filters (the filter modal hides them without it).
+        if (LeadFinancialFilters::enabled()) {
+            $props['financialFilterOptions'] = Inertia::defer(
+                fn () => app(LeadFinancialFilters::class)->options((int) company()->id),
+                'filters'
+            );
+        }
+
         if (FeatureFlags::enabled('crm.leads-filter-v2')) {
             $props['filterFacets'] = Inertia::defer(
                 fn () => app(LeadFilterFacetsService::class)->facets()
@@ -260,6 +269,13 @@ class LeadContactController extends AccountBaseController
                 'filters'
             ),
         ];
+
+        if (LeadFinancialFilters::enabled()) {
+            $props['financialFilterOptions'] = Inertia::defer(
+                fn () => app(LeadFinancialFilters::class)->options((int) company()->id),
+                'filters'
+            );
+        }
 
         if (FeatureFlags::enabled('crm.leads-filter-v2')) {
             $props['filterFacets'] = Inertia::defer(fn () => app(LeadFilterFacetsService::class)->facets(), 'filters');

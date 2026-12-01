@@ -254,3 +254,30 @@ Delivered behind `crm.lead-financial-assessments` **and** `crm.automation-v2` (t
 - Not built: finalise/verify triggers for deal-subject automations (conditions already reach a deal's contact), and opt-in financial merge tags (still condition-only).
 - Verification: 117 harness tests (21 new: field values, change deltas, draft invisibility, flag-off, null guard, condition evaluation through `DealAutomationService`, merge-tag block, listener firing, failure isolation, stale scan once / re-arm / retry / company isolation); Pint clean on new files; `tsc` shows only the 7 pre-existing errors. The scheduler entry, the real event wiring in `EventServiceProvider`, and both editors were **not run in a live app**.
 - Noticed, not touched: `deal-automation/edit.blade.php`'s `triggerHelp` JS object has an unescaped apostrophe in the `meeting_attended` string (`meeting's`), which is a JS syntax error in that script block independent of this work.
+
+## 16. Phase 5 as built (filters, list column, export)
+
+Delivered behind `crm.lead-financial-assessments`; with the flag off every filter param is ignored, the column and sort are absent and the export offers nothing financial.
+
+**Filters** (`LeadFinancialFilters`, called from `LeadService::applyFilters`, so the Leads list, the agent People list, counts, saved views and the URL all share them). Every predicate is an `EXISTS` on the summary row or on the current final's lines, so rows are never multiplied and nothing clashes with the list's own joins or sorts; they only ever narrow leads the viewer may already see.
+- `fa_has` = `any` (assessed) / `none` / `stale` (refresh date passed) / `draft` (a draft is open).
+- `fa_verified` = `1` verified / `0` assessed but not verified yet (a never-assessed lead is in neither).
+- Ranges `min_/max_fa_available_now`, `fa_income_monthly`, `fa_disposable_monthly` (reporting currency, inclusive). Several figures apply to the same assessment; a lead with no assessment never matches a figure.
+- `fa_age_days_max` = assessed within N days.
+- `fa_type[]` = has a line of one of these types; `fa_type_mode=not_in` = has none of them (a never-assessed lead qualifies). `fa_certainty[]` = has a line with one of these certainties. **A type and a certainty together describe the same line** ("a confirmed crypto line").
+- Only the current final counts: a draft never moves a filter, and a line removed in a newer final stops matching.
+- Saved views: the keys are in `LeadService::FILTER_KEYS` (`fa_type` also in the mode lists, `not_in` only), and `sanitizeFilterPayload` drops a made-up word, a non-number or a negative age.
+
+**Sort and column** - `sort_by=fa_available_now` (leads with no assessment sort last in both directions) and an optional sortable "Available now" column on the Leads list: amount, a tick when verified, "Refresh overdue" when due. The People list does not get the column.
+
+**Export** - eight financial columns (available now, monthly income / commitments / disposable, currency, verified, assessed as of, refresh due on) in the existing admin-only bulk export, offered only while the flag is on.
+
+**Modal** - a "Financial" section in the shared filter config (`leadFilterConfig.ts`), so the v2 modal, the legacy drawer and People all show it; the line-type and certainty choices arrive as a deferred `financialFilterOptions` prop and the section stays hidden without it.
+
+**Deviations from §8**
+- The range keys follow the existing `min_<field>` / `max_<field>` convention (`min_fa_available_now`) instead of `fa_available_now_min`; a disposable-income maximum comes for free.
+- `fa_status` was folded into `fa_has` (it would have duplicated "assessed" / "draft").
+- No facet counts next to the options (the facet service is a whole-set count per column; these would need their own summary queries). Not built: assessed-on-date filter, filters on the deal list.
+- Access is `view_lead`, the same as the Financials tab; separate financial permissions arrive in Phase 6, and at that point these filters, the column and the export columns must be hidden from viewers who lack the new view permission.
+
+**Verification** - 12 new harness tests (129 in total pass): every filter, draft invisibility, superseded lines, "same line" semantics, flag-off, sort order incl. nulls last, key/sanitise parity with `LeadService`, modal options, export columns. `tsc` shows only the 7 pre-existing errors; Pint is clean on the new files. The list queries, the modal section, the column and the export were **not run in a live app** (MySQL, real pagination, browser).

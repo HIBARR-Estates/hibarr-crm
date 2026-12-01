@@ -1,7 +1,9 @@
 import React, { useMemo } from "react";
 import BulkDeleteLeads from "./BulkDeleteLeads";
 import BulkExportModal from "@/Features/BulkActions/BulkExportModal";
-import { LEAD_EXPORT_FIELDS } from "./exportFieldConfig";
+import { LEAD_EXPORT_FIELDS, LEAD_EXPORT_FINANCIAL_FIELDS } from "./exportFieldConfig";
+import { usePage } from "@inertiajs/react";
+import type { PageProps } from "@/Components/DashboardLayout";
 import BulkMergeLeads from "../Merge/BulkMergeLeads";
 import BulkUpdateModal from "@/Features/BulkActions/BulkUpdateModal";
 import useLeadMergeAccess from "../Merge/useLeadMergeAccess";
@@ -56,6 +58,14 @@ const BulkLeadActionSelector: React.FC<Props> = ({
     const canDelete = hasPermission("delete_lead");
     const isAdmin = useIsAdminRole();
     const canExport = isAdmin;
+    const { props: pageProps } = usePage<PageProps>();
+    const exportFields = useMemo(
+        () =>
+            pageProps.featureFlags?.["crm.lead-financial-assessments"] === true
+                ? [...LEAD_EXPORT_FIELDS, ...LEAD_EXPORT_FINANCIAL_FIELDS]
+                : LEAD_EXPORT_FIELDS,
+        [pageProps.featureFlags],
+    );
 
     // Admin-only fields (added by / referrer) ride in the same workbench.
     const updateFields = useMemo(
@@ -164,7 +174,7 @@ const BulkLeadActionSelector: React.FC<Props> = ({
                     target={target}
                     onClose={onClose}
                     open={action === "export"}
-                    fields={LEAD_EXPORT_FIELDS}
+                    fields={exportFields}
                     endpoint={route("lead-contact.export")}
                     entityLabel="leads"
                 />
