@@ -290,22 +290,6 @@ trait ImportExcel
                 return;
             }
 
-            // WorkCommand registers job-event listeners on the shared dispatcher and never removes
-            // them; snapshot and restore so repeated slices don't stack duplicate listeners.
-            $events = app('events');
-            $workerEvents = array_values(array_filter([
-                \Illuminate\Queue\Events\JobProcessing::class,
-                \Illuminate\Queue\Events\JobProcessed::class,
-                \Illuminate\Queue\Events\JobReleasedAfterException::class,
-                \Illuminate\Queue\Events\JobFailed::class,
-                \Illuminate\Queue\Events\JobExceptionOccurred::class,
-            ], 'class_exists'));
-            $rawListeners = $events->getRawListeners();
-            $listenersBefore = [];
-            foreach ($workerEvents as $event) {
-                $listenersBefore[$event] = $rawListeners[$event] ?? [];
-            }
-
             try {
                 $exitCode = Artisan::call('queue:work', [
                     'connection' => 'database',
@@ -315,12 +299,7 @@ trait ImportExcel
                     '--tries' => 3,
                 ]);
             } finally {
-                foreach ($listenersBefore as $event => $listeners) {
-                    $events->forget($event);
-                    foreach ($listeners as $listener) {
-                        $events->listen($event, $listener);
-                    }
-                }
+                $this->forgetQueueWorkCommandListeners(app('events'));
             }
 
             if ($exitCode !== 0 && $exitCode !== 12) {
@@ -335,6 +314,43 @@ trait ImportExcel
 
             if (! $this->importQueueHasPendingJobs($queueName)) {
                 break;
+            }
+        }
+    }
+
+    /**
+     * `queue:work` registers its job-event listeners on the shared dispatcher and never removes them,
+     * so every in-request slice would stack another set. Remove exactly the closures WorkCommand
+     * registered; listeners added by the application or by jobs themselves are left in place.
+     */
+    protected function forgetQueueWorkCommandListeners(\Illuminate\Contracts\Events\Dispatcher $events): void
+    {
+        $workerEvents = array_filter([
+            \Illuminate\Queue\Events\JobProcessing::class,
+            \Illuminate\Queue\Events\JobProcessed::class,
+            \Illuminate\Queue\Events\JobReleasedAfterException::class,
+            \Illuminate\Queue\Events\JobFailed::class,
+            \Illuminate\Queue\Events\JobExceptionOccurred::class,
+        ], 'class_exists');
+
+        $raw = $events->getRawListeners();
+
+        foreach ($workerEvents as $event) {
+            $listeners = $raw[$event] ?? [];
+
+            $keep = array_values(array_filter($listeners, function ($listener) {
+                return ! ($listener instanceof \Closure
+                    && (new \ReflectionFunction($listener))->getClosureThis() instanceof \Illuminate\Queue\Console\WorkCommand);
+            }));
+
+            if (count($keep) === count($listeners)) {
+                continue;
+            }
+
+            $events->forget($event);
+
+            foreach ($keep as $listener) {
+                $events->listen($event, $listener);
             }
         }
     }
