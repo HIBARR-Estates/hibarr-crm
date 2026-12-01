@@ -6,6 +6,7 @@ use App\Models\SoftphoneDevice;
 use App\Services\CallBridge\LineConcurrencyManager;
 use App\Services\CallBridge\SipPlatformResolver;
 use App\Support\FeatureFlags;
+use App\Support\SipAdvancedSettings;
 use App\Support\SipProviderRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -86,6 +87,7 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
                 'is_default' => $device->is_default,
                 'is_active' => $device->is_active !== false,
                 'max_concurrent_calls' => LineConcurrencyManager::maxConcurrentCalls($device),
+                'advanced_settings' => $device->advanced_settings,
                 'has_password' => $device->authorization_password !== null
                     && $device->authorization_password !== '',
             ],
@@ -129,7 +131,8 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
                 'max_concurrent_calls' => LineConcurrencyManager::maxConcurrentCalls($device),
                 'auth_mode' => 'challenge',
                 // Per-provider behaviour and wording for the browser client.
-                'provider_profile' => SipProviderRegistry::clientProfile($device->provider),
+                // (with this line's Advanced overrides laid over it)
+                'provider_profile' => SipProviderRegistry::clientProfile($device->provider, $device->advanced_settings),
             ],
         ]);
     }
@@ -168,7 +171,7 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
 
         // RFC 2617: an absent algorithm means MD5.
         $algorithm = strtoupper((string) ($validated['algorithm'] ?? 'MD5'));
-        if (! in_array($algorithm, SipProviderRegistry::digestAlgorithms($device->provider), true)) {
+        if (! in_array($algorithm, SipProviderRegistry::digestAlgorithms($device->provider, $device->advanced_settings), true)) {
             throw ValidationException::withMessages([
                 'algorithm' => 'This line\'s provider does not use the '.$algorithm.' Digest algorithm.',
             ]);
@@ -180,7 +183,8 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         $expectedRealm = SipProviderRegistry::digestRealm($device->provider);
         $uriDomain = is_string($device->uri) ? self::sipUriHost($device->uri) : null;
         $wssHost = is_string($device->wss_url) ? parse_url($device->wss_url, PHP_URL_HOST) : null;
-        $allowedRealms = array_values(array_filter(array_unique([$expectedRealm, $uriDomain, is_string($wssHost) ? $wssHost : null])));
+        $customRealm = $device->advanced_settings['digest_realm'] ?? null;
+        $allowedRealms = array_values(array_filter(array_unique([$expectedRealm, $uriDomain, is_string($wssHost) ? $wssHost : null, is_string($customRealm) ? $customRealm : null])));
         // Custom lines have no registry realm but are still pinned to their
         // own SIP URI domain or WSS host. A line with none of these cannot be
         // pinned, so it is refused rather than signing any realm.
@@ -478,12 +482,22 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
             'display_name' => 'sometimes|nullable|string|max:120',
             'is_default' => 'sometimes|boolean',
             'max_concurrent_calls' => 'sometimes|nullable|integer|min:1|max:100',
-        ], [
+        ] + SipAdvancedSettings::rules(), [
             // OL may already list a platform this CRM build has no defaults
             // for; the registry is what the line's connection is resolved
             // from, so say so plainly instead of the generic rule message.
             'provider.in' => 'This CRM does not support the ":input" provider yet.',
         ]);
+
+        // Blank overrides are dropped so the line keeps following the
+        // provider's defaults; an absent key leaves a stored value untouched.
+        // (read from the request: the validator drops an empty array, which is
+        // how the form clears every override.)
+        if ($request->has('advanced_settings')) {
+            $validated['advanced_settings'] = SipAdvancedSettings::normalize(
+                $validated['advanced_settings'] ?? $request->input('advanced_settings') ?? null,
+            );
+        }
 
         $this->applyProviderDefaults($validated, $device);
 
@@ -600,7 +614,7 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         // Only overwrite connection fields that were actually sent. On create
         // they are all present (explicitly or resolved from the platform); on
         // update an absent key means "unchanged" rather than "clear it".
-        foreach (['provider', 'wss_url', 'uri', 'authorization_username', 'display_name', 'max_concurrent_calls'] as $field) {
+        foreach (['provider', 'wss_url', 'uri', 'authorization_username', 'display_name', 'max_concurrent_calls', 'advanced_settings'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $device->{$field} = $validated[$field];
             }
