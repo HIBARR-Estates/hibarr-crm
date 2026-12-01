@@ -412,9 +412,10 @@ export default function SoftphoneDeviceManager() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [advancedValue, platformDefaults, username],
     );
+    // Without the provider's defaults there is nothing to compare the stored
+    // endpoint with, so it does not count as a customisation.
     const hasAdvancedOverrides =
-        !!effectiveAdvanced.wss_url ||
-        !!effectiveAdvanced.uri ||
+        (!!platformDefaults && (!!effectiveAdvanced.wss_url || !!effectiveAdvanced.uri)) ||
         Object.keys(effectiveAdvanced.advanced).length > 0;
 
     const draftConfig = useMemo<SoftphoneConfig | null>(() => {
@@ -907,7 +908,7 @@ export default function SoftphoneDeviceManager() {
                         variant="ghost"
                         size="sm"
                         icon={<SettingOutlined />}
-                        disabled={detailsLoading || !platformDefaults}
+                        disabled={detailsLoading || !provider}
                         onClick={() => setAdvancedOpen(true)}
                     >
                         {t("pages.call_bridge.softphone_advanced.open")}
@@ -968,7 +969,13 @@ export default function SoftphoneDeviceManager() {
                               uri: defaultUriFor(username),
                               profile: platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE,
                           }
-                        : null
+                        : // The provider's defaults did not load: still let the
+                          // admin edit, starting from what the line stores.
+                          {
+                              wss: "",
+                              uri: "",
+                              profile: GENERIC_PROVIDER_PROFILE,
+                          }
                 }
                 value={effectiveAdvanced}
                 onApply={setAdvancedValue}
