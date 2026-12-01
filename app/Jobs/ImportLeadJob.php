@@ -90,6 +90,18 @@ class ImportLeadJob implements ShouldQueue
     }
 
     /**
+     * Record that a user-id cell could not be resolved; the lead is still imported with the field left empty.
+     */
+    private function warnUnresolved(string $column): void
+    {
+        \Illuminate\Support\Facades\Log::warning("Lead import: could not resolve {$column}; importing the lead without it", [
+            'column' => $column,
+            'value' => $this->getColumnValue($column),
+            'company_id' => $this->company?->id,
+        ]);
+    }
+
+    /**
      * Resolve a user-id cell to an existing user in the company, or null.
      */
     private function resolveUserId(string $column): ?int
@@ -169,16 +181,17 @@ class ImportLeadJob implements ShouldQueue
                     : null;
 
                 if (! $referredByAgentId) {
-                    $this->failJobWithMessage(__('messages.invalidData') . ' (referred_by) ' . $this->getRowValuesAsString($this->row));
-
-                    return;
+                    $this->warnUnresolved('referred_by');
                 }
             }
 
-            if (($this->hasValue('added_by') && ! $addedById) || ($this->hasValue('lead_owner') && ! $leadOwnerId)) {
-                $this->failJobWithMessage(__('messages.invalidData') . ' (added_by/lead_owner) ' . $this->getRowValuesAsString($this->row));
+            // An unresolvable owner / added-by must not cost us the lead: import it with the field empty.
+            if ($this->hasValue('added_by') && ! $addedById) {
+                $this->warnUnresolved('added_by');
+            }
 
-                return;
+            if ($this->hasValue('lead_owner') && ! $leadOwnerId) {
+                $this->warnUnresolved('lead_owner');
             }
 
             DB::beginTransaction();
