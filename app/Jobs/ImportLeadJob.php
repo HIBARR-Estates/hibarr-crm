@@ -127,6 +127,13 @@ class ImportLeadJob implements ShouldQueue
             $rawEmail = $this->isColumnExists('email') ? $this->getColumnValue('email') : null;
             $emailForDupCheck = $rawEmail !== null && $rawEmail !== '' ? trim((string) $rawEmail) : '';
 
+            // Neither a name nor an email: nothing to identify the lead by.
+            if (trim((string) $this->getColumnValue('name')) === '' && $emailForDupCheck === '') {
+                $this->failJob(__('messages.invalidData'));
+
+                return;
+            }
+
             if ($emailForDupCheck !== '') {
                 if (! $this->isEmailValid($emailForDupCheck)) {
                     $this->failJob(__('messages.invalidData'));
@@ -201,7 +208,9 @@ class ImportLeadJob implements ShouldQueue
 
                 $lead = new Lead();
                 $lead->company_id = $this->company?->id;
-                $lead->client_name = $this->getColumnValue('name');
+                // A blank name cell would hit the NOT NULL column and abort the row; fall back to the email.
+                $leadName = trim((string) $this->getColumnValue('name'));
+                $lead->client_name = $leadName !== '' ? $leadName : ($emailForDupCheck !== '' ? $emailForDupCheck : null);
                 $lead->client_email = $emailForDupCheck !== '' ? $emailForDupCheck : null;
                 $salutationValue = $this->isColumnExists('salutation') ? strtolower(trim((string) $this->getColumnValue('salutation'))) : null;
                 $salutationEnum = $salutationValue ? \App\Enums\Salutation::tryFrom($salutationValue) : null;
