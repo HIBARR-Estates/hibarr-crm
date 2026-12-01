@@ -9,6 +9,7 @@ use App\Models\LeadLifecycleStatus;
 use App\Models\LeadNote;
 use App\Models\LeadSource;
 use App\Models\User;
+use App\Scopes\CompanyScope;
 use App\Traits\ExcelImportable;
 use App\Traits\RecordsCrmEvents;
 use App\Traits\UniversalSearchTrait;
@@ -73,7 +74,7 @@ class ImportLeadJob implements ShouldQueue
             return null;
         }
 
-        return User::withoutGlobalScopes()
+        return User::withoutGlobalScope(CompanyScope::class)
             ->where('id', (int) $id)
             ->where('company_id', $this->company?->id)
             ->value('id');
@@ -120,9 +121,15 @@ class ImportLeadJob implements ShouldQueue
             $referredByAgentId = null;
 
             if ($this->hasValue('referred_by')) {
-                $referredByAgentId = LeadAgent::where('user_id', (int) trim((string) $this->getColumnValue('referred_by')))
-                    ->where('company_id', $this->company?->id)
-                    ->value('id');
+                $referredByRaw = trim((string) $this->getColumnValue('referred_by'));
+
+                // Digit-only, like resolveUserId(): "42oops" must not resolve to user 42's agent.
+                $referredByAgentId = ctype_digit($referredByRaw)
+                    ? LeadAgent::withoutGlobalScope(CompanyScope::class)
+                        ->where('user_id', (int) $referredByRaw)
+                        ->where('company_id', $this->company?->id)
+                        ->value('id')
+                    : null;
 
                 if (! $referredByAgentId) {
                     $this->failJobWithMessage(__('messages.invalidData') . ' (referred_by) ' . $this->getRowValuesAsString($this->row));
@@ -192,7 +199,6 @@ class ImportLeadJob implements ShouldQueue
                 $leads[] = [
                     'lead_name'  => $lead->client_name,
                     'email' => $lead->client_email,
-                    'deal_name' => $lead->client_name,
                 ];
 
                 info($leads);
