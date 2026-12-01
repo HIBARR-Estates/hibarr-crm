@@ -281,3 +281,27 @@ Delivered behind `crm.lead-financial-assessments`; with the flag off every filte
 - Access is `view_lead`, the same as the Financials tab; separate financial permissions arrive in Phase 6, and at that point these filters, the column and the export columns must be hidden from viewers who lack the new view permission.
 
 **Verification** - 12 new harness tests (129 in total pass): every filter, draft invisibility, superseded lines, "same line" semantics, flag-off, sort order incl. nulls last, key/sanitise parity with `LeadService`, modal options, export columns. `tsc` shows only the 7 pre-existing errors; Pint is clean on the new files. The list queries, the modal section, the column and the export were **not run in a live app** (MySQL, real pagination, browser).
+
+## 17. Phase 6 as built (permissions, merge, erasure, timeline, rollout)
+
+**Permissions** (`LeadFinancialAccess`; three new all-or-none permissions in the Leads module, shown in Role Permissions)
+- `view_lead_financials`: the Financials tab and Overview card; filtering, sorting, the column and export by financial figures. `edit_lead_financials`: start and edit a draft. `finalise_lead_financials`: finalise, verify and override "available now".
+- Each is checked **together with** the lead permission for that lead (`view_lead` / `edit_lead` including "added" and "owned"): the financial permission opens the door, the lead permission picks the leads. Editing and finalising also need view.
+- Enforced in the controller per action (403 otherwise) and by the payload (`permissions: {view, edit, finalise}`). The UI follows it: no tab without view; a person who can edit but not finalise sees "Someone with finalise permission completes it" instead of "Review and finalise", and no Verify button.
+- Without view: the list filters, sort, column, export columns and filter-modal section do nothing and are not sent (asking for "assessed only" cannot reveal who has been assessed). `financialAccess` goes to the lead page and `canViewFinancials` to the Leads list.
+- **Migration grants only company admins** (decision, differs from the usual keep-today's-access backfill: the feature ships off, so nobody holds access to keep). Everyone else is granted per role.
+- Not gated by these permissions: automation conditions (the system evaluates them, the builder lists field names only) and the read API (governed by its token scopes, as built in Phase 3).
+
+**Merge** (`FinancialAssessmentMerger`, inside the merge transaction, no feature flag needed): assessments move to the kept lead untouched. Both have a current final: the survivor's stays current, the duplicate's becomes superseded. Only the duplicate has one: it becomes the survivor's current final and the summary row is rebuilt. Both have an open draft: the survivor's is kept and the duplicate's discarded (counted). Lines crediting the duplicate as contributor now credit the survivor. The merge event records counts only; the merge review modal does not show assessment counts (existence is permission-sensitive).
+
+**Erasure** (`FinancialAssessmentRetention`, called from `LeadObserver::deleted`, skipped during a merge): leads soft-delete, so the database cascade never fires for the usual delete; assessments, lines (including discarded drafts) and the summary row are hard-deleted with the lead. A failure is logged, not retried: unlike the Sally purge there is no retry job yet, so a logged "Failed to erase financial assessments" must be acted on. There is no lead restore path, so nothing is lost to a restore.
+
+**AI summaries**: the lead summary input never reads financial data; a test fails if any `EntitySummary` class mentions it. A future "allow" setting would be a deliberate, reviewed change (not built).
+
+**Timeline**: `financial_assessment_finalised`, `_verified` and `financial_assessment_override` (config/crm_events.php, `lead` category), recorded by `FinancialAssessmentTimelineListener` with who, when and which assessment, **never an amount or a reason** (timeline rows are visible to people who may not see money). A failure is logged and never undoes the finalise.
+
+**Docs and rollout**: `docs/LEAD_FINANCIAL_ASSESSMENTS.md` (what it is, how to switch it on, permissions, where it shows up, data handling, a staging checklist) and a CHANGELOG entry. `I18N_DICT_VERSION` is 165.
+
+**Verification**: 145 harness tests pass (16 new: permission matrix incl. owned scope, flag off and signed-out, filters inert without view, merge in all four situations, erasure, observer guard, AI-summary guard, timeline rows without figures). `tsc`: only the 7 pre-existing errors. Pint clean on new files. **Not run**: PHPStan (not installable in this environment), the migrations on MySQL, role-permission screens, and anything in a browser or against a live app. The staging checklist in the doc is the way to cover that.
+
+**Still open**: Q4 (a custom-field migration can only create drafts), proof upload inside the collect drawer, line reordering and the "manage kinds and types" shortcut, an optional "allow in AI summaries" setting, a retry job for failed erasure, and the deferred deal link and gRPC.

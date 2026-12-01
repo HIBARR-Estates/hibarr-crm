@@ -3,8 +3,10 @@
 namespace Tests;
 
 use App\Models\Lead;
+use App\Models\User;
 use App\Services\FinancialAssessment\FinancialAssessmentDefaults;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -69,7 +71,8 @@ abstract class FinancialAssessmentTestCase extends TestCase
         foreach ([
             'lead_financial_summaries', 'financial_assessment_lines', 'financial_assessments',
             'financial_crypto_assets', 'financial_assessment_line_types', 'financial_assessment_kinds',
-            'lead_contact_files', 'lead_setting', 'leads', 'users', 'companies', 'currencies',
+            'lead_contact_files', 'lead_setting', 'leads', 'user_permissions', 'permissions', 'permission_types',
+            'users', 'companies', 'currencies',
         ] as $table) {
             Schema::dropIfExists($table);
         }
@@ -102,9 +105,31 @@ abstract class FinancialAssessmentTestCase extends TestCase
             $table->increments('id');
             $table->unsignedInteger('company_id');
             $table->string('client_name')->nullable();
+            $table->unsignedInteger('lead_owner')->nullable();
+            $table->unsignedInteger('added_by')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });
+
+        // Just enough of the permission tables for User::permission() and PermissionService.
+        Schema::create('permission_types', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+        });
+        Schema::create('permissions', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('name');
+        });
+        Schema::create('user_permissions', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('user_id');
+            $table->unsignedInteger('permission_id');
+            $table->unsignedInteger('permission_type_id');
+        });
+        DB::table('permission_types')->insert([
+            ['id' => 1, 'name' => 'added'], ['id' => 2, 'name' => 'owned'], ['id' => 3, 'name' => 'both'],
+            ['id' => 4, 'name' => 'all'], ['id' => 5, 'name' => 'none'],
+        ]);
 
         Schema::create('lead_contact_files', function (Blueprint $table) {
             $table->increments('id');
@@ -119,6 +144,38 @@ abstract class FinancialAssessmentTestCase extends TestCase
             $table->unsignedInteger('company_id')->nullable();
             $table->timestamps();
         });
+    }
+
+    /** Give a user a permission at a level (all, added, owned, both, none). */
+    protected function grant(string $permission, string $level = 'all', int $userId = 1): void
+    {
+        $permissionId = DB::table('permissions')->where('name', $permission)->value('id')
+            ?? DB::table('permissions')->insertGetId(['name' => $permission]);
+        $typeId = (int) DB::table('permission_types')->where('name', $level)->value('id');
+
+        DB::table('user_permissions')->updateOrInsert(
+            ['user_id' => $userId, 'permission_id' => $permissionId],
+            ['permission_type_id' => $typeId],
+        );
+
+        // The user's permission map is read once per request; rebuild it after a change.
+        app()->forgetInstance('user.permission-map.'.$userId);
+    }
+
+    /** @param  list<string>  $permissions */
+    protected function grantAll(array $permissions, int $userId = 1): void
+    {
+        foreach ($permissions as $permission) {
+            $this->grant($permission, 'all', $userId);
+        }
+    }
+
+    protected function signIn(int $userId = 1): User
+    {
+        $user = User::withoutGlobalScopes()->findOrFail($userId);
+        Auth::setUser($user);
+
+        return $user;
     }
 
     protected function makeLead(string $name = 'Elena'): Lead

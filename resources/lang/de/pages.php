@@ -641,6 +641,7 @@ return [
                 'discard_message' => 'Der Entwurf und alle darin erfassten Angaben werden gelöscht. Die aktuelle Bewertung bleibt unverändert.',
                 'close' => 'Speichern und schließen',
                 'review' => 'Prüfen und abschließen',
+                'needs_finaliser' => 'Sie können dies ausfüllen und speichern. Eine Person mit Abschlussberechtigung prüft und schließt es ab.',
                 'no_provider' => 'Für den Kursanbieter ist kein API-Schlüssel gesetzt, Krypto-Positionen können daher noch nicht umgerechnet werden. Bitten Sie einen Admin, ihn einzutragen.',
             ],
             'editor' => [

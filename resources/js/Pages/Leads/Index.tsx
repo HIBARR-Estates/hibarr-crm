@@ -102,8 +102,10 @@ export interface IndexProps extends Omit<PageProps, "filters"> {
     hotLeadsCount?: number;
     taskBoardColumns?: TaskboardColumn[];
     preferredContactTimes?: Array<{ value: string; label: string }>;
-    /** Line types / certainties for the Financial filters; absent while financial assessments are off. */
+    /** Line types / certainties for the Financial filters; absent unless the viewer may see financials. */
     financialFilterOptions?: FinancialFilterOptions;
+    /** Feature on and the viewer holds view_lead_financials: shows the Available now column. */
+    canViewFinancials?: boolean;
 }
 
 const EMPTY_LIFECYCLE_STATUSES: NonNullable<
@@ -126,6 +128,7 @@ const Index = ({
     taskBoardColumns = EMPTY_TASK_BOARD_COLUMNS,
     preferredContactTimes = EMPTY_PREFERRED_CONTACT_TIMES,
     financialFilterOptions,
+    canViewFinancials = false,
 }: IndexProps) => {
     const { t } = useTranslation();
     const { td } = useTd();
@@ -156,8 +159,7 @@ const Index = ({
         pageProps.featureFlags?.["crm.leads-filter-v2"] === true;
     const showProductTour =
         pageProps.featureFlags?.["crm.list-product-tours"] === true;
-    const showFinancial =
-        pageProps.featureFlags?.["crm.lead-financial-assessments"] === true;
+    const showFinancial = canViewFinancials;
     // Members of the departments picked in Lead settings get the marketing
     // lead flow; everyone else never sees the button.
     const canUseMarketingIntake = pageProps.marketingLeadIntake === true;

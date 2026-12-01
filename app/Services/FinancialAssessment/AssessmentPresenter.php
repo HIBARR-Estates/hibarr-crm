@@ -33,7 +33,7 @@ class AssessmentPresenter
     ) {}
 
     /**
-     * @param  array{view: bool, edit: bool}  $permissions
+     * @param  array{view: bool, edit: bool, finalise: bool}  $permissions
      * @return array<string, mixed>
      */
     public function workspace(Lead $lead, array $permissions): array

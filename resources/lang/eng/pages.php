@@ -649,6 +649,7 @@ return [
                 'discard_message' => 'This deletes the draft and everything entered in it. The current assessment is not affected.',
                 'close' => 'Save and close',
                 'review' => 'Review and finalise',
+                'needs_finaliser' => 'You can fill this in and save it. Someone with finalise permission reviews and finalises it.',
                 'no_provider' => 'No API key is set for the crypto rate provider, so crypto lines cannot be converted yet. Ask an admin to add it.',
             ],
             'editor' => [

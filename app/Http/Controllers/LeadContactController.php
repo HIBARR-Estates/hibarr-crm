@@ -52,6 +52,7 @@ use App\Services\PermissionService;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
 use App\Support\FeatureFlags;
+use App\Services\FinancialAssessment\LeadFinancialAccess;
 use App\Services\FinancialAssessment\LeadFinancialFilters;
 use App\Support\LeadExportFields;
 use App\Support\TaskPresenter;
@@ -114,6 +115,8 @@ class LeadContactController extends AccountBaseController
         $props = [
             'pageTitle' => 'Lead Contacts',
             'filters' => LeadService::filtersFromRequest($request),
+            // Shows the Available now column and the financial export columns.
+            'canViewFinancials' => LeadFinancialFilters::enabled(),
             'leads' => [
                 'data' => $leads->items(),
                 'current_page' => $leads->currentPage(),
@@ -550,6 +553,8 @@ class LeadContactController extends AccountBaseController
             'taskPermissions' => $taskPermissions,
             // Legacy TasksTab reads `permissions`
             'permissions' => $taskPermissions,
+            // What the viewer may do with this lead's financial assessment (all false while the feature is off).
+            'financialAccess' => LeadFinancialAccess::forLead(user(), $leadContact),
             'meetingTypes' => $meetingTypes,
             'followUpPermissions' => $followUpPermissions,
             'qualificationPermissions' => $qualificationPermissions,

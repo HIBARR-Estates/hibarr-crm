@@ -129,7 +129,7 @@ export interface FinKindOption {
 }
 
 export interface FinWorkspace {
-    permissions: { view: boolean; edit: boolean };
+    permissions: { view: boolean; edit: boolean; finalise: boolean };
     summary: FinSummary | null;
     current: FinAssessment | null;
     draft: FinDraft | null;

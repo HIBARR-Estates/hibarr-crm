@@ -25,6 +25,9 @@ class LeadFinancialFiltersTest extends FinancialAssessmentTestCase
         Carbon::setTestNow('2026-11-12 10:00:00');
         $this->setFeatureFlag('crm.lead-financial-assessments', true);
         $this->service = app(AssessmentService::class);
+        // The filters, sort and export are for people who hold the view-financials permission.
+        $this->grant('view_lead_financials');
+        $this->signIn();
     }
 
     protected function tearDown(): void

@@ -110,6 +110,7 @@ use App\Listeners\EstimateRequestAcceptedListener;
 use App\Listeners\EstimateRequestRejectedListener;
 use App\Listeners\EventCompletedListener;
 use App\Listeners\FinancialAssessmentAutomationListener;
+use App\Listeners\FinancialAssessmentTimelineListener;
 use App\Listeners\EventInviteListener;
 use App\Listeners\EventInviteMentionListener;
 use App\Listeners\EventReminderListener;
@@ -514,8 +515,14 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $listen = [
-        FinancialAssessmentFinalised::class => [[FinancialAssessmentAutomationListener::class, 'handleFinalised']],
-        FinancialAssessmentVerified::class => [[FinancialAssessmentAutomationListener::class, 'handleVerified']],
+        FinancialAssessmentFinalised::class => [
+            [FinancialAssessmentTimelineListener::class, 'handleFinalised'],
+            [FinancialAssessmentAutomationListener::class, 'handleFinalised'],
+        ],
+        FinancialAssessmentVerified::class => [
+            [FinancialAssessmentTimelineListener::class, 'handleVerified'],
+            [FinancialAssessmentAutomationListener::class, 'handleVerified'],
+        ],
         NotificationSending::class => [SuppressBypassedNotification::class],
         Login::class => [LogSuccessfulLogin::class],
         Logout::class => [CaptureKeycloakLogoutUrl::class],

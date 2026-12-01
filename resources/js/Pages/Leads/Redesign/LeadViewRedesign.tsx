@@ -105,7 +105,8 @@ export default function LeadViewRedesign(props: LeadRedesignProps) {
                 featureFlags?.["crm.sally-insights-tab"] === true
             }
             financialsEnabled={
-                featureFlags?.["crm.lead-financial-assessments"] === true
+                featureFlags?.["crm.lead-financial-assessments"] === true &&
+                (props.financialAccess ?? pageProps.financialAccess)?.view === true
             }
         >
             <LeadViewRedesignInner {...props} />

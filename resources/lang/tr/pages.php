@@ -622,6 +622,7 @@ return [
                 'discard_message' => 'Taslak ve içine girilen her şey silinir. Güncel değerlendirme etkilenmez.',
                 'close' => 'Kaydet ve kapat',
                 'review' => 'İncele ve kesinleştir',
+                'needs_finaliser' => 'Bunu doldurup kaydedebilirsiniz. Kesinleştirme yetkisi olan biri inceleyip kesinleştirir.',
                 'no_provider' => 'Kripto kur sağlayıcısı için API anahtarı tanımlı değil; kripto kalemler henüz çevrilemiyor. Bir yöneticiden eklemesini isteyin.',
             ],
             'editor' => [

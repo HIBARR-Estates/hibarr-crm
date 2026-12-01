@@ -11,17 +11,18 @@ use App\Scopes\CompanyScope;
 use App\Services\FinancialAssessment\AssessmentException;
 use App\Services\FinancialAssessment\AssessmentPresenter;
 use App\Services\FinancialAssessment\AssessmentService;
+use App\Services\FinancialAssessment\LeadFinancialAccess;
 use App\Services\FinancialAssessment\MissingRatesException;
-use App\Services\PermissionService;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * JSON endpoints behind the lead page's Financials tab. Reading needs view
- * access to the lead, every change needs edit access (finer financial
- * permissions arrive in a later phase). Each action answers with the full tab
- * payload, so the page swaps its local state without an Inertia reload.
+ * JSON endpoints behind the lead page's Financials tab. Reading needs the view
+ * permission, drafting needs edit, and finalising, verifying and overriding need
+ * the finalise permission (see LeadFinancialAccess), each on top of the matching
+ * lead permission for that lead. Each action answers with the full tab payload, so
+ * the page swaps its local state without an Inertia reload.
  */
 class LeadFinancialAssessmentController extends AccountBaseController
 {
@@ -40,14 +41,14 @@ class LeadFinancialAssessmentController extends AccountBaseController
 
     public function show(int $leadId): JsonResponse
     {
-        $lead = $this->lead($leadId, 'view_lead');
+        $lead = $this->lead($leadId, 'view');
 
         return $this->payload($lead);
     }
 
     public function startDraft(Request $request, int $leadId): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'edit');
         $data = $request->validate(['source' => 'nullable|string']);
 
         return $this->act($lead, function () use ($lead, $data) {
@@ -61,7 +62,7 @@ class LeadFinancialAssessmentController extends AccountBaseController
 
     public function updateDraft(Request $request, int $leadId): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'edit');
         $data = $request->validate([
             'as_of_date' => 'sometimes|date',
             'source' => 'sometimes|string',
@@ -73,14 +74,14 @@ class LeadFinancialAssessmentController extends AccountBaseController
 
     public function discardDraft(int $leadId): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'edit');
 
         return $this->act($lead, fn () => $this->assessments->discardDraft($this->draft($lead)), __('messages.deleteSuccess'));
     }
 
     public function addLine(Request $request, int $leadId): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'edit');
         $data = $request->validate(['type_key' => 'required|string|max:64'] + $this->lineRules());
 
         return $this->act($lead, fn () => $this->assessments->addLine($this->draft($lead), $data['type_key'], $this->lineAttributes($request)));
@@ -88,7 +89,7 @@ class LeadFinancialAssessmentController extends AccountBaseController
 
     public function updateLine(Request $request, int $leadId, int $line): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'edit');
         $request->validate($this->lineRules());
 
         return $this->act($lead, fn () => $this->assessments->updateLine($this->draftLine($lead, $line), $this->lineAttributes($request)));
@@ -96,14 +97,14 @@ class LeadFinancialAssessmentController extends AccountBaseController
 
     public function removeLine(int $leadId, int $line): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'edit');
 
         return $this->act($lead, fn () => $this->assessments->removeLine($this->draftLine($lead, $line)), __('messages.deleteSuccess'));
     }
 
     public function finalise(Request $request, int $leadId): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'finalise');
         $data = $request->validate([
             'manual_rates' => 'sometimes|array',
             'manual_rates.*' => 'nullable|numeric|gt:0',
@@ -116,7 +117,7 @@ class LeadFinancialAssessmentController extends AccountBaseController
 
     public function verify(int $leadId, int $assessment): JsonResponse
     {
-        $lead = $this->lead($leadId, 'edit_lead');
+        $lead = $this->lead($leadId, 'finalise');
 
         return $this->act($lead, function () use ($lead, $assessment) {
             $model = FinancialAssessment::withoutGlobalScope(CompanyScope::class)
@@ -149,19 +150,22 @@ class LeadFinancialAssessmentController extends AccountBaseController
 
     private function payload(Lead $lead, string $message = ''): JsonResponse
     {
-        $edit = PermissionService::checkAccess(user(), 'edit_lead', $lead, ['added' => 'added_by', 'owned' => 'lead_owner']);
-
         return response()->json(Reply::successWithData($message, [
-            'data' => $this->presenter->workspace($lead, ['view' => true, 'edit' => (bool) $edit['canAccess']]),
+            'data' => $this->presenter->workspace($lead, LeadFinancialAccess::forLead(user(), $lead)),
         ]));
     }
 
-    private function lead(int $leadId, string $permission): Lead
+    /** @param  'view'|'edit'|'finalise'  $ability */
+    private function lead(int $leadId, string $ability): Lead
     {
         $lead = Lead::findOrFail($leadId);
 
-        $access = PermissionService::checkAccess(user(), $permission, $lead, ['added' => 'added_by', 'owned' => 'lead_owner']);
-        abort_403(! $access['canAccess']);
+        $allowed = match ($ability) {
+            'view' => LeadFinancialAccess::canView(user(), $lead),
+            'edit' => LeadFinancialAccess::canEdit(user(), $lead),
+            'finalise' => LeadFinancialAccess::canFinalise(user(), $lead),
+        };
+        abort_403(! $allowed);
 
         return $lead;
     }

@@ -11,6 +11,8 @@ interface FinancialHistoryRailProps {
     history: FinAssessment[];
     cryptoCurrencies: string[];
     canEdit: boolean;
+    /** Verifying needs the finalise permission, not just edit. */
+    canFinalise: boolean;
     verifying: boolean;
     onCompare: () => void;
     onVerify: () => void;
@@ -24,6 +26,7 @@ export default function FinancialHistoryRail({
     history,
     cryptoCurrencies,
     canEdit,
+    canFinalise,
     verifying,
     onCompare,
     onVerify,
@@ -117,7 +120,7 @@ export default function FinancialHistoryRail({
                             : t("pages.leads.financials.review.override_none")}
                     </dd>
                 </dl>
-                {canEdit && !current.verified_at && (
+                {canFinalise && !current.verified_at && (
                     <Button variant="ghost" onClick={onVerify} loading={verifying} style={{ marginTop: 12, width: "100%" }}>
                         {t("pages.leads.financials.review.verify")}
                     </Button>

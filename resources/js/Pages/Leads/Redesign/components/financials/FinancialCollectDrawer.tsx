@@ -23,6 +23,8 @@ interface FinancialCollectDrawerProps {
     workspace: FinWorkspace;
     files: LeadContactFile[];
     onClose: () => void;
+    /** Finalising needs its own permission; without it the drawer only saves the draft. */
+    canFinalise: boolean;
     onReview: () => void;
 }
 
@@ -39,6 +41,7 @@ export default function FinancialCollectDrawer({
     workspace,
     files,
     onClose,
+    canFinalise,
     onReview,
 }: FinancialCollectDrawerProps) {
     const { t } = useTranslation();
@@ -88,9 +91,15 @@ export default function FinancialCollectDrawer({
                         <Button variant="ghost" onClick={onClose}>
                             {t("pages.leads.financials.drawer.close")}
                         </Button>
-                        <Button variant="primary" onClick={onReview} disabled={draft.lines.length === 0 || saving}>
-                            {t("pages.leads.financials.drawer.review")}
-                        </Button>
+                        {canFinalise ? (
+                            <Button variant="primary" onClick={onReview} disabled={draft.lines.length === 0 || saving}>
+                                {t("pages.leads.financials.drawer.review")}
+                            </Button>
+                        ) : (
+                            <span style={{ fontSize: 13, color: T.TEXT_MUTED, maxWidth: 260 }}>
+                                {t("pages.leads.financials.drawer.needs_finaliser")}
+                            </span>
+                        )}
                     </>
                 }
             >

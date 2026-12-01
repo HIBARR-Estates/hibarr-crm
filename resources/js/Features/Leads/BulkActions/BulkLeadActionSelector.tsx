@@ -58,13 +58,14 @@ const BulkLeadActionSelector: React.FC<Props> = ({
     const canDelete = hasPermission("delete_lead");
     const isAdmin = useIsAdminRole();
     const canExport = isAdmin;
-    const { props: pageProps } = usePage<PageProps>();
+    // Set by the Leads index: feature on and the viewer may see financial figures.
+    const { props: pageProps } = usePage<PageProps & { canViewFinancials?: boolean }>();
     const exportFields = useMemo(
         () =>
-            pageProps.featureFlags?.["crm.lead-financial-assessments"] === true
+            pageProps.canViewFinancials === true
                 ? [...LEAD_EXPORT_FIELDS, ...LEAD_EXPORT_FINANCIAL_FIELDS]
                 : LEAD_EXPORT_FIELDS,
-        [pageProps.featureFlags],
+        [pageProps.canViewFinancials],
     );
 
     // Admin-only fields (added by / referrer) ride in the same workbench.

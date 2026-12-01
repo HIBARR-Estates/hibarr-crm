@@ -7,7 +7,6 @@ use App\Models\FinancialAssessmentLineType;
 use App\Models\Lead;
 use App\Scopes\CompanyScope;
 use App\Support\ExclusionFilter;
-use App\Support\FeatureFlags;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
@@ -19,7 +18,8 @@ use Illuminate\Http\Request;
  *
  * Every predicate is an EXISTS subquery, so it never multiplies rows, never clashes
  * with the list's own joins, and stays inside whatever leads the caller may already see.
- * All of it is ignored while the `crm.lead-financial-assessments` flag is off.
+ * All of it is ignored while the `crm.lead-financial-assessments` flag is off, and for
+ * anyone without the `view_lead_financials` permission (no filtering by what they cannot see).
  *
  *   fa_has              any | none | stale | draft
  *   fa_verified         1 (verified) | 0 (assessed, not verified yet)
@@ -64,9 +64,13 @@ class LeadFinancialFilters
         return $keys;
     }
 
+    /**
+     * Whether the signed-in person may use the financial filters, sort, column and export:
+     * the feature is on and they hold the view-financials permission.
+     */
     public static function enabled(): bool
     {
-        return FeatureFlags::enabled(self::FLAG);
+        return LeadFinancialAccess::canViewAny();
     }
 
     /** @param  Builder<Lead>  $query */

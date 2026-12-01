@@ -1050,6 +1050,24 @@ class Module extends BaseModel
                 ],
                 [
                     'allowed_permissions' => Permission::ALL_NONE,
+                    'display_name' => 'View Lead Financials',
+                    'is_custom' => 1,
+                    'name' => 'view_lead_financials',
+                ],
+                [
+                    'allowed_permissions' => Permission::ALL_NONE,
+                    'display_name' => 'Edit Lead Financials',
+                    'is_custom' => 1,
+                    'name' => 'edit_lead_financials',
+                ],
+                [
+                    'allowed_permissions' => Permission::ALL_NONE,
+                    'display_name' => 'Finalise, Verify and Override Lead Financials',
+                    'is_custom' => 1,
+                    'name' => 'finalise_lead_financials',
+                ],
+                [
+                    'allowed_permissions' => Permission::ALL_NONE,
                     'display_name' => 'Manage Lead Custom Forms',
                     'is_custom' => 1,
                     'name' => 'manage_lead_custom_forms',

@@ -61,6 +61,7 @@ export default function FinancialsTab({ financials, files }: FinancialsTabProps)
     const { permissions, summary, current, draft, history, options } = data;
     const crypto = options.crypto_currencies;
     const canEdit = permissions.edit;
+    const canFinalise = permissions.finalise;
     const previous =
         history.find((assessment) => assessment.id === current?.supersedes_assessment_id) ??
         history.find((assessment) => assessment.id !== current?.id) ??
@@ -177,6 +178,7 @@ export default function FinancialsTab({ financials, files }: FinancialsTabProps)
                             history={history}
                             cryptoCurrencies={crypto}
                             canEdit={canEdit}
+                            canFinalise={canFinalise}
                             verifying={financials.pending === "verify"}
                             updating={financials.pending === "start"}
                             onCompare={() => setCompareOpen(true)}
@@ -206,6 +208,7 @@ export default function FinancialsTab({ financials, files }: FinancialsTabProps)
                     workspace={data}
                     files={files}
                     onClose={() => setDrawerOpen(false)}
+                    canFinalise={canFinalise}
                     onReview={() => setFinaliseOpen(true)}
                 />
             )}
