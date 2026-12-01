@@ -45,6 +45,7 @@ class LeadImportParsingTest extends TestCase
             'zero' => ['0', null],
             'negative' => ['-3', null],
             'decimal fraction' => ['7.5', null],
+            'long fractional text' => ['7.0000000000000001', null],
             'null' => [null, null],
         ];
     }
@@ -94,5 +95,9 @@ class LeadImportParsingTest extends TestCase
         $this->assertContains('referrer', $aliases['referred_by']);
         $this->assertContains('owner', $aliases['lead_owner']);
         $this->assertContains('createdby', $aliases['added_by']);
+
+        // referred_by is read as a users.id, so agent-id headers must stay unmapped.
+        $this->assertNotContains('referredbyagentid', $aliases['referred_by']);
+        $this->assertNotContains('referredbyagent', $aliases['referred_by']);
     }
 }

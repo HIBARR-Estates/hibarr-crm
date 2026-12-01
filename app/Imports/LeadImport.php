@@ -59,7 +59,7 @@ class LeadImport implements ToArray
     {
         return [
             'added_by' => ['addedby', 'addedbyid', 'addedbyuserid', 'createdby', 'createdbyid'],
-            'referred_by' => ['referredby', 'referredbyid', 'referredbyuserid', 'referrer', 'referrerid', 'referredbyagent', 'referredbyagentid'],
+            'referred_by' => ['referredby', 'referredbyid', 'referredbyuserid', 'referrer', 'referrerid'],
             'lead_owner' => ['leadowner', 'leadownerid', 'leadowneruserid', 'owner', 'ownerid', 'assignedto'],
         ];
     }

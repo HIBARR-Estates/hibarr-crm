@@ -290,13 +290,38 @@ trait ImportExcel
                 return;
             }
 
-            $exitCode = Artisan::call('queue:work', [
-                'connection' => 'database',
-                '--queue' => $queueName,
-                '--max-jobs' => $jobsPerSlice,
-                '--stop-when-empty' => true,
-                '--tries' => 3,
-            ]);
+            // WorkCommand registers job-event listeners on the shared dispatcher and never removes
+            // them; snapshot and restore so repeated slices don't stack duplicate listeners.
+            $events = app('events');
+            $workerEvents = array_values(array_filter([
+                \Illuminate\Queue\Events\JobProcessing::class,
+                \Illuminate\Queue\Events\JobProcessed::class,
+                \Illuminate\Queue\Events\JobReleasedAfterException::class,
+                \Illuminate\Queue\Events\JobFailed::class,
+                \Illuminate\Queue\Events\JobExceptionOccurred::class,
+            ], 'class_exists'));
+            $rawListeners = $events->getRawListeners();
+            $listenersBefore = [];
+            foreach ($workerEvents as $event) {
+                $listenersBefore[$event] = $rawListeners[$event] ?? [];
+            }
+
+            try {
+                $exitCode = Artisan::call('queue:work', [
+                    'connection' => 'database',
+                    '--queue' => $queueName,
+                    '--max-jobs' => $jobsPerSlice,
+                    '--stop-when-empty' => true,
+                    '--tries' => 3,
+                ]);
+            } finally {
+                foreach ($listenersBefore as $event => $listeners) {
+                    $events->forget($event);
+                    foreach ($listeners as $listener) {
+                        $events->listen($event, $listener);
+                    }
+                }
+            }
 
             if ($exitCode !== 0 && $exitCode !== 12) {
                 throw new \RuntimeException("Import queue worker exited with code {$exitCode}.");

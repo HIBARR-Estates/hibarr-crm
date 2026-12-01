@@ -2205,24 +2205,6 @@ class LeadContactController extends AccountBaseController
                             }
                         }
                     }
-                    // Fall back to a punctuation/case-insensitive match and known aliases so
-                    // "Referred By", "Lead-Owner" or "Added By (user ID)" still map.
-                    if ($matchedId === null && $header !== '') {
-                        $normalized = LeadImport::normalizeHeader($header);
-                        $aliases = LeadImport::headerAliases();
-
-                        foreach ($fields as $field) {
-                            $id = (string) $field['id'];
-                            $label = is_string($field['name']) ? LeadImport::normalizeHeader($field['name']) : '';
-
-                            if ($normalized === LeadImport::normalizeHeader($id)
-                                || ($label !== '' && $normalized === $label)
-                                || in_array($normalized, $aliases[$id] ?? [], true)) {
-                                $matchedId = $field['id'];
-                                break;
-                            }
-                        }
-                    }
                     $columns[$idx] = $matchedId;
                 } else {
                     $columns[$idx] = null;
@@ -2236,6 +2218,46 @@ class LeadContactController extends AccountBaseController
                 $fieldIndexByPosition++;
             } else {
                 $columns[$idx] = null;
+            }
+        }
+
+        if ($this->hasHeading && ! empty($this->heading)) {
+            // Second pass: punctuation/case-insensitive matches and aliases ("Referred By",
+            // "Lead-Owner", "Added By (user ID)") for columns the exact pass left unmapped.
+            // A fallback never takes a field that another column already maps exactly (or that an
+            // earlier fallback took), so an explicit `lead_owner` column always beats an `Owner` alias.
+            $used = array_filter($columns, fn ($v) => $v !== null && $v !== '');
+            $used = array_flip(array_map('strval', $used));
+            $aliases = LeadImport::headerAliases();
+
+            foreach ($columns as $idx => $mapped) {
+                if ($mapped !== null || ! isset($this->heading[$idx])) {
+                    continue;
+                }
+
+                $normalized = LeadImport::normalizeHeader((string) $this->heading[$idx]);
+
+                if ($normalized === '') {
+                    continue;
+                }
+
+                foreach ($fields as $field) {
+                    $id = (string) $field['id'];
+
+                    if (isset($used[$id])) {
+                        continue;
+                    }
+
+                    $label = is_string($field['name']) ? LeadImport::normalizeHeader($field['name']) : '';
+
+                    if ($normalized === LeadImport::normalizeHeader($id)
+                        || ($label !== '' && $normalized === $label)
+                        || in_array($normalized, $aliases[$id] ?? [], true)) {
+                        $columns[$idx] = $field['id'];
+                        $used[$id] = true;
+                        break;
+                    }
+                }
             }
         }
 
