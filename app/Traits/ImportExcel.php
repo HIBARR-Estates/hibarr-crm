@@ -290,6 +290,9 @@ trait ImportExcel
                 '--max-jobs' => $maxJobsPerSlice,
                 '--stop-when-empty' => true,
                 '--tries' => 3,
+                // queue:work defaults to 128MB and exits with code 12 when exceeded; this runs
+                // inside a web request that has already loaded the spreadsheet (~170MB).
+                '--memory' => 1024,
             ]);
 
             if ($exitCode !== 0) {
