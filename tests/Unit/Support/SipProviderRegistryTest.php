@@ -2,7 +2,9 @@
 
 namespace Tests\Unit\Support;
 
+use App\Support\SipAdvancedSettings;
 use App\Support\SipProviderRegistry;
+use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
 class SipProviderRegistryTest extends TestCase
@@ -22,7 +24,7 @@ class SipProviderRegistryTest extends TestCase
         $this->assertNull(SipProviderRegistry::sipUri('3cx', '100'));
         $this->assertNull(SipProviderRegistry::sipDomain('3cx'));
 
-        $this->assertSame('wss://rtc.telnyx.com', SipProviderRegistry::wssUrl('telnyx'));
+        $this->assertSame('wss://sip.telnyx.com:443', SipProviderRegistry::wssUrl('telnyx'));
         $this->assertSame('sip:alice@sip.telnyx.com', SipProviderRegistry::sipUri('telnyx', 'alice'));
     }
 
@@ -149,5 +151,55 @@ class SipProviderRegistryTest extends TestCase
             }
             $this->assertStringNotContainsString(':provider', json_encode($profile['messages']));
         }
+    }
+
+    public function test_telnyx_puts_the_username_on_the_first_invite(): void
+    {
+        $profile = SipProviderRegistry::clientProfile('telnyx');
+
+        // Both documented carriers of the connection username.
+        $this->assertTrue($profile['username_in_contact']);
+        $this->assertSame('X-Telnyx-Username', $profile['username_header']);
+        $this->assertNull($profile['identity_header']);
+        $this->assertSame('wss://sip.telnyx.com:443', SipProviderRegistry::wssUrl('telnyx'));
+        $this->assertSame('sip:alice@sip.telnyx.com', SipProviderRegistry::sipUri('telnyx', 'alice'));
+        $this->assertSame('sip.telnyx.com', SipProviderRegistry::digestRealm('telnyx'));
+        $this->assertFalse(SipProviderRegistry::clientProfile('sipgate')['username_in_contact']);
+    }
+
+    public function test_advanced_settings_overlay_the_provider_profile(): void
+    {
+        $profile = SipProviderRegistry::clientProfile('sipgate', [
+            'identity_header' => 'none',
+            'username_header' => 'X-User',
+            'dial_prefix' => '00',
+            'strip_plus' => true,
+            'stun_servers' => ['stun:stun.example.com:3478'],
+            'extra_headers' => [['name' => 'X-Tenant', 'value' => '7', 'on' => 'both']],
+        ]);
+
+        $this->assertNull($profile['identity_header']);
+        $this->assertSame('X-User', $profile['username_header']);
+        $this->assertSame('00', $profile['dial_prefix']);
+        $this->assertTrue($profile['strip_plus']);
+        $this->assertContains(['urls' => 'stun:stun.example.com:3478'], $profile['ice_servers']);
+        $this->assertSame('X-Tenant', $profile['extra_headers'][0]['name']);
+    }
+
+    public function test_advanced_settings_drop_blank_values_and_reject_reserved_headers(): void
+    {
+        $this->assertNull(SipAdvancedSettings::normalize(['caller_id' => '  ', 'extra_headers' => [['name' => '']]]));
+        $this->assertSame(
+            ['caller_id' => '+49301', 'extra_headers' => [['name' => 'X-A', 'value' => '1', 'on' => 'invite']]],
+            SipAdvancedSettings::normalize(['caller_id' => '+49301', 'extra_headers' => [['name' => 'X-A', 'value' => '1']]]),
+        );
+
+        $validator = Validator::make(
+            ['advanced_settings' => ['extra_headers' => [['name' => 'Contact', 'value' => 'x'], ['name' => 'X-Ok', 'value' => "a\r\nVia: b"]]]],
+            SipAdvancedSettings::rules(),
+        );
+        $this->assertTrue($validator->errors()->has('advanced_settings.extra_headers.0.name'));
+        $this->assertTrue($validator->fails());
+        $this->assertTrue($validator->errors()->has('advanced_settings.extra_headers.1.value'));
     }
 }

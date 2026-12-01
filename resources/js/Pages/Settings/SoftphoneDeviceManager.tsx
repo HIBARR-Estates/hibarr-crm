@@ -4,12 +4,21 @@ import {
     DeleteOutlined,
     EditOutlined,
     PlusOutlined,
+    SettingOutlined,
     StarFilled,
     StarOutlined,
     ThunderboltOutlined,
 } from "@ant-design/icons";
 import { App } from "antd";
 import { Tooltip } from "antd";
+import SoftphoneAdvancedModal, {
+    EMPTY_ADVANCED_VALUE,
+    type AdvancedLineValue,
+} from "./SoftphoneAdvancedModal";
+import {
+    GENERIC_PROVIDER_PROFILE,
+    applyAdvancedToProfile,
+} from "@/lib/softphone/providerProfile";
 import Badge from "@/Components/Redesign/primitives/Badge";
 import Button from "@/Components/Redesign/primitives/Button";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
@@ -25,6 +34,7 @@ import useTranslation from "@/Hooks/useTranslation";
 import { ApiSuccessResponse } from "@/lib/api/types";
 import type {
     SipProviderProfile,
+    SoftphoneAdvancedSettings,
     SoftphoneConfig,
     SoftphoneDeviceDetails,
     SoftphoneDeviceSummary,
@@ -50,12 +60,18 @@ interface DevicePayload {
     provider: string;
     authorization_username?: string | null;
     authorization_password: string;
-    /** Only for platforms whose defaults are account-specific (3CX). */
-    wss_url?: string;
-    uri?: string;
+    /**
+     * Required for platforms whose defaults are account-specific (3CX);
+     * otherwise an override, where null = let the server resolve the
+     * provider's.
+     */
+    wss_url?: string | null;
+    uri?: string | null;
     display_name?: string | null;
     is_default?: boolean;
     max_concurrent_calls?: number;
+    /** Advanced overrides; an empty object clears them. */
+    advanced_settings?: SoftphoneAdvancedSettings;
 }
 
 interface ProviderOption {
@@ -139,6 +155,9 @@ export default function SoftphoneDeviceManager() {
     const [isDefault, setIsDefault] = useState(false);
     const [hasPassword, setHasPassword] = useState(false);
     const [maxConcurrentCalls, setMaxConcurrentCalls] = useState(2);
+    // Per-line overrides edited in the Advanced modal (saved with the line).
+    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [advancedValue, setAdvancedValue] = useState<AdvancedLineValue>(EMPTY_ADVANCED_VALUE);
     // True while the edit form is waiting for the line's stored settings.
     const [detailsLoading, setDetailsLoading] = useState(false);
     // Only a test run since the modal opened is shown in it; older results stay
@@ -146,6 +165,8 @@ export default function SoftphoneDeviceManager() {
     const [openedAt, setOpenedAt] = useState(0);
     // Guards against a slow response for line A landing in line B's form.
     const detailsRequest = useRef(0);
+    // Username the edited line was loaded with: its stored URI follows it.
+    const storedUsername = useRef("");
 
     const lineTest = useSoftphoneLineTest();
 
@@ -266,6 +287,8 @@ export default function SoftphoneDeviceManager() {
         setIsDefault(false);
         setHasPassword(false);
         setMaxConcurrentCalls(2);
+        setAdvancedValue(EMPTY_ADVANCED_VALUE);
+        setAdvancedOpen(false);
         setDetailsLoading(false);
         detailsRequest.current += 1;
         lineTest.clear("draft");
@@ -360,6 +383,29 @@ export default function SoftphoneDeviceManager() {
         hasAccountPlaceholder(platformDefaults?.wss) ||
         hasAccountPlaceholder(platformDefaults?.sipUriFormat);
 
+    const defaultUriFor = (name: string): string =>
+        platformDefaults ? platformDefaults.sipUriFormat.replace("{username}", name.trim()) : "";
+
+    // Overrides that merely repeat a default are dropped, so the line keeps
+    // following the provider (and a changed username rebuilds its URI).
+    const effectiveAdvanced = useMemo<AdvancedLineValue>(
+        () => ({
+            ...advancedValue,
+            wss_url: advancedValue.wss_url === platformDefaults?.wss ? "" : advancedValue.wss_url,
+            uri:
+                advancedValue.uri === defaultUriFor(storedUsername.current) ||
+                advancedValue.uri === defaultUriFor(username)
+                    ? ""
+                    : advancedValue.uri,
+        }),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [advancedValue, platformDefaults, username],
+    );
+    const hasAdvancedOverrides =
+        !!effectiveAdvanced.wss_url ||
+        !!effectiveAdvanced.uri ||
+        Object.keys(effectiveAdvanced.advanced).length > 0;
+
     const draftConfig = useMemo<SoftphoneConfig | null>(() => {
         if (!platformDefaults) return null;
 
@@ -375,7 +421,10 @@ export default function SoftphoneDeviceManager() {
                 authorization_password: password,
                 display_name: displayName.trim() || null,
                 provider: provider ?? null,
-                provider_profile: platformDefaults.profile ?? null,
+                provider_profile: applyAdvancedToProfile(
+                    platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE,
+                    effectiveAdvanced.advanced,
+                ),
             };
         }
 
@@ -383,16 +432,20 @@ export default function SoftphoneDeviceManager() {
             return null;
         }
 
+        const baseProfile = platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE;
+
         return {
-            wss_url: platformDefaults.wss,
-            uri: platformDefaults.sipUriFormat.replace("{username}", trimmedUsername),
+            wss_url: effectiveAdvanced.wss_url || platformDefaults.wss,
+            uri:
+                effectiveAdvanced.uri ||
+                platformDefaults.sipUriFormat.replace("{username}", trimmedUsername),
             authorization_username: trimmedUsername || null,
             authorization_password: password,
             display_name: displayName.trim() || null,
             provider: provider ?? null,
-            provider_profile: platformDefaults.profile ?? null,
+            provider_profile: applyAdvancedToProfile(baseProfile, effectiveAdvanced.advanced),
         };
-    }, [platformDefaults, needsOwnConnection, wssUrl, sipUri, provider, username, password, displayName]);
+    }, [platformDefaults, needsOwnConnection, wssUrl, sipUri, provider, username, password, displayName, effectiveAdvanced]);
 
     const draftTestKey = editing ? String(editing.id) : "draft";
     const draftTest = lineTest.states[draftTestKey];
@@ -435,6 +488,12 @@ export default function SoftphoneDeviceManager() {
                 setIsDefault(details.is_default);
                 setHasPassword(details.has_password);
                 setMaxConcurrentCalls(details.max_concurrent_calls ?? 2);
+                storedUsername.current = details.authorization_username ?? "";
+                setAdvancedValue({
+                    wss_url: details.wss_url ?? "",
+                    uri: details.uri ?? "",
+                    advanced: details.advanced_settings ?? {},
+                });
                 setDetailsLoading(false);
             })
             .catch(() => {
@@ -471,9 +530,25 @@ export default function SoftphoneDeviceManager() {
         if (editing) {
             payload.authorization_username = username.trim() || null;
             payload.display_name = displayName.trim() || null;
+            // Empty = "the provider's": the server resolves it again, which
+            // is also how an override is cleared. An empty object clears the
+            // stored advanced settings.
+            // (Account-specific platforms keep their own WSS / SIP URI fields.)
+            if (!needsOwnConnection) {
+                payload.wss_url = effectiveAdvanced.wss_url || null;
+                if (effectiveAdvanced.uri || username.trim() || !platformDefaults?.sipUriFormat.includes("{username}")) {
+                    payload.uri = effectiveAdvanced.uri || null;
+                }
+            }
+            payload.advanced_settings = effectiveAdvanced.advanced;
         } else {
             if (username.trim()) payload.authorization_username = username.trim();
             if (displayName.trim()) payload.display_name = displayName.trim();
+            if (!needsOwnConnection) {
+                if (effectiveAdvanced.wss_url) payload.wss_url = effectiveAdvanced.wss_url;
+                if (effectiveAdvanced.uri) payload.uri = effectiveAdvanced.uri;
+            }
+            if (hasAdvancedOverrides) payload.advanced_settings = effectiveAdvanced.advanced;
         }
 
         if (editing) {
@@ -816,6 +891,21 @@ export default function SoftphoneDeviceManager() {
                     onChange={(e) => setMaxConcurrentCalls(Math.max(1, parseInt(e.target.value, 10) || 1))}
                 />
 
+                <div className="flex items-center gap-2" style={{ marginTop: 16 }}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<SettingOutlined />}
+                        disabled={detailsLoading || !platformDefaults}
+                        onClick={() => setAdvancedOpen(true)}
+                    >
+                        {td("Advanced settings", { source: "en" })}
+                    </Button>
+                    {hasAdvancedOverrides && (
+                        <Badge variant="blue">{td("Customised", { source: "en" })}</Badge>
+                    )}
+                </div>
+
                 {draftTest?.status === "done" && draftTest.testedAt >= openedAt && (
                     <div
                         role="status"
@@ -855,6 +945,24 @@ export default function SoftphoneDeviceManager() {
                     </Tooltip>
                 </label>
             </Modal>
+
+            <SoftphoneAdvancedModal
+                open={advancedOpen}
+                providerLabel={platformDefaults?.profile?.label ?? provider ?? ""}
+                ownEndpoint={needsOwnConnection}
+                defaults={
+                    platformDefaults
+                        ? {
+                              wss: platformDefaults.wss,
+                              uri: defaultUriFor(username),
+                              profile: platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE,
+                          }
+                        : null
+                }
+                value={effectiveAdvanced}
+                onApply={setAdvancedValue}
+                onClose={() => setAdvancedOpen(false)}
+            />
 
             <ConfirmDialog
                 open={deleteTarget !== null}
