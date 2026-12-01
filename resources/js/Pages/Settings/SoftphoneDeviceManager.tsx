@@ -50,6 +50,9 @@ interface DevicePayload {
     provider: string;
     authorization_username?: string | null;
     authorization_password: string;
+    /** Only for platforms whose defaults are account-specific (3CX). */
+    wss_url?: string;
+    uri?: string;
     display_name?: string | null;
     is_default?: boolean;
     max_concurrent_calls?: number;
@@ -81,6 +84,14 @@ interface PlatformResponse {
     message?: string | null;
     data?: PlatformDefaults;
 }
+
+/**
+ * True when a default still carries a placeholder other than `{username}`
+ * (3CX's `{fqdn}`, Voximplant's `{host}`): the platform has no shared endpoint
+ * or address, so the admin enters this line's own.
+ */
+const hasAccountPlaceholder = (value: string | undefined): boolean =>
+    !!value && /\{(?!username\})[^}]*\}/.test(value);
 
 const ROW_GRID =
     "grid grid-cols-[minmax(0,1fr)_70px_90px_minmax(0,1.1fr)_110px] items-center gap-x-3 px-3.5 py-3 border-b border-[#e2e5ea] last:border-b-0";
@@ -119,6 +130,10 @@ export default function SoftphoneDeviceManager() {
     const [platformDefaults, setPlatformDefaults] = useState<PlatformDefaults | null>(null);
     const [platformLoading, setPlatformLoading] = useState(false);
     const [username, setUsername] = useState("");
+    // Entered only for platforms without a shared endpoint (see
+    // needsOwnConnection); otherwise the server resolves both.
+    const [wssUrl, setWssUrl] = useState("");
+    const [sipUri, setSipUri] = useState("");
     const [password, setPassword] = useState("");
     const [displayName, setDisplayName] = useState("");
     const [isDefault, setIsDefault] = useState(false);
@@ -244,6 +259,8 @@ export default function SoftphoneDeviceManager() {
         setPlatformDefaults(null);
         setPlatformLoading(false);
         setUsername("");
+        setWssUrl("");
+        setSipUri("");
         setPassword("");
         setDisplayName("");
         setIsDefault(false);
@@ -339,10 +356,29 @@ export default function SoftphoneDeviceManager() {
     // form fields — the same thing the server resolves on save. Null while the
     // defaults are missing or the platform still needs a username to build
     // its SIP URI, so a half-configured line cannot be "tested".
+    const needsOwnConnection =
+        hasAccountPlaceholder(platformDefaults?.wss) ||
+        hasAccountPlaceholder(platformDefaults?.sipUriFormat);
+
     const draftConfig = useMemo<SoftphoneConfig | null>(() => {
         if (!platformDefaults) return null;
 
         const trimmedUsername = username.trim();
+
+        if (needsOwnConnection) {
+            if (!wssUrl.trim() || !sipUri.trim()) return null;
+
+            return {
+                wss_url: wssUrl.trim(),
+                uri: sipUri.trim(),
+                authorization_username: trimmedUsername || null,
+                authorization_password: password,
+                display_name: displayName.trim() || null,
+                provider: provider ?? null,
+                provider_profile: platformDefaults.profile ?? null,
+            };
+        }
+
         if (platformDefaults.sipUriFormat.includes("{username}") && !trimmedUsername) {
             return null;
         }
@@ -356,7 +392,7 @@ export default function SoftphoneDeviceManager() {
             provider: provider ?? null,
             provider_profile: platformDefaults.profile ?? null,
         };
-    }, [platformDefaults, provider, username, password, displayName]);
+    }, [platformDefaults, needsOwnConnection, wssUrl, sipUri, provider, username, password, displayName]);
 
     const draftTestKey = editing ? String(editing.id) : "draft";
     const draftTest = lineTest.states[draftTestKey];
@@ -393,6 +429,8 @@ export default function SoftphoneDeviceManager() {
                 setLabel(details.label);
                 setProvider(details.provider ?? undefined);
                 setUsername(details.authorization_username ?? "");
+                setWssUrl(details.wss_url ?? "");
+                setSipUri(details.uri ?? "");
                 setDisplayName(details.display_name ?? "");
                 setIsDefault(details.is_default);
                 setHasPassword(details.has_password);
@@ -411,6 +449,7 @@ export default function SoftphoneDeviceManager() {
         // and SIP URI the line registers with. The form never sends those two;
         // the server resolves them from the provider.
         if (!label.trim() || !provider) return;
+        if (needsOwnConnection && (!wssUrl.trim() || !sipUri.trim())) return;
         if (editing ? detailsLoading : !password.trim()) return;
 
         // The edit form is prefilled with the stored values, so it sends them
@@ -423,6 +462,11 @@ export default function SoftphoneDeviceManager() {
             is_default: isDefault,
             max_concurrent_calls: maxConcurrentCalls,
         };
+
+        if (needsOwnConnection) {
+            payload.wss_url = wssUrl.trim();
+            payload.uri = sipUri.trim();
+        }
 
         if (editing) {
             payload.authorization_username = username.trim() || null;
@@ -445,6 +489,7 @@ export default function SoftphoneDeviceManager() {
     // mandatory; on edit the stored line already has a URI, so clearing the
     // field keeps it. The label then shows as required with a hint.
     const usernameNeeded =
+        !needsOwnConnection &&
         !!platformDefaults?.sipUriFormat.includes("{username}") &&
         !username.trim() &&
         !editing;
@@ -452,6 +497,7 @@ export default function SoftphoneDeviceManager() {
         !detailsLoading &&
         !!label.trim() &&
         !!provider &&
+        (!needsOwnConnection || (!!wssUrl.trim() && !!sipUri.trim())) &&
         (editing ? true : !!password.trim());
 
     return (
@@ -684,6 +730,40 @@ export default function SoftphoneDeviceManager() {
                     >
                         {t("pages.call_bridge.softphone_device.username_required")}
                     </p>
+                )}
+
+                {needsOwnConnection && (
+                    <>
+                        <FieldLabel
+                            htmlFor="sp-wss"
+                            text={t("pages.call_bridge.softphone_device.wss_url")}
+                            tooltip={t("pages.call_bridge.softphone_device.wss_url_hint")}
+                            required
+                        />
+                        <input
+                            id="sp-wss"
+                            disabled={detailsLoading}
+                            className="dr-input"
+                            value={wssUrl}
+                            placeholder="wss://acme.3cx.eu"
+                            onChange={(e) => setWssUrl(e.target.value)}
+                        />
+
+                        <FieldLabel
+                            htmlFor="sp-uri"
+                            text={t("pages.call_bridge.softphone_device.sip_uri")}
+                            tooltip={t("pages.call_bridge.softphone_device.sip_uri_hint")}
+                            required
+                        />
+                        <input
+                            id="sp-uri"
+                            disabled={detailsLoading}
+                            className="dr-input"
+                            value={sipUri}
+                            placeholder="sip:100@acme.3cx.eu"
+                            onChange={(e) => setSipUri(e.target.value)}
+                        />
+                    </>
                 )}
 
                 <FieldLabel

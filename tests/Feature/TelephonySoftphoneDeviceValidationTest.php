@@ -8,6 +8,7 @@ use App\Services\CallBridge\LineConcurrencyManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
 use Tests\Concerns\SetsFeatureFlags;
@@ -43,6 +44,9 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->createMinimalSchema();
 
         $this->setFeatureFlag('crm.softphone', true);
+
+        // Resolve connection defaults from the local registry, never a real OL.
+        Config::set('services.call_bridge.api_key', '');
     }
 
     protected function tearDown(): void
@@ -121,6 +125,70 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->assertSame(0, DB::table('softphone_devices')->count());
     }
 
+    public function test_a_line_takes_ols_platform_defaults_when_the_bridge_answers(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+        Config::set('services.call_bridge.base_url', 'https://ol.test/v1');
+        Config::set('services.call_bridge.api_key', 'test-key');
+        Http::fake([
+            'https://ol.test/v1/call-bridge/integrations/providers/sipgate' => Http::response([
+                'success' => true,
+                'data' => ['wss' => 'wss://ol.example/de', 'sipUriFormat' => 'sip:{username}@ol.example'],
+            ]),
+        ]);
+
+        $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'German',
+            'provider' => 'sipgate',
+            'authorization_username' => '4711',
+            'authorization_password' => 'secret',
+        ])->assertOk();
+
+        $device = DB::table('softphone_devices')->first();
+
+        $this->assertSame('wss://ol.example/de', $device->wss_url);
+        $this->assertSame('sip:4711@ol.example', $device->uri);
+    }
+
+    public function test_a_3cx_line_needs_its_own_endpoint_and_uri(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+
+        $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'PBX',
+            'provider' => '3cx',
+            'authorization_username' => '100',
+            'authorization_password' => 'secret',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('wss_url');
+
+        $this->assertSame(0, DB::table('softphone_devices')->count());
+    }
+
+    public function test_a_3cx_line_is_stored_with_the_entered_endpoint_and_uri(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+
+        $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'PBX',
+            'provider' => '3cx',
+            'wss_url' => 'wss://acme.3cx.eu',
+            'uri' => 'sip:100@acme.3cx.eu',
+            'authorization_username' => '100',
+            'authorization_password' => 'secret',
+        ])->assertOk();
+
+        $device = DB::table('softphone_devices')->first();
+
+        $this->assertSame('3cx', $device->provider);
+        $this->assertSame('wss://acme.3cx.eu', $device->wss_url);
+        $this->assertSame('sip:100@acme.3cx.eu', $device->uri);
+    }
+
     public function test_the_device_list_carries_the_locally_supported_providers(): void
     {
         $this->withoutMiddleware();
@@ -128,7 +196,7 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
 
         $this->getJson(route('telephony.softphone.devices.index'))
             ->assertOk()
-            ->assertJsonPath('data.providers', ['sipgate']);
+            ->assertJsonPath('data.providers', ['sipgate', 'telnyx', '3cx', 'voximplant']);
     }
 
     public function test_updating_only_the_label_keeps_the_stored_connection(): void

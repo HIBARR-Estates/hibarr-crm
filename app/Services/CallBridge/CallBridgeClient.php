@@ -282,14 +282,22 @@ class CallBridgeClient
      * The SIP platforms OL supports for call-bridge integrations
      * (GET /call-bridge/integrations/providers).
      *
-     * @return array<int, string>
+     * OL answers with the list itself as `data` (`["sipgate", "3cx"]`), which
+     * decode() turns into numeric keys next to `message`; a `providers` key
+     * is accepted too.
+     *
+     * @return list<string>
      */
     public function fetchSipProviders(): array
     {
         $data = $this->request('GET', 'providers');
 
+        $list = is_array($data['providers'] ?? null)
+            ? $data['providers']
+            : array_filter($data, 'is_int', ARRAY_FILTER_USE_KEY);
+
         $providers = [];
-        foreach ((array) ($data['providers'] ?? []) as $provider) {
+        foreach ($list as $provider) {
             if (is_string($provider) && $provider !== '') {
                 $providers[] = $provider;
             }

@@ -7,10 +7,31 @@ use Tests\TestCase;
 
 class SipProviderRegistryTest extends TestCase
 {
-    public function test_sipgate_is_a_supported_platform(): void
+    public function test_the_registry_mirrors_ols_platforms(): void
     {
-        $this->assertSame(['sipgate'], SipProviderRegistry::names());
+        $this->assertSame(['sipgate', 'telnyx', '3cx', 'voximplant'], SipProviderRegistry::names());
         $this->assertTrue(SipProviderRegistry::supports('sipgate'));
+        $this->assertTrue(SipProviderRegistry::supports('3cx'));
+    }
+
+    public function test_account_specific_defaults_are_left_unresolved(): void
+    {
+        // 3CX and Voximplant have no shared host: the admin enters it.
+        $this->assertNull(SipProviderRegistry::wssUrl('3cx'));
+        $this->assertNull(SipProviderRegistry::wssUrl('voximplant'));
+        $this->assertNull(SipProviderRegistry::sipUri('3cx', '100'));
+        $this->assertNull(SipProviderRegistry::sipDomain('3cx'));
+
+        $this->assertSame('wss://rtc.telnyx.com', SipProviderRegistry::wssUrl('telnyx'));
+        $this->assertSame('sip:alice@sip.telnyx.com', SipProviderRegistry::sipUri('telnyx', 'alice'));
+    }
+
+    public function test_format_sip_uri_fills_only_the_username(): void
+    {
+        $this->assertSame('sip:4711@ol.example', SipProviderRegistry::formatSipUri('sip:{username}@ol.example', ' 4711 '));
+        $this->assertNull(SipProviderRegistry::formatSipUri('sip:{username}@{fqdn}', '4711'));
+        $this->assertNull(SipProviderRegistry::formatSipUri('sip:{username}@ol.example', ''));
+        $this->assertNull(SipProviderRegistry::formatSipUri(null, '4711'));
     }
 
     public function test_unknown_or_empty_platforms_are_not_supported(): void
