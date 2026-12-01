@@ -66,11 +66,13 @@ class ImportLeadJob implements ShouldQueue
     {
         $value = trim((string) $value);
 
-        if (is_numeric($value) && (float) $value == floor((float) $value) && (float) $value > 0) {
-            return (string) (int) $value;
+        // Plain positive integers only, optionally with a ".0" tail Excel adds to numeric cells.
+        // No signs or exponents ("+7", "7e2").
+        if (preg_match('/^(\d+)(?:\.0+)?$/', $value, $m) && (int) $m[1] > 0) {
+            return (string) (int) $m[1];
         }
 
-        return ctype_digit($value) && (int) $value > 0 ? $value : null;
+        return null;
     }
 
     /**
