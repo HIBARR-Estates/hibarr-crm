@@ -51,6 +51,8 @@ interface DeviceDevicesResponse {
         devices: SoftphoneDeviceSummary[];
         /** Platforms this CRM can create lines for (local fallback list). */
         providers?: string[];
+        /** Connection defaults + client profile per platform (same shape as the integrations API). */
+        platforms?: Record<string, PlatformDefaults>;
     };
 }
 
@@ -176,6 +178,10 @@ export default function SoftphoneDeviceManager() {
 
     const devices = data?.data?.devices ?? [];
 
+    // The CRM's own platform defaults, for when the integrations API is off.
+    const localPlatforms = useRef<Record<string, PlatformDefaults> | undefined>(undefined);
+    localPlatforms.current = data?.data?.platforms;
+
     // Provider options: OL's list when the integrations API answers, the
     // locally supported list otherwise (the settings form's own endpoint is
     // gated by crm.softphone, not callbridge.integrations), always including
@@ -259,10 +265,15 @@ export default function SoftphoneDeviceManager() {
                         ? (response.data.data ?? null)
                         : null;
 
-                setPlatformDefaults(defaults);
+                // The integrations endpoint is off (flag) or unreachable: use
+                // the CRM's own registry so Advanced settings and Test
+                // connection still work.
+                setPlatformDefaults(defaults ?? localPlatforms.current?.[provider] ?? null);
             })
             .catch(() => {
-                if (!cancelled) setPlatformDefaults(null);
+                if (!cancelled) {
+                    setPlatformDefaults(localPlatforms.current?.[provider] ?? null);
+                }
             })
             .finally(() => {
                 if (!cancelled) setPlatformLoading(false);

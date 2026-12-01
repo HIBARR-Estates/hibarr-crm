@@ -196,7 +196,9 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
 
         $this->getJson(route('telephony.softphone.devices.index'))
             ->assertOk()
-            ->assertJsonPath('data.providers', ['sipgate', 'telnyx', '3cx', 'voximplant']);
+            ->assertJsonPath('data.providers', ['sipgate', 'telnyx', '3cx', 'voximplant'])
+            ->assertJsonPath('data.platforms.telnyx.profile.username_header', 'X-Telnyx-Username')
+            ->assertJsonPath('data.platforms.telnyx.wss', 'wss://sip.telnyx.com:443');
     }
 
     public function test_updating_only_the_label_keeps_the_stored_connection(): void
