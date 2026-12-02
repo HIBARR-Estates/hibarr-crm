@@ -19,7 +19,7 @@ return new class extends Migration
             'kind' => 'new',
             'feature_flag' => 'crm.agent-teams',
             'permission' => 'manage_agent_teams',
-            'target_url' => '/agent-teams-settings',
+            'target_url' => '/account/agent-teams-settings',
             'guide_steps' => 5,
         ]);
 

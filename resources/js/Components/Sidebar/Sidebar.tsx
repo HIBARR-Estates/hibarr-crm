@@ -568,7 +568,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                 ${depth > 0 ? "ml-4 pl-4" : ""}
                 ${
                     isItemActive
-                        ? "bg-[#1890ff] text-white! hover:text-white! shadow-lg shadow-blue-500/25"
+                        ? "bg-[#1890ff] text-white! hover:text-white!"
                         : "text-slate-300! hover:bg-[#1890ff50] hover:text-white!"
                 }
             `;
