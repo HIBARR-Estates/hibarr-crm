@@ -43,7 +43,7 @@ This writes:
 
 `--category` must be one of `config/whats-new.php` `categories`. `--flag` must be in `config/features.php` `known_flags`. `--tour` must be in the tour registry (step 4).
 
-To change an entry later, add a new migration that calls `FeatureAnnouncements::upsert()` with the same slug. Never edit a migration that has already run. To change only the copy, edit the lang files; no migration is needed.
+To change an entry later, add a new migration that calls `FeatureAnnouncements::upsert()` with the same slug, and pass every field you want kept: omitted fields go back to their defaults. The release date (`published_at`) and the badge end date (same `nav_key`) are the exception: they keep their stored values unless you pass new ones, so an update never makes an entry "new" again. Never edit a migration that has already run. To change only the copy, edit the lang files; no migration is needed.
 
 ## 4. Link the guided tour
 

@@ -28,6 +28,49 @@ class FeatureAnnouncementsTest extends WhatsNewTestCase
         $this->assertSame(2, $row->guide_steps);
     }
 
+    public function test_updating_an_entry_without_a_date_keeps_its_release_and_badge_dates(): void
+    {
+        FeatureAnnouncements::upsert([
+            'slug' => 'calls-page',
+            'nav_key' => 'calls',
+            'nav_badge_until' => '2026-12-20',
+            'published_at' => '2026-12-01 09:00:00',
+        ]);
+
+        // A later migration changes the guide only.
+        Carbon::setTestNow(Carbon::parse('2027-01-15 10:00:00'));
+        $row = FeatureAnnouncements::upsert(['slug' => 'calls-page', 'nav_key' => 'calls', 'guide_steps' => 4]);
+
+        $this->assertSame('2026-12-01 09:00:00', $row->published_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-20', $row->nav_badge_until->toDateString());
+        $this->assertSame(4, $row->guide_steps);
+    }
+
+    public function test_an_update_can_still_move_the_dates_when_it_passes_them(): void
+    {
+        FeatureAnnouncements::upsert(['slug' => 'calls-page', 'nav_key' => 'calls', 'published_at' => '2026-12-01']);
+
+        $row = FeatureAnnouncements::upsert([
+            'slug' => 'calls-page',
+            'nav_key' => 'calls',
+            'published_at' => '2026-12-05',
+            'nav_badge_until' => '2026-12-31',
+        ]);
+
+        $this->assertSame('2026-12-05', $row->published_at->toDateString());
+        $this->assertSame('2026-12-31', $row->nav_badge_until->toDateString());
+    }
+
+    public function test_moving_the_badge_to_another_nav_item_gets_a_fresh_end_date(): void
+    {
+        FeatureAnnouncements::upsert(['slug' => 'calls-page', 'nav_key' => 'calls', 'nav_badge_until' => '2026-12-20', 'published_at' => '2026-12-01']);
+
+        $row = FeatureAnnouncements::upsert(['slug' => 'calls-page', 'nav_key' => 'meetings']);
+
+        // Kept release date + the default 14 days, not the old item's date.
+        $this->assertSame('2026-12-15', $row->nav_badge_until->toDateString());
+    }
+
     public function test_remove_deletes_by_slug_and_ignores_unknown_slugs(): void
     {
         FeatureAnnouncements::upsert(['slug' => 'calls-page']);
