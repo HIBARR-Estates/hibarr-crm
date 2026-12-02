@@ -43,7 +43,11 @@ final class TaskAccess
             return false;
         }
 
-        $managed = $rv->managedLeadIds((int) $user->id);
+        // Most viewers manage no leads: answer without touching the task's relations at all.
+        $managed = $rv->managedLeadIdList((int) $user->id);
+        if ($managed === []) {
+            return false;
+        }
 
         if ($task->leads()->whereIn('leads.id', $managed)->exists()) {
             return true;

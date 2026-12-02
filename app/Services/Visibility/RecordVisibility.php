@@ -117,6 +117,23 @@ final class RecordVisibility
                 ->where('users.status', 'deactive'));
     }
 
+    /** @var array<int, list<int>> */
+    private array $managedLeadIdMemo = [];
+
+    /**
+     * Ids of the leads $userId is an (active) RM of, resolved once per request. Lets per-row
+     * checks skip their own queries entirely for the common viewer who manages no leads.
+     *
+     * @return list<int>
+     */
+    public function managedLeadIdList(int $userId): array
+    {
+        return $this->managedLeadIdMemo[$userId] ??= $this->managedLeadIds($userId)
+            ->pluck('lead_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
     public function isRelationshipManager(int $userId, int $leadId): bool
     {
         if (! $this->rmEnabled()) {
