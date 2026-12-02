@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import FloatingDropdown from "../ui/FloatingDropdown";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface DateInputProps {
     value: string;
     onChange: (value: string) => void;
 }
 
-const MONTHS = [
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-];
-const DAYS_SHORT = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+/** Month names in the UI locale (falls back to English for an unknown tag). */
+function monthNames(locale: string): string[] {
+    const fmt = new Intl.DateTimeFormat(locale || "en", { month: "long" });
+    return Array.from({ length: 12 }, (_, m) => fmt.format(new Date(2024, m, 1)));
+}
+
+/** Two-letter weekday labels, Monday first (1 Jan 2024 was a Monday). */
+function weekdayNames(locale: string): string[] {
+    const fmt = new Intl.DateTimeFormat(locale || "en", { weekday: "short" });
+    return Array.from({ length: 7 }, (_, d) => fmt.format(new Date(2024, 0, 1 + d)).slice(0, 2));
+}
 
 function parseISO(value: string): Date | null {
     if (!value) return null;
@@ -20,17 +26,19 @@ function parseISO(value: string): Date | null {
     return isNaN(d.getTime()) ? null : d;
 }
 
-function formatDateDisplay(value: string): string {
+function formatDateDisplay(value: string, months: string[]): string {
     const d = parseISO(value);
     if (!d) return "";
-    return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 function daysInMonth(y: number, m: number) { return new Date(y, m + 1, 0).getDate(); }
 function firstDay(y: number, m: number) { const d = new Date(y, m, 1).getDay(); return d === 0 ? 6 : d - 1; }
 
 export default function DateInput({ value, onChange }: DateInputProps) {
-    const { td } = useTd();
+    const { t, locale } = useTranslation();
+    const MONTHS = useMemo(() => monthNames(locale), [locale]);
+    const DAYS_SHORT = useMemo(() => weekdayNames(locale), [locale]);
     const selected = parseISO(value);
     const today = new Date();
     const [viewYear, setViewYear] = useState(selected?.getFullYear() ?? today.getFullYear());
@@ -117,7 +125,7 @@ export default function DateInput({ value, onChange }: DateInputProps) {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <span style={{ color: value ? T.TEXT : T.TEXT_HINT }}>
-                    {value ? formatDateDisplay(value) : "Select a date"}
+                    {value ? formatDateDisplay(value, MONTHS) : t("pages.deals.view.analysis.select_date")}
                 </span>
                 {value && (
                     <button
@@ -260,7 +268,7 @@ export default function DateInput({ value, onChange }: DateInputProps) {
                             className="w-full text-center text-xs font-medium py-1 transition-colors hover:opacity-70"
                             style={{ color: T.NAVY }}
                         >
-                            {td("Today", { source: "en" })}
+                            {t("pages.deals.view.analysis.today")}
                         </button>
                     </div>
                 </div>

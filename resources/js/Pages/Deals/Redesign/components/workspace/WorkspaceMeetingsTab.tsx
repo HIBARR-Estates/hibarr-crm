@@ -274,10 +274,7 @@ export default function WorkspaceMeetingsTab({
                     <WorkspaceTabSectionHeader
                         title={t("pages.deals.tabs.meetings")}
                         count={followUps.length}
-                        hint={td(
-                            "Grouped below as live, upcoming, and past — open a card for full details.",
-                            { source: "en" },
-                        )}
+                        hint={t("pages.deals.view.hint_meetings")}
                         className="mb-3"
                     />
                 {(
@@ -375,13 +372,13 @@ export default function WorkspaceMeetingsTab({
                                                         }}
                                                         title={`${t(
                                                             "pages.deals.workspace.meetings.meeting_type",
-                                                        )}: ${meeting.title}`}
+                                                        )}: ${td(meeting.title, { source: "en" })}`}
                                                     />
                                                     <span
                                                         className="text-[13px] font-semibold"
                                                         style={{ color: T.TEXT }}
                                                     >
-                                                        {meeting.title}
+                                                        {td(meeting.title, { source: "en" })}
                                                     </span>
                                                     <span
                                                         className={`dr-pill ${

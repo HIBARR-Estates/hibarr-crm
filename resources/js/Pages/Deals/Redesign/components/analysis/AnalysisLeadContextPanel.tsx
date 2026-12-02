@@ -12,11 +12,12 @@ import AnalysisCustomFieldRow from "./AnalysisCustomFieldRow";
 import { evaluateAllFieldsVisibility } from "@/lib/customFieldVisibility";
 import { buildFieldValueMap } from "@/lib/customFieldValueMap";
 import { buildDealVisibilityContext } from "../../adapters/dealVisibilityContext";
-import { GENDER_OPTIONS } from "../../config/analysisFieldMeta";
+import { GENDER_OPTIONS, localizeOptions } from "../../config/analysisFieldMeta";
 import ClickToCallButton from "@/Components/ClickToCallButton";
 import { leadCallPhones, type LeadCallPhone } from "@/lib/leadCallPhones";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -110,7 +111,7 @@ function ProfileCard({
     whatsapp: string;
     imageUrl?: string;
 }) {
-    const { td } = useTd();
+    const { t } = useTranslation();
     const dealCallEntity = { type: "deal" as const, id: dealId };
     const initials = initialsFromName(leadName);
     const [imgError, setImgError] = useState(false);
@@ -136,7 +137,7 @@ function ProfileCard({
                 )}
                 <div className="min-w-0 flex-1">
                     <div className="text-sm font-semibold text-dr-text truncate">
-                        {leadName || "No name"}
+                        {leadName || t("pages.deals.view.analysis.no_name")}
                     </div>
                     {email && (
                         <div className="text-xs text-dr-text-muted truncate">{email}</div>
@@ -169,7 +170,7 @@ function ProfileCard({
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                         </svg>
-                        {"Email"}
+                        {t("pages.deals.view.analysis.email")}
                     </a>
                 )}
                 {whatsapp && (
@@ -183,7 +184,7 @@ function ProfileCard({
                         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.890-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
                         </svg>
-                        {td("WhatsApp", { source: "en" })}
+                        {t("pages.deals.view.analysis.whatsapp")}
                     </a>
                 )}
             </div>
@@ -218,6 +219,7 @@ export default function AnalysisLeadContextPanel({
     showProfile = true,
 }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const { deal, notes, files, filesLoading } = useDealWorkspace();
     const contact = deal.contact as any;
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -245,22 +247,22 @@ export default function AnalysisLeadContextPanel({
     const whatsappDisplay = (() => {
         const num = contact?.client_whatsapp;
         const groupSuffix = whatsappGroupJoined !== null
-            ? whatsappGroupJoined ? ` · ✓ ${"Group"}` : ` · ✗ ${"Group"}`
+            ? whatsappGroupJoined ? ` · ✓ ${t("pages.deals.view.analysis.group")}` : ` · ✗ ${t("pages.deals.view.analysis.group")}`
             : "";
         if (num) return `${num}${groupSuffix}`;
-        if (whatsappGroupJoined !== null) return whatsappGroupJoined ? `✓ ${"In group"}` : `✗ ${"Not in group"}`;
+        if (whatsappGroupJoined !== null) return whatsappGroupJoined ? `✓ ${t("pages.deals.view.analysis.in_group")}` : `✗ ${t("pages.deals.view.analysis.not_in_group")}`;
         return null;
     })();
 
     // Read-only relation rows — always-visible + conditional
     const alwaysReadOnlyRows: Array<{ label: string; value: string | null }> = [
-        { label: td("Source", { source: "en" }), value: contact?.leadSource?.name ?? null },
-        { label: td("Lead Owner", { source: "en" }), value: contact?.leadOwner?.name ?? null },
-        { label: td("Status", { source: "en" }), value: contact?.lifecycleStatus?.name ?? null },
+        { label: t("pages.deals.view.analysis.source"), value: contact?.leadSource?.name ?? null },
+        { label: t("pages.deals.view.analysis.lead_owner"), value: contact?.leadOwner?.name ?? null },
+        { label: t("pages.deals.view.analysis.status"), value: contact?.lifecycleStatus?.name ?? null },
     ];
     const conditionalReadOnlyRows: Array<{ label: string; value: string | null }> = [
         {
-            label: td("Category", { source: "en" }),
+            label: t("pages.deals.view.analysis.category"),
             value: (() => {
                 const multi = contact?.categories as
                     | Array<{ category_name?: string; name?: string }>
@@ -370,10 +372,10 @@ export default function AnalysisLeadContextPanel({
     // ── Tab bar ───────────────────────────────────────────────────────────
 
     const tabs: Array<{ id: Tab; label: string; count?: number }> = [
-        { id: "lead", label: td("Lead Info", { source: "en" }) },
-        { id: "files", label: td("Files", { source: "en" }), count: (files?.length ?? 0) + fileCustomFields.length },
-        { id: "notes", label: td("Notes", { source: "en" }) },
-        ...(hasFlights ? [{ id: "flights" as Tab, label: td("Flights", { source: "en" }) }] : []),
+        { id: "lead", label: t("pages.deals.view.analysis.tab_lead_info") },
+        { id: "files", label: t("pages.deals.view.analysis.tab_files"), count: (files?.length ?? 0) + fileCustomFields.length },
+        { id: "notes", label: t("pages.deals.view.analysis.tab_notes") },
+        ...(hasFlights ? [{ id: "flights" as Tab, label: t("pages.deals.view.analysis.tab_flights") }] : []),
     ];
 
     // ── File upload ───────────────────────────────────────────────────────
@@ -408,7 +410,7 @@ export default function AnalysisLeadContextPanel({
             {/* Tab bar — revamp §C.2 style */}
             <div
                 role="tablist"
-                aria-label={"Lead context"}
+                aria-label={t("pages.deals.view.analysis.lead_context")}
                 className="flex shrink-0 border-b border-dr-border px-4"
             >
                 {tabs.map((tab) => (
@@ -457,77 +459,77 @@ export default function AnalysisLeadContextPanel({
                         <CoreFieldRow key={label} label={label} value={value ?? ""} />
                     ))}
                     {/* Personal Info — mix of read-only and editable core contact fields */}
-                    <FieldGroup label={"Personal Info"}>
+                    <FieldGroup label={t("pages.deals.view.analysis.personal_info")}>
                         {/* Editable: gender, date_of_birth, age, nationality, occupation */}
                         <AnalysisCustomFieldRow
-                            field={{ id: 0, label: td("Gender", { source: "en" }), type: "select", values: GENDER_OPTIONS }}
+                            field={{ id: 0, label: t("pages.deals.view.analysis.gender"), type: "select", values: localizeOptions(GENDER_OPTIONS, t) }}
                             value={contact?.gender?.value ?? contact?.gender ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("gender", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 1, label: td("Date of Birth", { source: "en" }), type: "date", values: null }}
+                            field={{ id: 1, label: t("pages.deals.view.analysis.date_of_birth"), type: "date", values: null }}
                             value={contact?.date_of_birth ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("date_of_birth", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 2, label: td("Age", { source: "en" }), type: "number", values: null }}
+                            field={{ id: 2, label: t("pages.deals.view.analysis.age"), type: "number", values: null }}
                             value={contact?.age ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("age", v)}
                         />
                         {ageRange && (
-                            <CoreFieldRow label={"Age Range"} value={ageRange} />
+                            <CoreFieldRow label={t("pages.deals.view.analysis.age_range")} value={ageRange} />
                         )}
                         <AnalysisCustomFieldRow
-                            field={{ id: 3, label: td("Nationality", { source: "en" }), type: "country", values: null }}
+                            field={{ id: 3, label: t("pages.deals.view.analysis.nationality"), type: "country", values: null }}
                             value={contact?.nationality ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("nationality", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 4, label: td("Occupation", { source: "en" }), type: "text", values: null }}
+                            field={{ id: 4, label: t("pages.deals.view.analysis.occupation"), type: "text", values: null }}
                             value={contact?.occupation ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("occupation", v)}
                         />
 
                         {/* Languages — read-only here too (matches Leads qualification panel) */}
-                        <CoreFieldRow label={"Languages"} value={languages.join(", ")} />
+                        <CoreFieldRow label={t("pages.deals.view.analysis.languages")} value={languages.join(", ")} />
 
                         <AnalysisCustomFieldRow
-                            field={{ id: 6, label: td("Company", { source: "en" }), type: "text", values: null }}
+                            field={{ id: 6, label: t("pages.deals.view.analysis.company"), type: "text", values: null }}
                             value={contact?.company_name ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("company_name", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 7, label: td("Address", { source: "en" }), type: "text", values: null }}
+                            field={{ id: 7, label: t("pages.deals.view.analysis.address"), type: "text", values: null }}
                             value={contact?.address ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("address", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 8, label: td("City", { source: "en" }), type: "text", values: null }}
+                            field={{ id: 8, label: t("pages.deals.view.analysis.city"), type: "text", values: null }}
                             value={contact?.city ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("city", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 9, label: td("State", { source: "en" }), type: "text", values: null }}
+                            field={{ id: 9, label: t("pages.deals.view.analysis.state"), type: "text", values: null }}
                             value={contact?.state ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("state", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 10, label: td("Country", { source: "en" }), type: "country", values: null }}
+                            field={{ id: 10, label: t("pages.deals.view.analysis.country"), type: "country", values: null }}
                             value={contact?.country ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("country", v)}
                         />
                         <AnalysisCustomFieldRow
-                            field={{ id: 11, label: td("Postal Code", { source: "en" }), type: "text", values: null }}
+                            field={{ id: 11, label: t("pages.deals.view.analysis.postal_code"), type: "text", values: null }}
                             value={contact?.postal_code ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("postal_code", v)}
@@ -542,23 +544,23 @@ export default function AnalysisLeadContextPanel({
                     {contact?.marketing && (() => {
                         const m = contact.marketing;
                         const boolField = (val: boolean | null | undefined) =>
-                            val == null ? "" : val ? "Yes" : "No";
+                            val == null ? "" : val ? t("pages.deals.view.analysis.yes") : t("pages.deals.view.analysis.no");
                         const rows = [
-                            { label: td("UTM Source", { source: "en" }), value: m.utm_source ?? "" },
-                            { label: td("UTM Medium", { source: "en" }), value: m.utm_medium ?? "" },
-                            { label: td("UTM Campaign", { source: "en" }), value: m.utm_campaign ?? "" },
-                            { label: td("UTM Content", { source: "en" }), value: m.utm_content ?? "" },
-                            { label: td("UTM Term", { source: "en" }), value: m.utm_term ?? "" },
-                            { label: td("UTM Audience", { source: "en" }), value: m.utm_audience ?? "" },
-                            { label: td("Ebook", { source: "en" }), value: boolField(m.has_downloaded_the_ebook) },
-                            { label: td("Facebook Group", { source: "en" }), value: boolField(m.has_joined_the_facebook_group) },
-                            { label: td("WhatsApp Group", { source: "en" }), value: boolField(m.has_joined_the_whatsapp_group) },
-                            { label: td("Webinar Registration", { source: "en" }), value: boolField(m.has_registered_for_the_webinar) },
-                            { label: td("Webinar Attendance", { source: "en" }), value: boolField(m.has_attended_the_webinar) },
+                            { label: t("pages.deals.view.analysis.utm_source"), value: m.utm_source ?? "" },
+                            { label: t("pages.deals.view.analysis.utm_medium"), value: m.utm_medium ?? "" },
+                            { label: t("pages.deals.view.analysis.utm_campaign"), value: m.utm_campaign ?? "" },
+                            { label: t("pages.deals.view.analysis.utm_content"), value: m.utm_content ?? "" },
+                            { label: t("pages.deals.view.analysis.utm_term"), value: m.utm_term ?? "" },
+                            { label: t("pages.deals.view.analysis.utm_audience"), value: m.utm_audience ?? "" },
+                            { label: t("pages.deals.view.analysis.ebook"), value: boolField(m.has_downloaded_the_ebook) },
+                            { label: t("pages.deals.view.analysis.facebook_group"), value: boolField(m.has_joined_the_facebook_group) },
+                            { label: t("pages.deals.view.analysis.whatsapp_group"), value: boolField(m.has_joined_the_whatsapp_group) },
+                            { label: t("pages.deals.view.analysis.webinar_registration"), value: boolField(m.has_registered_for_the_webinar) },
+                            { label: t("pages.deals.view.analysis.webinar_attendance"), value: boolField(m.has_attended_the_webinar) },
                         ].filter((r) => r.value !== "");
                         if (!rows.length) return null;
                         return (
-                            <FieldGroup label={"Marketing"}>
+                            <FieldGroup label={t("pages.deals.view.analysis.marketing")}>
                                 {rows.map(({ label, value }) => (
                                     <CoreFieldRow key={label} label={label} value={value} />
                                 ))}
@@ -583,7 +585,7 @@ export default function AnalysisLeadContextPanel({
 
                     {/* "More" — uncategorized custom fields */}
                     {uncategorized.length > 0 && (
-                        <FieldGroup label={"More"}>
+                        <FieldGroup label={t("pages.deals.view.analysis.more")}>
                             {uncategorized.map((field: any) => (
                                 <AnalysisCustomFieldRow
                                     key={field.id}
@@ -608,7 +610,7 @@ export default function AnalysisLeadContextPanel({
                 >
                     {/* Deal files */}
                     {filesLoading ? (
-                        <div className="text-xs text-dr-text-hint">{"Loading…"}</div>
+                        <div className="text-xs text-dr-text-hint">{t("pages.deals.view.analysis.loading")}</div>
                     ) : (
                         <>
                             {files?.map((file: any) => (
@@ -642,7 +644,7 @@ export default function AnalysisLeadContextPanel({
                                         target="_blank"
                                         rel="noreferrer"
                                         className="text-dr-text-hint hover:text-dr-text-muted shrink-0"
-                                        aria-label={"Download"}
+                                        aria-label={t("pages.deals.view.analysis.download")}
                                     >
                                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -652,14 +654,14 @@ export default function AnalysisLeadContextPanel({
                             ))}
 
                             {files?.length === 0 && fileCustomFields.length === 0 && (
-                                <p className="text-sm italic text-dr-text-hint">{"No files attached yet."}</p>
+                                <p className="text-sm italic text-dr-text-hint">{t("pages.deals.view.analysis.no_files")}</p>
                             )}
 
                             {/* File custom fields */}
                             {fileCustomFields.length > 0 && (
                                 <div className="pt-2">
                                     <div className="text-xs font-semibold uppercase tracking-widest text-dr-text-muted mb-2">
-                                        {"Document fields"}
+                                        {t("pages.deals.view.analysis.document_fields")}
                                     </div>
                                     {fileCustomFields.map((field: any) => {
                                         const val = leadCustomFieldsData[`field_${field.id}`];
@@ -711,7 +713,7 @@ export default function AnalysisLeadContextPanel({
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                         </svg>
-                        {isUploading ? "Uploading…" : "Upload File"}
+                        {isUploading ? t("pages.deals.view.analysis.uploading") : t("pages.deals.view.analysis.upload_file")}
                     </button>
                     <input ref={fileInputRef} type="file" multiple className="sr-only" onChange={handleFileChange} />
                 </div>
@@ -727,7 +729,7 @@ export default function AnalysisLeadContextPanel({
                     <AnalysisQuickNote />
                     {notes.length === 0 && (
                         <p className="text-xs italic text-dr-text-hint">
-                            {"Notes from this call appear here."}
+                            {t("pages.deals.view.analysis.notes_empty")}
                         </p>
                     )}
                     {notes.map((note: any) => (
@@ -774,11 +776,11 @@ export default function AnalysisLeadContextPanel({
                                         className={`dr-pill dr-pill-${leg.direction === "arrival" ? "green" : "blue"}`}
                                         style={{ fontSize: 10 }}
                                     >
-                                        {leg.direction === "arrival" ? "Arrival" : "Departure"}
+                                        {leg.direction === "arrival" ? t("pages.deals.view.analysis.arrival") : t("pages.deals.view.analysis.departure")}
                                     </span>
                                     {leg.isTransferRequired && (
                                         <span className="dr-pill dr-pill-amber" style={{ fontSize: 10 }}>
-                                            {"Transfer"}
+                                            {t("pages.deals.view.analysis.transfer")}
                                         </span>
                                     )}
                                 </div>

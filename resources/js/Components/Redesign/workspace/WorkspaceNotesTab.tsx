@@ -78,7 +78,7 @@ export default function WorkspaceNotesTab<T extends Note = Note>({
     const isBulkDeleting = isLoading({ status: bulkStatus });
 
     const noteItems = useMemo(
-        () => notes.map((note) => toWorkspaceNotePreview(note)),
+        () => notes.map((note) => toWorkspaceNotePreview(note, t)),
         [notes],
     );
 

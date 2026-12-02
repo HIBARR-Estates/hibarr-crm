@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { ANALYSIS_CURRENCIES } from "../data/currencies";
 
@@ -19,7 +19,7 @@ function fmt(raw: string): string {
 }
 
 export default function CurrencyRangeInput({ value, onChange }: CurrencyRangeInputProps) {
-    const { td } = useTd();
+    const { t } = useTranslation();
     const { code, min, max } = parse(value);
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
@@ -87,7 +87,7 @@ export default function CurrencyRangeInput({ value, onChange }: CurrencyRangeInp
                                 type="text"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder={td("Search currency...", { source: "en" })}
+                                placeholder={t("pages.deals.view.analysis.search_currency")}
                                 className="w-full text-sm px-2 py-1.5 bg-dr-surface-2 border border-dr-border rounded-lg outline-none focus:border-sky-400"
                             />
                         </div>
@@ -118,7 +118,7 @@ export default function CurrencyRangeInput({ value, onChange }: CurrencyRangeInp
                         className="block text-[10px] font-semibold uppercase tracking-wider mb-1"
                         style={{ color: T.TEXT_MUTED }}
                     >
-                        {td("Min", { source: "en" })}
+                        {t("pages.deals.view.analysis.min")}
                     </label>
                     <div className="flex">
                         <span
@@ -144,7 +144,7 @@ export default function CurrencyRangeInput({ value, onChange }: CurrencyRangeInp
                         className="block text-[10px] font-semibold uppercase tracking-wider mb-1"
                         style={{ color: T.TEXT_MUTED }}
                     >
-                        {td("Max", { source: "en" })}
+                        {t("pages.deals.view.analysis.max")}
                     </label>
                     <div className="flex">
                         <span

@@ -424,8 +424,8 @@ export default function DealAnalysisModal({
     // it trails by a frame or two, which is invisible for a read-only summary.
     const deferredValues = useDeferredValue(localValues);
     const railGroups = useMemo(
-        () => buildRailGroups(sections, fields, leadCustomFields, deferredValues, deal, unlockedStepKeys),
-        [sections, fields, leadCustomFields, deferredValues, deal, unlockedStepKeys],
+        () => buildRailGroups(sections, fields, leadCustomFields, deferredValues, deal, unlockedStepKeys, t),
+        [sections, fields, leadCustomFields, deferredValues, deal, unlockedStepKeys, t],
     );
 
     if (!analysis.isOpen || typeof document === "undefined") return null;
@@ -464,7 +464,7 @@ export default function DealAnalysisModal({
                                 onMinimize={doClose}
                             />
                             <span id={titleId} className="sr-only">
-                                Deal Analysis {leadName}
+                                {t("pages.deals.view.analysis.sr_title", { name: leadName })}
                             </span>
                         </>
                     )}
@@ -489,7 +489,7 @@ export default function DealAnalysisModal({
 
     const flowSteps: FlowStep[] = railGroups.map((group) => ({
         key: group.sectionId,
-        label: group.sectionTitle,
+        label: String(td(group.sectionTitle, { source: "en" })),
         state:
             group.sectionId === activeSection
                 ? "current"
@@ -712,13 +712,13 @@ export default function DealAnalysisModal({
                             <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12A9 9 0 113 12a9 9 0 0118 0z" />
                         </svg>
                         <span className="text-sm text-dr-gray-darker flex-1">
-                            {failedKeys.length} {failedKeys.length === 1 ? "field" : "fields"} {"couldn't save"} —{" "}
+                            {t(failedKeys.length === 1 ? "pages.deals.view.analysis.save_failed_one" : "pages.deals.view.analysis.save_failed_other", { count: failedKeys.length })} —{" "}
                             <button
                                 type="button"
                                 className="underline font-medium text-dr-text"
                                 onClick={() => failedKeys.forEach((f) => retry(f.key))}
                             >
-                                {"Retry"}
+                                {t("pages.deals.view.analysis.retry")}
                             </button>
                         </span>
                         <button
@@ -761,8 +761,8 @@ export default function DealAnalysisModal({
                                 }}
                             >
                                 {confirmIntent === "required"
-                                    ? td("Required steps still open", { source: "en" })
-                                    : td("Finish with missing information?", { source: "en" })}
+                                    ? t("pages.deals.view.analysis.required_open_title")
+                                    : t("pages.deals.view.analysis.missing_info_title")}
                             </h3>
                             <p
                                 style={{
@@ -775,31 +775,31 @@ export default function DealAnalysisModal({
                                 {confirmIntent === "required" ? (
                                     <>
                                         <strong style={{ color: T.TEXT }}>
-                                            {requiredMissing}{" "}
-                                            {td(
-                                                requiredMissing === 1 ? "required step" : "required steps",
-                                                { source: "en" },
+                                            {t(
+                                                requiredMissing === 1 ? "pages.deals.view.analysis.required_step_one" : "pages.deals.view.analysis.required_step_other",
+                                                { count: requiredMissing },
                                             )}
                                         </strong>{" "}
-                                        {td(
+                                        {t(
                                             requiredMissing === 1
-                                                ? "has no answer yet. Answer it, or mark it as “No answer provided”, to finish."
-                                                : "have no answer yet. Answer them, or mark them as “No answer provided”, to finish.",
-                                            { source: "en" },
+                                                ? "pages.deals.view.analysis.required_hint_one"
+                                                : "pages.deals.view.analysis.required_hint_other",
                                         )}
                                     </>
                                 ) : (
                                     <>
                                         <strong style={{ color: T.TEXT }}>
-                                            {unfilledCount}{" "}
-                                            {unfilledCount === 1
-                                                ? "field is still empty"
-                                                : "fields are still empty"}
+                                            {t(
+                                                unfilledCount === 1
+                                                    ? "pages.deals.view.analysis.empty_field_one"
+                                                    : "pages.deals.view.analysis.empty_field_other",
+                                                { count: unfilledCount },
+                                            )}
                                         </strong>
                                         .{" "}
                                         {confirmIntent === "complete"
-                                            ? "Completing now will mark this analysis as done, but the missing data won't be captured."
-                                            : "You can reopen the analysis later to fill in the rest."}
+                                            ? t("pages.deals.view.analysis.complete_warning")
+                                            : t("pages.deals.view.analysis.close_warning")}
                                     </>
                                 )}
                             </p>
@@ -809,12 +809,9 @@ export default function DealAnalysisModal({
                                     className="dr-btn dr-btn-ghost"
                                     onClick={() => setConfirmIntent(null)}
                                 >
-                                    {td(
-                                        confirmIntent === "required"
-                                            ? "Back to the script"
-                                            : "Go back and fill in",
-                                        { source: "en" },
-                                    )}
+                                    {confirmIntent === "required"
+                                        ? t("pages.deals.view.analysis.back_to_script")
+                                        : t("pages.deals.view.analysis.go_back_fill")}
                                 </button>
                                 {/* No escape hatch for required steps — that is the point of them. */}
                                 {confirmIntent !== "required" && (
@@ -830,7 +827,7 @@ export default function DealAnalysisModal({
                                             else doClose();
                                         }}
                                     >
-                                        {confirmIntent === "complete" ? "Finish anyway" : "Close anyway"}
+                                        {confirmIntent === "complete" ? t("pages.deals.view.analysis.finish_anyway") : t("pages.deals.view.analysis.close_anyway")}
                                     </button>
                                 )}
                             </div>
@@ -846,7 +843,7 @@ export default function DealAnalysisModal({
 
 /** Header toggle for focus mode — labelled, since it changes the whole layout. */
 function FocusModeButton({ active, onToggle }: { active: boolean; onToggle: () => void }) {
-    const { td } = useTd();
+    const { t } = useTranslation();
 
     return (
         <button
@@ -854,8 +851,8 @@ function FocusModeButton({ active, onToggle }: { active: boolean; onToggle: () =
             aria-pressed={active}
             title={
                 active
-                    ? td("Restore the side panels", { source: "en" })
-                    : td("Hide the side panels and narrow the modal", { source: "en" })
+                    ? t("pages.deals.view.analysis.focus_restore")
+                    : t("pages.deals.view.analysis.focus_hide")
             }
             onClick={onToggle}
             className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-xs font-semibold whitespace-nowrap transition-colors"
@@ -883,7 +880,7 @@ function FocusModeButton({ active, onToggle }: { active: boolean; onToggle: () =
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 14h5v5m-5 0l6-6m10-4h-5V4m5 0l-6 6" />
                 )}
             </svg>
-            {active ? td("Exit focus mode", { source: "en" }) : td("Focus mode", { source: "en" })}
+            {active ? t("pages.deals.view.analysis.focus_exit") : t("pages.deals.view.analysis.focus_enter")}
         </button>
     );
 }

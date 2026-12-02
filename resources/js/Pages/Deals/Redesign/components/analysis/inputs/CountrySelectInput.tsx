@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import FloatingDropdown from "../ui/FloatingDropdown";
 import { ANALYSIS_COUNTRIES } from "../data/countries";
@@ -10,9 +10,9 @@ interface CountrySelectInputProps {
     onChange: (value: string) => void;
 }
 
-export default function CountrySelectInput({ value, placeholder = "Select a country", onChange }: CountrySelectInputProps) {
-    const { td } = useTd();
-    const resolvedPlaceholder = td(placeholder, { source: "en" });
+export default function CountrySelectInput({ value, placeholder, onChange }: CountrySelectInputProps) {
+    const { t } = useTranslation();
+    const resolvedPlaceholder = placeholder ?? t("pages.deals.view.analysis.select_country");
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
     const containerRef = useRef<HTMLDivElement>(null);
@@ -74,7 +74,7 @@ export default function CountrySelectInput({ value, placeholder = "Select a coun
                             type="text"
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder={td("Search countries...", { source: "en" })}
+                            placeholder={t("pages.deals.view.analysis.search_countries")}
                             className="w-full text-sm px-2 py-1.5 bg-dr-surface-2 border border-dr-border rounded-lg outline-none focus:border-sky-400"
                         />
                     </div>
@@ -97,7 +97,7 @@ export default function CountrySelectInput({ value, placeholder = "Select a coun
                             </button>
                         ))}
                         {filtered.length === 0 && (
-                            <p className="text-xs px-3 py-3" style={{ color: T.TEXT_HINT }}>{td("No countries found.", { source: "en" })}</p>
+                            <p className="text-xs px-3 py-3" style={{ color: T.TEXT_HINT }}>{t("pages.deals.view.analysis.no_countries")}</p>
                         )}
                     </div>
                 </div>

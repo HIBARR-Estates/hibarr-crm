@@ -1,4 +1,5 @@
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import type { UseDealAnalysisReturn } from "../../hooks/useDealAnalysis";
 
 interface Props {
@@ -15,6 +16,7 @@ interface Props {
  */
 export default function AnalysisStatusBanner({ analysis, totalFilled, totalFields, isMobileResponsive = false }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
 
     const missing = Math.max(0, totalFields - totalFilled);
     const allFilled = totalFields > 0 && missing === 0;
@@ -30,8 +32,8 @@ export default function AnalysisStatusBanner({ analysis, totalFilled, totalField
             dot: "#6EE7B7",
             bar: "#6EE7B7",
             cta: "text-emerald-200",
-            title: td("Analysis Complete", { source: "en" }),
-            subtitle: td("All fields captured", { source: "en" }),
+            title: t("pages.deals.view.analysis.status_complete_title"),
+            subtitle: t("pages.deals.view.analysis.status_complete_subtitle"),
         }
         : completedWithGaps
             ? {
@@ -39,8 +41,8 @@ export default function AnalysisStatusBanner({ analysis, totalFilled, totalField
                 dot: "#FBBF24",
                 bar: "#FBBF24",
                 cta: "text-amber-200",
-                title: td("Completed with gaps", { source: "en" }),
-                subtitle: `${missing} ${missing === 1 ? td("field still empty", { source: "en" }) : td("fields still empty", { source: "en" })}`,
+                title: t("pages.deals.view.analysis.status_gaps_title"),
+                subtitle: t(missing === 1 ? "pages.deals.view.analysis.status_still_empty_one" : "pages.deals.view.analysis.status_still_empty_other", { count: missing }),
             }
             : {
                 // Red, not navy: an unfinished analysis is the one state that needs
@@ -49,10 +51,10 @@ export default function AnalysisStatusBanner({ analysis, totalFilled, totalField
                 dot: "#FCA5A5",
                 bar: "#FCA5A5",
                 cta: "text-red-200",
-                title: td("Analysis Incomplete", { source: "en" }),
+                title: t("pages.deals.view.analysis.status_incomplete_title"),
                 subtitle: totalFields > 0
-                    ? `${missing} ${missing === 1 ? td("field left to fill", { source: "en" }) : td("fields left to fill", { source: "en" })}`
-                    : td("Fill in deal info before proceeding", { source: "en" }),
+                    ? t(missing === 1 ? "pages.deals.view.analysis.status_left_one" : "pages.deals.view.analysis.status_left_other", { count: missing })
+                    : t("pages.deals.view.analysis.status_fill_first"),
             };
 
     const shouldPulse = !analysis.isCompleted;
@@ -108,7 +110,7 @@ export default function AnalysisStatusBanner({ analysis, totalFilled, totalField
             )}
 
             <p className={`mt-auto pt-2 text-[12px] font-semibold ${theme.cta}`}>
-                {analysis.isCompleted ? td("Review Analysis", { source: "en" }) : td("Open Analysis", { source: "en" })} →
+                {analysis.isCompleted ? t("pages.deals.view.analysis.review_analysis") : t("pages.deals.view.analysis.open_analysis")} →
             </p>
         </button>
     );

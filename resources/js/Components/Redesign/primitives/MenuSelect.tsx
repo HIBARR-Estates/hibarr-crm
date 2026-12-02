@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import Icon from "./Icon";
 import useFloatingMenuPosition from "../hooks/useFloatingMenuPosition";
 import { REDESIGN_TOKENS as T } from "../tokens";
+import useTranslation from "@/Hooks/useTranslation";
 
 export interface MenuOption {
     value: string | number;
@@ -40,7 +41,7 @@ export default function MenuSelect({
     value,
     options,
     onChange,
-    placeholder = "Select…",
+    placeholder: placeholderProp,
     size = "md",
     disabled,
     align = "left",
@@ -49,8 +50,11 @@ export default function MenuSelect({
     triggerStyle,
     triggerClassName,
     searchable = false,
-    searchPlaceholder = "Search…",
+    searchPlaceholder: searchPlaceholderProp,
 }: MenuSelectProps) {
+    const { t } = useTranslation();
+    const placeholder = placeholderProp ?? t("pages.redesign_ui.select");
+    const searchPlaceholder = searchPlaceholderProp ?? t("pages.redesign_ui.search");
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const btnRef = useRef<HTMLButtonElement>(null);
@@ -226,8 +230,8 @@ export default function MenuSelect({
                                     style={{ color: T.TEXT_MUTED }}
                                 >
                                     {query.trim()
-                                        ? `No matches for "${query.trim()}"`
-                                        : "No options"}
+                                        ? t("pages.redesign_ui.no_matches_for", { query: query.trim() })
+                                        : t("pages.redesign_ui.no_options")}
                                 </div>
                             ) : (
                                 filtered.map((o) => (

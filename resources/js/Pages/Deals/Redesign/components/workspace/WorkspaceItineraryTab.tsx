@@ -351,10 +351,7 @@ export default function WorkspaceItineraryTab({
                     <WorkspaceTabSectionHeader
                         title={ft("title")}
                         count={filtered.length}
-                        hint={td(
-                            "Each card is a flight leg — grouped as upcoming or past. Use filters above to narrow by direction or transfer.",
-                            { source: "en" },
-                        )}
+                        hint={t("pages.deals.view.hint_itinerary")}
                         className="mb-3"
                     />
                 {sections.map((section) => {

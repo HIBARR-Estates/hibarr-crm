@@ -16,10 +16,14 @@ interface SidebarItem {
     later?: boolean;
     searchTerms?: string[];
     completion?: { filled: number; total: number };
+    /** Label/badge already translated by the caller — skip `td()`. */
+    localized?: boolean;
 }
 
 interface NavGroup {
     label: string;
+    /** Group label already translated by the caller — skip `td()`. */
+    localized?: boolean;
     items: SidebarItem[];
 }
 
@@ -101,7 +105,7 @@ export default function DealInfoSidebar({
                             className="px-2.5 pb-1 pt-2.5 text-[12px] font-semibold uppercase tracking-[0.05em]"
                             style={{ color: T.TEXT_HINT }}
                         >
-                            {td(group.label, { source: "en" })}
+                            {group.localized ? group.label : td(group.label, { source: "en" })}
                         </div>
                     ) : null}
                     {group.items.map((item) => {
@@ -126,12 +130,12 @@ export default function DealInfoSidebar({
                             >
                                 <span className="flex items-center gap-1.5">
                                     <Icon name={item.icon} size={14} />
-                                    {td(item.label, { source: "en" })}
+                                    {item.localized ? item.label : td(item.label, { source: "en" })}
                                 </span>
                                 {showDot ? (
                                     isActive ? (
                                         <Badge variant={item.badgeVariant}>
-                                            {td(item.badge!, { source: "en" })}
+                                            {item.localized ? item.badge : td(item.badge!, { source: "en" })}
                                         </Badge>
                                     ) : (
                                         <CompletionDot
@@ -142,7 +146,7 @@ export default function DealInfoSidebar({
                                 ) : (
                                     item.badge != null && (
                                         <Badge variant={item.badgeVariant}>
-                                            {td(item.badge, { source: "en" })}
+                                            {item.localized ? item.badge : td(item.badge, { source: "en" })}
                                         </Badge>
                                     )
                                 )}

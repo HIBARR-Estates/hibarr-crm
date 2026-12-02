@@ -95,19 +95,41 @@ export interface AnalysisProgress {
  * `reachedEnd` defaults to true for the step footer, which only offers Complete
  * on the last step in the first place.
  */
+/** English `label` for logs/tests; render `t(labelKey, labelParams)`. */
+export interface CompleteButtonState {
+    ready: boolean;
+    label: string;
+    labelKey: string;
+    labelParams?: Record<string, number>;
+}
+
 export function completeButtonState(
     requiredMissing: number,
     missing: number,
     isCompleting: boolean,
     reachedEnd = true,
-): { ready: boolean; label: string } {
+): CompleteButtonState {
     const ready = requiredMissing === 0 && reachedEnd;
-    if (isCompleting) return { ready, label: "Completing…" };
-    if (requiredMissing > 0) {
-        return { ready: false, label: `Complete (${requiredMissing} required)` };
+    if (isCompleting) {
+        return { ready, label: "Completing…", labelKey: "pages.deals.view.analysis.completing" };
     }
-    if (missing > 0) return { ready, label: `Complete (${missing} missing)` };
-    return { ready, label: "Complete Analysis" };
+    if (requiredMissing > 0) {
+        return {
+            ready: false,
+            label: `Complete (${requiredMissing} required)`,
+            labelKey: "pages.deals.view.analysis.complete_required",
+            labelParams: { count: requiredMissing },
+        };
+    }
+    if (missing > 0) {
+        return {
+            ready,
+            label: `Complete (${missing} missing)`,
+            labelKey: "pages.deals.view.analysis.complete_missing",
+            labelParams: { count: missing },
+        };
+    }
+    return { ready, label: "Complete Analysis", labelKey: "pages.deals.view.analysis.complete_analysis" };
 }
 
 /** Step keys the agent has settled another way — answered a question, or marked
