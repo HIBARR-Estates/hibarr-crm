@@ -56,6 +56,15 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
                 // offer the (required) provider field when the
                 // callbridge.integrations endpoint is unavailable or off.
                 'providers' => SipProviderRegistry::names(),
+                // Connection defaults + client profile per platform, so the form's
+                // Advanced settings and Test connection also work without that API.
+                'platforms' => collect(SipProviderRegistry::names())
+                    ->mapWithKeys(fn (string $name): array => [$name => [
+                        'wss' => SipProviderRegistry::defaults($name)['wss'],
+                        'sipUriFormat' => SipProviderRegistry::defaults($name)['sipUriFormat'],
+                        'profile' => SipProviderRegistry::clientProfile($name),
+                    ]])
+                    ->all(),
             ],
         ]);
     }

@@ -51,6 +51,8 @@ interface DeviceDevicesResponse {
         devices: SoftphoneDeviceSummary[];
         /** Platforms this CRM can create lines for (local fallback list). */
         providers?: string[];
+        /** Connection defaults + client profile per platform (same shape as the integrations API). */
+        platforms?: Record<string, PlatformDefaults>;
     };
 }
 
@@ -176,6 +178,10 @@ export default function SoftphoneDeviceManager() {
 
     const devices = data?.data?.devices ?? [];
 
+    // The CRM's own platform defaults, for when the integrations API is off.
+    const localPlatforms = useRef<Record<string, PlatformDefaults> | undefined>(undefined);
+    localPlatforms.current = data?.data?.platforms;
+
     // Provider options: OL's list when the integrations API answers, the
     // locally supported list otherwise (the settings form's own endpoint is
     // gated by crm.softphone, not callbridge.integrations), always including
@@ -259,10 +265,15 @@ export default function SoftphoneDeviceManager() {
                         ? (response.data.data ?? null)
                         : null;
 
-                setPlatformDefaults(defaults);
+                // The integrations endpoint is off (flag) or unreachable: use
+                // the CRM's own registry so Advanced settings and Test
+                // connection still work.
+                setPlatformDefaults(defaults ?? localPlatforms.current?.[provider] ?? null);
             })
             .catch(() => {
-                if (!cancelled) setPlatformDefaults(null);
+                if (!cancelled) {
+                    setPlatformDefaults(localPlatforms.current?.[provider] ?? null);
+                }
             })
             .finally(() => {
                 if (!cancelled) setPlatformLoading(false);
@@ -272,6 +283,15 @@ export default function SoftphoneDeviceManager() {
             cancelled = true;
         };
     }, [provider]);
+
+    // The integrations request can settle before the devices query delivers
+    // the CRM's own platforms; apply that fallback as soon as it arrives.
+    const localPlatformsData = data?.data?.platforms;
+    useEffect(() => {
+        if (!provider || platformLoading || platformDefaults) return;
+        const fallback = localPlatformsData?.[provider];
+        if (fallback) setPlatformDefaults(fallback);
+    }, [localPlatformsData, provider, platformLoading, platformDefaults]);
 
     const resetForm = () => {
         setEditing(null);
@@ -401,9 +421,10 @@ export default function SoftphoneDeviceManager() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [advancedValue, platformDefaults, username],
     );
+    // Without the provider's defaults there is nothing to compare the stored
+    // endpoint with, so it does not count as a customisation.
     const hasAdvancedOverrides =
-        !!effectiveAdvanced.wss_url ||
-        !!effectiveAdvanced.uri ||
+        (!!platformDefaults && (!!effectiveAdvanced.wss_url || !!effectiveAdvanced.uri)) ||
         Object.keys(effectiveAdvanced.advanced).length > 0;
 
     const draftConfig = useMemo<SoftphoneConfig | null>(() => {
@@ -896,7 +917,7 @@ export default function SoftphoneDeviceManager() {
                         variant="ghost"
                         size="sm"
                         icon={<SettingOutlined />}
-                        disabled={detailsLoading || !platformDefaults}
+                        disabled={detailsLoading || !provider}
                         onClick={() => setAdvancedOpen(true)}
                     >
                         {t("pages.call_bridge.softphone_advanced.open")}
@@ -957,7 +978,13 @@ export default function SoftphoneDeviceManager() {
                               uri: defaultUriFor(username),
                               profile: platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE,
                           }
-                        : null
+                        : // The provider's defaults did not load: still let the
+                          // admin edit, starting from what the line stores.
+                          {
+                              wss: "",
+                              uri: "",
+                              profile: GENERIC_PROVIDER_PROFILE,
+                          }
                 }
                 value={effectiveAdvanced}
                 onApply={setAdvancedValue}

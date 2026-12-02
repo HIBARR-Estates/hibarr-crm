@@ -24,7 +24,7 @@ class SipProviderRegistryTest extends TestCase
         $this->assertNull(SipProviderRegistry::sipUri('3cx', '100'));
         $this->assertNull(SipProviderRegistry::sipDomain('3cx'));
 
-        $this->assertSame('wss://sip.telnyx.com:443', SipProviderRegistry::wssUrl('telnyx'));
+        $this->assertSame('wss://sip.telnyx.com:7443', SipProviderRegistry::wssUrl('telnyx'));
         $this->assertSame('sip:alice@sip.telnyx.com', SipProviderRegistry::sipUri('telnyx', 'alice'));
     }
 
@@ -161,7 +161,7 @@ class SipProviderRegistryTest extends TestCase
         $this->assertTrue($profile['username_in_contact']);
         $this->assertSame('X-Telnyx-Username', $profile['username_header']);
         $this->assertNull($profile['identity_header']);
-        $this->assertSame('wss://sip.telnyx.com:443', SipProviderRegistry::wssUrl('telnyx'));
+        $this->assertSame('wss://sip.telnyx.com:7443', SipProviderRegistry::wssUrl('telnyx'));
         $this->assertSame('sip:alice@sip.telnyx.com', SipProviderRegistry::sipUri('telnyx', 'alice'));
         $this->assertSame('sip.telnyx.com', SipProviderRegistry::digestRealm('telnyx'));
         $this->assertFalse(SipProviderRegistry::clientProfile('sipgate')['username_in_contact']);
