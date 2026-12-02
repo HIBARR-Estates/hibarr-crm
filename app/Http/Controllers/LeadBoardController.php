@@ -161,7 +161,7 @@ class LeadBoardController extends AccountBaseController
                 $dealRules = [
                     'added' => 'deals.added_by',
                     'owned' => function ($q, $user) {
-                        DealAccess::applyOwned($q, $user, Ability::View);
+                        DealAccess::applyOwned($q, $user, Ability::View, false);
                     },
                 ];
 
@@ -192,7 +192,7 @@ class LeadBoardController extends AccountBaseController
                     $dealRules = [
                         'added' => 'deals.added_by',
                         'owned' => function ($q, $user) {
-                            DealAccess::applyOwned($q, $user, Ability::View);
+                            DealAccess::applyOwned($q, $user, Ability::View, false);
                         },
                     ];
                     PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
@@ -508,7 +508,7 @@ class LeadBoardController extends AccountBaseController
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function($q, $user) {
-                    DealAccess::applyOwned($q, $user, Ability::View);
+                    DealAccess::applyOwned($q, $user, Ability::View, false);
                 },
             ];
 
@@ -605,7 +605,7 @@ class LeadBoardController extends AccountBaseController
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function($q, $user) {
-                    DealAccess::applyOwned($q, $user, Ability::View);
+                    DealAccess::applyOwned($q, $user, Ability::View, false);
                 },
             ];
             PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
@@ -680,7 +680,7 @@ class LeadBoardController extends AccountBaseController
         $dealRules = [
             'added' => 'deals.added_by',
             'owned' => function($q, $user) {
-                DealAccess::applyOwned($q, $user, Ability::View);
+                DealAccess::applyOwned($q, $user, Ability::View, false);
             },
         ];
         PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
@@ -783,7 +783,7 @@ class LeadBoardController extends AccountBaseController
         $dealRules = [
             'added' => 'deals.added_by',
             'owned' => function($q, $user) {
-                DealAccess::applyOwned($q, $user, Ability::View);
+                DealAccess::applyOwned($q, $user, Ability::View, false);
             },
         ];
         PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);

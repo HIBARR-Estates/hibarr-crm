@@ -721,10 +721,10 @@ class RecurringTaskController extends AccountBaseController
 
         abort_403(
             ! ($editTaskPermission == 'all'
-                || ($editTaskPermission == 'owned' && in_array(user()->id, $taskUsers))
+                || ($editTaskPermission == 'owned' && (in_array(user()->id, $taskUsers) || TaskAccess::allows($task, user(), Ability::Manage)))
                 || ($editTaskPermission == 'added' && $task->added_by == user()->id)
                 || ($task->project && ($task->project->project_admin == user()->id))
-                || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
+                || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id || TaskAccess::allows($task, user(), Ability::Manage)))
                 || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
                 || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
             )

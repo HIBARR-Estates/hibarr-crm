@@ -9,13 +9,16 @@ use Illuminate\Database\Eloquent\Builder;
 final class DealAccess
 {
     /** Same set as today's `owned` closure: agent OR participants (+ watchers for View) — widened by team + RM. */
-    public static function applyOwned(Builder $q, User $user, Ability $ability): void
+    public static function applyOwned(Builder $q, User $user, Ability $ability, bool $includeParticipants = true): void
     {
         $rv = app(RecordVisibility::class);
         $ids = array_merge([(int) $user->id], $rv->teammateIds($user, Entity::Deals, $ability));
-        $q->where(function ($w) use ($ids, $user, $ability, $rv) {
-            $w->whereHas('leadAgent', fn ($a) => $a->whereIn('user_id', $ids))
-                ->orWhereHas('dealParticipants', fn ($p) => $p->whereIn('users.id', $ids));
+        $q->where(function ($w) use ($ids, $user, $ability, $rv, $includeParticipants) {
+            $w->whereHas('leadAgent', fn ($a) => $a->whereIn('user_id', $ids));
+            // The deals table and board never matched participants; surfaces that did pass true.
+            if ($includeParticipants) {
+                $w->orWhereHas('dealParticipants', fn ($p) => $p->whereIn('users.id', $ids));
+            }
             if ($ability === Ability::View) {
                 $w->orWhereHas('dealWatchers', fn ($x) => $x->where('users.id', $user->id));
             }

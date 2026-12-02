@@ -18,6 +18,8 @@ Beyond the original task files: RM notifications for owner change / assignment /
 - Whitespace-only churn remains in `DealsDataTable`, `RecurringTaskController`, `ProposalController` (automatic revert did not apply cleanly).
 - Reports/exports audit: `AgentReportScope`/`LeadMetricsService`/report controllers contain no hand-rolled owner visibility rule (they filter by selected agents), so nothing was changed there.
 - New UI strings (team settings, RM picker, explain panel, automation fields) are in `pages.agent_teams.*` in all four languages; the saved-view "everyone" rewording is also in de/tr/ru.
+- `DealAccess::applyOwned(..., includeParticipants)` is `false` on the deals table and board (their legacy rule never matched participants) so flags-off lists are unchanged; elsewhere it is `true`.
+- `TaskAccess::allows` still issues up to two lookups per row on task tables when the RM flag is on (follow-up: resolve once per request).
 - `calls_level` stores a value but enforces nothing extra (calls follow lead/deal access).
 - Meetings index: a writer that bypasses model events leaves `deal_follow_up_participants` stale; that can only hide a meeting from a teammate. Rebuild by re-running the migration's backfill logic.
 - Admin "Why can I see this?" panel is on both the lead and deal menus.

@@ -300,6 +300,11 @@ class DealsDataTable extends BaseDataTable
      */
     private function canEditViaGrant(Deal $row): bool
     {
+        $visibility = app(\App\Services\Visibility\RecordVisibility::class);
+        if (! $visibility->teamsEnabled() && ! $visibility->rmEnabled()) {
+            return false; // flags off: the legacy conditions above are the whole rule
+        }
+
         $userId = (int) user()->id;
         $participantIds = $row->dealParticipants->pluck('id')->map(fn ($id) => (int) $id)->all();
 
@@ -307,7 +312,6 @@ class DealsDataTable extends BaseDataTable
             return true;
         }
 
-        $visibility = app(\App\Services\Visibility\RecordVisibility::class);
         $this->editableTeammateIds ??= $visibility->teammateIds($userId, \App\Services\Visibility\Entity::Deals, \App\Services\Visibility\Ability::Manage);
         if ($this->editableTeammateIds !== []) {
             $assigned = array_filter(array_merge([(int) ($row->leadAgent?->user_id ?? 0)], $participantIds));
@@ -488,12 +492,12 @@ class DealsDataTable extends BaseDataTable
         }
 
         if ($this->viewLeadPermission == 'owned') {
-            DealAccess::applyOwned($lead, user(), Ability::View);
+            DealAccess::applyOwned($lead, user(), Ability::View, false);
         }
 
         if ($this->viewLeadPermission == 'both') {
             $lead = $lead->where(function ($query) {
-                DealAccess::applyOwned($query, user(), Ability::View);
+                DealAccess::applyOwned($query, user(), Ability::View, false);
                 $query->orWhere('deals.added_by', user()->id);
             });
         }

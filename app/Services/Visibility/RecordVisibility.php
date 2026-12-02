@@ -103,13 +103,18 @@ final class RecordVisibility
 
     public function managedLeadIds(int $userId): Builder
     {
-        $query = DB::table('lead_relationship_managers')->select('lead_id');
+        $query = DB::table('lead_relationship_managers')->select('lead_relationship_managers.lead_id');
 
         if (! $this->rmEnabled()) {
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->where('user_id', $userId);
+        // A deactivated RM keeps the row (for reactivation) but not the access.
+        return $query
+            ->where('lead_relationship_managers.user_id', $userId)
+            ->whereNotExists(fn ($s) => $s->selectRaw('1')->from('users')
+                ->whereColumn('users.id', 'lead_relationship_managers.user_id')
+                ->where('users.status', 'deactive'));
     }
 
     public function isRelationshipManager(int $userId, int $leadId): bool
@@ -119,8 +124,11 @@ final class RecordVisibility
         }
 
         return DB::table('lead_relationship_managers')
-            ->where('user_id', $userId)
-            ->where('lead_id', $leadId)
+            ->where('lead_relationship_managers.user_id', $userId)
+            ->where('lead_relationship_managers.lead_id', $leadId)
+            ->whereNotExists(fn ($s) => $s->selectRaw('1')->from('users')
+                ->whereColumn('users.id', 'lead_relationship_managers.user_id')
+                ->where('users.status', 'deactive'))
             ->exists();
     }
 }
