@@ -65,17 +65,34 @@ class AgentTeamService
         return $row;
     }
 
+    /**
+     * Creates the team and, when given, its lead (`lead_user_id`) and initial
+     * members (`member_ids`) in one transaction, so a user who is already in
+     * another team fails the whole request instead of leaving a half-built team.
+     */
     public function create(array $data): AgentTeam
     {
-        $team = new AgentTeam(['name' => $data['name']]);
-        foreach (self::ENTITIES as $entity) {
-            $team->{$entity.'_level'} = $data[$entity.'_level'] ?? TeamVisibilityLevel::Hidden->value;
-        }
-        $team->company_id = company()?->id;
-        $team->added_by = user()?->id;
-        $team->save();
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+            $team = new AgentTeam(['name' => $data['name']]);
+            foreach (self::ENTITIES as $entity) {
+                $team->{$entity.'_level'} = $data[$entity.'_level'] ?? TeamVisibilityLevel::Hidden->value;
+            }
+            $team->company_id = company()?->id;
+            $team->added_by = user()?->id;
+            $team->save();
 
-        return $team;
+            $leadId = isset($data['lead_user_id']) ? (int) $data['lead_user_id'] : null;
+            if ($leadId) {
+                $this->addMember($team, $leadId, 'lead');
+            }
+            foreach (array_unique(array_map('intval', $data['member_ids'] ?? [])) as $userId) {
+                if ($userId !== $leadId) {
+                    $this->addMember($team, $userId, 'member');
+                }
+            }
+
+            return $team;
+        });
     }
 
     public function update(AgentTeam $team, array $data): AgentTeam
