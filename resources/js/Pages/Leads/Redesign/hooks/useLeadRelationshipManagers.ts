@@ -28,6 +28,8 @@ export default function useLeadRelationshipManagers(leadId: number) {
         props.relationshipManagers ?? [],
     );
     const [saving, setSaving] = useState(false);
+    // The agent whose add is in flight: the picker shows a spinner on that row.
+    const [pendingAgentId, setPendingAgentId] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     // The prop is deferred: it arrives after first paint.
@@ -40,9 +42,10 @@ export default function useLeadRelationshipManagers(leadId: number) {
     const add = useCallback(
         async (agent: AgentOption) => {
             setSaving(true);
+            setPendingAgentId(agent.id);
             setError(null);
             try {
-                const userId = await resolveUserIdFromAgent(agent);
+                const userId = agent.userId ?? (await resolveUserIdFromAgent(agent));
                 const { data } = await axios.post<{ data: LeadRelationshipManager[] }>(
                     route("lead-contact.relationship-managers.store", leadId),
                     { user_ids: [userId] },
@@ -54,6 +57,7 @@ export default function useLeadRelationshipManagers(leadId: number) {
                 setError(errors ? String(Object.values(errors).flat()[0]) : e instanceof Error ? e.message : "error");
             } finally {
                 setSaving(false);
+                setPendingAgentId(null);
             }
         },
         [leadId],
@@ -83,6 +87,7 @@ export default function useLeadRelationshipManagers(leadId: number) {
         add,
         remove,
         saving,
+        pendingAgentId,
         error,
         enabled: props.relationshipManagerPermissions?.enabled ?? false,
         canManage: props.relationshipManagerPermissions?.can_manage ?? false,

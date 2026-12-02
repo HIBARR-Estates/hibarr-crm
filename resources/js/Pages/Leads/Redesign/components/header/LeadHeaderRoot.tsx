@@ -160,8 +160,8 @@ export default function LeadHeaderRoot({
                     </div>
                 </div>
 
+                <LeadRelationshipManagers leadId={lead.id} ownerUserId={lead.lead_owner?.id ?? null} />
                 <LeadOwnerCard lead={lead} canEdit={canEditOwner} />
-                <LeadRelationshipManagers leadId={lead.id} />
             </header>
 
             {showQualification ? (

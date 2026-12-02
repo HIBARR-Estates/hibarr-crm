@@ -9,6 +9,8 @@ import { initialsFromName } from "../adapters/initials";
 export interface AgentOption {
     id: number;
     name: string;
+    /** The agent's user id, when the record carries one (lets callers skip a lookup). */
+    userId?: number;
 }
 
 interface LeadAgentRecord {
@@ -25,7 +27,10 @@ interface LeadAgentRecord {
 }
 
 interface AgentPickerProps {
+    /** Lead-agent ids to leave out of the list. */
     exclude?: number[];
+    /** User ids to leave out of the list (e.g. people already picked). */
+    excludeUserIds?: number[];
     onPick: (agent: AgentOption) => void;
     autoFocus?: boolean;
     /** Id of the agent currently being assigned — shows a spinner on their row. */
@@ -42,6 +47,7 @@ interface AgentPickerProps {
  */
 export default function AgentPicker({
     exclude = [],
+    excludeUserIds = [],
     onPick,
     autoFocus,
     pendingId,
@@ -64,7 +70,9 @@ export default function AgentPicker({
         ...(excludePartners ? { exclude_partners: true } : {}),
     });
     const agents = ((data as LeadAgentRecord[] | undefined) ?? []).filter(
-        (option) => !exclude.includes(option.id),
+        (option) =>
+            !exclude.includes(option.id) &&
+            !(option.user?.id != null && excludeUserIds.includes(option.user.id)),
     );
 
     return (
@@ -116,7 +124,9 @@ export default function AgentPicker({
                                             ? "default"
                                             : "pointer",
                                 }}
-                                onClick={() => onPick({ id: option.id, name })}
+                                onClick={() =>
+                                    onPick({ id: option.id, name, userId: option.user?.id })
+                                }
                             >
                                 <Avatar
                                     type="agent"
