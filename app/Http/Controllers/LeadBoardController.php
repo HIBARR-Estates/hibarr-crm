@@ -160,22 +160,9 @@ class LeadBoardController extends AccountBaseController
                 // Apply permission-based filtering
                 $dealRules = [
                     'added' => 'deals.added_by',
-                    'owned' => function($q, $user) {
-                        $q->where(function($query) use ($user) {
-                            $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
-                            
-                            if (!empty($myAgentId)) {
-                                $query->whereIn('agent_id', $myAgentId);
-                            }
-                            
-                            $query->orWhereExists(function ($subQuery) use ($user) {
-                                $subQuery->select(DB::raw(1))
-                                        ->from('deal_watchers')
-                                        ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                        ->where('deal_watchers.user_id', $user->id);
-                            });
-                        });
-                },
+                    'owned' => function ($q, $user) {
+                        DealAccess::applyOwned($q, $user, Ability::View);
+                    },
                 ];
 
                 if ($request->agent_id != 'all' && $request->agent_id != 'undefined' && $request->agent_id != '') {
@@ -204,22 +191,9 @@ class LeadBoardController extends AccountBaseController
                     // Apply permission-based filtering
                     $dealRules = [
                         'added' => 'deals.added_by',
-                        'owned' => function($q, $user) {
-                            $q->where(function($query) use ($user) {
-                                $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
-                                
-                                if (!empty($myAgentId)) {
-                                    $query->whereIn('agent_id', $myAgentId);
-                                }
-                                
-                                $query->orWhereExists(function ($subQuery) use ($user) {
-                                    $subQuery->select(DB::raw(1))
-                                            ->from('deal_watchers')
-                                            ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                            ->where('deal_watchers.user_id', $user->id);
-                                });
-                            });
-                    },
+                        'owned' => function ($q, $user) {
+                            DealAccess::applyOwned($q, $user, Ability::View);
+                        },
                     ];
                     PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
 

@@ -14,6 +14,9 @@ class ProjectSavedView extends BaseModel
 
     public const VISIBILITY_GLOBAL = 'global';
 
+    /** Shared with the viewer's agent team (team_id). */
+    public const VISIBILITY_TEAM = 'team';
+
     /**
      * Filter keys DeveloperProjectListingQuery::apply() actually understands
      * under the v2 filter UI. A saved view is replayed straight into the
@@ -40,6 +43,7 @@ class ProjectSavedView extends BaseModel
         'name',
         'filters',
         'visibility',
+        'team_id',
         'pinned',
     ];
 
@@ -58,9 +62,14 @@ class ProjectSavedView extends BaseModel
      */
     public function scopeVisibleTo(Builder $query, int $userId): Builder
     {
-        return $query->where(function (Builder $q) use ($userId) {
+        $teamId = \App\Support\SavedViewTeamScope::viewerTeamId($userId);
+
+        return $query->where(function (Builder $q) use ($userId, $teamId) {
             $q->where('user_id', $userId)
-                ->orWhere('visibility', self::VISIBILITY_GLOBAL);
+                ->orWhere('visibility', self::VISIBILITY_GLOBAL)
+                ->when($teamId !== null, fn ($w) => $w->orWhere(
+                    fn ($x) => $x->where('visibility', self::VISIBILITY_TEAM)->where('team_id', $teamId)
+                ));
         });
     }
 

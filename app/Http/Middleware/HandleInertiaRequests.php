@@ -102,6 +102,9 @@ class HandleInertiaRequests extends Middleware
             'isRtl' => fn () => $this->isRtlLocale(),
             'availableLocales' => fn () => app(I18nTranslationService::class)->getAvailableLocales(),
             'featureFlags' => fn () => FeatureFlags::forInertia(),
+            // Whether the signed-in user is in an agent team (gates the "share with my team" option on saved views).
+            'hasAgentTeam' => fn () => $request->user() !== null
+                && app(\App\Services\Visibility\RecordVisibility::class)->teamOf((int) $request->user()->id) !== null,
             // Null unless the flag is on and this user is allowlisted. The flag
             // check is first so a disabled module never touches the allowlist.
             'emailMailbox' => fn () => EmailFeature::enabled() && EmailFeature::enabledFor($request->user())

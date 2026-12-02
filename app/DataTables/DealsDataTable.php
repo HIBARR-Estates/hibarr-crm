@@ -94,6 +94,8 @@ class DealsDataTable extends BaseDataTable
                 || ($this->editLeadPermission == 'added' && user()->id == $row->added_by)
                 || ($this->editLeadPermission == 'owned' && ((! is_null($row->agent_id) && ! is_null($row->leadAgent) && user()->id == $row->leadAgent->user->id) || $row->dealWatchers->contains('id', user()->id)))
                 || ($this->editLeadPermission == 'both' && (((! is_null($row->agent_id) && ! is_null($row->leadAgent) && user()->id == $row->leadAgent->user->id) || $row->dealWatchers->contains('id', user()->id)) || user()->id == $row->added_by))
+                // Participants, team leads and relationship managers edit through the same rule the server enforces.
+                || (in_array($this->editLeadPermission, ['owned', 'both'], true) && $row->hasTeamMemberAccess((int) user()->id))
             ) {
                 $action .= '<a class="dropdown-item openRightModal" href="'.route('deals.edit', [$row->id]).'">
                                 <i class="fa fa-edit mr-2"></i>

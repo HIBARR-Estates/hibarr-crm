@@ -15,7 +15,7 @@ return new class extends Migration
 {
     private const TABLES = ['lead_saved_views', 'task_saved_views', 'meeting_saved_views', 'project_saved_views'];
 
-    private const TEAM_TABLES = ['lead_saved_views', 'task_saved_views', 'meeting_saved_views'];
+    private const TEAM_TABLES = ['lead_saved_views', 'task_saved_views', 'meeting_saved_views', 'project_saved_views'];
 
     public function up(): void
     {
