@@ -18,7 +18,9 @@ import EntryRow from "./components/EntryRow";
 import GuidedToursPanel from "./components/GuidedToursPanel";
 import { CardsSkeleton, RowsSkeleton } from "./components/WhatsNewSkeleton";
 import {
+    EARLIER_PAGE_SIZE,
     ENTRY_QUERY_PARAM,
+    NEW_PAGE_SIZE,
     WHATS_NEW_TOUR_ID,
     WHATS_NEW_TOUR_LABELS,
     WHATS_NEW_TOUR_STEPS,
@@ -65,6 +67,15 @@ export default function WhatsNewIndex() {
     const [category, setCategory] = useState<string>(ALL);
     const [query, setQuery] = useState("");
     const [openSlug, setOpenSlug] = useState<string | null>(readEntryParam);
+    // Rendering is paged: each section shows a page and grows by one on "Show more".
+    const [newShown, setNewShown] = useState(NEW_PAGE_SIZE);
+    const [earlierShown, setEarlierShown] = useState(EARLIER_PAGE_SIZE);
+
+    // A new filter or search starts again from the first page.
+    useEffect(() => {
+        setNewShown(NEW_PAGE_SIZE);
+        setEarlierShown(EARLIER_PAGE_SIZE);
+    }, [category, query]);
 
     const tours = props.tours ?? [];
     const completedTours = props.auth?.user?.seen_product_tours ?? [];
@@ -156,18 +167,24 @@ export default function WhatsNewIndex() {
     const fresh = useMemo(() => (filtered ?? []).filter((entry) => entry.newOnLoad), [filtered]);
     const hero = useMemo(() => fresh.find((entry) => entry.isHighlighted) ?? null, [fresh]);
     const freshRest = useMemo(() => fresh.filter((entry) => entry !== hero), [fresh, hero]);
+    // The hero card is always shown; the page size applies to the cards after it.
+    const freshShown = useMemo(() => freshRest.slice(0, newShown), [freshRest, newShown]);
+    const freshHidden = freshRest.length - freshShown.length;
+
+    const earlier = useMemo(() => (filtered ?? []).filter((entry) => !entry.newOnLoad), [filtered]);
+    const earlierHidden = Math.max(0, earlier.length - earlierShown);
 
     const earlierByMonth = useMemo(() => {
         const groups = new Map<string, { label: string; items: WhatsNewEntryState[] }>();
-        (filtered ?? [])
-            .filter((entry) => !entry.newOnLoad)
+        earlier
+            .slice(0, earlierShown)
             .forEach((entry) => {
                 const key = monthKey(entry.publishedAt);
                 if (!groups.has(key)) groups.set(key, { label: monthLabel(entry.publishedAt, locale), items: [] });
                 groups.get(key)!.items.push(entry);
             });
         return [...groups.entries()].sort(([a], [b]) => (a < b ? 1 : -1)).map(([key, group]) => ({ key, ...group }));
-    }, [filtered, locale]);
+    }, [earlier, earlierShown, locale]);
 
     const filtering = category !== ALL || query.trim() !== "";
     const unseenCount = summary?.unseenCount ?? 0;
@@ -247,11 +264,18 @@ export default function WhatsNewIndex() {
                                     ) : (
                                         <div className="wn-cards">
                                             {hero ? <EntryCard entry={hero} hero onOpen={openDetails} /> : null}
-                                            {freshRest.map((entry) => (
+                                            {freshShown.map((entry) => (
                                                 <EntryCard key={entry.slug} entry={entry} onOpen={openDetails} />
                                             ))}
                                         </div>
                                     )}
+                                    {freshHidden > 0 ? (
+                                        <div className="wn-more">
+                                            <Button variant="ghost" size="sm" onClick={() => setNewShown((n) => n + NEW_PAGE_SIZE)}>
+                                                {t("whats_new.page.show_more", { count: freshHidden })}
+                                            </Button>
+                                        </div>
+                                    ) : null}
                                 </Deferred>
                             </section>
 
@@ -284,6 +308,13 @@ export default function WhatsNewIndex() {
                                             </div>
                                         ))
                                     )}
+                                    {earlierHidden > 0 ? (
+                                        <div className="wn-more">
+                                            <Button variant="ghost" size="sm" onClick={() => setEarlierShown((n) => n + EARLIER_PAGE_SIZE)}>
+                                                {t("whats_new.page.show_more", { count: earlierHidden })}
+                                            </Button>
+                                        </div>
+                                    ) : null}
                                 </Deferred>
                             </section>
                         </div>

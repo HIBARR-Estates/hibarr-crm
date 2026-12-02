@@ -38,6 +38,7 @@ return [
         'view_details' => 'Ayrıntıları gör',
         'starting_tour' => 'Tur açılıyor…',
         'replay_guide' => 'Rehberi tekrar oynat',
+        'show_more' => 'Daha fazla göster ({{count}} tane daha)',
     ],
 
     'categories' => [

@@ -45,6 +45,7 @@ return [
         'view_details' => 'View details',
         'starting_tour' => 'Opening the tour…',
         'replay_guide' => 'Replay guide',
+        'show_more' => 'Show more ({{count}} more)',
     ],
 
     'categories' => [

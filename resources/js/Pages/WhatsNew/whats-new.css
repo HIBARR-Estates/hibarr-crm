@@ -510,8 +510,19 @@
     flex-direction: column;
     gap: 2px;
     margin: 0;
-    padding: 0;
+    padding: 0 4px 0 0;
     list-style: none;
+    /* The list keeps one height and scrolls, so the panel stays the same size as tours are added. */
+    max-height: min(460px, 60vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+.wn-more {
+    display: flex;
+    justify-content: center;
+    margin-top: 12px;
 }
 
 .wn-tour {

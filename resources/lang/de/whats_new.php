@@ -38,6 +38,7 @@ return [
         'view_details' => 'Details ansehen',
         'starting_tour' => 'Tour wird geöffnet…',
         'replay_guide' => 'Anleitung wiederholen',
+        'show_more' => 'Mehr anzeigen ({{count}} weitere)',
     ],
 
     'categories' => [

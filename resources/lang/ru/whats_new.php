@@ -38,6 +38,7 @@ return [
         'view_details' => 'Подробнее',
         'starting_tour' => 'Открываем тур…',
         'replay_guide' => 'Повторить обзор',
+        'show_more' => 'Показать ещё ({{count}})',
     ],
 
     'categories' => [
