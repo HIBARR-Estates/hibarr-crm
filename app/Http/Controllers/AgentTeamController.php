@@ -129,6 +129,12 @@ class AgentTeamController extends AccountBaseController
     private function teamRules(bool $creating): array
     {
         $rules = ['name' => [$creating ? 'required' : 'sometimes', 'string', 'max:191']];
+        if ($creating) {
+            // Optional at creation so the modal can set the lead and members in one request.
+            $rules['lead_user_id'] = ['sometimes', 'nullable', 'integer'];
+            $rules['member_ids'] = ['sometimes', 'array'];
+            $rules['member_ids.*'] = ['integer', 'distinct'];
+        }
         foreach (AgentTeamService::ENTITIES as $entity) {
             $rules[$entity.'_level'] = ['sometimes', Rule::enum(TeamVisibilityLevel::class)];
         }
