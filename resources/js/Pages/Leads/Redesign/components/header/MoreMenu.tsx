@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePage } from "@inertiajs/react";
+import ExplainAccessModal from "@/Components/Redesign/modals/ExplainAccessModal";
 import { Icon } from "@/Components/Redesign";
 import useFloatingMenuPosition from "@/Components/Redesign/hooks/useFloatingMenuPosition";
 import { useTd } from "@/Hooks/useDynamicTranslation";
@@ -15,6 +17,8 @@ interface MoreMenuProps {
     canFindDuplicates?: boolean;
     /** Omitted (not just a no-op) when the product-tour flag is off. */
     onReplayGuide?: () => void;
+    /** Lead id, for the admin-only "Why can I see this?" panel. */
+    leadId?: number;
 }
 
 /**
@@ -26,10 +30,14 @@ export default function MoreMenu({
     canDelete = true,
     canFindDuplicates = false,
     onReplayGuide,
+    leadId,
 }: MoreMenuProps) {
     const { td } = useTd();
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
+    const [explainOpen, setExplainOpen] = useState(false);
+    const auth = (usePage().props as { auth?: { user?: { roles?: Array<{ name?: string }> } } }).auth;
+    const isAdmin = (auth?.user?.roles ?? []).some((role) => role?.name === "admin");
     const btnRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const floatStyle = useFloatingMenuPosition(open, btnRef, {
@@ -114,9 +122,33 @@ export default function MoreMenu({
                                 </button>
                             ),
                         )}
+                        {isAdmin && leadId !== undefined ? (
+                            <>
+                                <div className="dr-menu-sep" role="separator" />
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    className="dr-menu-item"
+                                    onClick={() => {
+                                        setOpen(false);
+                                        setExplainOpen(true);
+                                    }}
+                                >
+                                    {td("Why can I see this?", { source: "en" })}
+                                </button>
+                            </>
+                        ) : null}
                     </div>,
                     document.body,
                 )}
+            {leadId !== undefined ? (
+                <ExplainAccessModal
+                    open={explainOpen}
+                    type="lead"
+                    id={leadId}
+                    onClose={() => setExplainOpen(false)}
+                />
+            ) : null}
         </div>
     );
 }

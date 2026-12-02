@@ -150,6 +150,7 @@ export default function LeadHeaderRoot({
                             canDelete={canDelete}
                             canFindDuplicates={canFindDuplicates}
                             onReplayGuide={onReplayGuide}
+                            leadId={lead.id}
                         />
                     </div>
                     <div
