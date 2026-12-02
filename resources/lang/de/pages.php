@@ -161,7 +161,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'status_line' => [
                     'title' => 'Ihr Tag auf einen Blick',
@@ -185,7 +184,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ oben auf dieser Seite erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
                 'team_stats' => [
                     'title' => 'Netzwerk-Gesamtzahlen',
@@ -205,7 +204,7 @@ return [
                 ],
                 'team_closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ erneut ab, solange Sie im Team-Dashboard sind.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -840,7 +839,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'So sehen Sie den Lead auf einen Blick',
@@ -896,11 +894,11 @@ return [
                 ],
                 'actions_menu' => [
                     'title' => 'Weitere Aktionen, einen Klick entfernt',
-                    'body' => 'Über ⋮ neben dem Namen: Qualifizierungsantworten ansehen, Aufgabe oder Notiz hinzufügen, Deal erstellen, Duplikate finden oder Lead löschen. Diese Anleitung starten Sie jederzeit wieder aus demselben Menü.',
+                    'body' => 'Über ⋮ neben dem Namen: Qualifizierungsantworten ansehen, Aufgabe oder Notiz hinzufügen, Deal erstellen, Duplikate finden oder Lead löschen. Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Diese Anleitung starten Sie jederzeit erneut über das ⋮-Menü neben dem Lead-Namen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -909,7 +907,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'header' => [
                     'title' => 'Ihre Leads auf einen Blick',
@@ -945,7 +942,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ in der Kopfzeile erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -1987,7 +1984,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'So sehen Sie den Deal auf einen Blick',
@@ -2039,7 +2035,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Sie können diese Anleitung jederzeit über das ⋮-Menü neben dem Deal-Titel erneut aufrufen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -2048,7 +2044,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'header' => [
                     'title' => 'Ihre Deals auf einen Blick',
@@ -2084,7 +2079,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ in der Kopfzeile erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -3173,7 +3168,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'header' => [
                     'title' => 'Ihre Aufgaben auf einen Blick',
@@ -3217,7 +3211,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ in der Kopfzeile erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -3364,7 +3358,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'timezone' => [
                     'title' => 'Zeiten im CRM nutzen diese Zone',
@@ -3384,7 +3377,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ oben auf dieser Seite erneut ab. Meeting-Erinnerungszeiten liegen unter Erinnerungseinstellungen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab. Meeting-Erinnerungszeiten liegen unter Erinnerungseinstellungen.',
                 ],
             ],
         ],
@@ -3393,7 +3386,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'enable' => [
                     'title' => 'Meeting-Erinnerungen',
@@ -3413,7 +3405,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ oben auf dieser Seite erneut ab. Zeitzone und In-App-Hinweise liegen unter Einstellungen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab. Zeitzone und In-App-Hinweise liegen unter Einstellungen.',
                 ],
             ],
         ],
@@ -4090,6 +4082,40 @@ return [
         'failed' => 'Die Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.',
     ],
     'agent_teams' => [
+        'add_team' => 'Team hinzufügen',
+        'col_team' => 'Team',
+        'col_lead' => 'Teamleiter',
+        'col_members' => 'Mitglieder',
+        'col_access' => 'Was Mitglieder sehen',
+        'col_actions' => 'Aktionen',
+        'access_none' => 'Mitglieder sehen nur ihre eigenen Datensätze',
+        'manage_team' => 'Verwalten',
+        'create_title' => 'Team hinzufügen',
+        'create_subtitle' => 'Teamnamen vergeben, Teamleiter wählen, Sichtbarkeit festlegen und Personen hinzufügen.',
+        'manage_title' => 'Team verwalten',
+        'name_label' => 'Teamname',
+        'name_placeholder' => 'z. B. Vertrieb Innenstadt',
+        'lead_label' => 'Teamleiter',
+        'lead_help' => 'Optional. Der Teamleiter sieht und bearbeitet die Datensätze aller Mitglieder. Kann später geändert werden.',
+        'choose_lead' => 'Teamleiter wählen',
+        'defaults_heading' => 'Team-Standardwerte',
+        'defaults_help' => 'Was Mitglieder voneinander sehen. Einzelnen Mitgliedern kann beim Verwalten eigener Zugriff gegeben werden.',
+        'members_help_create' => 'Fügen Sie die Agenten hinzu, die zu diesem Team gehören. Jede Person kann nur in einem Team sein.',
+        'members_help_manage' => 'Legen Sie die Rolle jeder Person und bei Bedarf deren eigenen Zugriff fest.',
+        'members_none' => 'Noch keine Mitglieder',
+        'add_members' => 'Personen hinzufügen',
+        'done_adding' => 'Fertig',
+        'members_applied_note' => 'Hinzufügen, Entfernen und Rollenänderungen gelten sofort. Name und Standardwerte erfordern „Änderungen speichern“.',
+        'cancel' => 'Abbrechen',
+        'close' => 'Schließen',
+        'save_changes' => 'Änderungen speichern',
+        'create_confirm' => 'Team erstellen',
+        'role_label' => 'Rolle',
+        'custom_access' => 'Eigener Zugriff',
+        'custom_access_help' => 'Teamstandard für diese Person überschreiben. „Erben“ folgt der Teameinstellung.',
+        'rm_none_yet' => 'Noch keine',
+        'rm_dialog_help' => 'Ein Relationship Manager betreut diesen Lead gemeinsam mit dem Inhaber und kann ihn wie dieser sehen und bearbeiten.',
+        'rm_current' => 'Aktuelle Relationship Manager',
         'title' => 'Agententeams',
         'card_desc' => 'Agenten sehen gegenseitig Leads, Deals, Aufgaben und Termine – mit einem Teamleiter.',
         'intro' => 'Ein Teamleiter sieht und bearbeitet alle Datensätze seiner Mitglieder. Mitglieder sehen Datensätze von Teamkollegen nur, wenn die Einstellung es erlaubt – nie über ihre eigenen Rollenrechte hinaus.',
@@ -4139,6 +4165,9 @@ return [
         'err_in_team' => 'Dieser Benutzer gehört bereits zu einem Team.',
         'err_no_team' => 'Sie gehören keinem Agententeam an.',
         'x_title' => 'Warum sehe ich das?',
+        'x_subtitle_lead' => 'Alle Wege, auf denen Sie diesen Lead erreichen können.',
+        'x_subtitle_deal' => 'Alle Wege, auf denen Sie diesen Deal erreichen können.',
+        'x_paths_heading' => 'Zugriffspfade',
         'x_loading' => 'Wird geladen…',
         'x_failed' => 'Zugriffsdetails konnten nicht geladen werden.',
         'x_none' => 'Kein Zugriffspfad für Sie auf diesen Datensatz gefunden.',

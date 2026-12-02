@@ -45,6 +45,7 @@ return [
         'view_details' => 'View details',
         'starting_tour' => 'Opening the tour…',
         'replay_guide' => 'Replay guide',
+        'show_more' => 'Show more ({{count}} more)',
     ],
 
     'categories' => [
@@ -247,6 +248,29 @@ return [
                 '1' => 'Open your account menu and choose Reminder preferences.',
                 '2' => 'Add, change or remove reminder times, then Save.',
                 '3' => 'Use Reset to defaults to go back to the standard times.',
+            ],
+        ],
+        'agent-teams' => [
+            'title' => 'Agent teams',
+            'summary' => "Group agents into teams and choose what teammates can see of each other's work.",
+            'body' => "Create teams with a team lead and members, and decide whether teammates can view or manage each other's leads, deals, tasks, calls and meetings. A team lead always sees and edits their members' records, and nobody gets more than their role already allows.",
+            'guide' => [
+                '1' => 'Open Settings and choose Agent teams.',
+                '2' => 'Click Add team, name it and, if you like, choose a team lead.',
+                '3' => 'Set what members see of each other for leads, deals, tasks, calls and meetings: Hidden, View or Manage.',
+                '4' => "Add the team's people with Add people, then click Create team. Each person can be in only one team.",
+                '5' => 'To change a team later, click Manage in its row. Use Custom access to give one person different access.',
+            ],
+        ],
+        'lead-relationship-managers' => [
+            'title' => 'Relationship managers on leads',
+            'summary' => 'Add a relationship manager to a lead so a second agent can work it alongside the owner.',
+            'body' => 'A relationship manager works a lead together with its owner and can see and edit it just as the owner can. Add or remove them from the lead page.',
+            'guide' => [
+                '1' => 'Open a lead.',
+                '2' => 'In the header, next to Relationship managers, click Add relationship manager.',
+                '3' => 'Search for an agent and pick them. They appear in the list straight away.',
+                '4' => 'To remove one, click their avatar, or reopen the dialog and click Remove next to their name.',
             ],
         ],
     ],

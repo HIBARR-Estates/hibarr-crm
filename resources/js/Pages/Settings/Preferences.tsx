@@ -1,11 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import axios from "axios";
 import { App } from "antd";
 import { router, usePage } from "@inertiajs/react";
 import DashboardLayout, { type PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import SearchableSelect from "@/Components/Redesign/primitives/SearchableSelect";
 import { buildTimezoneGroups } from "@/lib/timezoneOptions";
@@ -139,7 +138,6 @@ export default function Preferences({
     const { props: pageProps } = usePage<PageProps>();
     const showProductTour =
         pageProps.featureFlags?.["crm.list-product-tours"] === true;
-    const tourRef = useRef<ProductTourHandle>(null);
     const preferencesTourSteps = useMemo(
         () => buildPreferencesTourSteps(),
         [],
@@ -225,7 +223,6 @@ export default function Preferences({
             >
                 {showProductTour && (
                     <ProductTour
-                        ref={tourRef}
                         tourId={PREFERENCES_TOUR_ID}
                         steps={preferencesTourSteps}
                         labels={PREFERENCES_TOUR_LABELS}
@@ -235,19 +232,6 @@ export default function Preferences({
                     className={`mx-auto flex flex-col gap-3 ${bypassEnabled ? "max-w-6xl" : "max-w-3xl"}`}
                     style={{ fontFamily: REDESIGN_FONT_STACK }}
                 >
-                    {showProductTour && (
-                        <div className="flex justify-end">
-                            <button
-                                type="button"
-                                className="dr-btn dr-btn-ghost"
-                                onClick={() => tourRef.current?.restart()}
-                            >
-                                {t(
-                                    "pages.settings.preferences_tour.replay_menu_item",
-                                )}
-                            </button>
-                        </div>
-                    )}
                     <div
                         className={`grid grid-cols-1 gap-4 ${bypassEnabled ? "lg:grid-cols-2" : ""}`}
                     >

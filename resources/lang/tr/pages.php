@@ -142,7 +142,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'status_line' => [
                     'title' => 'Gününüz bir bakışta',
@@ -166,7 +165,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman sayfanın üstündeki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
                 'team_stats' => [
                     'title' => 'Ağ toplamları',
@@ -186,7 +185,7 @@ return [
                 ],
                 'team_closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Ekip panosundayken bu rehberi istediğiniz zaman Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -821,7 +820,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'Lead’e bir bakışta bakın',
@@ -877,11 +875,11 @@ return [
                 ],
                 'actions_menu' => [
                     'title' => 'Daha fazla eylem, bir tık ötede',
-                    'body' => 'Adın yanındaki ⋮ ile: nitelendirme yanıtlarını görüntüle, görev veya not ekle, anlaşma oluştur, yinelenenleri bul veya lead’i sil. Bu rehberi aynı menüden istediğiniz zaman yeniden oynatın.',
+                    'body' => 'Adın yanındaki ⋮ ile: nitelendirme yanıtlarını görüntüle, görev veya not ekle, anlaşma oluştur, yinelenenleri bul veya lead’i sil. Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman lead adının yanındaki ⋮ menüsünden yeniden oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -890,7 +888,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'header' => [
                     'title' => 'Lead’lerinize bir bakışta bakın',
@@ -926,7 +923,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman üst çubuktaki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -1972,7 +1969,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi tekrar göster',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'Anlaşmanızı tek bakışta görün',
@@ -2024,7 +2020,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman anlaşma adının yanındaki ⋮ menüsünden yeniden başlatabilirsiniz.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -2033,7 +2029,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'header' => [
                     'title' => 'Anlaşmalarınıza bir bakışta bakın',
@@ -2069,7 +2064,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman üst çubuktaki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -3151,7 +3146,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'header' => [
                     'title' => 'Görevlerinize bir bakışta bakın',
@@ -3195,7 +3189,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman üst çubuktaki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -3342,7 +3336,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'timezone' => [
                     'title' => 'CRM’deki saatler bu dilimi kullanır',
@@ -3362,7 +3355,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman sayfanın üstündeki Rehberi yeniden oynat ile tekrar oynatın. Toplantı hatırlatma saatleri ayrı bir sayfada, Hatırlatma tercihleri altındadır.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın. Toplantı hatırlatma saatleri ayrı bir sayfada, Hatırlatma tercihleri altındadır.',
                 ],
             ],
         ],
@@ -3371,7 +3364,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'enable' => [
                     'title' => 'Toplantı hatırlatmaları',
@@ -3391,7 +3383,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman sayfanın üstündeki Rehberi yeniden oynat ile tekrar oynatın. Saat dilimi ve uygulama içi uyarılar Tercihler altındadır.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın. Saat dilimi ve uygulama içi uyarılar Tercihler altındadır.',
                 ],
             ],
         ],
@@ -4068,6 +4060,40 @@ return [
         'failed' => 'Değişiklik kaydedilemedi. Tekrar deneyin.',
     ],
     'agent_teams' => [
+        'add_team' => 'Takım ekle',
+        'col_team' => 'Takım',
+        'col_lead' => 'Takım lideri',
+        'col_members' => 'Üyeler',
+        'col_access' => 'Üyelerin gördükleri',
+        'col_actions' => 'İşlemler',
+        'access_none' => 'Üyeler yalnızca kendi kayıtlarını görür',
+        'manage_team' => 'Yönet',
+        'create_title' => 'Takım ekle',
+        'create_subtitle' => 'Takıma ad verin, liderini seçin, üyelerin göreceklerini belirleyin ve kişi ekleyin.',
+        'manage_title' => 'Takımı yönet',
+        'name_label' => 'Takım adı',
+        'name_placeholder' => 'örn. Merkez satış',
+        'lead_label' => 'Takım lideri',
+        'lead_help' => 'İsteğe bağlı. Lider, tüm üyelerin kayıtlarını görür ve düzenler. Daha sonra değiştirilebilir.',
+        'choose_lead' => 'Takım lideri seç',
+        'defaults_heading' => 'Takım varsayılanları',
+        'defaults_help' => 'Üyelerin birbirinden gördükleri. Takımı yönetirken tek tek üyelere özel erişim verilebilir.',
+        'members_help_create' => 'Bu takıma ait temsilcileri ekleyin. Her kişi yalnızca bir takımda olabilir.',
+        'members_help_manage' => 'Her kişinin rolünü ve gerekirse özel erişimini belirleyin.',
+        'members_none' => 'Henüz üye yok',
+        'add_members' => 'Kişi ekle',
+        'done_adding' => 'Bitti',
+        'members_applied_note' => 'Burada ekleme, çıkarma ve rol değişiklikleri hemen uygulanır. Ad ve varsayılanlar için "Değişiklikleri kaydet" gerekir.',
+        'cancel' => 'İptal',
+        'close' => 'Kapat',
+        'save_changes' => 'Değişiklikleri kaydet',
+        'create_confirm' => 'Takım oluştur',
+        'role_label' => 'rol',
+        'custom_access' => 'Özel erişim',
+        'custom_access_help' => 'Bu kişi için takım varsayılanını geçersiz kılın. "Devral" takım ayarını izler.',
+        'rm_none_yet' => 'Henüz yok',
+        'rm_dialog_help' => 'İlişki yöneticisi, bu müşteri adayıyla sahibiyle birlikte ilgilenir ve onu sahibi gibi görüp düzenleyebilir.',
+        'rm_current' => 'Mevcut ilişki yöneticileri',
         'title' => 'Temsilci ekipleri',
         'card_desc' => 'Temsilcilerin birbirlerinin lead, anlaşma, görev ve toplantılarını bir ekip lideriyle görmesini sağlayın.',
         'intro' => 'Ekip lideri tüm üyelerin kayıtlarını görür ve düzenler. Üyeler, ekip arkadaşlarının kayıtlarını yalnızca ayar izin veriyorsa görür ve kendi rol izinlerini asla aşamaz.',
@@ -4117,6 +4143,9 @@ return [
         'err_in_team' => 'Bu kullanıcı zaten bir ekibe ait.',
         'err_no_team' => 'Bir temsilci ekibinde değilsiniz.',
         'x_title' => 'Bunu neden görebiliyorum?',
+        'x_subtitle_lead' => 'Bu müşteri adayına erişebildiğiniz tüm yollar.',
+        'x_subtitle_deal' => 'Bu fırsata erişebildiğiniz tüm yollar.',
+        'x_paths_heading' => 'Erişim yolları',
         'x_loading' => 'Yükleniyor…',
         'x_failed' => 'Erişim ayrıntıları yüklenemedi.',
         'x_none' => 'Bu kayıtta sizin için erişim yolu bulunamadı.',

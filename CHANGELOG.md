@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **What's New page**: the Guided tours list has a maximum height and scrolls instead of growing the panel. "New for you" shows 6 cards and "Earlier" 10 rows at a time, each with a "Show more" button; filters and search still cover every entry and reset to the first page. `I18N_DICT_VERSION` 176.
+
 ### Added
+- **What's New entries for agent teams and relationship managers** (`2026_12_02_000003_announce_agent_teams_and_relationship_managers`): two entries with how-to guides in en/de/tr/ru. `agent-teams` (category Settings, `crm.agent-teams`, needs `manage_agent_teams`, opens `/agent-teams-settings`) and `lead-relationship-managers` (category Leads, `crm.lead-relationship-managers`, needs `manage_lead_relationship_managers`). Both publish when the migration runs; neither has a guided tour or sidebar badge. `I18N_DICT_VERSION` 175.
 - **What's New** (`crm.whats-new`, off until enabled):
   - **Where users find it:** at the bottom of the sidebar, with a pulsing count of features the user hasn't opened yet, and beside the bell in the agent workspace.
   - **The page** (`/account/whats-new`): "New for you" at the top, with the highlighted feature as a large card, then "Earlier" grouped by month. Filter by area of the CRM or search. A "Guided tours" panel starts or replays any tour in the CRM.

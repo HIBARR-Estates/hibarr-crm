@@ -25,6 +25,13 @@ export interface AgentTeam extends TeamLevels {
     members: TeamMember[];
 }
 
+/** Everything the "Add team" modal collects; the server creates team, lead and members in one transaction. */
+export type NewTeamPayload = Partial<TeamLevels> & {
+    name: string;
+    lead_user_id?: number | null;
+    member_ids?: number[];
+};
+
 const JSON_HEADERS = { Accept: "application/json" };
 
 /** Team CRUD. Each response carries the whole team, which replaces the local copy — no page reload. */
@@ -33,11 +40,13 @@ export default function useAgentTeams(initial: AgentTeam[]) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const run = useCallback(async (fn: () => Promise<void>) => {
+    /** Runs a mutation; resolves true on success so callers know whether to close their modal. */
+    const run = useCallback(async (fn: () => Promise<void>): Promise<boolean> => {
         setSaving(true);
         setError(null);
         try {
             await fn();
+            return true;
         } catch (e) {
             const message =
                 (axios.isAxiosError(e) &&
@@ -46,6 +55,7 @@ export default function useAgentTeams(initial: AgentTeam[]) {
                         : e.response?.data?.message)) ||
                 (e instanceof Error ? e.message : "error");
             setError(String(message));
+            return false;
         } finally {
             setSaving(false);
         }
@@ -54,9 +64,11 @@ export default function useAgentTeams(initial: AgentTeam[]) {
     const replace = (team: AgentTeam) =>
         setTeams((current) => current.map((t) => (t.id === team.id ? team : t)));
 
-    const createTeam = (name: string) =>
+    const clearError = useCallback(() => setError(null), []);
+
+    const createTeam = (payload: NewTeamPayload) =>
         run(async () => {
-            const { data } = await axios.post<{ data: AgentTeam }>(route("agent-teams.store"), { name }, { headers: JSON_HEADERS });
+            const { data } = await axios.post<{ data: AgentTeam }>(route("agent-teams.store"), payload, { headers: JSON_HEADERS });
             setTeams((current) => [...current, data.data].sort((a, b) => a.name.localeCompare(b.name)));
         });
 
@@ -104,5 +116,5 @@ export default function useAgentTeams(initial: AgentTeam[]) {
             );
         });
 
-    return { teams, saving, error, createTeam, updateTeam, deleteTeam, addMember, updateMember, removeMember };
+    return { teams, saving, error, clearError, createTeam, updateTeam, deleteTeam, addMember, updateMember, removeMember };
 }

@@ -1,5 +1,9 @@
 import type { ProductTourLabels, TourStep } from "@/Components/ProductTour/types";
 
+/** How many entries each section renders before "Show more". Filters and search still cover every entry. */
+export const NEW_PAGE_SIZE = 6;
+export const EARLIER_PAGE_SIZE = 10;
+
 /** The What's New page's own walkthrough. Registered in tour-registry.json. */
 export const WHATS_NEW_TOUR_ID = "whats-new-v1";
 

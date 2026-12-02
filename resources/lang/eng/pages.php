@@ -169,7 +169,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'status_line' => [
                     'title' => 'Your day at a glance',
@@ -193,7 +192,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide at the top of this page.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
                 'team_stats' => [
                     'title' => 'Network totals',
@@ -213,7 +212,7 @@ return [
                 ],
                 'team_closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide while you are on the Team dashboard.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -848,7 +847,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'This is your lead at a glance',
@@ -904,11 +902,11 @@ return [
                 ],
                 'actions_menu' => [
                     'title' => 'More actions, one click away',
-                    'body' => 'From ⋮ next to the name: view qualification answers, add a task or note, create a deal, find duplicates, or delete the lead. Replay this guide anytime from the same menu.',
+                    'body' => 'From ⋮ next to the name: view qualification answers, add a task or note, create a deal, find duplicates, or delete the lead. Replay this guide anytime from What\'s New in the sidebar.',
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => "Replay this guide anytime from the ⋮ menu next to the lead's name.",
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -917,7 +915,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'header' => [
                     'title' => 'Your leads at a glance',
@@ -953,7 +950,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide in the header.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -1995,7 +1992,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'This is your deal at a glance',
@@ -2047,7 +2043,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from the ⋮ menu next to the deal title.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -2056,7 +2052,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'header' => [
                     'title' => 'Your deals at a glance',
@@ -2092,7 +2087,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide in the header.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -3247,7 +3242,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'header' => [
                     'title' => 'Your tasks at a glance',
@@ -3291,7 +3285,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide in the header.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -3438,7 +3432,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'timezone' => [
                     'title' => 'Times in the CRM use this zone',
@@ -3458,7 +3451,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide at the top of this page. Meeting reminder times are a separate page under Reminder preferences.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar. Meeting reminder times are a separate page under Reminder preferences.',
                 ],
             ],
         ],
@@ -3467,7 +3460,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'enable' => [
                     'title' => 'Meeting reminders',
@@ -3487,7 +3479,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide at the top of this page. Timezone and in-app alerts live under Preferences.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar. Timezone and in-app alerts live under Preferences.',
                 ],
             ],
         ],
@@ -4164,6 +4156,40 @@ return [
         'failed' => 'Couldn\'t save that change. Try again.',
     ],
     'agent_teams' => [
+        'add_team' => 'Add team',
+        'col_team' => 'Team',
+        'col_lead' => 'Team lead',
+        'col_members' => 'Members',
+        'col_access' => 'What members see',
+        'col_actions' => 'Actions',
+        'access_none' => 'Members see only their own records',
+        'manage_team' => 'Manage',
+        'create_title' => 'Add team',
+        'create_subtitle' => 'Name the team, pick its lead, set what members see, and add people.',
+        'manage_title' => 'Manage team',
+        'name_label' => 'Team name',
+        'name_placeholder' => 'e.g. Downtown sales',
+        'lead_label' => 'Team lead',
+        'lead_help' => 'Optional. The lead sees and edits every member\'s records. You can set or change it later.',
+        'choose_lead' => 'Choose team lead',
+        'defaults_heading' => 'Team defaults',
+        'defaults_help' => 'What members see of each other. Individual members can be given their own access when you manage the team.',
+        'members_help_create' => 'Add the agents who belong to this team. Each person can be in only one team.',
+        'members_help_manage' => 'Set each person\'s role and, if needed, their own access.',
+        'members_none' => 'No members yet',
+        'add_members' => 'Add people',
+        'done_adding' => 'Done',
+        'members_applied_note' => 'Adding, removing and role changes here apply immediately. Name and defaults need Save changes.',
+        'cancel' => 'Cancel',
+        'close' => 'Close',
+        'save_changes' => 'Save changes',
+        'create_confirm' => 'Create team',
+        'role_label' => 'role',
+        'custom_access' => 'Custom access',
+        'custom_access_help' => 'Override the team default for this person. Inherit follows the team setting.',
+        'rm_none_yet' => 'None yet',
+        'rm_dialog_help' => 'A relationship manager works this lead alongside its owner and can see and edit it just as the owner can.',
+        'rm_current' => 'Current relationship managers',
         'title' => 'Agent teams',
         'card_desc' => 'Let agents see each other\'s leads, deals, tasks and meetings, with a team lead.',
         'intro' => 'A team lead can see and edit every member\'s records. Members see teammates\' records only where the setting allows it, and never beyond their own role permissions.',
@@ -4213,6 +4239,9 @@ return [
         'err_in_team' => 'This user already belongs to a team.',
         'err_no_team' => 'You are not in an agent team.',
         'x_title' => 'Why can I see this?',
+        'x_subtitle_lead' => 'Every way you can reach this lead.',
+        'x_subtitle_deal' => 'Every way you can reach this deal.',
+        'x_paths_heading' => 'Access paths',
         'x_loading' => 'Loading…',
         'x_failed' => 'Could not load access details.',
         'x_none' => 'No access path found for you on this record.',

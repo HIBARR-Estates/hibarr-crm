@@ -37,8 +37,6 @@ interface LeadHeaderRootProps {
     canUploadPhoto?: boolean;
     /** When false, hides the lifecycle/qualification banner and answers chip. */
     showQualification?: boolean;
-    /** Omitted when the product-tour flag is off — hides Replay guide. */
-    onReplayGuide?: () => void;
     onStatusChange: (key: string) => void;
     statusSaving?: boolean;
     onMoreAction: (id: MoreMenuActionId) => void;
@@ -64,7 +62,6 @@ export default function LeadHeaderRoot({
     canEdit = false,
     canUploadPhoto = false,
     showQualification = true,
-    onReplayGuide,
     onStatusChange,
     statusSaving = false,
     onMoreAction,
@@ -149,7 +146,6 @@ export default function LeadHeaderRoot({
                             onAction={onMoreAction}
                             canDelete={canDelete}
                             canFindDuplicates={canFindDuplicates}
-                            onReplayGuide={onReplayGuide}
                             leadId={lead.id}
                         />
                     </div>

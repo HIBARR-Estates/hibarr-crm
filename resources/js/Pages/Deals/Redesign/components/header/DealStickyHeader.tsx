@@ -43,7 +43,6 @@ interface DealStickyHeaderProps {
     onAddNote: () => void;
     onAddTask: () => void;
     onScheduleMeeting: () => void;
-    onReplayGuide?: () => void;
     onOpenAnalysis?: () => void;
     isMobileResponsive?: boolean;
     /** Fail-closed Email Quick action (flag + pilot). */
@@ -66,7 +65,6 @@ export default function DealStickyHeader({
     onAddNote,
     onAddTask,
     onScheduleMeeting,
-    onReplayGuide,
     onOpenAnalysis,
     isMobileResponsive = false,
     emailQuickAction = null,
@@ -280,7 +278,6 @@ export default function DealStickyHeader({
                                 onAddTask={onAddTask}
                                 onScheduleMeeting={onScheduleMeeting}
                                 onDelete={() => setDeleteOpen(true)}
-                                onReplayGuide={onReplayGuide}
                                 canDelete={dealPermissions.canDelete}
                                 canAddNote={
                                     !dealPermissions.isWatcherOnly &&
