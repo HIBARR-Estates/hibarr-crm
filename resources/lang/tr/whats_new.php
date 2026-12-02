@@ -38,6 +38,7 @@ return [
         'view_details' => 'Ayrıntıları gör',
         'starting_tour' => 'Tur açılıyor…',
         'replay_guide' => 'Rehberi tekrar oynat',
+        'show_more' => 'Daha fazla göster ({{count}} tane daha)',
     ],
 
     'categories' => [
@@ -238,6 +239,29 @@ return [
                 '1' => 'Hesap menünüzü açın ve Hatırlatma tercihleri\'ni seçin.',
                 '2' => 'Hatırlatma zamanlarını ekleyin, değiştirin veya kaldırın, sonra Kaydet\'e tıklayın.',
                 '3' => 'Standart zamanlara dönmek için Varsayılanlara sıfırla\'yı kullanın.',
+            ],
+        ],
+        'agent-teams' => [
+            'title' => 'Temsilci ekipleri',
+            'summary' => 'Temsilcileri ekiplerde toplayın ve ekip arkadaşlarının birbirinin işinden neleri göreceğini belirleyin.',
+            'body' => 'Ekip lideri ve üyelerle ekipler oluşturun; ekip arkadaşlarının birbirinin müşteri adaylarını, anlaşmalarını, görevlerini, aramalarını ve toplantılarını görüntüleyip yönetip yönetemeyeceğine karar verin. Ekip lideri üyelerinin kayıtlarını her zaman görür ve düzenler; kimse kendi rolünün izin verdiğinden fazlasını alamaz.',
+            'guide' => [
+                '1' => "Ayarlar'ı açın ve Temsilci ekipleri'ni seçin.",
+                '2' => "Takım ekle'ye tıklayın, bir ad verin ve isterseniz bir ekip lideri seçin.",
+                '3' => 'Müşteri adayları, anlaşmalar, görevler, aramalar ve toplantılar için üyelerin birbirinden ne göreceğini belirleyin: Gizli, Görüntüle veya Yönet.',
+                '4' => "Ekibin kişilerini Kişi ekle ile ekleyin, ardından Takım oluştur'a tıklayın. Her kişi yalnızca bir ekipte olabilir.",
+                '5' => "Bir ekibi sonra değiştirmek için satırındaki Yönet'e tıklayın. Bir kişiye farklı erişim vermek için Özel erişim'i kullanın.",
+            ],
+        ],
+        'lead-relationship-managers' => [
+            'title' => 'Müşteri adaylarında ilişki yöneticileri',
+            'summary' => 'Bir müşteri adayına ilişki yöneticisi ekleyin; ikinci bir temsilci onunla sahibiyle birlikte ilgilensin.',
+            'body' => 'İlişki yöneticisi, bir müşteri adayıyla sahibiyle birlikte ilgilenir ve onu sahibi gibi görüp düzenleyebilir. Onları müşteri adayı sayfasından ekleyebilir veya kaldırabilirsiniz.',
+            'guide' => [
+                '1' => 'Bir müşteri adayını açın.',
+                '2' => "Üst bölümde, İlişki yöneticileri'nin yanındaki İlişki yöneticisi ekle'ye tıklayın.",
+                '3' => 'Bir temsilci arayıp seçin. Listede hemen görünür.',
+                '4' => "Birini kaldırmak için avatarına tıklayın veya pencereyi yeniden açıp adının yanındaki Kaldır'a tıklayın.",
             ],
         ],
     ],
