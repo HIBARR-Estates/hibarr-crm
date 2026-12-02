@@ -159,6 +159,7 @@ return [
         'assigned' => 'Sie wurden als Beziehungsmanager für :name hinzugefügt.',
         'inboundActivity' => 'Neue Nachricht zu :name.',
         'slaBreached' => 'Die Kontaktfrist für :name ist abgelaufen.',
+        'teamLeadAssigned' => 'Ein Lead wurde einem Mitglied Ihres Teams zugewiesen: :name.',
         'ownerChanged' => 'Der Eigentümer von :name hat gewechselt.',
     ],
     'leadMerged' => [

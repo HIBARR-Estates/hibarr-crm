@@ -86,7 +86,7 @@ class AgentTeamController extends AccountBaseController
     public function updateMember(Request $request, int $team, int $member): JsonResponse
     {
         $this->gate();
-        $rules = ['role' => ['sometimes', Rule::in(['lead', 'member'])]];
+        $rules = ['role' => ['sometimes', Rule::in(['lead', 'member'])], 'notify_team_events' => ['sometimes', 'boolean']];
         foreach (AgentTeamService::ENTITIES as $entity) {
             $rules[$entity.'_level'] = ['sometimes', 'nullable', Rule::enum(TeamVisibilityLevel::class)];
         }

@@ -159,6 +159,7 @@ return [
         'assigned' => ':name için ilişki yöneticisi olarak eklendiniz.',
         'inboundActivity' => ':name için yeni mesaj.',
         'slaBreached' => ':name ile iletişim süresi doldu.',
+        'teamLeadAssigned' => 'Ekip üyelerinizden birine bir lead atandı: :name.',
         'ownerChanged' => ':name sahibi değişti.',
     ],
     'leadMerged' => [

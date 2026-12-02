@@ -12,6 +12,35 @@ use App\Models\LeadAgent;
  */
 final class ReassignmentGuard
 {
+    /**
+     * Task assignees: a team lead acting only on team authority may add assignees
+     * who are members of their own team (existing assignees may stay).
+     *
+     * @param  array<int|string>  $newUserIds
+     */
+    public static function taskAssigneesAllowed(\App\Models\Task $task, array $newUserIds): bool
+    {
+        $user = user();
+        $rv = app(RecordVisibility::class);
+        if ($user === null
+            || ! $rv->isTeamLead($user)
+            || in_array('admin', user_roles() ?? [], true)
+            || $user->permission('edit_tasks') === 'all') {
+            return true;
+        }
+
+        $current = $task->users()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
+        $isOwnTask = in_array((int) $user->id, $current, true) || (int) $task->added_by === (int) $user->id;
+        if ($isOwnTask) {
+            return true;
+        }
+
+        $members = $rv->teamOf((int) $user->id)['member_ids'] ?? [];
+        $added = array_diff(array_map('intval', $newUserIds), $current);
+
+        return array_diff($added, $members) === [];
+    }
+
     /** @param  mixed  $newAgentId  A lead_agents.id (or null to unassign). */
     public static function dealAgentChangeAllowed(Deal $deal, mixed $newAgentId): bool
     {

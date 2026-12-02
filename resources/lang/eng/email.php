@@ -955,6 +955,7 @@ return [
         'assigned' => 'You were added as a relationship manager on :name.',
         'inboundActivity' => 'New message on :name.',
         'slaBreached' => 'The time limit to contact :name has passed.',
+        'teamLeadAssigned' => 'A lead was assigned to one of your team members: :name.',
         'ownerChanged' => 'The owner of :name changed.',
     ],
     'leadMerged' => [

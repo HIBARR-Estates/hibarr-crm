@@ -56,6 +56,7 @@ class AgentTeamService
             'name' => $member->user?->name,
             'image' => $member->user?->image_url ?? $member->user?->image,
             'role' => $member->role,
+            'notify_team_events' => (bool) $member->notify_team_events,
         ];
         foreach (self::ENTITIES as $entity) {
             $row[$entity.'_level'] = $member->{$entity.'_level'}?->value; // null = inherit
@@ -122,6 +123,9 @@ class AgentTeamService
     {
         if (array_key_exists('role', $data)) {
             $member->role = $data['role'];
+        }
+        if (array_key_exists('notify_team_events', $data)) {
+            $member->notify_team_events = (bool) $data['notify_team_events'];
         }
         foreach (self::ENTITIES as $entity) {
             $key = $entity.'_level';

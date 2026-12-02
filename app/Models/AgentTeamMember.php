@@ -16,6 +16,7 @@ class AgentTeamMember extends BaseModel
     protected $guarded = ['id'];
 
     protected $casts = [
+        'notify_team_events' => 'boolean',
         'leads_level' => TeamVisibilityLevel::class,
         'deals_level' => TeamVisibilityLevel::class,
         'tasks_level' => TeamVisibilityLevel::class,

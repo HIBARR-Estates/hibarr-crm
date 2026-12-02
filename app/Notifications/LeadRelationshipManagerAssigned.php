@@ -20,6 +20,8 @@ class LeadRelationshipManagerAssigned extends BaseNotification
 
     public const EVENT_SLA_BREACHED = 'sla_breached';
 
+    public const EVENT_TEAM_LEAD_ASSIGNED = 'team_lead_assigned';
+
     public int $leadId = 0;
 
     public string $leadName = '';
@@ -55,6 +57,7 @@ class LeadRelationshipManagerAssigned extends BaseNotification
             self::EVENT_OWNER_CHANGED => 'email.leadRelationshipManager.ownerChanged',
             self::EVENT_INBOUND_ACTIVITY => 'email.leadRelationshipManager.inboundActivity',
             self::EVENT_SLA_BREACHED => 'email.leadRelationshipManager.slaBreached',
+            self::EVENT_TEAM_LEAD_ASSIGNED => 'email.leadRelationshipManager.teamLeadAssigned',
             default => 'email.leadRelationshipManager.assigned',
         };
 

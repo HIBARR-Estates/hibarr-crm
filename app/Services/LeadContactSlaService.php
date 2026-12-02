@@ -289,6 +289,11 @@ class LeadContactSlaService
                             $lead,
                             \App\Notifications\LeadRelationshipManagerAssigned::EVENT_SLA_BREACHED,
                         );
+                        app(\App\Services\TeamLeadNotificationService::class)->notifyForOwner(
+                            $lead,
+                            $row->owner_user_id !== null ? (int) $row->owner_user_id : null,
+                            \App\Notifications\LeadRelationshipManagerAssigned::EVENT_SLA_BREACHED,
+                        );
                     }
 
                     return 1;

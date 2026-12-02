@@ -14,6 +14,7 @@ export interface TeamMember extends MemberLevels {
     name: string | null;
     image: string | null;
     role: "lead" | "member";
+    notify_team_events: boolean;
 }
 
 export interface AgentTeam extends TeamLevels {
@@ -81,7 +82,7 @@ export default function useAgentTeams(initial: AgentTeam[]) {
             replace(data.data);
         });
 
-    const updateMember = (teamId: number, memberId: number, patch: Partial<MemberLevels> & { role?: "lead" | "member" }) =>
+    const updateMember = (teamId: number, memberId: number, patch: Partial<MemberLevels> & { role?: "lead" | "member"; notify_team_events?: boolean }) =>
         run(async () => {
             const { data } = await axios.put<{ data: AgentTeam }>(
                 route("agent-teams.members.update", [teamId, memberId]),

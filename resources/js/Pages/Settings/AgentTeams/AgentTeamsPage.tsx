@@ -170,8 +170,16 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                                                 ))}
                                             </div>
                                         ) : (
-                                            <div style={{ paddingLeft: 38, fontSize: 11.5, color: T.TEXT_HINT }}>
-                                                {td("Team lead: sees and edits all members' records.", { source: "en" })}
+                                            <div style={{ paddingLeft: 38, fontSize: 11.5, color: T.TEXT_HINT, display: "grid", gap: 6 }}>
+                                                <span>{td("Team lead: sees and edits all members' records.", { source: "en" })}</span>
+                                                <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={member.notify_team_events}
+                                                        onChange={(e) => void api.updateMember(team.id, member.id, { notify_team_events: e.target.checked })}
+                                                    />
+                                                    {td("Notify me when a member gets a new lead or misses a contact deadline", { source: "en" })}
+                                                </label>
                                             </div>
                                         )}
                                     </div>
