@@ -8,17 +8,19 @@
 
 ## STATUS (2026-12-02)
 
-Done on `feat/agent-teams-visibility`, **none of it test-run** (no PHP deps installable in the authoring session; every file passes `php -l`):
-T01–T07 (other agent) · T08 RM backend · T09 RM lead-header UI · T10 `assign_relationship_manager` automation action · T11 team backend · T12 team settings page · T13 saved-view `team`→`global` + new team scope · T14 commission (team lead / RM) · T15 reassignment guard (lead owner, deal agent) · T16 `AccessExplainer` + `access_via` badge · T17 guard test + AGENTS.md.
+All of T01–T17 are implemented on `feat/agent-teams-visibility`. **None of it has been test-run** (no PHP deps installable in the authoring sessions; every PHP file passes `php -l`). T18 is the rollout checklist below (no code).
 
-**Not done / deviations (pick up here):**
-- Run the whole suite first; fix whatever the new, never-run code breaks.
-- T08: RM notifications for new inbound activity and SLA breach are not hooked (owner change + assignment are).
-- T15: task-assignee reassignment guard, team-lead opt-in notifications (`notify_team_events`), and report/export surfaces (`AgentReportScope`, `LeadMetricsService`, exports) are not wired.
-- T16: admin "Why can I see this?" modal in `MoreMenu.tsx` not built; the endpoint (`visibility.explain`) exists.
-- T17: full matrix test and the meetings participant pivot (JSON `whereJsonContains` perf) not done.
-- T12 uses `td()` English strings (like sibling Redesign components), not lang files.
-- T18 rollout checklist unchanged.
+Beyond the original task files: RM notifications for owner change / assignment / inbound activity / SLA breach · opt-in team-lead notifications (`agent_team_members.notify_team_events`) · task-assignee reassignment guard · admin "Why can I see this?" modal on the lead menu · `deal_follow_up_participants` derived index (migration + backfill + model sync, JSON fallback when the table is absent) · `VisibilityMatrixTest` · whitespace-only churn reverted in 12 files.
+
+**First thing to do:** run `composer install`, then `php artisan test tests/Feature/Visibility tests/Unit/Visibility` and the full suite; expect to fix what the never-run code breaks.
+
+**Known gaps / decisions left open:**
+- Whitespace-only churn remains in `DealsDataTable`, `RecurringTaskController`, `ProposalController` (automatic revert did not apply cleanly).
+- Reports/exports audit: `AgentReportScope`/`LeadMetricsService`/report controllers contain no hand-rolled owner visibility rule (they filter by selected agents), so nothing was changed there.
+- Settings page and several new labels use `td()` English strings, not lang files (matches sibling Redesign components). New saved-view and RM notification strings are in all four languages; the English "team"→"everyone" rewording was not carried into de/tr/ru.
+- `calls_level` stores a value but enforces nothing extra (calls follow lead/deal access).
+- Meetings index: a writer that bypasses model events leaves `deal_follow_up_participants` stale; that can only hide a meeting from a teammate. Rebuild by re-running the migration's backfill logic.
+- Admin explain modal is on the lead menu only (not the deal menu).
 
 ## 0. Rules for the executing model (read first, obey strictly)
 

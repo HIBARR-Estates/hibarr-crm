@@ -35,9 +35,19 @@ class MeetingVisibilityService
             $mates = array_values(array_diff($ids, [(int) $user->id]));
             if ($mates) {
                 $q->orWhereIn('added_by', $mates);
-                foreach ($mates as $id) {
-                    $q->orWhereJsonContains('participants', $id)
-                        ->orWhereJsonContains('participants', (string) $id);
+                if (\App\Services\Visibility\MeetingParticipantIndex::available()) {
+                    // Indexed lookup instead of one JSON scan per teammate.
+                    $q->orWhereExists(function ($sub) use ($mates) {
+                        $sub->selectRaw('1')
+                            ->from(\App\Services\Visibility\MeetingParticipantIndex::TABLE.' as mp')
+                            ->whereColumn('mp.follow_up_id', 'lead_follow_up.id')
+                            ->whereIn('mp.user_id', $mates);
+                    });
+                } else {
+                    foreach ($mates as $id) {
+                        $q->orWhereJsonContains('participants', $id)
+                            ->orWhereJsonContains('participants', (string) $id);
+                    }
                 }
             }
         });
