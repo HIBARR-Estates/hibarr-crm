@@ -565,6 +565,21 @@ class LeadContactController extends AccountBaseController
                 fn () => $leadContact->utmTouches()->reorder('id', 'desc')->get(),
                 'marketing'
             ),
+            // Relationship managers (RMs) of this lead: same access as the owner. Empty when the feature is off.
+            'relationshipManagers' => Inertia::defer(
+                fn () => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled()
+                    ? app(\App\Services\LeadRelationshipManagerService::class)->listFor($leadContact)
+                        ->map(fn ($row) => app(\App\Services\LeadRelationshipManagerService::class)->present($row))
+                        ->values()
+                    : [],
+                'people'
+            ),
+            'relationshipManagerPermissions' => [
+                'enabled' => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled(),
+                'can_manage' => in_array('admin', user_roles() ?? [], true)
+                    || ((int) $leadContact->lead_owner === (int) user()->id)
+                    || ! in_array(user()->permission('manage_lead_relationship_managers'), [false, null, 'none'], true),
+            ],
             // The contact clock the lead page's timer starts from (the page then polls the JSON route).
             'contactSla' => Inertia::defer(
                 fn () => app(\App\Services\LeadContactSlaService::class)->currentFor((int) $leadContact->id),
@@ -1099,6 +1114,9 @@ class LeadContactController extends AccountBaseController
         $leadContact->client_email = $request->client_email;
         $leadContact->note = trim_editor($request->note);
         $leadContact->source_id = $request->source_id;
+        if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
+            abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user()));
+        }
         $leadContact->lead_owner = $request->lead_owner;
         if ($request->has('lead_lifecycle_status_id')) {
             $leadContact->lead_lifecycle_status_id = $request->lead_lifecycle_status_id;
@@ -1288,6 +1306,9 @@ class LeadContactController extends AccountBaseController
                 $leadContact->agent_id = $request->agent_id;
             }
             if ($request->has('lead_owner')) {
+                if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
+                    abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user()));
+                }
                 $leadContact->lead_owner = $request->lead_owner;
             }
             if ($request->has('added_by')) {
@@ -1949,7 +1970,15 @@ class LeadContactController extends AccountBaseController
                         }
                     }
 
+                    $notTransferable = Lead::whereIn('id', $rowIds)->get()
+                        ->reject(fn ($row) => \App\Services\Visibility\LeadAccess::mayTransferOwnership($row, user()));
+                    if ($notTransferable->isNotEmpty()) {
+                        return __('messages.unAuthorisedUser');
+                    }
+
                     Lead::whereIn('id', $rowIds)->update(['lead_owner' => $leadOwner]);
+                    // Bulk update skips model events: keep the owner from also being an RM.
+                    app(\App\Services\LeadRelationshipManagerService::class)->dedupeOwnerForLeads($rowIds, $leadOwner);
                     break;
 
                 case 'temperature':

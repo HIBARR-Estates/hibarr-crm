@@ -950,6 +950,11 @@ return [
             'action' => 'View deal',
         ],
     ],
+    'leadRelationshipManager' => [
+        'subject' => 'Relationship manager',
+        'assigned' => 'You were added as a relationship manager on :name.',
+        'ownerChanged' => 'The owner of :name changed.',
+    ],
     'leadMerged' => [
         'subject' => 'Lead merged into another record',
         'text' => ':duplicate was merged into :kept by :mergedBy. Its notes, tasks, deals, meetings, calls and files are now on that lead.',

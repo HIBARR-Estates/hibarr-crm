@@ -66,6 +66,7 @@ use App\Http\Controllers\KnowledgeBaseFileController;
 use App\Http\Controllers\LeadBoardController;
 use App\Http\Controllers\LeadCategoryController;
 use App\Http\Controllers\LeadContactController;
+use App\Http\Controllers\LeadRelationshipManagerController;
 use App\Http\Controllers\LeadContactFileController;
 use App\Http\Controllers\LeadContactMethodController;
 use App\Http\Controllers\LeadCustomFormController;
@@ -544,6 +545,9 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::get('lead-contact/{leadId}/files', [LeadContactFileController::class, 'index'])->name('lead-contact.files.index');
     Route::get('lead-contact/{leadId}/sally-insights', [LeadContactController::class, 'leadSallyInsights'])->name('lead-contact.sally-insights.index');
     Route::get('lead-contact/{leadId}/contact-sla', [LeadContactController::class, 'contactSla'])->name('lead-contact.contact-sla')->whereNumber('leadId');
+    Route::get('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'index'])->name('lead-contact.relationship-managers.index')->whereNumber('leadId');
+    Route::post('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'store'])->name('lead-contact.relationship-managers.store')->whereNumber('leadId');
+    Route::delete('lead-contact/{leadId}/relationship-managers/{userId}', [LeadRelationshipManagerController::class, 'destroy'])->name('lead-contact.relationship-managers.destroy')->whereNumber(['leadId', 'userId']);
     Route::patch('sally-insights/{insight}', [LeadContactController::class, 'updateSallyInsight'])->name('sally-insights.update');
     Route::patch('sally-insights/{insight}/suggestions/{suggestionId}', [LeadContactController::class, 'updateSallySuggestion'])->name('sally-insights.suggestions.update');
     Route::post('sally-insights/{insight}/suggestions/{suggestionId}/log', [LeadContactController::class, 'logSallySuggestion'])->name('sally-insights.suggestions.log');

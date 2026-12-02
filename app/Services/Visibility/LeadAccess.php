@@ -27,6 +27,22 @@ final class LeadAccess
         return $rv->isRelationshipManager((int) $user->id, (int) $lead->id);
     }
 
+    /**
+     * Owner transfer is never granted by a team or RM grant (decision D17): only
+     * the owner, an admin, or someone whose edit_lead scope is `all` may change
+     * lead_owner. An unowned lead may be claimed by anyone who can edit it.
+     */
+    public static function mayTransferOwnership(Lead $lead, User $user): bool
+    {
+        if ($lead->lead_owner === null) {
+            return true;
+        }
+
+        return (int) $lead->lead_owner === (int) $user->id
+            || in_array('admin', user_roles() ?? [], true)
+            || $user->permission('edit_lead') === 'all';
+    }
+
     /** Adds "owner OR teammate-owned OR RM" as ONE nested where group on a leads query. */
     public static function applyOwned(Builder $q, User $user, Ability $ability, string $table = 'leads'): void
     {
