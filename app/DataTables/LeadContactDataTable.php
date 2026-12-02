@@ -18,6 +18,12 @@ class LeadContactDataTable extends BaseDataTable
 {
     private $editLeadPermission;
 
+    /** @var list<int>|null Teammates whose leads the viewer may edit; resolved once per request. */
+    private ?array $editableTeammateIds = null;
+
+    /** @var list<int>|null Leads the viewer is a relationship manager of; resolved once per request. */
+    private ?array $managedLeadIdList = null;
+
     private $viewLeadFollowUpPermission;
 
     private $deleteLeadPermission;
@@ -73,7 +79,9 @@ class LeadContactDataTable extends BaseDataTable
                 $this->editLeadPermission == 'all'
                 || $this->editLeadPermission == 'both' && (user()->id == $row->added_by || user()->id == $row->lead_owner)
                 || ($this->editLeadPermission == 'owned' && user()->id == $row->lead_owner )
-                || ($this->editLeadPermission == 'added' && user()->id == $row->added_by)) {
+                || ($this->editLeadPermission == 'added' && user()->id == $row->added_by)
+                // Team leads, teammates with Manage, and relationship managers edit through the same rule the server enforces.
+                || (in_array($this->editLeadPermission, ['owned', 'both'], true) && $this->canEditViaGrant($row))) {
                 $action .= '<a class="dropdown-item openRightModal" href="' . route('lead-contact.edit', [$row->id]) . '">
                                 <i class="fa fa-edit mr-2"></i>
                                 ' . trans('app.edit') . '
@@ -316,5 +324,30 @@ class LeadContactDataTable extends BaseDataTable
 
         return array_merge($data, CustomFieldGroup::customFieldsDataMerge(new Lead), $action);
 
+    }
+    /**
+     * Same rule as LeadAccess::allows(..., Manage) for the grants beyond the owner
+     * (team lead / teammate with Manage, relationship manager), answered from
+     * per-request lookups so a page of rows costs no extra queries.
+     */
+    private function canEditViaGrant($row): bool
+    {
+        $visibility = app(\App\Services\Visibility\RecordVisibility::class);
+        if (! $visibility->teamsEnabled() && ! $visibility->rmEnabled()) {
+            return false; // flags off: the legacy conditions are the whole rule
+        }
+
+        $userId = (int) user()->id;
+
+        $this->editableTeammateIds ??= $visibility->teammateIds($userId, \App\Services\Visibility\Entity::Leads, \App\Services\Visibility\Ability::Manage);
+        if ($row->lead_owner !== null && in_array((int) $row->lead_owner, $this->editableTeammateIds, true)) {
+            return true;
+        }
+
+        $this->managedLeadIdList ??= $visibility->rmEnabled()
+            ? $visibility->managedLeadIds($userId)->pluck('lead_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
+        return in_array((int) $row->id, $this->managedLeadIdList, true);
     }
 }
