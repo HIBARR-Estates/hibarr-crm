@@ -56,8 +56,11 @@ final class ReassignmentGuard
             return true;
         }
 
-        // Someone who is the deal's own agent or a participant acts on their own authority.
-        $involved = ((int) $deal->leadAgent?->user_id === (int) $user->id)
+        // The deal's own agent, a participant, or its creator (with an added/both scope) acts on their own authority.
+        $createdWithOwnScope = (int) $deal->added_by === (int) $user->id
+            && in_array($user->permission('edit_deals'), ['added', 'both'], true);
+        $involved = $createdWithOwnScope
+            || ((int) $deal->leadAgent?->user_id === (int) $user->id)
             || $deal->dealParticipants()->where('users.id', $user->id)->exists();
         if ($involved) {
             return true;
