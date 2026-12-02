@@ -82,6 +82,7 @@ class FeatureAnnouncement extends BaseModel
     /** End of the "new" window. */
     public function newUntil(): Carbon
     {
-        return $this->published_at->copy()->addDays($this->newForDays());
+        // The datetime cast may hand back Carbon\Carbon depending on Date::use(); normalise.
+        return Carbon::instance($this->published_at)->addDays($this->newForDays());
     }
 }
