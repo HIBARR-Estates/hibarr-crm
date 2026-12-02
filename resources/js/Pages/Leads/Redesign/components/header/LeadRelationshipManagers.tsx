@@ -4,7 +4,7 @@ import Badge from "@/Components/Redesign/primitives/Badge";
 import { Icon, initialsFromName } from "@/Components/Redesign";
 import AgentPicker from "@/Components/Redesign/primitives/AgentPicker";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import useLeadRelationshipManagers, {
     type LeadRelationshipManager,
 } from "../../hooks/useLeadRelationshipManagers";
@@ -19,7 +19,7 @@ interface Props {
  * feature is off.
  */
 export default function LeadRelationshipManagers({ leadId }: Props) {
-    const { td } = useTd();
+    const { t } = useTranslation();
     const { managers, add, remove, saving, enabled, canManage } =
         useLeadRelationshipManagers(leadId);
     const accessVia = (usePage().props as { accessVia?: "rm" | "team" | null }).accessVia ?? null;
@@ -28,7 +28,7 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
 
     const viaBadge = accessVia ? (
         <Badge variant="gray">
-            {accessVia === "rm" ? td("Via relationship manager", { source: "en" }) : td("Via team", { source: "en" })}
+            {accessVia === "rm" ? t("pages.agent_teams.rm_via_rm") : t("pages.agent_teams.rm_via_team")}
         </Badge>
     ) : null;
 
@@ -50,7 +50,7 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
                     color: "var(--dr-text-hint)",
                 }}
             >
-                {td("Relationship managers", { source: "en" })}
+                {t("pages.agent_teams.rm_title")}
             </span>
 
             {managers.map((m) => (
@@ -59,7 +59,7 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
                     type="button"
                     title={
                         canManage
-                            ? `${m.name ?? ""} — ${td("Remove", { source: "en" })}`
+                            ? `${m.name ?? ""} — ${t("pages.agent_teams.remove")}`
                             : (m.name ?? "")
                     }
                     disabled={!canManage || saving}
@@ -83,7 +83,7 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
             {canManage ? (
                 <button
                     type="button"
-                    aria-label={td("Add relationship manager", { source: "en" })}
+                    aria-label={t("pages.agent_teams.rm_add")}
                     aria-expanded={picking}
                     disabled={saving}
                     onClick={() => setPicking((v) => !v)}
@@ -105,7 +105,7 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
                 <div
                     className="dr-menu"
                     role="dialog"
-                    aria-label={td("Add relationship manager", { source: "en" })}
+                    aria-label={t("pages.agent_teams.rm_add")}
                     style={{ position: "absolute", top: "100%", left: 0, zIndex: 20, minWidth: 270, padding: 10 }}
                 >
                     <AgentPicker
@@ -114,18 +114,18 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
                             void add(agent);
                         }}
                         autoFocus
-                        searchPlaceholder={td("Search agents…", { source: "en" })}
-                        loadingLabel={td("Loading…", { source: "en" })}
-                        emptyLabel={td("No agents match", { source: "en" })}
+                        searchPlaceholder={t("pages.agent_teams.rm_search")}
+                        loadingLabel={t("pages.agent_teams.rm_loading")}
+                        emptyLabel={t("pages.agent_teams.rm_none_match")}
                     />
                 </div>
             ) : null}
 
             <ConfirmDialog
                 open={removing != null}
-                title={td("Remove relationship manager?", { source: "en" })}
-                message={`${removing?.name ?? ""} ${td("will lose access to this lead unless they have it another way.", { source: "en" })}`}
-                confirmLabel={td("Remove", { source: "en" })}
+                title={t("pages.agent_teams.rm_remove_title")}
+                message={t("pages.agent_teams.rm_remove_message", { name: removing?.name ?? "" })}
+                confirmLabel={t("pages.agent_teams.remove")}
                 confirmLoading={saving}
                 onConfirm={() => {
                     if (removing) void remove(removing.id).then(() => setRemoving(null));

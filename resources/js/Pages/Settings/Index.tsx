@@ -252,9 +252,8 @@ export default function SettingsIndex({ pageTitle }: { pageTitle: string }) {
                       icon: <TeamOutlined />,
                       iconBg: "bg-green-50",
                       iconColor: "text-green-600",
-                      title: "Agent teams",
-                      description:
-                          "Let agents see each other's leads, deals, tasks and meetings, with a team lead.",
+                      title: t("pages.agent_teams.title"),
+                      description: t("pages.agent_teams.card_desc"),
                       connected: true,
                       onOpen: () => router.visit(route("agent-teams.page")),
                   },

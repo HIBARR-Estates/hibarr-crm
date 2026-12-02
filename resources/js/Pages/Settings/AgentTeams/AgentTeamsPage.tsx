@@ -12,7 +12,6 @@ import Segmented from "@/Components/Redesign/primitives/Segmented";
 import SettingsPanel from "@/Components/Redesign/primitives/SettingsPanel";
 import { initialsFromName } from "@/Components/Redesign/adapters/initials";
 import { REDESIGN_FONT_STACK, REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
-import { useTd } from "@/Hooks/useDynamicTranslation";
 import useTranslation from "@/Hooks/useTranslation";
 import useAgentTeams, { TEAM_ENTITIES, type AgentTeam, type TeamEntity, type TeamLevel } from "./useAgentTeams";
 
@@ -22,12 +21,12 @@ interface PageProps {
     users: PersonOption[];
 }
 
-const ENTITY_LABEL: Record<TeamEntity, string> = {
-    leads: "Leads",
-    deals: "Deals",
-    tasks: "Tasks",
-    calls: "Calls",
-    meetings: "Meetings",
+const ENTITY_KEY: Record<TeamEntity, string> = {
+    leads: "pages.agent_teams.ent_leads",
+    deals: "pages.agent_teams.ent_deals",
+    tasks: "pages.agent_teams.ent_tasks",
+    calls: "pages.agent_teams.ent_calls",
+    meetings: "pages.agent_teams.ent_meetings",
 };
 
 /**
@@ -38,7 +37,6 @@ const ENTITY_LABEL: Record<TeamEntity, string> = {
  */
 export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }: PageProps) {
     const { t } = useTranslation();
-    const { td } = useTd();
     const api = useAgentTeams(initialTeams);
     const [newName, setNewName] = useState("");
     const [pickerTeam, setPickerTeam] = useState<number | null>(null);
@@ -47,12 +45,12 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
     const takenUserIds = useMemo(() => new Set(api.teams.flatMap((team) => team.members.map((m) => m.user_id))), [api.teams]);
 
     const levelOptions: Array<{ value: TeamLevel; label: string }> = [
-        { value: "hidden", label: td("Hidden", { source: "en" }) },
-        { value: "view", label: td("View", { source: "en" }) },
-        { value: "manage", label: td("Manage", { source: "en" }) },
+        { value: "hidden", label: t("pages.agent_teams.level_hidden") },
+        { value: "view", label: t("pages.agent_teams.level_view") },
+        { value: "manage", label: t("pages.agent_teams.level_manage") },
     ];
     const memberOptions: Array<{ value: TeamLevel | "inherit"; label: string }> = [
-        { value: "inherit", label: td("Inherit", { source: "en" }) },
+        { value: "inherit", label: t("pages.agent_teams.inherit") },
         ...levelOptions,
     ];
 
@@ -63,7 +61,7 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
         >
             <div style={{ maxWidth: 980, margin: "0 auto", fontFamily: REDESIGN_FONT_STACK, display: "grid", gap: 16 }}>
                 <p style={{ color: T.TEXT_MUTED, fontSize: 13, margin: 0 }}>
-                    {td("A team lead can see and edit every member's records. Members see teammates' records only where the setting allows it, and never beyond their own role permissions.", { source: "en" })}
+                    {t("pages.agent_teams.intro")}
                 </p>
 
                 <SettingsPanel>
@@ -71,7 +69,7 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                         <input
                             value={newName}
                             onChange={(e) => setNewName(e.target.value)}
-                            placeholder={td("New team name", { source: "en" })}
+                            placeholder={t("pages.agent_teams.new_team_name")}
                             style={{ flex: "1 1 240px", border: `1px solid ${T.BORDER}`, borderRadius: 8, padding: "8px 12px", fontSize: 13 }}
                         />
                         <Button
@@ -81,14 +79,14 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                                 if (name) void api.createTeam(name).then(() => setNewName(""));
                             }}
                         >
-                            {td("Create team", { source: "en" })}
+                            {t("pages.agent_teams.create_team")}
                         </Button>
                     </div>
                     {api.error ? <div role="alert" style={{ color: T.RED, fontSize: 12.5, padding: "0 14px 12px" }}>{api.error}</div> : null}
                 </SettingsPanel>
 
                 {api.teams.length === 0 ? (
-                    <EmptyState icon="users" title={td("No teams yet", { source: "en" })} description={td("Create a team to let agents see each other's work.", { source: "en" })} />
+                    <EmptyState icon="users" title={t("pages.agent_teams.empty_title")} description={t("pages.agent_teams.empty_description")} />
                 ) : null}
 
                 {api.teams.map((team) => (
@@ -96,19 +94,19 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                         <div style={{ padding: 16, display: "grid", gap: 14 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                                 <strong style={{ fontSize: 15, color: T.TEXT }}>{team.name}</strong>
-                                {!team.has_lead ? <Badge variant="gray">{td("No team lead", { source: "en" })}</Badge> : null}
+                                {!team.has_lead ? <Badge variant="gray">{t("pages.agent_teams.no_lead")}</Badge> : null}
                                 <span style={{ marginLeft: "auto" }}>
-                                    <Button size="sm" onClick={() => setDeleting(team)}>{td("Delete team", { source: "en" })}</Button>
+                                    <Button size="sm" onClick={() => setDeleting(team)}>{t("pages.agent_teams.delete_team")}</Button>
                                 </span>
                             </div>
 
                             <div style={{ display: "grid", gap: 8 }}>
                                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: T.TEXT_HINT }}>
-                                    {td("What members see of each other", { source: "en" })}
+                                    {t("pages.agent_teams.visibility_heading")}
                                 </div>
                                 {TEAM_ENTITIES.map((entity) => (
                                     <div key={entity} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                                        <span style={{ width: 90, fontSize: 13, color: T.TEXT }}>{td(ENTITY_LABEL[entity], { source: "en" })}</span>
+                                        <span style={{ width: 90, fontSize: 13, color: T.TEXT }}>{t(ENTITY_KEY[entity])}</span>
                                         <Segmented
                                             value={team[`${entity}_level`]}
                                             options={levelOptions}
@@ -117,7 +115,7 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                                             ariaLabel={`${team.name} ${entity}`}
                                         />
                                         {entity === "calls" ? (
-                                            <span style={{ fontSize: 11.5, color: T.TEXT_HINT }}>{td("Calls follow lead and deal access.", { source: "en" })}</span>
+                                            <span style={{ fontSize: 11.5, color: T.TEXT_HINT }}>{t("pages.agent_teams.calls_note")}</span>
                                         ) : null}
                                     </div>
                                 ))}
@@ -125,7 +123,7 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
 
                             <div style={{ display: "grid", gap: 6 }}>
                                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: T.TEXT_HINT }}>
-                                    {td("Members", { source: "en" })} ({team.members_count})
+                                    {t("pages.agent_teams.members")} ({team.members_count})
                                 </div>
                                 {team.members.map((member) => (
                                     <div key={member.id} style={{ borderTop: `1px solid ${T.BORDER_SOFT}`, padding: "10px 0", display: "grid", gap: 8 }}>
@@ -135,22 +133,22 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                                             <Segmented
                                                 value={member.role}
                                                 options={[
-                                                    { value: "member", label: td("Member", { source: "en" }) },
-                                                    { value: "lead", label: td("Lead", { source: "en" }) },
+                                                    { value: "member", label: t("pages.agent_teams.role_member") },
+                                                    { value: "lead", label: t("pages.agent_teams.role_lead") },
                                                 ]}
                                                 onChange={(role) => void api.updateMember(team.id, member.id, { role })}
                                                 variant="raised"
                                                 ariaLabel={`${member.name} role`}
                                             />
                                             <span style={{ marginLeft: "auto" }}>
-                                                <Button size="sm" onClick={() => void api.removeMember(team.id, member.id)}>{td("Remove", { source: "en" })}</Button>
+                                                <Button size="sm" onClick={() => void api.removeMember(team.id, member.id)}>{t("pages.agent_teams.remove")}</Button>
                                             </span>
                                         </div>
                                         {member.role === "member" ? (
                                             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", paddingLeft: 38 }}>
                                                 {TEAM_ENTITIES.map((entity) => (
                                                     <label key={entity} style={{ fontSize: 11.5, color: T.TEXT_MUTED, display: "grid", gap: 2 }}>
-                                                        {td(ENTITY_LABEL[entity], { source: "en" })}
+                                                        {t(ENTITY_KEY[entity])}
                                                         <select
                                                             value={member[`${entity}_level`] ?? "inherit"}
                                                             onChange={(e) =>
@@ -171,14 +169,14 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                                             </div>
                                         ) : (
                                             <div style={{ paddingLeft: 38, fontSize: 11.5, color: T.TEXT_HINT, display: "grid", gap: 6 }}>
-                                                <span>{td("Team lead: sees and edits all members' records.", { source: "en" })}</span>
+                                                <span>{t("pages.agent_teams.lead_note")}</span>
                                                 <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
                                                     <input
                                                         type="checkbox"
                                                         checked={member.notify_team_events}
                                                         onChange={(e) => void api.updateMember(team.id, member.id, { notify_team_events: e.target.checked })}
                                                     />
-                                                    {td("Notify me when a member gets a new lead or misses a contact deadline", { source: "en" })}
+                                                    {t("pages.agent_teams.notify_label")}
                                                 </label>
                                             </div>
                                         )}
@@ -193,12 +191,12 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
                                             void api.addMember(team.id, person.id);
                                         }}
                                         autoFocus
-                                        placeholder={td("Search people…", { source: "en" })}
-                                        emptyLabel={td("Everyone is already in a team", { source: "en" })}
+                                        placeholder={t("pages.agent_teams.search_people")}
+                                        emptyLabel={t("pages.agent_teams.everyone_taken")}
                                     />
                                 ) : (
                                     <div>
-                                        <Button size="sm" onClick={() => setPickerTeam(team.id)}>{td("Add member", { source: "en" })}</Button>
+                                        <Button size="sm" onClick={() => setPickerTeam(team.id)}>{t("pages.agent_teams.add_member")}</Button>
                                     </div>
                                 )}
                             </div>
@@ -209,9 +207,9 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }
 
             <ConfirmDialog
                 open={deleting != null}
-                title={td("Delete team?", { source: "en" })}
-                message={`${deleting?.name ?? ""} ${td("will be removed. Members keep their own records; they stop seeing each other's.", { source: "en" })}`}
-                confirmLabel={td("Delete", { source: "en" })}
+                title={t("pages.agent_teams.delete_title")}
+                message={t("pages.agent_teams.delete_message", { name: deleting?.name ?? "" })}
+                confirmLabel={t("pages.agent_teams.delete_confirm")}
                 confirmLoading={api.saving}
                 onConfirm={() => {
                     if (deleting) void api.deleteTeam(deleting.id).then(() => setDeleting(null));

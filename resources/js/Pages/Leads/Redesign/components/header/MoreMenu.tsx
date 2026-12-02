@@ -134,7 +134,7 @@ export default function MoreMenu({
                                         setExplainOpen(true);
                                     }}
                                 >
-                                    {td("Why can I see this?", { source: "en" })}
+                                    {t("pages.agent_teams.x_title")}
                                 </button>
                             </>
                         ) : null}

@@ -1058,7 +1058,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                             {step.action_type === "assign_relationship_manager" && catalog && (
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label style={fieldLabelStyle}>{td("Relationship manager", { source: "en" })}</label>
+                                        <label style={fieldLabelStyle}>{t("pages.agent_teams.auto_rm")}</label>
                                         <SearchableSelect
                                             value={step.assign_user_id ?? undefined}
                                             onChange={(value) => updateAction(i, { assign_user_id: value ?? null })}
@@ -1074,7 +1074,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                             checked={!!step.assign_can_see_commission}
                                             onChange={(e) => updateAction(i, { assign_can_see_commission: e.target.checked })}
                                         />
-                                        {td("Can see commission", { source: "en" })}
+                                        {t("pages.agent_teams.auto_can_see_commission")}
                                     </label>
                                 </div>
                             )}

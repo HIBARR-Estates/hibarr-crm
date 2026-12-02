@@ -17,10 +17,10 @@ Beyond the original task files: RM notifications for owner change / assignment /
 **Known gaps / decisions left open:**
 - Whitespace-only churn remains in `DealsDataTable`, `RecurringTaskController`, `ProposalController` (automatic revert did not apply cleanly).
 - Reports/exports audit: `AgentReportScope`/`LeadMetricsService`/report controllers contain no hand-rolled owner visibility rule (they filter by selected agents), so nothing was changed there.
-- Settings page and several new labels use `td()` English strings, not lang files (matches sibling Redesign components). New saved-view and RM notification strings are in all four languages; the English "team"→"everyone" rewording was not carried into de/tr/ru.
+- New UI strings (team settings, RM picker, explain panel, automation fields) are in `pages.agent_teams.*` in all four languages; the saved-view "everyone" rewording is also in de/tr/ru.
 - `calls_level` stores a value but enforces nothing extra (calls follow lead/deal access).
 - Meetings index: a writer that bypasses model events leaves `deal_follow_up_participants` stale; that can only hide a meeting from a teammate. Rebuild by re-running the migration's backfill logic.
-- Admin explain modal is on the lead menu only (not the deal menu).
+- Admin "Why can I see this?" panel is on both the lead and deal menus.
 
 ## 0. Rules for the executing model (read first, obey strictly)
 
