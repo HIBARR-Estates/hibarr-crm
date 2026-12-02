@@ -20,7 +20,6 @@ interface PageProps {
     pageTitle: string;
     teams: AgentTeam[];
     users: PersonOption[];
-    inTeamUserIds: number[];
 }
 
 const ENTITY_LABEL: Record<TeamEntity, string> = {
@@ -37,7 +36,7 @@ const ENTITY_LABEL: Record<TeamEntity, string> = {
  * own override) says View or Manage. Team access never overrides a role's own
  * permission.
  */
-export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users, inTeamUserIds }: PageProps) {
+export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users }: PageProps) {
     const { t } = useTranslation();
     const { td } = useTd();
     const api = useAgentTeams(initialTeams);
@@ -46,8 +45,6 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users, 
     const [deleting, setDeleting] = useState<AgentTeam | null>(null);
 
     const takenUserIds = useMemo(() => new Set(api.teams.flatMap((team) => team.members.map((m) => m.user_id))), [api.teams]);
-    // inTeamUserIds seeds the first render; later additions come from local state.
-    inTeamUserIds.forEach((id) => takenUserIds.add(id));
 
     const levelOptions: Array<{ value: TeamLevel; label: string }> = [
         { value: "hidden", label: td("Hidden", { source: "en" }) },

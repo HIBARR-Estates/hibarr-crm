@@ -157,6 +157,8 @@ return [
     'leadRelationshipManager' => [
         'subject' => 'Менеджер по работе с клиентом',
         'assigned' => 'Вас добавили менеджером по работе с клиентом для :name.',
+        'inboundActivity' => 'Новое сообщение по :name.',
+        'slaBreached' => 'Срок связи с :name истёк.',
         'ownerChanged' => 'Владелец :name изменился.',
     ],
     'leadMerged' => [

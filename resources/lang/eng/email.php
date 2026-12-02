@@ -953,6 +953,8 @@ return [
     'leadRelationshipManager' => [
         'subject' => 'Relationship manager',
         'assigned' => 'You were added as a relationship manager on :name.',
+        'inboundActivity' => 'New message on :name.',
+        'slaBreached' => 'The time limit to contact :name has passed.',
         'ownerChanged' => 'The owner of :name changed.',
     ],
     'leadMerged' => [

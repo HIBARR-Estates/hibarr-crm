@@ -157,6 +157,8 @@ return [
     'leadRelationshipManager' => [
         'subject' => 'İlişki yöneticisi',
         'assigned' => ':name için ilişki yöneticisi olarak eklendiniz.',
+        'inboundActivity' => ':name için yeni mesaj.',
+        'slaBreached' => ':name ile iletişim süresi doldu.',
         'ownerChanged' => ':name sahibi değişti.',
     ],
     'leadMerged' => [

@@ -157,6 +157,8 @@ return [
     'leadRelationshipManager' => [
         'subject' => 'Beziehungsmanager',
         'assigned' => 'Sie wurden als Beziehungsmanager für :name hinzugefügt.',
+        'inboundActivity' => 'Neue Nachricht zu :name.',
+        'slaBreached' => 'Die Kontaktfrist für :name ist abgelaufen.',
         'ownerChanged' => 'Der Eigentümer von :name hat gewechselt.',
     ],
     'leadMerged' => [

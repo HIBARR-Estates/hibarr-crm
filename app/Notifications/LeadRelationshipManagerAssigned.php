@@ -16,6 +16,10 @@ class LeadRelationshipManagerAssigned extends BaseNotification
 
     public const EVENT_OWNER_CHANGED = 'owner_changed';
 
+    public const EVENT_INBOUND_ACTIVITY = 'inbound_activity';
+
+    public const EVENT_SLA_BREACHED = 'sla_breached';
+
     public int $leadId = 0;
 
     public string $leadName = '';
@@ -47,9 +51,12 @@ class LeadRelationshipManagerAssigned extends BaseNotification
 
     public function toArray($notifiable): array
     {
-        $key = $this->event === self::EVENT_OWNER_CHANGED
-            ? 'email.leadRelationshipManager.ownerChanged'
-            : 'email.leadRelationshipManager.assigned';
+        $key = match ($this->event) {
+            self::EVENT_OWNER_CHANGED => 'email.leadRelationshipManager.ownerChanged',
+            self::EVENT_INBOUND_ACTIVITY => 'email.leadRelationshipManager.inboundActivity',
+            self::EVENT_SLA_BREACHED => 'email.leadRelationshipManager.slaBreached',
+            default => 'email.leadRelationshipManager.assigned',
+        };
 
         return [
             'id' => $this->leadId,

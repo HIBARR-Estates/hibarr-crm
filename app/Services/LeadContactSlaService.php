@@ -283,6 +283,12 @@ class LeadContactSlaService
                                 'recommended_method' => $row->recommended_method,
                             ],
                         ]);
+
+                        // Relationship managers are told alongside the owner.
+                        app(\App\Services\LeadRelationshipManagerService::class)->notifyManagers(
+                            $lead,
+                            \App\Notifications\LeadRelationshipManagerAssigned::EVENT_SLA_BREACHED,
+                        );
                     }
 
                     return 1;
