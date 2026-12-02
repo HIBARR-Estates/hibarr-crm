@@ -1,11 +1,10 @@
-import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import axios from "axios";
 import { App } from "antd";
 import { usePage } from "@inertiajs/react";
 import DashboardLayout, { type PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import Button from "@/Components/Redesign/primitives/Button";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
@@ -178,7 +177,6 @@ export default function ReminderPreferences({
     const { props: pageProps } = usePage<PageProps>();
     const showProductTour =
         pageProps.featureFlags?.["crm.list-product-tours"] === true;
-    const tourRef = useRef<ProductTourHandle>(null);
     const reminderPreferencesTourSteps = useMemo(
         () => buildReminderPreferencesTourSteps(),
         [],
@@ -296,7 +294,6 @@ export default function ReminderPreferences({
             >
                 {showProductTour && (
                     <ProductTour
-                        ref={tourRef}
                         tourId={REMINDER_PREFERENCES_TOUR_ID}
                         steps={reminderPreferencesTourSteps}
                         labels={REMINDER_PREFERENCES_TOUR_LABELS}
@@ -306,19 +303,6 @@ export default function ReminderPreferences({
                     className="mx-auto flex max-w-3xl flex-col"
                     style={{ gap: 16, fontFamily: REDESIGN_FONT_STACK }}
                 >
-                    {showProductTour && (
-                        <div className="flex justify-end">
-                            <button
-                                type="button"
-                                className="dr-btn dr-btn-ghost"
-                                onClick={() => tourRef.current?.restart()}
-                            >
-                                {t(
-                                    "pages.settings.reminder_preferences_tour.replay_menu_item",
-                                )}
-                            </button>
-                        </div>
-                    )}
                     <Section
                         title={td("Meeting reminders", { source: "en" })}
                         description={td(

@@ -16,7 +16,6 @@ interface MoreMenuProps {
     canDelete?: boolean;
     canFindDuplicates?: boolean;
     /** Omitted (not just a no-op) when the product-tour flag is off. */
-    onReplayGuide?: () => void;
     /** Lead id, for the admin-only "Why can I see this?" panel. */
     leadId?: number;
 }
@@ -29,7 +28,6 @@ export default function MoreMenu({
     onAction,
     canDelete = true,
     canFindDuplicates = false,
-    onReplayGuide,
     leadId,
 }: MoreMenuProps) {
     const { td } = useTd();
@@ -65,7 +63,6 @@ export default function MoreMenu({
     }, [open]);
 
     const items = MORE_MENU_ITEMS.filter((item) => {
-        if (item.id === "replay_guide") return onReplayGuide !== undefined;
         if (item.id === "delete") return canDelete;
         if (item.id === "find_duplicates") return canFindDuplicates;
         return true;

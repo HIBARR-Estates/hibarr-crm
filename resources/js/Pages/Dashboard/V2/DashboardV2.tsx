@@ -1,9 +1,8 @@
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { Head, router, usePage } from "@inertiajs/react";
 import DashboardLayout, { PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    type ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import useTranslation from "@/Hooks/useTranslation";
 import DashboardHeader, {
@@ -78,7 +77,6 @@ export default function DashboardV2(props: DashboardV2Props) {
     const showTeamTour =
         activeView === "team" &&
         featureFlags?.["crm.team-dashboard"] === true;
-    const teamTourRef = useRef<ProductTourHandle>(null);
     const teamTourSteps = useMemo(() => buildTeamDashboardTourSteps(), []);
 
     // The current window travels with every visit so switching views keeps it.
@@ -124,7 +122,6 @@ export default function DashboardV2(props: DashboardV2Props) {
                 <div className="dashboard-v2">
                     {showTeamTour && (
                         <ProductTour
-                            ref={teamTourRef}
                             tourId={TEAM_DASHBOARD_TOUR_ID}
                             steps={teamTourSteps}
                             labels={TEAM_DASHBOARD_TOUR_LABELS}
@@ -145,19 +142,6 @@ export default function DashboardV2(props: DashboardV2Props) {
                         }
                         actions={
                             <>
-                                {showTeamTour && (
-                                    <button
-                                        type="button"
-                                        className="dr-btn dr-btn-ghost"
-                                        onClick={() =>
-                                            teamTourRef.current?.restart()
-                                        }
-                                    >
-                                        {t(
-                                            "pages.dashboard.tour.replay_menu_item",
-                                        )}
-                                    </button>
-                                )}
                                 {/* One segment is not a switcher. With the
                                     personal dashboard on there are always at
                                     least two, so this only bites for an

@@ -25,9 +25,6 @@ interface TasksWorkspaceChromeProps {
     activeFilterCount: number;
     onOpenFilters: () => void;
     totalItems: number;
-    onReplayGuide?: () => void;
-    replayGuideLabel?: string;
-    replayTourTarget?: string;
 }
 
 /** Sticky white header band — title, view toggle, quick filters, active sentence. */
@@ -49,9 +46,6 @@ export default function TasksWorkspaceChrome({
     activeFilterCount,
     onOpenFilters,
     totalItems,
-    onReplayGuide,
-    replayGuideLabel,
-    replayTourTarget,
 }: TasksWorkspaceChromeProps) {
     return (
         <div
@@ -74,9 +68,6 @@ export default function TasksWorkspaceChrome({
                     headline={headline}
                     showTaskSettings={showTaskSettings}
                     onOpenTaskSettings={onOpenTaskSettings}
-                    onReplayGuide={onReplayGuide}
-                    replayGuideLabel={replayGuideLabel}
-                    replayTourTarget={replayTourTarget}
                 />
                 <TasksFilterBar
                     quickFilter={quickFilter}
