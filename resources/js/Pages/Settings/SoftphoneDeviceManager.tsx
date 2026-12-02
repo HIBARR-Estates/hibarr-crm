@@ -4,12 +4,21 @@ import {
     DeleteOutlined,
     EditOutlined,
     PlusOutlined,
+    SettingOutlined,
     StarFilled,
     StarOutlined,
     ThunderboltOutlined,
 } from "@ant-design/icons";
 import { App } from "antd";
 import { Tooltip } from "antd";
+import SoftphoneAdvancedModal, {
+    EMPTY_ADVANCED_VALUE,
+    type AdvancedLineValue,
+} from "./SoftphoneAdvancedModal";
+import {
+    GENERIC_PROVIDER_PROFILE,
+    applyAdvancedToProfile,
+} from "@/lib/softphone/providerProfile";
 import Badge from "@/Components/Redesign/primitives/Badge";
 import Button from "@/Components/Redesign/primitives/Button";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
@@ -25,6 +34,7 @@ import useTranslation from "@/Hooks/useTranslation";
 import { ApiSuccessResponse } from "@/lib/api/types";
 import type {
     SipProviderProfile,
+    SoftphoneAdvancedSettings,
     SoftphoneConfig,
     SoftphoneDeviceDetails,
     SoftphoneDeviceSummary,
@@ -41,6 +51,8 @@ interface DeviceDevicesResponse {
         devices: SoftphoneDeviceSummary[];
         /** Platforms this CRM can create lines for (local fallback list). */
         providers?: string[];
+        /** Connection defaults + client profile per platform (same shape as the integrations API). */
+        platforms?: Record<string, PlatformDefaults>;
     };
 }
 
@@ -50,9 +62,18 @@ interface DevicePayload {
     provider: string;
     authorization_username?: string | null;
     authorization_password: string;
+    /**
+     * Required for platforms whose defaults are account-specific (3CX);
+     * otherwise an override, where null = let the server resolve the
+     * provider's.
+     */
+    wss_url?: string | null;
+    uri?: string | null;
     display_name?: string | null;
     is_default?: boolean;
     max_concurrent_calls?: number;
+    /** Advanced overrides; an empty object clears them. */
+    advanced_settings?: SoftphoneAdvancedSettings;
 }
 
 interface ProviderOption {
@@ -81,6 +102,14 @@ interface PlatformResponse {
     message?: string | null;
     data?: PlatformDefaults;
 }
+
+/**
+ * True when a default still carries a placeholder other than `{username}`
+ * (3CX's `{fqdn}`, Voximplant's `{host}`): the platform has no shared endpoint
+ * or address, so the admin enters this line's own.
+ */
+const hasAccountPlaceholder = (value: string | undefined): boolean =>
+    !!value && /\{(?!username\})[^}]*\}/.test(value);
 
 const ROW_GRID =
     "grid grid-cols-[minmax(0,1fr)_70px_90px_minmax(0,1.1fr)_110px] items-center gap-x-3 px-3.5 py-3 border-b border-[#e2e5ea] last:border-b-0";
@@ -119,11 +148,18 @@ export default function SoftphoneDeviceManager() {
     const [platformDefaults, setPlatformDefaults] = useState<PlatformDefaults | null>(null);
     const [platformLoading, setPlatformLoading] = useState(false);
     const [username, setUsername] = useState("");
+    // Entered only for platforms without a shared endpoint (see
+    // needsOwnConnection); otherwise the server resolves both.
+    const [wssUrl, setWssUrl] = useState("");
+    const [sipUri, setSipUri] = useState("");
     const [password, setPassword] = useState("");
     const [displayName, setDisplayName] = useState("");
     const [isDefault, setIsDefault] = useState(false);
     const [hasPassword, setHasPassword] = useState(false);
     const [maxConcurrentCalls, setMaxConcurrentCalls] = useState(2);
+    // Per-line overrides edited in the Advanced modal (saved with the line).
+    const [advancedOpen, setAdvancedOpen] = useState(false);
+    const [advancedValue, setAdvancedValue] = useState<AdvancedLineValue>(EMPTY_ADVANCED_VALUE);
     // True while the edit form is waiting for the line's stored settings.
     const [detailsLoading, setDetailsLoading] = useState(false);
     // Only a test run since the modal opened is shown in it; older results stay
@@ -131,6 +167,8 @@ export default function SoftphoneDeviceManager() {
     const [openedAt, setOpenedAt] = useState(0);
     // Guards against a slow response for line A landing in line B's form.
     const detailsRequest = useRef(0);
+    // Username the edited line was loaded with: its stored URI follows it.
+    const storedUsername = useRef("");
 
     const lineTest = useSoftphoneLineTest();
 
@@ -139,6 +177,10 @@ export default function SoftphoneDeviceManager() {
     });
 
     const devices = data?.data?.devices ?? [];
+
+    // The CRM's own platform defaults, for when the integrations API is off.
+    const localPlatforms = useRef<Record<string, PlatformDefaults> | undefined>(undefined);
+    localPlatforms.current = data?.data?.platforms;
 
     // Provider options: OL's list when the integrations API answers, the
     // locally supported list otherwise (the settings form's own endpoint is
@@ -223,10 +265,15 @@ export default function SoftphoneDeviceManager() {
                         ? (response.data.data ?? null)
                         : null;
 
-                setPlatformDefaults(defaults);
+                // The integrations endpoint is off (flag) or unreachable: use
+                // the CRM's own registry so Advanced settings and Test
+                // connection still work.
+                setPlatformDefaults(defaults ?? localPlatforms.current?.[provider] ?? null);
             })
             .catch(() => {
-                if (!cancelled) setPlatformDefaults(null);
+                if (!cancelled) {
+                    setPlatformDefaults(localPlatforms.current?.[provider] ?? null);
+                }
             })
             .finally(() => {
                 if (!cancelled) setPlatformLoading(false);
@@ -237,6 +284,15 @@ export default function SoftphoneDeviceManager() {
         };
     }, [provider]);
 
+    // The integrations request can settle before the devices query delivers
+    // the CRM's own platforms; apply that fallback as soon as it arrives.
+    const localPlatformsData = data?.data?.platforms;
+    useEffect(() => {
+        if (!provider || platformLoading || platformDefaults) return;
+        const fallback = localPlatformsData?.[provider];
+        if (fallback) setPlatformDefaults(fallback);
+    }, [localPlatformsData, provider, platformLoading, platformDefaults]);
+
     const resetForm = () => {
         setEditing(null);
         setLabel("");
@@ -244,11 +300,15 @@ export default function SoftphoneDeviceManager() {
         setPlatformDefaults(null);
         setPlatformLoading(false);
         setUsername("");
+        setWssUrl("");
+        setSipUri("");
         setPassword("");
         setDisplayName("");
         setIsDefault(false);
         setHasPassword(false);
         setMaxConcurrentCalls(2);
+        setAdvancedValue(EMPTY_ADVANCED_VALUE);
+        setAdvancedOpen(false);
         setDetailsLoading(false);
         detailsRequest.current += 1;
         lineTest.clear("draft");
@@ -339,24 +399,74 @@ export default function SoftphoneDeviceManager() {
     // form fields — the same thing the server resolves on save. Null while the
     // defaults are missing or the platform still needs a username to build
     // its SIP URI, so a half-configured line cannot be "tested".
+    const needsOwnConnection =
+        hasAccountPlaceholder(platformDefaults?.wss) ||
+        hasAccountPlaceholder(platformDefaults?.sipUriFormat);
+
+    const defaultUriFor = (name: string): string =>
+        platformDefaults ? platformDefaults.sipUriFormat.replace("{username}", name.trim()) : "";
+
+    // Overrides that merely repeat a default are dropped, so the line keeps
+    // following the provider (and a changed username rebuilds its URI).
+    const effectiveAdvanced = useMemo<AdvancedLineValue>(
+        () => ({
+            ...advancedValue,
+            wss_url: advancedValue.wss_url === platformDefaults?.wss ? "" : advancedValue.wss_url,
+            uri:
+                advancedValue.uri === defaultUriFor(storedUsername.current) ||
+                advancedValue.uri === defaultUriFor(username)
+                    ? ""
+                    : advancedValue.uri,
+        }),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [advancedValue, platformDefaults, username],
+    );
+    // Without the provider's defaults there is nothing to compare the stored
+    // endpoint with, so it does not count as a customisation.
+    const hasAdvancedOverrides =
+        (!!platformDefaults && (!!effectiveAdvanced.wss_url || !!effectiveAdvanced.uri)) ||
+        Object.keys(effectiveAdvanced.advanced).length > 0;
+
     const draftConfig = useMemo<SoftphoneConfig | null>(() => {
         if (!platformDefaults) return null;
 
         const trimmedUsername = username.trim();
+
+        if (needsOwnConnection) {
+            if (!wssUrl.trim() || !sipUri.trim()) return null;
+
+            return {
+                wss_url: wssUrl.trim(),
+                uri: sipUri.trim(),
+                authorization_username: trimmedUsername || null,
+                authorization_password: password,
+                display_name: displayName.trim() || null,
+                provider: provider ?? null,
+                provider_profile: applyAdvancedToProfile(
+                    platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE,
+                    effectiveAdvanced.advanced,
+                ),
+            };
+        }
+
         if (platformDefaults.sipUriFormat.includes("{username}") && !trimmedUsername) {
             return null;
         }
 
+        const baseProfile = platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE;
+
         return {
-            wss_url: platformDefaults.wss,
-            uri: platformDefaults.sipUriFormat.replace("{username}", trimmedUsername),
+            wss_url: effectiveAdvanced.wss_url || platformDefaults.wss,
+            uri:
+                effectiveAdvanced.uri ||
+                platformDefaults.sipUriFormat.replace("{username}", trimmedUsername),
             authorization_username: trimmedUsername || null,
             authorization_password: password,
             display_name: displayName.trim() || null,
             provider: provider ?? null,
-            provider_profile: platformDefaults.profile ?? null,
+            provider_profile: applyAdvancedToProfile(baseProfile, effectiveAdvanced.advanced),
         };
-    }, [platformDefaults, provider, username, password, displayName]);
+    }, [platformDefaults, needsOwnConnection, wssUrl, sipUri, provider, username, password, displayName, effectiveAdvanced]);
 
     const draftTestKey = editing ? String(editing.id) : "draft";
     const draftTest = lineTest.states[draftTestKey];
@@ -393,10 +503,18 @@ export default function SoftphoneDeviceManager() {
                 setLabel(details.label);
                 setProvider(details.provider ?? undefined);
                 setUsername(details.authorization_username ?? "");
+                setWssUrl(details.wss_url ?? "");
+                setSipUri(details.uri ?? "");
                 setDisplayName(details.display_name ?? "");
                 setIsDefault(details.is_default);
                 setHasPassword(details.has_password);
                 setMaxConcurrentCalls(details.max_concurrent_calls ?? 2);
+                storedUsername.current = details.authorization_username ?? "";
+                setAdvancedValue({
+                    wss_url: details.wss_url ?? "",
+                    uri: details.uri ?? "",
+                    advanced: details.advanced_settings ?? {},
+                });
                 setDetailsLoading(false);
             })
             .catch(() => {
@@ -411,6 +529,7 @@ export default function SoftphoneDeviceManager() {
         // and SIP URI the line registers with. The form never sends those two;
         // the server resolves them from the provider.
         if (!label.trim() || !provider) return;
+        if (needsOwnConnection && (!wssUrl.trim() || !sipUri.trim())) return;
         if (editing ? detailsLoading : !password.trim()) return;
 
         // The edit form is prefilled with the stored values, so it sends them
@@ -424,12 +543,33 @@ export default function SoftphoneDeviceManager() {
             max_concurrent_calls: maxConcurrentCalls,
         };
 
+        if (needsOwnConnection) {
+            payload.wss_url = wssUrl.trim();
+            payload.uri = sipUri.trim();
+        }
+
         if (editing) {
             payload.authorization_username = username.trim() || null;
             payload.display_name = displayName.trim() || null;
+            // Empty = "the provider's": the server resolves it again, which
+            // is also how an override is cleared. An empty object clears the
+            // stored advanced settings.
+            // (Account-specific platforms keep their own WSS / SIP URI fields.)
+            if (!needsOwnConnection) {
+                payload.wss_url = effectiveAdvanced.wss_url || null;
+                if (effectiveAdvanced.uri || username.trim() || !platformDefaults?.sipUriFormat.includes("{username}")) {
+                    payload.uri = effectiveAdvanced.uri || null;
+                }
+            }
+            payload.advanced_settings = effectiveAdvanced.advanced;
         } else {
             if (username.trim()) payload.authorization_username = username.trim();
             if (displayName.trim()) payload.display_name = displayName.trim();
+            if (!needsOwnConnection) {
+                if (effectiveAdvanced.wss_url) payload.wss_url = effectiveAdvanced.wss_url;
+                if (effectiveAdvanced.uri) payload.uri = effectiveAdvanced.uri;
+            }
+            if (hasAdvancedOverrides) payload.advanced_settings = effectiveAdvanced.advanced;
         }
 
         if (editing) {
@@ -445,6 +585,7 @@ export default function SoftphoneDeviceManager() {
     // mandatory; on edit the stored line already has a URI, so clearing the
     // field keeps it. The label then shows as required with a hint.
     const usernameNeeded =
+        !needsOwnConnection &&
         !!platformDefaults?.sipUriFormat.includes("{username}") &&
         !username.trim() &&
         !editing;
@@ -452,6 +593,7 @@ export default function SoftphoneDeviceManager() {
         !detailsLoading &&
         !!label.trim() &&
         !!provider &&
+        (!needsOwnConnection || (!!wssUrl.trim() && !!sipUri.trim())) &&
         (editing ? true : !!password.trim());
 
     return (
@@ -686,6 +828,40 @@ export default function SoftphoneDeviceManager() {
                     </p>
                 )}
 
+                {needsOwnConnection && (
+                    <>
+                        <FieldLabel
+                            htmlFor="sp-wss"
+                            text={t("pages.call_bridge.softphone_device.wss_url")}
+                            tooltip={t("pages.call_bridge.softphone_device.wss_url_hint")}
+                            required
+                        />
+                        <input
+                            id="sp-wss"
+                            disabled={detailsLoading}
+                            className="dr-input"
+                            value={wssUrl}
+                            placeholder="wss://acme.3cx.eu"
+                            onChange={(e) => setWssUrl(e.target.value)}
+                        />
+
+                        <FieldLabel
+                            htmlFor="sp-uri"
+                            text={t("pages.call_bridge.softphone_device.sip_uri")}
+                            tooltip={t("pages.call_bridge.softphone_device.sip_uri_hint")}
+                            required
+                        />
+                        <input
+                            id="sp-uri"
+                            disabled={detailsLoading}
+                            className="dr-input"
+                            value={sipUri}
+                            placeholder="sip:100@acme.3cx.eu"
+                            onChange={(e) => setSipUri(e.target.value)}
+                        />
+                    </>
+                )}
+
                 <FieldLabel
                     htmlFor="sp-pass"
                     text={
@@ -736,6 +912,21 @@ export default function SoftphoneDeviceManager() {
                     onChange={(e) => setMaxConcurrentCalls(Math.max(1, parseInt(e.target.value, 10) || 1))}
                 />
 
+                <div className="flex items-center gap-2" style={{ marginTop: 16 }}>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        icon={<SettingOutlined />}
+                        disabled={detailsLoading || !provider}
+                        onClick={() => setAdvancedOpen(true)}
+                    >
+                        {t("pages.call_bridge.softphone_advanced.open")}
+                    </Button>
+                    {hasAdvancedOverrides && (
+                        <Badge variant="blue">{t("pages.call_bridge.softphone_advanced.customised")}</Badge>
+                    )}
+                </div>
+
                 {draftTest?.status === "done" && draftTest.testedAt >= openedAt && (
                     <div
                         role="status"
@@ -775,6 +966,30 @@ export default function SoftphoneDeviceManager() {
                     </Tooltip>
                 </label>
             </Modal>
+
+            <SoftphoneAdvancedModal
+                open={advancedOpen}
+                providerLabel={platformDefaults?.profile?.label ?? provider ?? ""}
+                ownEndpoint={needsOwnConnection}
+                defaults={
+                    platformDefaults
+                        ? {
+                              wss: platformDefaults.wss,
+                              uri: defaultUriFor(username),
+                              profile: platformDefaults.profile ?? GENERIC_PROVIDER_PROFILE,
+                          }
+                        : // The provider's defaults did not load: still let the
+                          // admin edit, starting from what the line stores.
+                          {
+                              wss: "",
+                              uri: "",
+                              profile: GENERIC_PROVIDER_PROFILE,
+                          }
+                }
+                value={effectiveAdvanced}
+                onApply={setAdvancedValue}
+                onClose={() => setAdvancedOpen(false)}
+            />
 
             <ConfirmDialog
                 open={deleteTarget !== null}

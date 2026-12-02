@@ -21,6 +21,12 @@ export const FIELD_TYPES = [
     "url",
     "phone",
     "file",
+    "password",
+    "country",
+    "multiSelectCountry",
+    "currency",
+    "range",
+    "currency_range",
     "repeatable",
 ] as const;
 
@@ -97,6 +103,16 @@ export interface FieldDraft {
     values: string[];
     show_in_lead: boolean;
     show_in_deal: boolean;
+    /** Repeatable only: the field each item is linked to. */
+    linked_field_id: number | "";
+    /** Repeatable only: the per-item schema sent as `value` when a field becomes repeatable. */
+    schema: RepeatableSchemaRow[];
+}
+
+export interface RepeatableSchemaRow {
+    key: string;
+    label: string;
+    type: string;
 }
 
 export interface CategoryDraft {

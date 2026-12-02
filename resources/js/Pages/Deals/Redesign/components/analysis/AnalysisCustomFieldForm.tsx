@@ -105,24 +105,36 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
     );
     const [focused, setFocused] = useState(false);
 
+    // The last value known to be persisted (input representation). The parent
+    // echoes every keystroke back through `value`, so comparing blur against
+    // `rawValue` would always see "no change" and never save.
+    const persistedRef = useRef<string | string[]>(toInputValue(field.type, rawValue));
+    // What we last handed to onChange — lets the effect below tell the parent's
+    // echo of our own keystroke from a genuine external update.
+    const echoRef = useRef<{ value: any } | null>(null);
+
     const prevRawRef = useRef(rawValue);
     useEffect(() => {
         if (prevRawRef.current !== rawValue) {
             prevRawRef.current = rawValue;
             setLocalVal(toInputValue(field.type, rawValue));
+            const isEcho = echoRef.current !== null && JSON.stringify(echoRef.current.value) === JSON.stringify(rawValue);
+            if (!isEcho) persistedRef.current = toInputValue(field.type, rawValue);
         }
     }, [rawValue, field.type]);
 
     const notifyChange = useCallback(
-        (val: any) => { onChange(val); },
+        (val: any) => {
+            echoRef.current = { value: val };
+            onChange(val);
+        },
         [onChange],
     );
 
-    /** True when `next` (in input representation) differs from what's stored. */
+    /** True when `next` (in input representation) differs from the last persisted value. */
     const changedFromStored = useCallback(
-        (next: string | string[]) =>
-            JSON.stringify(next) !== JSON.stringify(toInputValue(field.type, rawValue)),
-        [field.type, rawValue],
+        (next: string | string[]) => JSON.stringify(next) !== JSON.stringify(persistedRef.current),
+        [],
     );
 
     const commit = useCallback(
@@ -131,10 +143,18 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
             // Blur fires whether or not the agent touched the field, so without this
             // Tabbing through a section would PATCH every field it passed over.
             if (!changedFromStored(finalVal as string | string[])) return;
+            persistedRef.current = finalVal as string | string[];
             onSave(toSaveValue(field.type, finalVal as string | string[]));
         },
         [localVal, onSave, field.type, changedFromStored],
     );
+
+    /** Same as commit for the container-blur branches that save a pre-converted value. */
+    const saveIfChanged = (next: string | string[], saveValue: any) => {
+        if (!changedFromStored(next)) return;
+        persistedRef.current = next;
+        onSave(saveValue);
+    };
 
     const inputStyle: React.CSSProperties = {
         ...INPUT_BASE,
@@ -201,7 +221,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                         const inPortal = next && document.body.lastElementChild?.contains(next);
                         if (!inPortal && !portalFieldWrapperRef.current?.contains(next)) {
                             // Save plain concatenated number (no pipe) to match CRM storage
-                            if (changedFromStored(localVal)) onSave(pipePhoneToPlain(localVal as string));
+                            saveIfChanged(localVal, pipePhoneToPlain(localVal as string));
                         }
                     }}
                 >
@@ -224,7 +244,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                         const next = e.relatedTarget as Element | null;
                         const inPortal = next && document.body.lastElementChild?.contains(next);
                         if (!inPortal && !portalFieldWrapperRef.current?.contains(next)) {
-                            if (changedFromStored(localVal)) onSave(pipeToAmountObj(localVal as string));
+                            saveIfChanged(localVal, pipeToAmountObj(localVal as string));
                         }
                     }}
                 >
@@ -245,7 +265,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                         const next = e.relatedTarget as Element | null;
                         const inPortal = next && document.body.lastElementChild?.contains(next);
                         if (!inPortal && !portalFieldWrapperRef.current?.contains(next)) {
-                            if (changedFromStored(localVal)) onSave(pipeToCurrencyRangeObj(localVal as string));
+                            saveIfChanged(localVal, pipeToCurrencyRangeObj(localVal as string));
                         }
                     }}
                 >
@@ -264,7 +284,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                     onBlur={(e) => {
                         const container = e.currentTarget;
                         if (!container.contains(e.relatedTarget as Node)) {
-                            if (changedFromStored(localVal)) onSave(pipeToRangeObj(localVal as string));
+                            saveIfChanged(localVal, pipeToRangeObj(localVal as string));
                         }
                     }}
                 >
@@ -283,6 +303,19 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                 <DateInput
                     value={localVal as string}
                     onChange={(val) => { setLocalVal(val); notifyChange(val); commit(val); }}
+                />
+            )}
+
+            {field.type === "datetime" && (
+                <input
+                    type="datetime-local"
+                    aria-label={field.label}
+                    value={localVal as string}
+                    disabled={!canEdit}
+                    onChange={(e) => { setLocalVal(e.target.value); notifyChange(toSaveValue("datetime", e.target.value)); }}
+                    onFocus={() => setFocused(true)}
+                    onBlur={(e) => { setFocused(false); commit(e.target.value); }}
+                    style={inputStyle}
                 />
             )}
 
