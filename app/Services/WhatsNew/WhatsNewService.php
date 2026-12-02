@@ -64,6 +64,9 @@ class WhatsNewService
             Cache::get(self::VERSION_KEY, '0'),
             Cache::get(self::userVersionKey((int) $user->id), '0'),
             md5((string) json_encode(FeatureFlags::forInertia())),
+            // Entries are gated by permission and audience (role), so a change to
+            // either shows up on the next request instead of after the TTL.
+            md5((string) json_encode([$user->permissionMap(), $user->roles->pluck('name')->sort()->values()])),
         ]);
 
         return Cache::remember($key, (int) config('whats-new.cache_ttl', 300), function () use ($user) {
@@ -224,20 +227,33 @@ class WhatsNewService
         return $this->touch($user, $announcement, 'tour_started_at');
     }
 
-    /** First time only: later opens keep the original timestamp. */
+    /**
+     * First time only: later opens keep the original timestamp. Safe when two
+     * requests race (two tabs, a double-click): the insert ignores the unique
+     * (user_id, feature_announcement_id) row the other request made, and the
+     * update only fills the column while it is still empty.
+     */
     private function touch(User $user, FeatureAnnouncement $announcement, string $column): UserFeatureAnnouncement
     {
-        $row = UserFeatureAnnouncement::firstOrNew([
+        $key = [
             'user_id' => $user->id,
             'feature_announcement_id' => $announcement->id,
-        ]);
+        ];
+        $now = now();
 
-        if (! $row->{$column}) {
-            $row->{$column} = now();
-            $row->save();
+        UserFeatureAnnouncement::query()->insertOrIgnore($key + ['created_at' => $now, 'updated_at' => $now]);
+
+        $filled = UserFeatureAnnouncement::query()
+            ->where($key)
+            ->whereNull($column)
+            ->update([$column => $now, 'updated_at' => $now]);
+
+        // Query-builder writes skip the model's saved() hook, so clear the cached summary here.
+        if ($filled > 0) {
+            self::forgetUserSummary((int) $user->id);
         }
 
-        return $row;
+        return UserFeatureAnnouncement::query()->where($key)->firstOrFail();
     }
 
     /**

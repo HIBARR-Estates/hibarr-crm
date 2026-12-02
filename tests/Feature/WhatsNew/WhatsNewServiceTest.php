@@ -144,6 +144,53 @@ class WhatsNewServiceTest extends WhatsNewTestCase
         $this->assertTrue($rows->first()->opened_at->equalTo($first));
     }
 
+    public function test_a_row_already_written_by_a_concurrent_request_is_filled_in_not_duplicated(): void
+    {
+        $user = $this->staffUser();
+        $entry = $this->announce(['slug' => 'calls-page']);
+
+        // What the other tab's request left behind: the row exists, nothing recorded on it yet.
+        UserFeatureAnnouncement::query()->insert([
+            'user_id' => $user->id,
+            'feature_announcement_id' => $entry->id,
+            'created_at' => Carbon::now(),
+            'updated_at' => Carbon::now(),
+        ]);
+        $this->assertSame(1, $this->service->summaryFor($user)['unseenCount']);
+
+        $row = $this->service->markOpened($user, $entry);
+
+        $this->assertNotNull($row->opened_at);
+        $this->assertSame(1, UserFeatureAnnouncement::where('user_id', $user->id)->count());
+        $this->assertSame(0, $this->service->summaryFor($user)['unseenCount']);
+    }
+
+    public function test_opening_and_starting_the_tour_share_one_row(): void
+    {
+        $user = $this->staffUser();
+        $entry = $this->announce(['slug' => 'deals-list', 'tour_id' => 'deals-list-v1']);
+
+        $this->service->markOpened($user, $entry);
+        $this->service->markTourStarted($user, $entry);
+
+        $rows = UserFeatureAnnouncement::where('user_id', $user->id)->get();
+        $this->assertCount(1, $rows);
+        $this->assertNotNull($rows->first()->opened_at);
+        $this->assertNotNull($rows->first()->tour_started_at);
+    }
+
+    public function test_the_cached_summary_follows_a_permission_change_without_waiting_for_the_ttl(): void
+    {
+        $user = $this->staffUser();
+        $this->announce(['slug' => 'team', 'permission' => 'view_team_dashboard']);
+
+        $this->assertSame(0, $this->service->summaryFor($user)['unseenCount']);
+
+        $this->givePermissions($user, ['view_team_dashboard' => 'all']);
+
+        $this->assertSame(1, $this->service->summaryFor($user)['unseenCount']);
+    }
+
     public function test_the_cached_summary_picks_up_a_newly_announced_entry(): void
     {
         $user = $this->staffUser();

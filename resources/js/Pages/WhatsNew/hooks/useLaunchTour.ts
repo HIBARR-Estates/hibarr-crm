@@ -20,6 +20,8 @@ export function withTourParam(url: string, tourId: string): string {
  * Starts a guided tour from What's New: visits the tour's page with
  * `?tour=<id>`, which useProductTour picks up. Record tours (deal/lead page)
  * first ask the server for the user's most recently updated record.
+ * `beforeVisit` (recording the tour as started) runs only after a page to run
+ * the tour on has been found.
  */
 export default function useLaunchTour() {
     const [launchingId, setLaunchingId] = useState<string | null>(null);
@@ -31,8 +33,6 @@ export default function useLaunchTour() {
             setFailure(null);
 
             try {
-                if (beforeVisit) await beforeVisit();
-
                 let url = tour.launch === "url" ? tour.url : null;
                 if (tour.launch === "record") {
                     const { data } = await axios.get<{ url?: string }>(
@@ -43,6 +43,10 @@ export default function useLaunchTour() {
                 }
 
                 if (!url) throw new Error("No page to run the tour on");
+
+                // Record the tour as started only once there is a page to run it
+                // on, so a deal/lead tour with no record doesn't clear the entry.
+                if (beforeVisit) await beforeVisit();
 
                 router.visit(withTourParam(url, tour.id), {
                     onFinish: () => setLaunchingId(null),
