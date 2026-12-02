@@ -1,4 +1,4 @@
-# Readme for worksuite app
+# Readme for worksuite
 ### Plugins used in the app
 
 <ol>
