@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Modal from "@/Components/Redesign/primitives/Modal";
+import { Modal } from "@/Components/Redesign/primitives/Modal";
 import useTranslation from "@/Hooks/useTranslation";
 
 interface Path {
