@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\TeamVisibilityLevel;
+use App\Models\AgentTeam;
+use App\Models\AgentTeamMember;
+use App\Models\User;
+use App\Scopes\ActiveScope;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Teams, members and per-member overrides. Every write goes through Eloquent so
+ * the application-wide AuditRecorder logs it. A team may have no lead; nothing
+ * here blocks removing the last one (decision D7).
+ */
+class AgentTeamService
+{
+    public const ENTITIES = ['leads', 'deals', 'tasks', 'calls', 'meetings'];
+
+    /** @return list<array<string, mixed>> */
+    public function listTeams(): array
+    {
+        return AgentTeam::query()
+            ->with(['members.user'])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (AgentTeam $team) => $this->present($team))
+            ->values()
+            ->all();
+    }
+
+    public function present(AgentTeam $team): array
+    {
+        $members = $team->relationLoaded('members') ? $team->members : $team->members()->with('user')->get();
+
+        $levels = [];
+        foreach (self::ENTITIES as $entity) {
+            $levels[$entity.'_level'] = $team->{$entity.'_level'}?->value ?? TeamVisibilityLevel::Hidden->value;
+        }
+
+        return array_merge([
+            'id' => (int) $team->id,
+            'name' => $team->name,
+            'has_lead' => $members->contains(fn ($m) => $m->role === 'lead'),
+            'members_count' => $members->count(),
+            'members' => $members->map(fn (AgentTeamMember $m) => $this->presentMember($m))->values()->all(),
+        ], $levels);
+    }
+
+    public function presentMember(AgentTeamMember $member): array
+    {
+        $row = [
+            'id' => (int) $member->id,
+            'user_id' => (int) $member->user_id,
+            'name' => $member->user?->name,
+            'image' => $member->user?->image_url ?? $member->user?->image,
+            'role' => $member->role,
+        ];
+        foreach (self::ENTITIES as $entity) {
+            $row[$entity.'_level'] = $member->{$entity.'_level'}?->value; // null = inherit
+        }
+
+        return $row;
+    }
+
+    public function create(array $data): AgentTeam
+    {
+        $team = new AgentTeam(['name' => $data['name']]);
+        foreach (self::ENTITIES as $entity) {
+            $team->{$entity.'_level'} = $data[$entity.'_level'] ?? TeamVisibilityLevel::Hidden->value;
+        }
+        $team->added_by = user()?->id;
+        $team->save();
+
+        return $team;
+    }
+
+    public function update(AgentTeam $team, array $data): AgentTeam
+    {
+        if (array_key_exists('name', $data)) {
+            $team->name = $data['name'];
+        }
+        foreach (self::ENTITIES as $entity) {
+            if (array_key_exists($entity.'_level', $data)) {
+                $team->{$entity.'_level'} = $data[$entity.'_level'];
+            }
+        }
+        $team->last_updated_by = user()?->id;
+        $team->save();
+
+        return $team;
+    }
+
+    public function delete(AgentTeam $team): void
+    {
+        $team->members()->get()->each->delete(); // per model so each removal is audited
+        $team->delete();
+    }
+
+    /** One team per user: a user already in any team is refused. */
+    public function addMember(AgentTeam $team, int $userId, string $role = 'member'): AgentTeamMember
+    {
+        $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
+        if ($user === null || $user->status !== 'active' || (int) $user->company_id !== (int) $team->company_id) {
+            throw ValidationException::withMessages(['user_id' => __('messages.userNotFound')]);
+        }
+
+        if (AgentTeamMember::query()->where('user_id', $userId)->exists()) {
+            throw ValidationException::withMessages(['user_id' => 'This user already belongs to a team.']);
+        }
+
+        return AgentTeamMember::create([
+            'company_id' => $team->company_id,
+            'team_id' => $team->id,
+            'user_id' => $userId,
+            'role' => $role,
+        ]);
+    }
+
+    public function updateMember(AgentTeamMember $member, array $data): AgentTeamMember
+    {
+        if (array_key_exists('role', $data)) {
+            $member->role = $data['role'];
+        }
+        foreach (self::ENTITIES as $entity) {
+            $key = $entity.'_level';
+            if (array_key_exists($key, $data)) {
+                $member->{$key} = $data[$key]; // null = inherit the team default
+            }
+        }
+        $member->save();
+
+        return $member;
+    }
+
+    public function removeMember(AgentTeamMember $member): void
+    {
+        $member->delete();
+    }
+}
