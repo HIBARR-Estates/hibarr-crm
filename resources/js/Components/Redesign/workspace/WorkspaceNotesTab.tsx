@@ -79,7 +79,7 @@ export default function WorkspaceNotesTab<T extends Note = Note>({
 
     const noteItems = useMemo(
         () => notes.map((note) => toWorkspaceNotePreview(note, t)),
-        [notes],
+        [notes, t],
     );
 
     const toggleSelect = (id: number) =>

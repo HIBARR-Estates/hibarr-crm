@@ -88,7 +88,10 @@ export default function AnalysisQuestionRow({
 
     const saveAnswer = () => {
         if (!answer.trim()) return;
-        createNote({ title: label, text: answer }, () => {
+        // Note titles are stored data: persist the canonical English label, not the translated one.
+        const storedTitle =
+            item.scriptItem.label_override || meta?.label || item.scriptItem.item_key;
+        createNote({ title: storedTitle, text: answer }, () => {
             setAnswer("");
             onAnswered?.();
         });
