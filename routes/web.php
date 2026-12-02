@@ -634,6 +634,12 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     // Product tours (guided page walkthroughs) — page-agnostic, reused by any page's ProductTour instance
     Route::post('product-tours/{tourId}/seen', [\App\Http\Controllers\ProductTourController::class, 'markSeen'])->name('product-tours.seen');
 
+    // What's New — feature announcements, their guides and tour links (crm.whats-new). Open to partner accounts too.
+    Route::get('whats-new', [\App\Http\Controllers\WhatsNewController::class, 'index'])->name('whats-new.index');
+    Route::post('whats-new/{slug}/opened', [\App\Http\Controllers\WhatsNewController::class, 'opened'])->name('whats-new.opened');
+    Route::post('whats-new/{slug}/tour-started', [\App\Http\Controllers\WhatsNewController::class, 'tourStarted'])->name('whats-new.tour-started');
+    Route::get('whats-new/tours/{tourId}/target', [\App\Http\Controllers\WhatsNewController::class, 'tourTarget'])->name('whats-new.tour-target');
+
     // deal board routes
     Route::post('leadboards/get-stage-slug', [LeadBoardController::class, 'getStageSlug'])->name('leadboards.get_stage_slug');
     Route::post('leadboards/collapseColumn', [LeadBoardController::class, 'collapseColumn'])->name('leadboards.collapse_column');

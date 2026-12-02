@@ -86,6 +86,9 @@ return [
         // per-user access list in Settings → Agent workspace access (lead agents by default).
         'crm.agent-workspace',
         'softphone.voicemail',
+        // What's New: the sidebar entry, its unread count and nav "New" badges, the /account/whats-new
+        // page with every announcement and guided tour, and ?tour= links that start a tour on its page.
+        'crm.whats-new',
     ],
 
     /*
@@ -119,5 +122,6 @@ return [
         'crm.softphone' => true,
         'crm.automation-v2' => true,
         'crm.deal-view-redesign' => true,
+        'crm.whats-new' => true,
     ],
 ];

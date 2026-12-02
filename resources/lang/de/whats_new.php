@@ -1,0 +1,244 @@
+<?php
+
+return [
+    'menu' => [
+        'label' => 'Neuigkeiten',
+        'new_badge' => 'Neu',
+        'unseen_count' => '{{count}} neu',
+    ],
+
+    'page' => [
+        'title' => 'Neuigkeiten',
+        'subtitle' => 'Neue Funktionen und Verbesserungen im CRM, wie man sie nutzt, und zu jeder eine geführte Tour.',
+        'new_for_you' => 'Neu für Sie',
+        'new_for_you_hint' => 'Öffnen Sie eine Funktion, um zu lesen, wie sie funktioniert. Nach dem Öffnen zählt sie nicht mehr als neu.',
+        'earlier' => 'Früher',
+        'guided_tours' => 'Geführte Touren',
+        'guided_tours_hint' => 'Alle Rundgänge im CRM. Starten Sie einen, um durch die jeweilige Seite geführt zu werden.',
+        'filter_label' => 'Nach Bereich filtern',
+        'all_categories' => 'Alle',
+        'search_placeholder' => 'Funktionen suchen',
+        'search_label' => 'Funktionen suchen',
+        'empty_new' => 'Sie sind auf dem neuesten Stand. Seit Ihrem letzten Besuch gibt es nichts Neues.',
+        'empty_all' => 'Es wurde noch nichts angekündigt.',
+        'no_results' => 'Keine Funktion passt zu Ihrer Suche.',
+        'no_tours' => 'Für Ihr Konto sind noch keine geführten Touren verfügbar.',
+        'kind_new' => 'Neu',
+        'kind_improved' => 'Verbessert',
+        'unread' => 'Noch nicht geöffnet',
+        'has_tour' => 'Geführte Tour',
+        'completed' => 'Abgeschlossen',
+        'start' => 'Starten',
+        'replay' => 'Wiederholen',
+        'start_tour' => 'Geführte Tour starten',
+        'go_to_feature' => 'Zur Funktion',
+        'close' => 'Schließen',
+        'how_to_use' => 'So nutzen Sie es',
+        'published_on' => 'Veröffentlicht am {{date}}',
+        'view_details' => 'Details ansehen',
+        'starting_tour' => 'Tour wird geöffnet…',
+        'replay_guide' => 'Anleitung wiederholen',
+    ],
+
+    'categories' => [
+        'general' => 'Allgemein',
+        'dashboard' => 'Dashboard',
+        'leads' => 'Leads',
+        'deals' => 'Deals',
+        'tasks' => 'Aufgaben',
+        'meetings' => 'Meetings',
+        'calls' => 'Anrufe',
+        'properties' => 'Immobilien',
+        'projects' => 'Projekte',
+        'partners' => 'Partner',
+        'reports' => 'Berichte',
+        'settings' => 'Einstellungen',
+        'agent-workspace' => 'Agenten-Arbeitsbereich',
+    ],
+
+    'errors' => [
+        'not_found' => 'Diese Funktion ist für Sie nicht verfügbar.',
+        'no_tour_target' => 'Für diese Tour gibt es noch keinen Datensatz. Öffnen Sie zuerst einen Datensatz dieses Typs.',
+        'tour_failed' => 'Die Tour konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.',
+    ],
+
+    'tour' => [
+        'next' => 'Weiter',
+        'back' => 'Zurück',
+        'done' => 'Fertig',
+        'skip' => 'Überspringen',
+        'steps' => [
+            'header' => [
+                'title' => 'Alles Neue an einem Ort',
+                'body' => 'Jedes Mal, wenn wir im CRM etwas hinzufügen oder verbessern, wird es hier mit einer kurzen Anleitung angekündigt.',
+            ],
+            'filters' => [
+                'title' => 'Eine Funktion finden',
+                'body' => 'Filtern Sie nach Bereich des CRM oder suchen Sie nach Namen.',
+            ],
+            'new_for_you' => [
+                'title' => 'Was Sie noch nicht gesehen haben',
+                'body' => 'Kürzlich veröffentlichte Funktionen, die Sie noch nicht geöffnet haben. Öffnen Sie eine, um zu lesen, wie sie funktioniert, und ihre Tour zu starten. Die Zahl in der Seitenleiste zählt diese.',
+            ],
+            'earlier' => [
+                'title' => 'Alles, was vorher veröffentlicht wurde',
+                'body' => 'Ältere Funktionen, nach Monat gruppiert. Öffnen Sie sie jederzeit wieder, wenn Sie die Anleitung brauchen.',
+            ],
+            'guided_tours' => [
+                'title' => 'Alle geführten Touren',
+                'body' => 'Alle Rundgänge im CRM. Starten Sie einen, und Sie werden mit laufender Tour auf die Seite gebracht.',
+            ],
+            'closing' => [
+                'title' => 'Sie sind bereit',
+                'body' => 'Kommen Sie über „Neuigkeiten“ unten in der Seitenleiste zurück. Diese Anleitung können Sie jederzeit über „Anleitung wiederholen“ oben wiederholen.',
+            ],
+        ],
+    ],
+
+    'tours' => [
+        'whats-new-v1' => [
+            'title' => 'Neuigkeiten',
+            'description' => 'So funktioniert diese Seite: neue Funktionen, ältere und die Touren.',
+        ],
+        'personal-dashboard-v1' => [
+            'title' => 'Ihr Dashboard',
+            'description' => 'Ihr Tag auf einen Blick: die Kennzahlen, Ihre Aufgaben, Pipelines und Termine.',
+        ],
+        'team-dashboard-v1' => [
+            'title' => 'Team-Dashboard',
+            'description' => 'Netzwerksummen, die Netzwerkkarte, Provisionsverlauf und aktuelle Provisionen.',
+        ],
+        'leads-list-v1' => [
+            'title' => 'Lead-Liste',
+            'description' => 'Zahlen, Schnellfilter, Suche, Import und Sammelaktionen in der Lead-Liste.',
+        ],
+        'lead-redesign-v1' => [
+            'title' => 'Lead-Seite',
+            'description' => 'Status, nächster Schritt, KI-Zusammenfassung, Tabs und Schnellaktionen eines Leads. Öffnet Ihren zuletzt bearbeiteten Lead.',
+        ],
+        'deals-list-v1' => [
+            'title' => 'Deal-Liste',
+            'description' => 'Tabellen- und Board-Ansicht, Pipelines, Filter und Sammelaktionen in der Deal-Liste.',
+        ],
+        'deal-redesign-v1' => [
+            'title' => 'Deal-Seite',
+            'description' => 'Wert, Pipeline-Phasen und ihre Anforderungen, KI-Zusammenfassung und Tabs eines Deals. Öffnet Ihren zuletzt bearbeiteten Deal.',
+        ],
+        'tasks-list-v1' => [
+            'title' => 'Aufgaben',
+            'description' => 'Listen- und Board-Ansicht, Schnellfilter, Gruppierung und Sammelaktionen für Aufgaben.',
+        ],
+        'preferences-v1' => [
+            'title' => 'Präferenzen',
+            'description' => 'Ihre Zeitzone, In-App-Hinweise und welche Benachrichtigungen Sie erhalten.',
+        ],
+        'reminder-preferences-v1' => [
+            'title' => 'Erinnerungseinstellungen',
+            'description' => 'Wann Sie vor Meetings erinnert werden und wie Sie zu den Standardwerten zurückkehren.',
+        ],
+    ],
+
+    'entries' => [
+        'whats-new' => [
+            'title' => 'Neu: die Seite „Neuigkeiten“',
+            'summary' => 'Ein Ort, an dem Sie sehen, was im CRM neu ist, wie man es nutzt, und zu jeder Funktion eine geführte Tour.',
+            'body' => 'Wird eine Funktion hinzugefügt oder verbessert, erscheint sie hier mit einer kurzen Erklärung und den Schritten zur Nutzung. Funktionen, die Sie noch nicht geöffnet haben, werden in der Seitenleiste gezählt, und neue Menüpunkte tragen eine Zeit lang ein „Neu“-Abzeichen.',
+            'guide' => [
+                '1' => 'Klicken Sie unten in der Seitenleiste auf „Neuigkeiten“. Die Zahl zeigt, wie viele Funktionen Sie noch nicht geöffnet haben.',
+                '2' => 'Öffnen Sie eine Funktion, um zu lesen, was sie tut und wie man sie nutzt.',
+                '3' => 'Klicken Sie auf „Geführte Tour starten“, um mit einem Rundgang zur Funktion gebracht zu werden.',
+                '4' => 'Im Bereich „Geführte Touren“ können Sie jeden Rundgang im CRM wiederholen.',
+            ],
+        ],
+        'personal-dashboard' => [
+            'title' => 'Ihr persönliches Dashboard',
+            'summary' => 'Eine Startseite rund um Ihren Tag: was Sie braucht, Ihre Deals, Meetings und Provision.',
+            'body' => 'Das Dashboard zeigt, was heute ansteht, Ihre Leads, Deals, Meetings und Provision als vier Kennzahlen, Ihre offenen Aufgaben nach Fälligkeit, Ihre offenen Deals nach Pipeline und Ihre Termine.',
+            'guide' => [
+                '1' => 'Öffnen Sie „Dashboard“ in der Seitenleiste.',
+                '2' => 'Ein roter Chip an einer Kennzahl bedeutet, dass etwas Aufmerksamkeit braucht. Klicken Sie darauf, um direkt dorthin zu springen.',
+                '3' => 'Erledigen oder verschieben Sie eine Aufgabe direkt in ihrer Zeile unter „Braucht Ihre Aufmerksamkeit“.',
+            ],
+        ],
+        'team-dashboard' => [
+            'title' => 'Team-Dashboard',
+            'summary' => 'Sehen Sie, wie es Ihrem Netzwerk geht: Summen, eine Karte aller Personen unter Ihnen und Provisionsverläufe.',
+            'body' => 'Die Team-Ansicht des Dashboards zeigt Kennzahlen für Ihr gesamtes Netzwerk, eine Karte zum Verschieben und Zoomen, um Personen zu vergleichen, die monatlich ausgezahlte Provision und die letzten Provisionsanteile.',
+            'guide' => [
+                '1' => 'Öffnen Sie „Dashboard“ und wechseln Sie zur Team-Ansicht.',
+                '2' => 'Klicken Sie auf der Netzwerkkarte auf eine Person, um ihre eigenen Zahlen mit ihrem Netzwerk zu vergleichen.',
+                '3' => 'Fahren Sie über das (i) einer Karte, um zu sehen, wie jede Zahl berechnet wird.',
+            ],
+        ],
+        'lead-page-redesign' => [
+            'title' => 'Die neue Lead-Seite',
+            'summary' => 'Status, nächster Schritt, KI-Zusammenfassung und alle Teile des Leads auf einer Seite.',
+            'body' => 'Die Lead-Seite hält Status und Verantwortlichen oben fest, schlägt passend zum Status den nächsten Schritt vor, fasst den Lead per KI zusammen und bringt Notizen, Aufgaben, Meetings, Dateien und Deals einen Tab entfernt.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen beliebigen Lead aus der Lead-Liste.',
+                '2' => 'Ändern Sie den Status über das Auswahlmenü neben dem Namen und folgen Sie dem Banner für den nächsten Schritt.',
+                '3' => 'Nutzen Sie die Tabs für Notizen, Aufgaben, Meetings und Dateien und das ⋮-Menü für weitere Aktionen.',
+            ],
+        ],
+        'leads-list-guide' => [
+            'title' => 'Anleitung zur Lead-Liste',
+            'summary' => 'Ein Rundgang durch die Lead-Liste: Zahlen, Schnellfilter, Suche, Import und Sammelaktionen.',
+            'body' => 'Die Lead-Liste zeigt Summen und überfällige nächste Schritte unter dem Titel, einen Schnellfilter für diese Woche Fälliges, eine Zeile mit den aktiven Filtern in Klartext und Sammelaktualisierungen, sobald Sie Zeilen auswählen.',
+            'guide' => [
+                '1' => 'Öffnen Sie „Leads“ in der Seitenleiste.',
+                '2' => 'Grenzen Sie die Liste mit den Chips und Filtern ein; die Zeile unter den Filtern sagt, was Sie gerade sehen.',
+                '3' => 'Wählen Sie Zeilen mit den Kontrollkästchen aus, um mehrere Leads gleichzeitig zu aktualisieren.',
+            ],
+        ],
+        'deal-page-redesign' => [
+            'title' => 'Die neue Deal-Seite',
+            'summary' => 'Deal-Wert, Pipeline-Phasen und ihre Anforderungen, KI-Zusammenfassung und Tabs auf einer Seite.',
+            'body' => 'Die Deal-Seite hält Name, Wert und Phase oben fest, lässt Sie den Deal per Klick auf eine Phase verschieben, zeigt, was jede Phase verlangt, und bringt den ganzen Deal einen Tab entfernt.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen beliebigen Deal aus der Deal-Liste.',
+                '2' => 'Klicken Sie auf eine Phase in der Pipeline, um den Deal zu verschieben. Phasen mit Info-Symbol zeigen ihre Anforderungen.',
+                '3' => 'Klicken Sie auf den Wert, um die Aufschlüsselung zu sehen, und nutzen Sie das ⋮-Menü für Notiz, Aufgabe oder Meeting.',
+            ],
+        ],
+        'deals-list-guide' => [
+            'title' => 'Anleitung zur Deal-Liste',
+            'summary' => 'Ein Rundgang durch die Deal-Liste: Tabelle und Board, Pipelines, Filter und Sammelaktionen.',
+            'body' => 'Wechseln Sie zwischen einer Tabelle zum Überblicken und für Sammelaktionen und einem Board, auf dem Sie Deals zwischen Phasen ziehen. Fixieren Sie eine Pipeline, setzen Sie Filter und lesen Sie die aktiven Filter in Klartext.',
+            'guide' => [
+                '1' => 'Öffnen Sie „Deals“ in der Seitenleiste und wählen Sie eine Pipeline.',
+                '2' => 'Wechseln Sie mit dem Umschalter zwischen Tabelle und Board; ziehen Sie eine Karte, um den Deal zu verschieben.',
+                '3' => 'Wählen Sie Zeilen in der Tabelle aus, um mehrere Deals gleichzeitig zu aktualisieren.',
+            ],
+        ],
+        'tasks-workspace' => [
+            'title' => 'Der Aufgaben-Arbeitsbereich',
+            'summary' => 'Listen- und Board-Ansicht, Schnellfilter mit Live-Zahlen, Gruppierung und Sammelaktionen für Ihre Aufgaben.',
+            'body' => 'Aufgaben zeigt offene, überfällige und heute fällige Zahlen, Schnellfilter mit Live-Zahlen, Gruppierung nach Fälligkeit oder Kategorie und ein Board, auf dem Sie Aufgaben zwischen Status ziehen.',
+            'guide' => [
+                '1' => 'Öffnen Sie „Aufgaben“ in der Seitenleiste.',
+                '2' => 'Nutzen Sie die Schnellfilter (Mir zugewiesen, Heute fällig, Überfällig …) und „Gruppieren nach“, um die Liste zu ordnen.',
+                '3' => 'Wechseln Sie zum Board, um Aufgaben zwischen Status zu ziehen, oder wählen Sie Zeilen in der Liste für Sammelaktualisierungen.',
+            ],
+        ],
+        'preferences-guide' => [
+            'title' => 'Anleitung zu den Präferenzen',
+            'summary' => 'Legen Sie Ihre Zeitzone, Ihre In-App-Hinweise und die Benachrichtigungen fest, die Sie erhalten.',
+            'body' => 'In den Präferenzen stellen Sie Ihre Zeitzone ein (alle Zeiten im CRM richten sich danach), wie In-App-Hinweise erscheinen und welche Benachrichtigungen Sie per E-Mail, in der App und per Push erhalten.',
+            'guide' => [
+                '1' => 'Öffnen Sie Ihr Kontomenü unten in der Seitenleiste und wählen Sie „Präferenzen“.',
+                '2' => 'Wählen Sie Ihre Zeitzone oder lassen Sie sie mit Ihrem Browser abgleichen.',
+                '3' => 'Schalten Sie jeden Benachrichtigungstyp aus, den Sie nicht möchten.',
+            ],
+        ],
+        'reminder-preferences-guide' => [
+            'title' => 'Anleitung zu den Erinnerungseinstellungen',
+            'summary' => 'Legen Sie fest, wie lange vor einem Meeting Sie erinnert werden.',
+            'body' => 'Legen Sie eine oder mehrere Erinnerungszeiten vor Ihren Meetings fest, schalten Sie Erinnerungen aus oder kehren Sie zu den Standardwerten 1 Stunde, 30, 15 und 5 Minuten zurück.',
+            'guide' => [
+                '1' => 'Öffnen Sie Ihr Kontomenü und wählen Sie „Erinnerungseinstellungen“.',
+                '2' => 'Fügen Sie Erinnerungszeiten hinzu, ändern oder entfernen Sie sie und klicken Sie auf „Speichern“.',
+                '3' => 'Mit „Auf Standard zurücksetzen“ kehren Sie zu den Standardzeiten zurück.',
+            ],
+        ],
+    ],
+];
