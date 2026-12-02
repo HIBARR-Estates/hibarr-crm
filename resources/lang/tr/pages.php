@@ -617,6 +617,7 @@ return [
                 'category' => 'Kategori',
                 'lifecycle_status' => 'Yaşam Döngüsü Durumu',
                 'lead_owner' => 'Müşteri Adayı Sorumlusu',
+                'temperature' => 'Sıcaklık',
                 'created' => 'Oluşturulma',
                 'actions' => 'İşlemler',
             ],
@@ -2781,6 +2782,18 @@ return [
     ],
 
     'meetings' => [
+        'attendance_confirmation_settings' => [
+            'title' => 'Katılım onayı zamanlaması',
+            'description' => 'Bir toplantı bittikten sonra temsilcilerden ne olduğunu onaylamalarının ne kadar süre sonra istenmesi gerektiğini ve "Ertele" seçeneğinin bu istemi ne kadar süre gizleyeceğini ayarlayın.',
+            'delay_label' => 'Onay gecikmesi',
+            'delay_help' => 'Bir toplantı bittikten sonra temsilcilerden sonucu onaylamalarının istenmesine kadar geçen süre. Varsayılanı kullanmak için boş bırakın.',
+            'snooze_label' => 'Erteleme süresi',
+            'snooze_help' => '"Ertele" seçeneğinin bir toplantıyı hatırlatıcı panelinden yeniden sorulmadan önce ne kadar süre gizleyeceği. Varsayılanı kullanmak için boş bırakın.',
+            'minutes' => 'dakika',
+            'unsaved' => 'Kaydedilmemiş değişiklikleriniz var',
+            'saved' => 'Ayarlar kaydedildi',
+            'save_failed' => 'Ayarlar kaydedilemedi',
+        ],
         'feedback' => [
             'marked_held' => 'Yapıldı olarak işaretlendi',
             'updated' => 'Toplantı güncellendi',
