@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "@inertiajs/react";
 import { mergeQueryParams } from "@/lib/inertiaQuery";
 import { useTd } from "@/Hooks/useDynamicTranslation";
@@ -6,7 +6,6 @@ import useTranslation from "@/Hooks/useTranslation";
 import useIsAdminRole from "@/Hooks/useIsAdminRole";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import UniversalSearchBox from "@/Components/UniversalSearchBox";
 import createTaskFilterConfig from "@/configs/taskFilterConfig";
@@ -144,7 +143,6 @@ export default function TasksWorkspaceRedesign({
     const [listTasks, setListTasks] = useState<Task[]>(tableTasks?.data ?? []);
     const [taskSettingsOpen, setTaskSettingsOpen] = useState(false);
     const { view, setView } = useTasksViewNavigation();
-    const tourRef = useRef<ProductTourHandle>(null);
     const showProductTour =
         featureFlags?.["crm.tasks-workspace-redesign"] === true &&
         featureFlags?.["crm.list-product-tours"] === true;
@@ -574,7 +572,6 @@ export default function TasksWorkspaceRedesign({
         >
             {showProductTour && (
                 <ProductTour
-                    ref={tourRef}
                     tourId={TASKS_LIST_TOUR_ID}
                     steps={taskListTourSteps}
                     labels={TASKS_LIST_TOUR_LABELS}
@@ -602,16 +599,6 @@ export default function TasksWorkspaceRedesign({
                 activeFilterCount={activeCount}
                 onOpenFilters={openDrawer}
                 totalItems={pagedTableTasks.total}
-                onReplayGuide={
-                    showProductTour
-                        ? () => tourRef.current?.restart()
-                        : undefined
-                }
-                replayGuideLabel={
-                    showProductTour
-                        ? t("pages.tasks.tour.replay_menu_item")
-                        : undefined
-                }
             />
 
             <div

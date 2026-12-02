@@ -19,15 +19,6 @@ interface TasksHeaderProps {
     headline: string;
     showTaskSettings?: boolean;
     onOpenTaskSettings?: () => void;
-    /**
-     * Ghost "Replay guide" after Refresh. Omitted entirely when undefined —
-     * same rule as EntityListHeader / the deal/lead detail ⋮ menus.
-     */
-    onReplayGuide?: () => void;
-    /** Parent should pass `t("pages.tasks.tour.replay_menu_item")`. Falls back to "Replay guide". */
-    replayGuideLabel?: string;
-    /** Optional `data-tour` value on the Replay button. */
-    replayTourTarget?: string;
 }
 
 export default function TasksHeader({
@@ -40,9 +31,6 @@ export default function TasksHeader({
     headline,
     showTaskSettings,
     onOpenTaskSettings,
-    onReplayGuide,
-    replayGuideLabel,
-    replayTourTarget,
 }: TasksHeaderProps) {
     const { td } = useTd();
 
@@ -129,29 +117,6 @@ export default function TasksHeader({
                     <ReloadOutlined spin={refreshing} style={{ fontSize: 13 }} />
                     {td("Refresh")}
                 </button>
-
-                {onReplayGuide !== undefined && (
-                    <button
-                        type="button"
-                        onClick={onReplayGuide}
-                        className="inline-flex items-center gap-1.5"
-                        {...(replayTourTarget
-                            ? { "data-tour": replayTourTarget }
-                            : {})}
-                        style={{
-                            padding: "9px 16px",
-                            borderRadius: 8,
-                            background: T.WHITE,
-                            color: T.TEXT_MUTED,
-                            border: `1px solid ${T.BORDER}`,
-                            fontSize: 15,
-                            fontWeight: 500,
-                            cursor: "pointer",
-                        }}
-                    >
-                        {replayGuideLabel ?? td("Replay guide")}
-                    </button>
-                )}
 
                 {showTaskSettings && (
                     <button
