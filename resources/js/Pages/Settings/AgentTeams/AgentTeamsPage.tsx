@@ -87,7 +87,7 @@ export default function AgentTeamsPage({ pageTitle, teams: initialTeams, users, 
                             {td("Create team", { source: "en" })}
                         </Button>
                     </div>
-                    {api.error ? <div role="alert" style={{ color: T.DANGER, fontSize: 12.5, padding: "0 14px 12px" }}>{api.error}</div> : null}
+                    {api.error ? <div role="alert" style={{ color: T.RED, fontSize: 12.5, padding: "0 14px 12px" }}>{api.error}</div> : null}
                 </SettingsPanel>
 
                 {api.teams.length === 0 ? (

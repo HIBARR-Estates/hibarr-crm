@@ -12,7 +12,7 @@ class ProjectSavedView extends BaseModel
 
     public const VISIBILITY_PRIVATE = 'private';
 
-    public const VISIBILITY_TEAM = 'team';
+    public const VISIBILITY_GLOBAL = 'global';
 
     /**
      * Filter keys DeveloperProjectListingQuery::apply() actually understands
@@ -60,7 +60,7 @@ class ProjectSavedView extends BaseModel
     {
         return $query->where(function (Builder $q) use ($userId) {
             $q->where('user_id', $userId)
-                ->orWhere('visibility', self::VISIBILITY_TEAM);
+                ->orWhere('visibility', self::VISIBILITY_GLOBAL);
         });
     }
 

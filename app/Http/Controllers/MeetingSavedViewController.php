@@ -41,6 +41,7 @@ class MeetingSavedViewController extends AccountBaseController
             'name' => $data['name'],
             'filters' => MeetingSavedView::sanitizeFilters($data['filters'] ?? []),
             'visibility' => $data['visibility'],
+            'team_id' => \App\Support\SavedViewTeamScope::teamIdFor($data['visibility']),
             'pinned' => $data['pinned'] ?? true,
         ]);
 
@@ -66,6 +67,7 @@ class MeetingSavedViewController extends AccountBaseController
         }
         if (array_key_exists('visibility', $data)) {
             $view->visibility = $data['visibility'];
+            $view->team_id = \App\Support\SavedViewTeamScope::teamIdFor($data['visibility']);
         }
         if (array_key_exists('pinned', $data)) {
             $view->pinned = $data['pinned'];
@@ -104,6 +106,7 @@ class MeetingSavedViewController extends AccountBaseController
                 $required,
                 Rule::in([
                     MeetingSavedView::VISIBILITY_PRIVATE,
+                    MeetingSavedView::VISIBILITY_GLOBAL,
                     MeetingSavedView::VISIBILITY_TEAM,
                 ]),
             ],

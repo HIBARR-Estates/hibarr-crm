@@ -64,7 +64,7 @@ export default function SavedViewsDrawer({
             onUpdate(view.id, { pinned }),
         onSetVisibility: (
             view: LeadSavedView,
-            visibility: "private" | "team",
+            visibility: "private" | "global" | "team",
         ) => onUpdate(view.id, { visibility }),
         onOverwrite: async (view: LeadSavedView) => {
             const ok = await onUpdate(view.id, { filters: currentFilters });
@@ -147,7 +147,7 @@ interface ViewRowProps {
     onSetPinned: (view: LeadSavedView, pinned: boolean) => Promise<boolean>;
     onSetVisibility: (
         view: LeadSavedView,
-        visibility: "private" | "team",
+        visibility: "private" | "global" | "team",
     ) => Promise<boolean>;
     onOverwrite: (view: LeadSavedView) => Promise<boolean>;
     onDelete: (view: LeadSavedView) => Promise<boolean>;
@@ -254,11 +254,13 @@ function ViewRow({
 
             <div className="lfm-svd__tags">
                 <span
-                    className={`lfm-svd__tag${view.visibility === "team" ? " is-team" : ""}`}
+                    className={`lfm-svd__tag${view.visibility !== "private" ? " is-team" : ""}`}
                 >
-                    {view.visibility === "team"
+                    {view.visibility === "global"
                         ? t("pages.filters.view_tag_team")
-                        : t("pages.filters.only_me")}
+                        : view.visibility === "team"
+                          ? t("pages.filters.view_tag_myteam")
+                          : t("pages.filters.only_me")}
                 </span>
                 {view.pinned && (
                     <span className="lfm-svd__tag">

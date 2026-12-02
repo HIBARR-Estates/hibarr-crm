@@ -99,7 +99,7 @@ class ProjectSavedViewController extends AccountBaseController
             'filters' => [$partial ? 'sometimes' : 'required', 'array'],
             'visibility' => [
                 $required,
-                Rule::in([ProjectSavedView::VISIBILITY_PRIVATE, ProjectSavedView::VISIBILITY_TEAM]),
+                Rule::in([ProjectSavedView::VISIBILITY_PRIVATE, ProjectSavedView::VISIBILITY_GLOBAL]),
             ],
             'pinned' => ['sometimes', 'boolean'],
         ]);

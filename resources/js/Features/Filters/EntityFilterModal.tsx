@@ -308,7 +308,7 @@ export default function EntityFilterModal({
 
     const handleSaveView = async (payload: {
         name: string;
-        visibility: "private" | "team";
+        visibility: "private" | "global" | "team";
         pinned: boolean;
     }) => {
         // Renaming changes the name, pin and sharing only. A view's filters are
@@ -327,9 +327,11 @@ export default function EntityFilterModal({
 
         if (result) {
             message.success(
-                payload.visibility === "team"
+                payload.visibility === "global"
                     ? t("pages.filters.view_saved_team")
-                    : t("pages.filters.view_saved"),
+                    : payload.visibility === "team"
+                      ? t("pages.filters.view_saved_myteam")
+                      : t("pages.filters.view_saved"),
             );
             if (typeof result !== "boolean") setActiveViewId(result.id);
             setSavePopoverOpen(false);
