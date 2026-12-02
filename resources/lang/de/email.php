@@ -154,6 +154,14 @@ return [
     'timerStarted' => [
         'subject' => 'Timer gestartet',
     ],
+    'leadRelationshipManager' => [
+        'subject' => 'Beziehungsmanager',
+        'assigned' => 'Sie wurden als Beziehungsmanager für :name hinzugefügt.',
+        'inboundActivity' => 'Neue Nachricht zu :name.',
+        'slaBreached' => 'Die Kontaktfrist für :name ist abgelaufen.',
+        'teamLeadAssigned' => 'Ein Lead wurde einem Mitglied Ihres Teams zugewiesen: :name.',
+        'ownerChanged' => 'Der Eigentümer von :name hat gewechselt.',
+    ],
     'leadMerged' => [
         'subject' => 'Lead mit einem anderen Datensatz zusammengeführt',
         'text' => ':duplicate wurde von :mergedBy mit :kept zusammengeführt. Notizen, Aufgaben, Deals, Termine, Anrufe und Dateien befinden sich jetzt bei diesem Lead.',

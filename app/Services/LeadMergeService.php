@@ -192,6 +192,7 @@ class LeadMergeService
 
             $this->reassignRelatedRecords($primary, $duplicate);
             $this->mergeCategories($primary, $duplicate);
+            app(\App\Services\LeadRelationshipManagerService::class)->mergeInto($primary, $duplicate);
 
             $duplicate->merged_into_lead_id = $primary->id;
             $duplicate->save();

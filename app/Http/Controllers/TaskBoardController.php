@@ -2,26 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Helper\Common;
 use App\Helper\Reply;
+use App\Helper\UserService;
 use App\Http\Requests\TaskBoard\StoreTaskBoard;
 use App\Http\Requests\TaskBoard\UpdateTaskBoard;
 use App\Models\Project;
+use App\Models\ProjectMilestone;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\TaskCategory;
 use App\Models\TaskLabelList;
 use App\Models\User;
 use App\Models\UserTaskboardSetting;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use App\Traits\pusherConfigTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\ProjectMilestone;
-use App\Helper\UserService;
-use App\Helper\Common;
 
 class TaskBoardController extends AccountBaseController
 {
-
     use pusherConfigTrait;
 
     public function __construct()
@@ -175,7 +176,7 @@ class TaskBoardController extends AccountBaseController
                     if (($request->has('project_admin') && $request->project_admin != 1) || !$request->has('project_admin')) {
                         if ($this->viewTaskPermission == 'owned') {
                             $q->where(function ($q1) use ($request, $userId) {
-                                $q1->where('task_users.user_id', '=', $userId);
+                                TaskAccess::applyOwned($q1, user(), Ability::View);
 
                                 if (in_array('client', user_roles())) {
                                     $q1->orWhere('projects.client_id', '=', $userId);
@@ -193,8 +194,7 @@ class TaskBoardController extends AccountBaseController
 
                         if ($this->viewTaskPermission == 'both') {
                             $q->where(function ($q1) use ($request, $userId) {
-                                $q1->where('task_users.user_id', '=', $userId);
-
+                                TaskAccess::applyOwned($q1, user(), Ability::View);
                                 $q1->orWhere('tasks.added_by', '=', $userId);
 
                                 if (in_array('client', user_roles())) {
@@ -209,7 +209,7 @@ class TaskBoardController extends AccountBaseController
                     }
 
                     $q->select(DB::raw('count(distinct tasks.id)'));
-                }
+                },
             ])
                 ->with(['tasks' => function ($q) use ($startDate, $endDate, $request, $userId) {
                     $q->withCount(['subtasks', 'completedSubtasks', 'comments'])
@@ -313,7 +313,7 @@ class TaskBoardController extends AccountBaseController
                     if (($request->has('project_admin') && $request->project_admin != 1) || !$request->has('project_admin')) {
                         if ($this->viewTaskPermission == 'owned') {
                             $q->where(function ($q1) use ($request, $userId) {
-                                $q1->where('task_users.user_id', '=', $userId);
+                                TaskAccess::applyOwned($q1, user(), Ability::View);
 
                                 if (in_array('client', user_roles())) {
                                     $q1->orWhere('projects.client_id', '=', $userId);
@@ -331,8 +331,7 @@ class TaskBoardController extends AccountBaseController
 
                         if ($this->viewTaskPermission == 'both') {
                             $q->where(function ($q1) use ($request, $userId) {
-                                $q1->where('task_users.user_id', '=', $userId);
-
+                                TaskAccess::applyOwned($q1, user(), Ability::View);
                                 $q1->orWhere('tasks.added_by', '=', $userId);
 
                                 if (in_array('client', user_roles())) {
@@ -362,7 +361,7 @@ class TaskBoardController extends AccountBaseController
                 return $query;
             });
 
-            $result = array();
+            $result = [];
 
             foreach ($boardColumns as $key => $boardColumn) {
                 $result['boardColumns'][] = $boardColumn;
@@ -397,8 +396,8 @@ class TaskBoardController extends AccountBaseController
     }
 
     /**
-     * @param StoreTaskBoard $request
      * @return array
+     *
      * @throws \Froiden\RestAPI\Exceptions\RelatedResourceNotFoundException
      */
     public function store(StoreTaskBoard $request)
@@ -406,14 +405,15 @@ class TaskBoardController extends AccountBaseController
         $slug = str_slug($request->column_name, '_');
 
         $priority = $request->priority;
-        $board = new TaskboardColumn();
+        $board = new TaskboardColumn;
         $board->column_name = $request->column_name;
         $board->label_color = $request->label_color;
 
         $taskboard = TaskboardColumn::where('slug', $slug)->where('company_id', company()->id)->first();
 
         if ($taskboard) {
-            $errormessage = "A status with this name already exists which you updated with " . $taskboard->column_name . ". If you want to use this name, please update the existing status (" . $taskboard->column_name . " to " . $request->column_name . ").";
+            $errormessage = 'A status with this name already exists which you updated with '.$taskboard->column_name.'. If you want to use this name, please update the existing status ('.$taskboard->column_name.' to '.$request->column_name.').';
+
             return Reply::error($errormessage);
         } else {
             $board->slug = $slug;
@@ -530,7 +530,7 @@ class TaskBoardController extends AccountBaseController
         if (($request->has('project_admin') && $request->project_admin != 1) || !$request->has('project_admin')) {
             if ($this->viewTaskPermission == 'owned') {
                 $tasks->where(function ($q1) use ($request, $userId) {
-                    $q1->where('task_users.user_id', '=', $userId);
+                    TaskAccess::applyOwned($q1, user(), Ability::View);
 
                     if (in_array('client', user_roles())) {
                         $q1->orWhere('projects.client_id', '=', $userId);
@@ -548,8 +548,7 @@ class TaskBoardController extends AccountBaseController
 
             if ($this->viewTaskPermission == 'both') {
                 $tasks->where(function ($q1) use ($request, $userId) {
-                    $q1->where('task_users.user_id', '=', $userId);
-
+                    TaskAccess::applyOwned($q1, user(), Ability::View);
                     $q1->orWhere('tasks.added_by', '=', $userId);
 
                     if (in_array('client', user_roles())) {
@@ -616,14 +615,14 @@ class TaskBoardController extends AccountBaseController
                             [
                                 'board_column_id' => $boardColumnId,
                                 'completed_on' => now()->format('Y-m-d'),
-                                'column_priority' => $priorities[$key]
+                                'column_priority' => $priorities[$key],
                             ]
                         );
                     } else {
                         $task->update(
                             [
                                 'board_column_id' => $boardColumnId,
-                                'column_priority' => $priorities[$key]
+                                'column_priority' => $priorities[$key],
                             ]
                         );
                     }
@@ -672,12 +671,11 @@ class TaskBoardController extends AccountBaseController
     }
 
     /**
-     * @param UpdateTaskBoard $request
      * @param int $id
      * @return array
+     *
      * @throws \Froiden\RestAPI\Exceptions\RelatedResourceNotFoundException
      */
-
     public function update(UpdateTaskBoard $request, $id)
     {
         $board = TaskboardColumn::findOrFail($id);
@@ -716,7 +714,6 @@ class TaskBoardController extends AccountBaseController
         $board->label_color = $request->label_color;
 
         $board->save();
-
 
         return Reply::success(__('messages.recordSaved'));
     }

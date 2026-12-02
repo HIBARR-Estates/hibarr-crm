@@ -51,6 +51,7 @@ use App\Services\LeadService;
 use App\Services\PermissionService;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
+use App\Services\Visibility\FollowUpAccess;
 use App\Support\FeatureFlags;
 use App\Support\LeadExportFields;
 use App\Support\TaskPresenter;
@@ -564,6 +565,23 @@ class LeadContactController extends AccountBaseController
                 fn () => $leadContact->utmTouches()->reorder('id', 'desc')->get(),
                 'marketing'
             ),
+            // Relationship managers (RMs) of this lead: same access as the owner. Empty when the feature is off.
+            'relationshipManagers' => Inertia::defer(
+                fn () => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled()
+                    ? app(\App\Services\LeadRelationshipManagerService::class)->listFor($leadContact)
+                        ->map(fn ($row) => app(\App\Services\LeadRelationshipManagerService::class)->present($row))
+                        ->values()
+                    : [],
+                'people'
+            ),
+            // 'rm' | 'team' when this viewer reaches the lead only through a new grant; drives the header badge.
+            'accessVia' => app(\App\Services\Visibility\AccessExplainer::class)->accessViaLead(user(), $leadContact),
+            'relationshipManagerPermissions' => [
+                'enabled' => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled(),
+                'can_manage' => in_array('admin', user_roles() ?? [], true)
+                    || ((int) $leadContact->lead_owner === (int) user()->id)
+                    || ! in_array(user()->permission('manage_lead_relationship_managers'), [false, null, 'none'], true),
+            ],
             // The contact clock the lead page's timer starts from (the page then polls the JSON route).
             'contactSla' => Inertia::defer(
                 fn () => app(\App\Services\LeadContactSlaService::class)->currentFor((int) $leadContact->id),
@@ -663,7 +681,7 @@ class LeadContactController extends AccountBaseController
                     ->orderBy('next_follow_up_date', 'desc');
 
                 if (user()->permission('view_lead_follow_up') === 'added') {
-                    $leadFollowUpsQuery->where('added_by', user()->id);
+                    $leadFollowUpsQuery->whereIn('added_by', FollowUpAccess::addedByIds(user()));
                 }
 
                 $leadFollowUps = $leadFollowUpsQuery->get();
@@ -1098,6 +1116,9 @@ class LeadContactController extends AccountBaseController
         $leadContact->client_email = $request->client_email;
         $leadContact->note = trim_editor($request->note);
         $leadContact->source_id = $request->source_id;
+        if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
+            abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user(), $request->lead_owner !== null && $request->lead_owner !== '' ? (int) $request->lead_owner : null));
+        }
         $leadContact->lead_owner = $request->lead_owner;
         if ($request->has('lead_lifecycle_status_id')) {
             $leadContact->lead_lifecycle_status_id = $request->lead_lifecycle_status_id;
@@ -1287,6 +1308,9 @@ class LeadContactController extends AccountBaseController
                 $leadContact->agent_id = $request->agent_id;
             }
             if ($request->has('lead_owner')) {
+                if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
+                    abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user(), $request->lead_owner !== null && $request->lead_owner !== '' ? (int) $request->lead_owner : null));
+                }
                 $leadContact->lead_owner = $request->lead_owner;
             }
             if ($request->has('added_by')) {
@@ -1948,7 +1972,15 @@ class LeadContactController extends AccountBaseController
                         }
                     }
 
+                    $notTransferable = Lead::whereIn('id', $rowIds)->get()
+                        ->reject(fn ($row) => \App\Services\Visibility\LeadAccess::mayTransferOwnership($row, user(), $leadOwner));
+                    if ($notTransferable->isNotEmpty()) {
+                        return __('messages.unAuthorisedUser');
+                    }
+
                     Lead::whereIn('id', $rowIds)->update(['lead_owner' => $leadOwner]);
+                    // Bulk update skips model events: keep the owner from also being an RM.
+                    app(\App\Services\LeadRelationshipManagerService::class)->dedupeOwnerForLeads($rowIds, $leadOwner);
                     break;
 
                 case 'temperature':
@@ -2218,6 +2250,46 @@ class LeadContactController extends AccountBaseController
                 $fieldIndexByPosition++;
             } else {
                 $columns[$idx] = null;
+            }
+        }
+
+        if ($this->hasHeading && ! empty($this->heading)) {
+            // Second pass: punctuation/case-insensitive matches and aliases ("Referred By",
+            // "Lead-Owner", "Added By (user ID)") for columns the exact pass left unmapped.
+            // A fallback never takes a field that another column already maps exactly (or that an
+            // earlier fallback took), so an explicit `lead_owner` column always beats an `Owner` alias.
+            $used = array_filter($columns, fn ($v) => $v !== null && $v !== '');
+            $used = array_flip(array_map('strval', $used));
+            $aliases = LeadImport::headerAliases();
+
+            foreach ($columns as $idx => $mapped) {
+                if ($mapped !== null || ! isset($this->heading[$idx])) {
+                    continue;
+                }
+
+                $normalized = LeadImport::normalizeHeader((string) $this->heading[$idx]);
+
+                if ($normalized === '') {
+                    continue;
+                }
+
+                foreach ($fields as $field) {
+                    $id = (string) $field['id'];
+
+                    if (isset($used[$id])) {
+                        continue;
+                    }
+
+                    $label = is_string($field['name']) ? LeadImport::normalizeHeader($field['name']) : '';
+
+                    if ($normalized === LeadImport::normalizeHeader($id)
+                        || ($label !== '' && $normalized === $label)
+                        || in_array($normalized, $aliases[$id] ?? [], true)) {
+                        $columns[$idx] = $field['id'];
+                        $used[$id] = true;
+                        break;
+                    }
+                }
             }
         }
 

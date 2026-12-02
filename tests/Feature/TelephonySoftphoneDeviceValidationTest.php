@@ -8,6 +8,7 @@ use App\Services\CallBridge\LineConcurrencyManager;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
 use Tests\Concerns\SetsFeatureFlags;
@@ -43,6 +44,9 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->createMinimalSchema();
 
         $this->setFeatureFlag('crm.softphone', true);
+
+        // Resolve connection defaults from the local registry, never a real OL.
+        Config::set('services.call_bridge.api_key', '');
     }
 
     protected function tearDown(): void
@@ -121,14 +125,86 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->assertSame(0, DB::table('softphone_devices')->count());
     }
 
+    public function test_a_line_takes_ols_platform_defaults_when_the_bridge_answers(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+        Config::set('services.call_bridge.base_url', 'https://ol.test/v1');
+        Config::set('services.call_bridge.api_key', 'test-key');
+        Http::fake([
+            'https://ol.test/v1/call-bridge/integrations/providers/sipgate' => Http::response([
+                'success' => true,
+                'data' => ['wss' => 'wss://ol.example/de', 'sipUriFormat' => 'sip:{username}@ol.example'],
+            ]),
+        ]);
+
+        $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'German',
+            'provider' => 'sipgate',
+            'authorization_username' => '4711',
+            'authorization_password' => 'secret',
+        ])->assertOk();
+
+        $device = DB::table('softphone_devices')->first();
+
+        $this->assertSame('wss://ol.example/de', $device->wss_url);
+        $this->assertSame('sip:4711@ol.example', $device->uri);
+    }
+
+    public function test_a_3cx_line_needs_its_own_endpoint_and_uri(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+
+        $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'PBX',
+            'provider' => '3cx',
+            'authorization_username' => '100',
+            'authorization_password' => 'secret',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('wss_url');
+
+        $this->assertSame(0, DB::table('softphone_devices')->count());
+    }
+
+    public function test_a_3cx_line_is_stored_with_the_entered_endpoint_and_uri(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+
+        $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'PBX',
+            'provider' => '3cx',
+            'wss_url' => 'wss://acme.3cx.eu',
+            'uri' => 'sip:100@acme.3cx.eu',
+            'authorization_username' => '100',
+            'authorization_password' => 'secret',
+        ])->assertOk();
+
+        $device = DB::table('softphone_devices')->first();
+
+        $this->assertSame('3cx', $device->provider);
+        $this->assertSame('wss://acme.3cx.eu', $device->wss_url);
+        $this->assertSame('sip:100@acme.3cx.eu', $device->uri);
+    }
+
     public function test_the_device_list_carries_the_locally_supported_providers(): void
     {
         $this->withoutMiddleware();
         $this->actingAsAdmin();
 
-        $this->getJson(route('telephony.softphone.devices.index'))
+        $response = $this->getJson(route('telephony.softphone.devices.index'))
             ->assertOk()
-            ->assertJsonPath('data.providers', ['sipgate']);
+            ->assertJsonPath('data.providers', ['sipgate', 'telnyx', '3cx', 'voximplant'])
+            ->assertJsonPath('data.platforms.telnyx.profile.username_header', 'X-Telnyx-Username')
+            ->assertJsonPath('data.platforms.telnyx.wss', 'wss://sip.telnyx.com:7443');
+
+        // Every registry platform must ship complete form defaults.
+        foreach (\App\Support\SipProviderRegistry::names() as $name) {
+            $response->assertJsonStructure(['data' => ['platforms' => [$name => ['wss', 'sipUriFormat', 'profile']]]]);
+            $response->assertJsonPath("data.platforms.{$name}.profile.key", $name);
+        }
     }
 
     public function test_updating_only_the_label_keeps_the_stored_connection(): void
@@ -198,7 +274,7 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->actingAsAdmin();
 
         // A line stored before providers existed (provider = null).
-        $legacy = new SoftphoneDevice();
+        $legacy = new SoftphoneDevice;
         $legacy->company_id = self::COMPANY_ID;
         $legacy->label = 'Legacy';
         $legacy->wss_url = 'wss://legacy.example';
@@ -262,7 +338,7 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->withoutMiddleware();
         $this->actingAsAdmin();
 
-        $line = new SoftphoneDevice();
+        $line = new SoftphoneDevice;
         $line->company_id = self::COMPANY_ID;
         $line->label = 'Primary';
         $line->provider = 'sipgate';
@@ -287,7 +363,7 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->withoutMiddleware();
         $this->actingAsAdmin();
 
-        $line = new SoftphoneDevice();
+        $line = new SoftphoneDevice;
         $line->company_id = self::COMPANY_ID;
         $line->label = 'Line A';
         $line->provider = 'sipgate';
@@ -320,6 +396,101 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
 
     // ─── Helpers ────────────────────────────────────────────────────────
 
+    public function test_advanced_settings_are_saved_without_blank_values(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+
+        $id = $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'Telnyx',
+            'provider' => 'telnyx',
+            'authorization_username' => 'alice',
+            'authorization_password' => 'secret',
+            'advanced_settings' => [
+                'caller_id' => '+4930123456',
+                'dial_prefix' => '',
+                'user_agent' => '   ',
+                'extra_headers' => [
+                    ['name' => 'X-Tenant', 'value' => '7', 'on' => 'both'],
+                    ['name' => '', 'value' => 'dropped'],
+                ],
+            ],
+        ])->assertOk()->json('data.id');
+
+        $stored = SoftphoneDevice::findOrFail($id)->advanced_settings;
+
+        $this->assertSame('+4930123456', $stored['caller_id']);
+        $this->assertArrayNotHasKey('dial_prefix', $stored);
+        $this->assertArrayNotHasKey('user_agent', $stored);
+        $this->assertSame(
+            [['name' => 'X-Tenant', 'value' => '7', 'on' => 'both']],
+            $stored['extra_headers'],
+        );
+
+        $this->getJson(route('telephony.softphone.devices.show', $id))
+            ->assertOk()
+            ->assertJsonPath('data.advanced_settings.caller_id', '+4930123456');
+    }
+
+    public function test_advanced_settings_the_softphone_cannot_honour_are_refused(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+
+        $this->postJson(route('telephony.softphone.devices.store'), [
+            'label' => 'Telnyx',
+            'provider' => 'telnyx',
+            'authorization_username' => 'alice',
+            'authorization_password' => 'secret',
+            'advanced_settings' => [
+                'register_expires' => 5,
+                'identity_header' => 'Evil',
+                'extra_headers' => [
+                    ['name' => 'Authorization', 'value' => 'x'],
+                    ['name' => 'X-Ok', 'value' => "a\r\nVia: b"],
+                ],
+            ],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'advanced_settings.register_expires',
+                'advanced_settings.identity_header',
+                'advanced_settings.extra_headers.0.name',
+                'advanced_settings.extra_headers.1.value',
+            ]);
+
+        $this->assertSame(0, SoftphoneDevice::count());
+    }
+
+    public function test_updating_with_an_empty_advanced_object_clears_the_overrides(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+
+        $device = new SoftphoneDevice;
+        $device->company_id = self::COMPANY_ID;
+        $device->label = 'Telnyx';
+        $device->provider = 'telnyx';
+        $device->wss_url = 'wss://sip.telnyx.com:7443';
+        $device->uri = 'sip:alice@sip.telnyx.com';
+        $device->authorization_username = 'alice';
+        $device->authorization_password = 'secret';
+        $device->advanced_settings = ['dial_prefix' => '00'];
+        $device->save();
+
+        // An update that does not mention them leaves them alone ...
+        $this->putJson(route('telephony.softphone.devices.update', $device->id), ['label' => 'Renamed'])
+            ->assertOk();
+        $this->assertSame(['dial_prefix' => '00'], $device->fresh()->advanced_settings);
+
+        // ... an empty object clears them.
+        $this->putJson(route('telephony.softphone.devices.update', $device->id), [
+            'label' => 'Renamed',
+            'advanced_settings' => [],
+        ])->assertOk();
+        $this->assertNull($device->fresh()->advanced_settings);
+    }
+
     private function actingAsAdmin(): void
     {
         /** @var User&\Mockery\MockInterface $user */
@@ -350,6 +521,7 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
             $table->boolean('is_default')->default(false);
             $table->boolean('is_active')->default(true);
             $table->unsignedInteger('max_concurrent_calls')->default(2);
+            $table->json('advanced_settings')->nullable();
             $table->unsignedInteger('added_by')->nullable();
             $table->unsignedInteger('last_updated_by')->nullable();
             $table->timestamps();

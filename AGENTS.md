@@ -25,3 +25,30 @@ The frontend uses two complementary mechanisms:
 ### Do not double-translate
 
 If the caller used `t()`, downstream components must receive final strings and `localize={false}` where applicable. Mixing `t()` and automatic `td()` on the same string produces wrong or duplicated translations.
+
+## What's New (user-facing feature log)
+
+Every new or changed feature a CRM user can see ships with a **What's New entry in the same change**. Users read about it, learn how to use it, and start its guided tour from **What's New** at the bottom of the sidebar.
+
+- **Use the skill**: `.claude/skills/whats-new-entry/SKILL.md`. It covers what qualifies, the questions to ask, `php artisan make:whats-new`, the copy and the tour link.
+- **Entries are written by migrations** through `App\Support\WhatsNew\FeatureAnnouncements::upsert()`. Never insert rows by hand or from the UI. Copy lives in `resources/lang/{eng,de,tr,ru}/whats_new.php` under `entries.<slug>`; write all four locales and bump `I18N_DICT_VERSION`.
+- **Ask the developer before writing the entry**:
+  - the release date;
+  - for a new sidebar item, the date its "New" badge ends (suggest two weeks after release);
+  - whether the default 14-day "new" window should change.
+- **Guided tours**: every `ProductTour` `tourId` is listed in `resources/js/Components/ProductTour/tour-registry.json` and linked from an entry. What's New starts tours with `?tour=<tourId>`; don't add another way.
+- **Not logged**: refactors, performance work, invisible fixes. Those go in `CHANGELOG.md` only, which is still updated for everything.
+- **Enforced by tests**:
+  - `tests/Feature/WhatsNew/WhatsNewLangTest.php`: missing or TODO copy;
+  - `tests/Feature/WhatsNew/TourRegistryTest.php`: unregistered or unannounced tours.
+
+## Record visibility (leads, deals, tasks, meetings, calls)
+
+Who may see or edit a record is decided in one place. Do not hand-roll `lead_owner` / agent checks.
+
+- Leads: pass `['owned' => 'lead_owner']` to `PermissionService::checkAccess/applyScope`, or call `LeadAccess::applyOwned()` / `LeadAccess::allows()`. The `'lead_owner'` rule means owner **or** relationship manager (RM) **or** team grant.
+- Deals: `Deal::isVisibleToUser()` / `hasTeamMemberAccess()` for a record, `DealAccess::applyOwned()` for a list query.
+- Tasks: `TaskAccess`. Meetings: `FollowUpAccess` + `MeetingVisibilityService::scopeAccessibleToUser()`.
+- Team and RM tables are read only by `App\Services\Visibility\RecordVisibility`. Grants never override a role permission, never apply to `Ability::Owner` (delete), never let a relationship manager transfer ownership, and let a team lead reassign only within their own team (`ReassignmentGuard`, `LeadAccess::mayTransferOwnership`), and are inert unless `crm.agent-teams` / `crm.lead-relationship-managers` are on.
+- Personal numbers ("mine": dashboards, commission) stay on the owner's own id.
+- `tests/Unit/Visibility/NoHandRolledLeadOwnerRuleTest.php` fails if a new hand-rolled rule appears.

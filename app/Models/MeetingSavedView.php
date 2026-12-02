@@ -13,6 +13,9 @@ class MeetingSavedView extends BaseModel
 
     public const VISIBILITY_PRIVATE = 'private';
 
+    public const VISIBILITY_GLOBAL = 'global';
+
+    /** Shared with the viewer's agent team (team_id). */
     public const VISIBILITY_TEAM = 'team';
 
     /**
@@ -47,6 +50,7 @@ class MeetingSavedView extends BaseModel
         'name',
         'filters',
         'visibility',
+        'team_id',
         'pinned',
     ];
 
@@ -65,9 +69,14 @@ class MeetingSavedView extends BaseModel
      */
     public function scopeVisibleTo(Builder $query, int $userId): Builder
     {
-        return $query->where(function (Builder $q) use ($userId) {
+        $teamId = \App\Support\SavedViewTeamScope::viewerTeamId($userId);
+
+        return $query->where(function (Builder $q) use ($userId, $teamId) {
             $q->where('user_id', $userId)
-                ->orWhere('visibility', self::VISIBILITY_TEAM);
+                ->orWhere('visibility', self::VISIBILITY_GLOBAL)
+                ->when($teamId !== null, fn ($w) => $w->orWhere(
+                    fn ($x) => $x->where('visibility', self::VISIBILITY_TEAM)->where('team_id', $teamId)
+                ));
         });
     }
 

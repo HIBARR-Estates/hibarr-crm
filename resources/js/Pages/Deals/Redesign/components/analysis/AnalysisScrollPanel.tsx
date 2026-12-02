@@ -9,6 +9,7 @@ import {
     useState,
 } from "react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import AnalysisStepStream from "./AnalysisStepStream";
 import { completeButtonState } from "./analysisProgress";
 import type { AnalysisFlatStep } from "./analysisProgress";
@@ -84,7 +85,8 @@ const AnalysisScrollPanel = forwardRef<ScrollPanelHandle, Props>((props, ref) =>
     } = props;
 
     const { td } = useTd();
-    const { ready, label } = completeButtonState(requiredMissing, totalMissing, isCompleting);
+    const { t } = useTranslation();
+    const { ready, labelKey, labelParams } = completeButtonState(requiredMissing, totalMissing, isCompleting);
 
     const containerRef = useRef<HTMLDivElement>(null);
     const stickyRef = useRef<HTMLDivElement>(null);
@@ -189,8 +191,8 @@ const AnalysisScrollPanel = forwardRef<ScrollPanelHandle, Props>((props, ref) =>
     if (stepCount === 0) {
         return (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 text-dr-text-hint">
-                <p className="text-sm">{"No analysis steps configured."}</p>
-                <p className="text-xs italic">{"Add steps in pipeline settings to get started."}</p>
+                <p className="text-sm">{t("pages.deals.view.analysis.no_steps")}</p>
+                <p className="text-xs italic">{t("pages.deals.view.analysis.no_steps_hint")}</p>
             </div>
         );
     }
@@ -209,12 +211,10 @@ const AnalysisScrollPanel = forwardRef<ScrollPanelHandle, Props>((props, ref) =>
             >
                 <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-dr-text-hint">
-                        {td("Analysis Progress", { source: "en" })}
+                        {t("pages.deals.view.analysis.progress")}
                     </span>
                     <span className="text-xs tabular-nums text-dr-text-muted">
-                        <span className="font-semibold text-dr-text">{totalFilled}</span>
-                        {" of "}
-                        {totalFields} fields
+                        {t("pages.deals.view.analysis.fields_progress", { filled: totalFilled, total: totalFields })}
                     </span>
                 </div>
                 <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
@@ -261,15 +261,15 @@ const AnalysisScrollPanel = forwardRef<ScrollPanelHandle, Props>((props, ref) =>
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
-                {"Previous"}
+                {t("pages.deals.view.analysis.previous")}
             </button>
 
             <span className="min-w-0 truncate text-xs font-medium text-dr-text-muted">
                 <span className="tabular-nums">
-                    {"Step"} {Math.min(currentStep + 1, stepCount)} {"of"} {stepCount}
+                    {t("pages.deals.view.analysis.step_of", { current: Math.min(currentStep + 1, stepCount), total: stepCount })}
                 </span>
                 {currentSectionTitle && (
-                    <span className="text-dr-text-hint">{` · ${currentSectionTitle}`}</span>
+                    <span className="text-dr-text-hint">{` · ${td(currentSectionTitle, { source: "en" })}`}</span>
                 )}
             </span>
 
@@ -283,7 +283,7 @@ const AnalysisScrollPanel = forwardRef<ScrollPanelHandle, Props>((props, ref) =>
                     // refuse the click anyway, so it must not look ready.
                     style={{ backgroundColor: ready ? T.EMERALD : "#d97706" }}
                 >
-                    {td(label, { source: "en" })}
+                    {t(labelKey, labelParams)}
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
@@ -295,7 +295,7 @@ const AnalysisScrollPanel = forwardRef<ScrollPanelHandle, Props>((props, ref) =>
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white cursor-pointer transition-opacity hover:opacity-90"
                     style={{ backgroundColor: T.NAVY }}
                 >
-                    {"Next"}
+                    {t("pages.deals.view.analysis.next")}
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                     </svg>

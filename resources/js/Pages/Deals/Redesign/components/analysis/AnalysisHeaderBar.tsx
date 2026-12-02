@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props {
@@ -26,12 +27,13 @@ export default function AnalysisHeaderBar({
     trailingActions,
 }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
 
     // Held here, not in the save hook — keeps save re-renders out of the modal body.
     const [isSaving, setIsSaving] = useState(false);
     useEffect(() => subscribeSaving?.(setIsSaving), [subscribeSaving]);
     const pct = totalFields > 0 ? Math.round((totalFilled / totalFields) * 100) : 0;
-    const heading = title ?? td("Deal Analysis", { source: "en" });
+    const heading = title ?? t("pages.deals.view.analysis.title");
 
     return (
         <div
@@ -89,7 +91,7 @@ export default function AnalysisHeaderBar({
                         color: isCompleted ? "#6ee7b7" : "rgba(255,255,255,0.75)",
                     }}
                 >
-                    {isCompleted ? td("Completed", { source: "en" }) : td("In Progress", { source: "en" })}
+                    {isCompleted ? t("pages.deals.view.analysis.completed") : t("pages.deals.view.analysis.in_progress")}
                 </span>
             </div>
 
@@ -132,7 +134,7 @@ export default function AnalysisHeaderBar({
                             <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" strokeOpacity="0.25" />
                             <path fill="currentColor" fillOpacity="0.75" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                         </svg>
-                        <span className="text-xs whitespace-nowrap">{td("Saving", { source: "en" })}&hellip;</span>
+                        <span className="text-xs whitespace-nowrap">{t("pages.deals.view.analysis.saving")}&hellip;</span>
                     </div>
                 )}
 
@@ -140,7 +142,7 @@ export default function AnalysisHeaderBar({
 
                 <button
                     type="button"
-                    aria-label={td("Close", { source: "en" })}
+                    aria-label={t("pages.deals.view.analysis.close")}
                     onClick={onMinimize}
                     className="w-8 h-8 rounded-md flex items-center justify-center transition-colors"
                     style={{ color: "rgba(255,255,255,0.5)" }}

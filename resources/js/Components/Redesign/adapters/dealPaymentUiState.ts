@@ -24,6 +24,24 @@ export function paymentUiStateLabel(uiState: DealPaymentUiState): string {
     }
 }
 
+/** Lang key for a payment state — render with `t()`; `paymentUiStateLabel` stays the English source. */
+export function paymentUiStateLabelKey(uiState: DealPaymentUiState): string {
+    switch (uiState) {
+        case "pending_payment":
+        case "bank_transfer_pending":
+        case "processing_online":
+        case "paid_online":
+        case "confirmed":
+        case "failed":
+        case "invalidated":
+            return `pages.payment_requests.document.states.${uiState}`;
+        case "cash_pending":
+            return "pages.deals.view.payment.state_cash_pending";
+        default:
+            return "pages.deals.view.payment.state_unknown";
+    }
+}
+
 export function paymentUiStateBadgeVariant(uiState: DealPaymentUiState): BadgeVariant {
     switch (uiState) {
         case "pending_payment":

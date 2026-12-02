@@ -2,7 +2,7 @@ import axios from "axios";
 import { message } from "antd";
 import { useCallback, useState } from "react";
 import { Deal } from "@/Types/api/deals";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { useDealWorkspace } from "../context/DealWorkspaceContext";
 
 export type DealOutcome = "won" | "lost" | null;
@@ -27,8 +27,8 @@ interface OutcomeResult {
 export default function useDealOutcome(deal: Deal) {
     const [saving, setSaving] = useState(false);
     const { setDeal } = useDealWorkspace();
-    // English stays the source of truth in code; translated at the point of display.
-    const { td } = useTd();
+    // Toast copy comes from the lang files.
+    const { t } = useTranslation();
 
     const setOutcome = useCallback(
         async (outcome: DealOutcome, reason?: string) => {
@@ -52,19 +52,19 @@ export default function useDealOutcome(deal: Deal) {
                 // Commissions are queued, not written, so don't claim otherwise.
                 if (result?.changed && result.reverted_commissions > 0) {
                     message.success(
-                        `${td("Outcome updated.", { source: "en" })} ${result.reverted_commissions} ${td("pending commission(s) reverted.", { source: "en" })}`,
+                        t("pages.deals.view.outcome.reverted", { count: result.reverted_commissions }),
                     );
                 } else if (result?.changed && result.commissions_queued) {
                     message.success(
-                        td("Outcome updated. Commission distribution has been queued.", { source: "en" }),
+                        t("pages.deals.view.outcome.queued"),
                     );
                 } else {
-                    message.success(td("Outcome updated.", { source: "en" }));
+                    message.success(t("pages.deals.view.outcome.updated"));
                 }
 
                 if (result?.paid_commissions_kept) {
                     message.warning(
-                        `${result.paid_commissions_kept} ${td("already-paid commission(s) were left untouched and must be settled manually.", { source: "en" })}`,
+                        t("pages.deals.view.outcome.paid_kept", { count: result.paid_commissions_kept }),
                     );
                 }
 
@@ -76,8 +76,8 @@ export default function useDealOutcome(deal: Deal) {
 
                 message.error(
                     status === 403
-                        ? td("Only an administrator can change a deal's outcome.", { source: "en" })
-                        : td("Could not update the outcome.", { source: "en" }),
+                        ? t("pages.deals.view.outcome.admin_only")
+                        : t("pages.deals.view.outcome.failed"),
                 );
 
                 return null;
@@ -85,7 +85,7 @@ export default function useDealOutcome(deal: Deal) {
                 setSaving(false);
             }
         },
-        [deal.id, saving, setDeal, td],
+        [deal.id, saving, setDeal, t],
     );
 
     return { setOutcome, saving };

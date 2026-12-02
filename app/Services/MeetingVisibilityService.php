@@ -5,7 +5,10 @@ namespace App\Services;
 use App\Models\Deal;
 use App\Models\Lead;
 use App\Models\User;
-use App\Services\PermissionService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\DealAccess;
+use App\Services\Visibility\FollowUpAccess;
+use App\Services\Visibility\LeadAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -20,6 +23,37 @@ class MeetingVisibilityService
     }
 
     /**
+     * Meetings workspace / calendar access: personal visibility plus teammate
+     * creators and participants (agent-teams meetings level ≥ view).
+     */
+    public static function scopeAccessibleToUser(Builder|Relation $query, User $user): Builder|Relation
+    {
+        $ids = FollowUpAccess::addedByIds($user);
+
+        return $query->where(function ($q) use ($ids, $user) {
+            $q->visibleToUser((int) $user->id); // legacy: creator/participant
+            $mates = array_values(array_diff($ids, [(int) $user->id]));
+            if ($mates) {
+                $q->orWhereIn('added_by', $mates);
+                if (\App\Services\Visibility\MeetingParticipantIndex::available()) {
+                    // Indexed lookup instead of one JSON scan per teammate.
+                    $q->orWhereExists(function ($sub) use ($mates) {
+                        $sub->selectRaw('1')
+                            ->from(\App\Services\Visibility\MeetingParticipantIndex::TABLE.' as mp')
+                            ->whereColumn('mp.follow_up_id', 'lead_follow_up.id')
+                            ->whereIn('mp.user_id', $mates);
+                    });
+                } else {
+                    foreach ($mates as $id) {
+                        $q->orWhereJsonContains('participants', $id)
+                            ->orWhereJsonContains('participants', (string) $id);
+                    }
+                }
+            }
+        });
+    }
+
+    /**
      * Ensure the meeting creator is included in the participants list.
      *
      * @param  array<int|string>  $participants
@@ -29,7 +63,7 @@ class MeetingVisibilityService
     {
         $normalized = array_values(array_unique(array_map('intval', array_filter($participants, 'is_numeric'))));
 
-        if (!in_array($creatorId, $normalized, true)) {
+        if (! in_array($creatorId, $normalized, true)) {
             array_unshift($normalized, $creatorId);
         }
 
@@ -55,7 +89,7 @@ class MeetingVisibilityService
             return $normalized;
         }
 
-        if (!in_array($ownerUserId, $normalized, true)) {
+        if (! in_array($ownerUserId, $normalized, true)) {
             array_unshift($normalized, $ownerUserId);
         }
 
@@ -95,15 +129,7 @@ class MeetingVisibilityService
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function ($q, User $user) {
-                    $q->where(function ($query) use ($user) {
-                        $query->whereHas('leadAgent', function ($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
+                    DealAccess::applyOwned($q, $user, Ability::View);
                 },
             ];
             PermissionService::applyScope($dealsQuery, user(), 'view_deals', $dealRules);
@@ -129,13 +155,13 @@ class MeetingVisibilityService
         }
 
         if ($viewLeadPermission === 'owned') {
-            $leadsQuery->where('lead_owner', user()->id);
+            LeadAccess::applyOwned($leadsQuery, user(), Ability::View);
         } elseif ($viewLeadPermission === 'added') {
             $leadsQuery->where('added_by', user()->id);
         } elseif ($viewLeadPermission === 'both') {
             $leadsQuery->where(function ($query) {
-                $query->where('lead_owner', user()->id)
-                    ->orWhere('added_by', user()->id);
+                LeadAccess::applyOwned($query, user(), Ability::View);
+                $query->orWhere('leads.added_by', user()->id);
             });
         }
 

@@ -115,13 +115,13 @@ function hasAllPermission(permissions: Record<string, string>, key: string) {
     return permissions?.[key] === "all";
 }
 
-const OPERATOR_LABEL: Record<string, string> = {
-    "=": "is",
-    ">": "is more than",
-    "<": "is less than",
-    contains: "contains",
-    exists: "is filled in",
-    changed: "has changed",
+const OPERATOR_LABEL_KEYS: Record<string, string> = {
+    "=": "pages.deals.view.op.is",
+    ">": "pages.deals.view.op.more_than",
+    "<": "pages.deals.view.op.less_than",
+    contains: "pages.deals.view.op.contains",
+    exists: "pages.deals.view.op.exists",
+    changed: "pages.deals.view.op.changed",
 };
 
 function humanizeField(field: string) {
@@ -152,6 +152,7 @@ function RequirementConditionRows({
     doneLabel?: string;
 }) {
     const { td } = useTd();
+    const { t } = useTranslation();
 
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -159,9 +160,8 @@ function RequirementConditionRows({
                 const rawLabel =
                     condition.label?.trim() || humanizeField(condition.field);
                 const label = td(rawLabel, { source: "en" });
-                const rawOpLabel =
-                    OPERATOR_LABEL[condition.operator] ?? condition.operator;
-                const opLabel = td(rawOpLabel, { source: "en" });
+                const opKey = OPERATOR_LABEL_KEYS[condition.operator];
+                const opLabel = opKey ? t(opKey) : condition.operator;
                 const showValue =
                     condition.operator !== "exists" &&
                     condition.operator !== "changed";

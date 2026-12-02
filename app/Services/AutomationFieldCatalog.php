@@ -248,7 +248,7 @@ class AutomationFieldCatalog
      */
     public const DEAL_ACTION_TYPES = ['stage_transition', 'set_field_value', 'lock_deal', 'send_email', 'create_task', 'create_note', 'meta_conversion', 'wait'];
 
-    public const LEAD_ACTION_TYPES = ['set_field_value', 'send_email', 'create_task', 'create_note', 'meta_conversion', 'wait', 'assign_lead_owner'];
+    public const LEAD_ACTION_TYPES = ['set_field_value', 'send_email', 'create_task', 'create_note', 'meta_conversion', 'wait', 'assign_lead_owner', 'assign_relationship_manager'];
 
     /**
      * Units a create_task action's due-date delta can be expressed in — the

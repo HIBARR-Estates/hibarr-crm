@@ -14,7 +14,7 @@ import {
 } from "../../adapters/mapDealPaymentUiState";
 import {
     paymentUiStateBadgeVariant,
-    paymentUiStateLabel,
+    paymentUiStateLabelKey,
 } from "@/Components/Redesign/adapters/dealPaymentUiState";
 import {
     formatMoneyAmount,
@@ -149,7 +149,7 @@ export default function DealPaymentPanel({
     if (paymentRequestLoading && total === 0) {
         return (
             <p className="py-2 text-xs italic text-dr-text-hint">
-                {td("Loading payment status...")}
+                {t("pages.deals.view.payment.loading_status")}
             </p>
         );
     }
@@ -173,14 +173,14 @@ export default function DealPaymentPanel({
                             loading={refreshing}
                             onClick={() => void refreshStatus()}
                         >
-                            {td("Refresh")}
+                            {t("pages.deals.view.payment.refresh")}
                         </Button>
                     )}
                     {canRequestMore && (
                         <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
                             {paymentRequest
                                 ? t("pages.deals.payment_request.request_another")
-                                : td("Create Payment Request")}
+                                : t("pages.deals.view.payment.create_request")}
                         </Button>
                     )}
                 </div>
@@ -231,7 +231,7 @@ export default function DealPaymentPanel({
 
             {total === 0 ? (
                 <p className="text-xs text-dr-text-muted">
-                    {td("Create a payment request to share a checkout link with the customer.")}
+                    {t("pages.deals.view.payment.empty_hint")}
                 </p>
             ) : (
                 <>
@@ -316,7 +316,7 @@ export default function DealPaymentPanel({
                                         >
                                             {expired
                                                 ? t("pages.deals.payment_request.link_expired")
-                                                : td(paymentUiStateLabel(request.ui_state))}
+                                                : t(paymentUiStateLabelKey(request.ui_state))}
                                         </Badge>
                                         </button>
                                         {(activeLink || canRetry(request)) && (
@@ -383,15 +383,15 @@ export default function DealPaymentPanel({
                 title={
                     cashPending
                         ? t("pages.deals.payment_request.confirm_cash_title")
-                        : td("Confirm bank transfer?")
+                        : t("pages.payment_requests.confirm_title")
                 }
                 message={
                     cashPending
                         ? t("pages.deals.payment_request.confirm_cash_message")
-                        : td("Confirm that the customer's bank transfer proof has been reviewed and approved. The deal is marked as won only when confirmed payments add up to the deal value.")
+                        : t("pages.payment_requests.confirm_message")
                 }
-                confirmLabel={td("Yes, confirm")}
-                cancelLabel={td("Cancel")}
+                confirmLabel={t("pages.payment_requests.confirm_yes")}
+                cancelLabel={t("pages.deals.view.payment.cancel")}
                 confirmLoading={confirming}
                 onConfirm={() => {
                     void confirmTransfer().then((result) => {

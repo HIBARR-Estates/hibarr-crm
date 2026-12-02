@@ -56,11 +56,19 @@ function newAction(subjectType: SubjectType): DealAutomationAction {
         assign_pool_id: null,
         assign_when_owned: "skip",
         assign_notify: false,
+        assign_can_see_commission: false,
     };
 }
 
 /** The server keeps assign_lead_owner's config in `payload`; the editor works on flat fields. */
 function hydrateAction(action: DealAutomationAction): DealAutomationAction {
+    if (action.action_type === "assign_relationship_manager" && action.payload) {
+        return {
+            ...action,
+            assign_user_id: action.payload.user_id ?? null,
+            assign_can_see_commission: !!action.payload.can_see_commission,
+        };
+    }
     if (action.action_type !== "assign_lead_owner" || !action.payload) return action;
     return {
         ...action,
@@ -1047,6 +1055,29 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                 </div>
                             )}
 
+                            {step.action_type === "assign_relationship_manager" && catalog && (
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label style={fieldLabelStyle}>{t("pages.agent_teams.auto_rm")}</label>
+                                        <SearchableSelect
+                                            value={step.assign_user_id ?? undefined}
+                                            onChange={(value) => updateAction(i, { assign_user_id: value ?? null })}
+                                            options={catalog.users.map((u) => ({ value: u.id, label: userLabel(u) }))}
+                                            allowClear
+                                            placeholder={t("app.automation.selectUser")}
+                                            className="w-full"
+                                        />
+                                    </div>
+                                    <label className="flex items-center gap-2 mt-5" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                                        <input
+                                            type="checkbox"
+                                            checked={!!step.assign_can_see_commission}
+                                            onChange={(e) => updateAction(i, { assign_can_see_commission: e.target.checked })}
+                                        />
+                                        {t("pages.agent_teams.auto_can_see_commission")}
+                                    </label>
+                                </div>
+                            )}
                             {step.action_type === "assign_lead_owner" && catalog && (
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>

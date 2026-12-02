@@ -78,8 +78,8 @@ export default function WorkspaceNotesTab<T extends Note = Note>({
     const isBulkDeleting = isLoading({ status: bulkStatus });
 
     const noteItems = useMemo(
-        () => notes.map((note) => toWorkspaceNotePreview(note)),
-        [notes],
+        () => notes.map((note) => toWorkspaceNotePreview(note, t)),
+        [notes, t],
     );
 
     const toggleSelect = (id: number) =>

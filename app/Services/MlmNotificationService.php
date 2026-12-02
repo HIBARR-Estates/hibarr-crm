@@ -299,7 +299,6 @@ class MlmNotificationService
 
     public function notifyReferralCodeUsed(Lead $lead, LeadAgent $referringAgent, ?int $triggeredByUserId = null): void
     {
-        $lead->loadMissing('contact');
         $referringAgent->loadMissing('user');
         $agentUser = $this->agentUser($referringAgent);
 
@@ -312,7 +311,7 @@ class MlmNotificationService
             (int) $lead->company_id,
             collect([$agentUser]),
             [
-                'lead_name' => $lead->client_name ?? $lead->contact?->client_name ?? __('modules.lead.lead'),
+                'lead_name' => $lead->client_name ?? __('modules.lead.lead'),
                 'lead_id' => $lead->id,
             ],
             $triggeredByUserId,
