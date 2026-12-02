@@ -803,10 +803,11 @@ class DealAutomationController extends AccountBaseController
             'actions.*.wait_duration_value' => 'nullable|integer|min:1|max:3650',
             'actions.*.wait_duration_unit' => ['nullable', Rule::in(array_keys(AutomationFieldCatalog::WAIT_DURATION_UNITS))],
             'actions.*.assign_strategy' => ['required_if:actions.*.action_type,assign_lead_owner', 'nullable', Rule::in(array_keys(AutomationFieldCatalog::OWNER_STRATEGIES))],
-            'actions.*.assign_user_id' => ['required_if:actions.*.assign_strategy,specific_user', 'nullable', Rule::exists('users', 'id')->where('company_id', company()->id)],
+            'actions.*.assign_user_id' => ['required_if:actions.*.assign_strategy,specific_user', 'required_if:actions.*.action_type,assign_relationship_manager', 'nullable', Rule::exists('users', 'id')->where('company_id', company()->id)],
             'actions.*.assign_pool_id' => ['required_if:actions.*.assign_strategy,round_robin', 'nullable', Rule::exists('lead_assignment_pools', 'id')->where('company_id', company()->id)],
             'actions.*.assign_when_owned' => ['nullable', Rule::in(array_keys(AutomationFieldCatalog::WHEN_OWNED_OPTIONS))],
             'actions.*.assign_notify' => ['nullable', 'boolean'],
+            'actions.*.assign_can_see_commission' => ['nullable', 'boolean'],
         ];
     }
 
@@ -848,6 +849,21 @@ class DealAutomationController extends AccountBaseController
         ];
     }
 
+    /**
+     * The assign_relationship_manager config, stored in the action's payload column.
+     * Commission visibility is off unless the author turns it on (decision D14).
+     *
+     * @param  array<string, mixed>  $action
+     * @return array<string, mixed>
+     */
+    protected function assignRelationshipManagerPayload(array $action): array
+    {
+        return [
+            'user_id' => (int) ($action['assign_user_id'] ?? 0) ?: null,
+            'can_see_commission' => ! empty($action['assign_can_see_commission']),
+        ];
+    }
+
     protected function syncActions(DealAutomation $automation, Request $request, string $subjectType): void
     {
         $allowedActionTypes = $subjectType === DealAutomation::SUBJECT_LEAD
@@ -867,6 +883,7 @@ class DealAutomationController extends AccountBaseController
             $isMetaConversion = $actionType === 'meta_conversion';
             $isWait = $actionType === 'wait';
             $isAssignOwner = $actionType === 'assign_lead_owner';
+            $isAssignRm = $actionType === 'assign_relationship_manager';
             $recipientTypes = $isSendEmail ? array_values((array) ($action['recipient_types'] ?? ['client'])) : null;
 
             $automation->actions()->create([
@@ -900,7 +917,9 @@ class DealAutomationController extends AccountBaseController
                     && ($action['meta_event_value_source'] ?? null) === DealAutomationAction::META_VALUE_SOURCE_DEAL_VALUE
                     ? DealAutomationAction::META_VALUE_SOURCE_DEAL_VALUE
                     : null,
-                'payload' => $isAssignOwner ? $this->assignOwnerPayload($action) : null,
+                'payload' => $isAssignOwner
+                    ? $this->assignOwnerPayload($action)
+                    : ($isAssignRm ? $this->assignRelationshipManagerPayload($action) : null),
                 'wait_duration_value' => $isWait ? ($action['wait_duration_value'] ?? null) : null,
                 'wait_duration_unit' => $isWait && ! empty($action['wait_duration_value'])
                     ? (in_array($action['wait_duration_unit'] ?? null, array_keys(AutomationFieldCatalog::WAIT_DURATION_UNITS))
