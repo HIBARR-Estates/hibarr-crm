@@ -25,3 +25,14 @@ The frontend uses two complementary mechanisms:
 ### Do not double-translate
 
 If the caller used `t()`, downstream components must receive final strings and `localize={false}` where applicable. Mixing `t()` and automatic `td()` on the same string produces wrong or duplicated translations.
+
+## Record visibility (leads, deals, tasks, meetings, calls)
+
+Who may see or edit a record is decided in one place. Do not hand-roll `lead_owner` / agent checks.
+
+- Leads: pass `['owned' => 'lead_owner']` to `PermissionService::checkAccess/applyScope`, or call `LeadAccess::applyOwned()` / `LeadAccess::allows()`. The `'lead_owner'` rule means owner **or** relationship manager (RM) **or** team grant.
+- Deals: `Deal::isVisibleToUser()` / `hasTeamMemberAccess()` for a record, `DealAccess::applyOwned()` for a list query.
+- Tasks: `TaskAccess`. Meetings: `FollowUpAccess` + `MeetingVisibilityService::scopeAccessibleToUser()`.
+- Team and RM tables are read only by `App\Services\Visibility\RecordVisibility`. Grants never override a role permission, never apply to `Ability::Owner` (delete / owner transfer), and are inert unless `crm.agent-teams` / `crm.lead-relationship-managers` are on.
+- Personal numbers ("mine": dashboards, commission) stay on the owner's own id.
+- `tests/Unit/Visibility/NoHandRolledLeadOwnerRuleTest.php` fails if a new hand-rolled rule appears.

@@ -68,6 +68,7 @@ use App\Http\Controllers\LeadCategoryController;
 use App\Http\Controllers\LeadContactController;
 use App\Http\Controllers\LeadRelationshipManagerController;
 use App\Http\Controllers\AgentTeamController;
+use App\Http\Controllers\AccessExplainController;
 use App\Http\Controllers\LeadContactFileController;
 use App\Http\Controllers\LeadContactMethodController;
 use App\Http\Controllers\LeadCustomFormController;
@@ -548,6 +549,7 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::get('lead-contact/{leadId}/contact-sla', [LeadContactController::class, 'contactSla'])->name('lead-contact.contact-sla')->whereNumber('leadId');
     Route::get('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'index'])->name('lead-contact.relationship-managers.index')->whereNumber('leadId');
     Route::post('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'store'])->name('lead-contact.relationship-managers.store')->whereNumber('leadId');
+    Route::get('visibility/explain', [AccessExplainController::class, 'show'])->name('visibility.explain');
     Route::get('agent-teams-settings', [AgentTeamController::class, 'page'])->name('agent-teams.page');
     Route::get('agent-teams', [AgentTeamController::class, 'index'])->name('agent-teams.index');
     Route::post('agent-teams', [AgentTeamController::class, 'store'])->name('agent-teams.store');

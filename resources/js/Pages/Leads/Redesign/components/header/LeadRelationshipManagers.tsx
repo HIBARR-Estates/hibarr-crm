@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { usePage } from "@inertiajs/react";
+import Badge from "@/Components/Redesign/primitives/Badge";
 import { Icon, initialsFromName } from "@/Components/Redesign";
 import AgentPicker from "@/Components/Redesign/primitives/AgentPicker";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
@@ -20,17 +22,25 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
     const { td } = useTd();
     const { managers, add, remove, saving, enabled, canManage } =
         useLeadRelationshipManagers(leadId);
+    const accessVia = (usePage().props as { accessVia?: "rm" | "team" | null }).accessVia ?? null;
     const [picking, setPicking] = useState(false);
     const [removing, setRemoving] = useState<LeadRelationshipManager | null>(null);
 
-    if (!enabled) return null;
-    if (managers.length === 0 && !canManage) return null;
+    const viaBadge = accessVia ? (
+        <Badge variant="gray">
+            {accessVia === "rm" ? td("Via relationship manager", { source: "en" }) : td("Via team", { source: "en" })}
+        </Badge>
+    ) : null;
+
+    if (!enabled && !viaBadge) return null;
+    if (managers.length === 0 && !canManage && !viaBadge) return null;
 
     return (
         <div
             className="lr-rm"
             style={{ display: "inline-flex", alignItems: "center", gap: 6, position: "relative" }}
         >
+            {viaBadge}
             <span
                 style={{
                     fontSize: 10,

@@ -6,6 +6,20 @@
 
 ---
 
+## STATUS (2026-12-02)
+
+Done on `feat/agent-teams-visibility`, **none of it test-run** (no PHP deps installable in the authoring session; every file passes `php -l`):
+T01–T07 (other agent) · T08 RM backend · T09 RM lead-header UI · T10 `assign_relationship_manager` automation action · T11 team backend · T12 team settings page · T13 saved-view `team`→`global` + new team scope · T14 commission (team lead / RM) · T15 reassignment guard (lead owner, deal agent) · T16 `AccessExplainer` + `access_via` badge · T17 guard test + AGENTS.md.
+
+**Not done / deviations (pick up here):**
+- Run the whole suite first; fix whatever the new, never-run code breaks.
+- T08: RM notifications for new inbound activity and SLA breach are not hooked (owner change + assignment are).
+- T15: task-assignee reassignment guard, team-lead opt-in notifications (`notify_team_events`), and report/export surfaces (`AgentReportScope`, `LeadMetricsService`, exports) are not wired.
+- T16: admin "Why can I see this?" modal in `MoreMenu.tsx` not built; the endpoint (`visibility.explain`) exists.
+- T17: full matrix test and the meetings participant pivot (JSON `whereJsonContains` perf) not done.
+- T12 uses `td()` English strings (like sibling Redesign components), not lang files.
+- T18 rollout checklist unchanged.
+
 ## 0. Rules for the executing model (read first, obey strictly)
 
 1. One task per run. Do not start the next task. Do not "also fix" unrelated things.

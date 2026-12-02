@@ -574,6 +574,8 @@ class LeadContactController extends AccountBaseController
                     : [],
                 'people'
             ),
+            // 'rm' | 'team' when this viewer reaches the lead only through a new grant; drives the header badge.
+            'accessVia' => app(\App\Services\Visibility\AccessExplainer::class)->accessViaLead(user(), $leadContact),
             'relationshipManagerPermissions' => [
                 'enabled' => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled(),
                 'can_manage' => in_array('admin', user_roles() ?? [], true)
