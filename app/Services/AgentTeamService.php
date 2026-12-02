@@ -71,6 +71,7 @@ class AgentTeamService
         foreach (self::ENTITIES as $entity) {
             $team->{$entity.'_level'} = $data[$entity.'_level'] ?? TeamVisibilityLevel::Hidden->value;
         }
+        $team->company_id = company()?->id;
         $team->added_by = user()?->id;
         $team->save();
 
