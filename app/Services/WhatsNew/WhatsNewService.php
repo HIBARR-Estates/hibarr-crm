@@ -1,0 +1,302 @@
+<?php
+
+namespace App\Services\WhatsNew;
+
+use App\Models\Deal;
+use App\Models\FeatureAnnouncement;
+use App\Models\Lead;
+use App\Models\User;
+use App\Models\UserFeatureAnnouncement;
+use App\Models\UserProductTour;
+use App\Services\PermissionService;
+use App\Support\FeatureFlags;
+use App\Support\WhatsNew\TourRegistry;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+/**
+ * What's New: which announcements a user may see, which are new for them,
+ * the sidebar count and nav badges, and recording that they opened an entry
+ * or started its tour.
+ *
+ * "New" for a user means all of:
+ *  - published, and inside its new window (new_for_days, default 14);
+ *  - published after the user's account was created (a new user is not shown
+ *    the back catalogue as new);
+ *  - not opened and its tour not started from What's New;
+ *  - its tour not already completed or skipped (user_product_tours).
+ * The sidebar count is the number of entries that are new; it drops as each
+ * one is opened.
+ */
+class WhatsNewService
+{
+    private const VERSION_KEY = 'whats_new:version';
+
+    public static function bumpVersion(): void
+    {
+        Cache::forever(self::VERSION_KEY, (string) Str::uuid());
+    }
+
+    public static function forgetUserSummary(int $userId): void
+    {
+        Cache::forever(self::userVersionKey($userId), (string) Str::uuid());
+    }
+
+    private static function userVersionKey(int $userId): string
+    {
+        return "whats_new:user_version:{$userId}";
+    }
+
+    /**
+     * Cached per user: entries and interactions change only through this class
+     * (which bumps the versions), flags are part of the key, and the TTL covers
+     * windows and badges that expire with time.
+     *
+     * @return array{unseenCount: int, navBadges: array<int, string>}
+     */
+    public function summaryFor(User $user): array
+    {
+        $key = implode(':', [
+            'whats_new:summary',
+            $user->id,
+            Cache::get(self::VERSION_KEY, '0'),
+            Cache::get(self::userVersionKey((int) $user->id), '0'),
+            md5((string) json_encode(FeatureFlags::forInertia())),
+        ]);
+
+        return Cache::remember($key, (int) config('whats-new.cache_ttl', 300), function () use ($user) {
+            $now = now();
+            $visible = $this->visibleFor($user, $now);
+            $interactions = $this->interactionsFor($user);
+            $seenTours = UserProductTour::seenTourIdsForUser((int) $user->id);
+
+            $unseen = $visible->filter(
+                fn (FeatureAnnouncement $a) => $this->isNewFor($a, $user, $interactions->get($a->id), $seenTours, $now)
+            )->count();
+
+            return [
+                'unseenCount' => $unseen,
+                'navBadges' => $this->navBadges($visible, $user, $now),
+            ];
+        });
+    }
+
+    /**
+     * Published entries this user may see, newest first.
+     *
+     * @return Collection<int, FeatureAnnouncement>
+     */
+    public function visibleFor(User $user, ?Carbon $now = null): Collection
+    {
+        return FeatureAnnouncement::query()
+            ->published($now ?? now())
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn (FeatureAnnouncement $a) => $this->gatePasses($a, $user))
+            ->values();
+    }
+
+    public function gatePasses(FeatureAnnouncement $announcement, User $user): bool
+    {
+        if ($announcement->feature_flag && ! FeatureFlags::enabled($announcement->feature_flag)) {
+            return false;
+        }
+
+        if ($announcement->permission && ! TourRegistry::hasAccess($user, $announcement->permission)) {
+            return false;
+        }
+
+        return TourRegistry::audienceMatches($announcement->audience, $user);
+    }
+
+    /**
+     * @param  array<int, string>  $seenTours
+     */
+    public function isNewFor(
+        FeatureAnnouncement $announcement,
+        User $user,
+        ?UserFeatureAnnouncement $interaction,
+        array $seenTours,
+        ?Carbon $now = null,
+    ): bool {
+        $now ??= now();
+
+        if ($announcement->published_at->gt($now) || $now->gte($announcement->newUntil())) {
+            return false;
+        }
+
+        if ($user->created_at && $announcement->published_at->lt($user->created_at)) {
+            return false;
+        }
+
+        if ($interaction && ($interaction->opened_at || $interaction->tour_started_at)) {
+            return false;
+        }
+
+        return ! ($announcement->tour_id && in_array($announcement->tour_id, $seenTours, true));
+    }
+
+    /**
+     * Sidebar keys whose "New" badge is still live. A badge ends after the
+     * nav_badge_until day in the company's timezone, for everyone at once;
+     * clicking the item does not clear it.
+     *
+     * @param  Collection<int, FeatureAnnouncement>  $visible
+     * @return array<int, string>
+     */
+    public function navBadges(Collection $visible, User $user, ?Carbon $now = null): array
+    {
+        $timezone = $user->company?->timezone ?: config('app.timezone');
+        $today = ($now ?? now())->copy()->setTimezone($timezone)->toDateString();
+
+        return $visible
+            ->filter(fn (FeatureAnnouncement $a) => $a->nav_key
+                && $a->nav_badge_until
+                && $a->nav_badge_until->toDateString() >= $today)
+            ->pluck('nav_key')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, UserFeatureAnnouncement> keyed by announcement id
+     */
+    public function interactionsFor(User $user): Collection
+    {
+        return UserFeatureAnnouncement::where('user_id', $user->id)
+            ->get()
+            ->keyBy('feature_announcement_id');
+    }
+
+    /**
+     * The entries as sent to the What's New page.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function entriesFor(User $user): array
+    {
+        $now = now();
+        $interactions = $this->interactionsFor($user);
+        $seenTours = UserProductTour::seenTourIdsForUser((int) $user->id);
+
+        return $this->visibleFor($user, $now)
+            ->map(function (FeatureAnnouncement $a) use ($user, $interactions, $seenTours, $now) {
+                $interaction = $interactions->get($a->id);
+                $tourAvailable = $a->tour_id && TourRegistry::availableTo($a->tour_id, $user);
+
+                return [
+                    'id' => $a->id,
+                    'slug' => $a->slug,
+                    'category' => $a->category,
+                    'kind' => $a->kind,
+                    'tourId' => $tourAvailable ? $a->tour_id : null,
+                    'targetUrl' => $a->target_url,
+                    'navKey' => $a->nav_key,
+                    'publishedAt' => $a->published_at->toIso8601String(),
+                    'guideSteps' => $a->guide_steps,
+                    'isHighlighted' => $a->is_highlighted,
+                    'isNew' => $this->isNewFor($a, $user, $interaction, $seenTours, $now),
+                    'opened' => (bool) $interaction?->opened_at,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    public function findVisible(User $user, string $slug): ?FeatureAnnouncement
+    {
+        $announcement = FeatureAnnouncement::query()->published()->where('slug', $slug)->first();
+
+        return $announcement && $this->gatePasses($announcement, $user) ? $announcement : null;
+    }
+
+    public function markOpened(User $user, FeatureAnnouncement $announcement): UserFeatureAnnouncement
+    {
+        return $this->touch($user, $announcement, 'opened_at');
+    }
+
+    public function markTourStarted(User $user, FeatureAnnouncement $announcement): UserFeatureAnnouncement
+    {
+        return $this->touch($user, $announcement, 'tour_started_at');
+    }
+
+    /** First time only: later opens keep the original timestamp. */
+    private function touch(User $user, FeatureAnnouncement $announcement, string $column): UserFeatureAnnouncement
+    {
+        $row = UserFeatureAnnouncement::firstOrNew([
+            'user_id' => $user->id,
+            'feature_announcement_id' => $announcement->id,
+        ]);
+
+        if (! $row->{$column}) {
+            $row->{$column} = now();
+            $row->save();
+        }
+
+        return $row;
+    }
+
+    /**
+     * Where to run a tour for this user: its page for a 'url' tour; for a
+     * 'record' tour, the user's most recently updated deal or lead they may
+     * view. Null when the tour isn't available to them or there is no record.
+     */
+    public function tourTargetUrl(User $user, string $tourId): ?string
+    {
+        if (! TourRegistry::availableTo($tourId, $user)) {
+            return null;
+        }
+
+        $tour = TourRegistry::get($tourId);
+
+        if (($tour['launch'] ?? null) === TourRegistry::LAUNCH_URL) {
+            return $tour['url'] ?? null;
+        }
+
+        return match ($tour['record'] ?? null) {
+            'deal' => $this->latestDealUrl($user),
+            'lead' => $this->latestLeadUrl($user),
+            default => null,
+        };
+    }
+
+    private function latestDealUrl(User $user): ?string
+    {
+        $query = Deal::query()->select('deals.id')->orderByDesc('deals.updated_at')->orderByDesc('deals.id');
+
+        // Same scope as the Deals index (DealController), so the deal opened is one the user can open.
+        PermissionService::applyScope($query, $user, 'view_deals', [
+            'added' => 'deals.added_by',
+            'owned' => function ($q, $user) {
+                $q->where(function ($query) use ($user) {
+                    $query->whereHas('leadAgent', fn ($q) => $q->where('user_id', $user->id))
+                        ->orWhereHas('dealParticipants', fn ($q) => $q->where('users.id', $user->id))
+                        ->orWhereHas('dealWatchers', fn ($q) => $q->where('users.id', $user->id));
+                });
+            },
+        ]);
+
+        $id = $query->value('deals.id');
+
+        return $id ? '/account/deals/'.$id : null;
+    }
+
+    private function latestLeadUrl(User $user): ?string
+    {
+        $query = Lead::query()->select('leads.id')->orderByDesc('leads.updated_at')->orderByDesc('leads.id');
+
+        // Same rules as LeadContactController::show.
+        PermissionService::applyScope($query, $user, 'view_lead', [
+            'added' => 'leads.added_by',
+            'owned' => 'leads.lead_owner',
+        ]);
+
+        $id = $query->value('leads.id');
+
+        return $id ? '/account/lead-contact/'.$id : null;
+    }
+}

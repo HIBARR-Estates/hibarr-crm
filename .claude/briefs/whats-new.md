@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-02
 **Scope:** `hibarr-crm`: a What's New page, a sidebar entry, per-user "new" tracking, links to guided tours, nav badges that expire, and agent rules that keep it up to date.
-**Status:** Plan. Nothing here is built yet. The decisions under **Open decisions** must be answered before Phase 0.
+**Status:** Built (all phases) behind `crm.whats-new`. Tests are written but have not been run yet. The decisions in §10 are settled.
 
 This brief is the implementation source of truth. Prompt against one phase at a time, e.g. "Implement Phase 2 of `.claude/briefs/whats-new.md`".
 **Tests:** every phase writes its tests. In the session that writes them, do **not** run them unless the user asks.
@@ -45,7 +45,7 @@ Users get one place in the app that tells them what has been added or changed, h
    → The registry carries the tour's own gate. The Guided Tours section and the CTA show a tour only when its gate passes.
 
 7. **The app has two sidebars.** React `Components/Sidebar/Sidebar.tsx` serves Inertia pages; Blade `sections/sidebar.blade.php` + `menu.blade.php` serves the legacy screens. The agent workspace (`/agent`) has its own chrome.
-   → Add the item and the badge to both sidebars, in the footer area near Support, so it sits at the bottom. The Blade side reads the same `WhatsNewService` through a view composer. The agent workspace is out of scope for v1 (Open decisions).
+   → The item and badges go in the React sidebar footer and the agent workspace header. The Blade sidebar is ignored (decision 8).
 
 8. **"Every user has a tracked interaction with every feature" means users × features rows.** That's fine if rows are written only when something happens, not created for every pair up front.
    → `user_feature_announcements` gets a row the first time a user interacts with an entry. "Seen" is the absence of "new", not a stored row.
@@ -223,12 +223,34 @@ Mutations follow the CLAUDE.md pattern: a hook `useWhatsNewInteractions` wraps a
 | 5 | Backfill migration: entries for the 9 shipped tours + What's New itself (dates from git history of each tour) | Covered by the Phase 1 and 4 consistency tests |
 | 6 | CLAUDE.md + AGENTS.md rule, skill, `make:whats-new` command | `MakeWhatsNewCommandTest`: generates migration + 4 lang stubs |
 
-## 10. Open decisions (answer before Phase 0)
+## 10. Decisions (settled 2026-12-02)
 
-1. **Badge expiry for the What's New item itself.** Default suggestion: two weeks after release. Need the actual date.
-2. **When does the sidebar count clear?** (a) when the page is opened (recommended), or (b) only as each entry is opened.
-3. **Should a nav "New" badge also disappear per user** once that user clicks the item, or only at the expiry date?
-4. **Record tours (deal/lead detail):** open the user's most recent deal/lead (recommended), or send them to the list page and run the list tour instead?
-5. **"New" window** for entries published before a user existed or long ago (recommended 30 days).
-6. **Audience:** do partner-only accounts get What's New (partner-relevant entries only), or is it staff-only for v1?
-7. **Agent workspace (`/agent`):** include a What's New entry point in v1 or not?
+1. **What's New's own badge:** two weeks after release. The backfill entry leaves `nav_badge_until` unset, so it defaults to published + 14 days.
+2. **Sidebar count:** drops **as each entry is opened** (or its tour is started from What's New, or its tour was already finished). Opening the page alone does not clear it.
+3. **Nav "New" badges:** end **only at their end date**, for everyone. Clicking the item does not clear them.
+4. **Record tours** (deal/lead page): open the **user's most recently updated** deal or lead they may view (same permission scope as the index). With none, the user is told to open one first.
+5. **"New" window:** 14 days by default (`config/whats-new.php` `new_for_days`). The developer can set it per entry (`new_for_days` / `--new-days`).
+6. **Partners:** included. Entries and tours carry an `audience`. What's New itself and Preferences are `all`; staff features stay `staff`.
+7. **Agent workspace:** included. `AgentWhatsNewButton` sits beside the bell.
+8. **Blade sidebar:** out of scope, ignored entirely (developer's call). Section 3.7's Blade half and the view composer are dropped.
+
+## 11. What was built
+
+| Piece | Where |
+|---|---|
+| Flag, config | `crm.whats-new` in `config/features.php` (local override on); `config/whats-new.php` |
+| Tables | `2026_12_02_000000_create_feature_announcements_tables.php` (`feature_announcements`, `user_feature_announcements`; `seen_at` was dropped, since only open/tour matter) |
+| Backfill | `2026_12_02_000001_announce_whats_new_and_existing_tours.php`: What's New + 9 shipped tours, dated from git |
+| Models | `FeatureAnnouncement`, `UserFeatureAnnouncement` (saving clears the user's summary cache; so does `UserProductTour`) |
+| Write helper | `App\Support\WhatsNew\FeatureAnnouncements` (validates slug/category/kind/audience/flag/tour/url) |
+| Tour registry | `resources/js/Components/ProductTour/tour-registry.json` + `App\Support\WhatsNew\TourRegistry` |
+| Service | `App\Services\WhatsNew\WhatsNewService` (visibility, new-ness, cached summary, nav badges, interactions, record tour targets) |
+| HTTP | `WhatsNewController`; routes `whats-new.index`, `.opened`, `.tour-started`, `.tour-target`; shared prop `whatsNew` |
+| i18n | `resources/lang/{eng,de,tr,ru}/whats_new.php`, added to `I18nTranslationService::TRANSLATION_FILES`; `I18N_DICT_VERSION` 164 |
+| Tour deep link | `useProductTour`: `?tour=<id>` forces the tour, then is stripped with `history.replaceState` |
+| Sidebar | `Sidebar.tsx`: footer What's New link (count, pulse, "New"), nav "New" pills/dots, bug fixes from §3 |
+| Agent workspace | `Components/Redesign/agent/AgentWhatsNewButton.tsx` |
+| Page | `Pages/WhatsNew/` (Index, components, hooks `useWhatsNewEntries` / `useLaunchTour`, config with `whats-new-v1` tour, CSS on `--dr-*` tokens) |
+| Live count | `Components/WhatsNew/whatsNewSummary.ts` (page mutations patch the sidebar without a reload) |
+| Agent rules | `AGENTS.md` and `CLAUDE.md` sections, `.claude/skills/whats-new-entry/SKILL.md` (mirrored in `.github/skills/`), `php artisan make:whats-new` |
+| Tests (not run yet) | `tests/Feature/WhatsNew/*` |

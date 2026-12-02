@@ -21,6 +21,7 @@ import {
     GiftOutlined,
     AppstoreOutlined,
     PhoneOutlined,
+    RocketOutlined,
 } from "@ant-design/icons";
 import { canManageCalls } from "@/Hooks/useSoftphone";
 
@@ -42,6 +43,7 @@ import useIsAdminRole from "@/Hooks/useIsAdminRole";
 import useMobileResponsiveLayoutFlag from "@/Hooks/useMobileResponsiveLayoutFlag";
 import { useIsDesktopViewport } from "@/Hooks/useMediaQuery";
 import { useMobileSidebar } from "@/contexts/MobileSidebarContext";
+import { useWhatsNewSummary } from "@/Components/WhatsNew/whatsNewSummary";
 
 interface Pipeline {
     id: number;
@@ -57,6 +59,8 @@ interface NavItem {
     children?: NavItem[];
     badge?: number;
     hidden?: boolean;
+    /** "New" pill while What's New lists this key in navBadges (ends on a set date). */
+    isNew?: boolean;
 }
 
 interface SidebarProps {
@@ -111,6 +115,9 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
     // desktop-only affordance, so ignore `collapsed` below the lg breakpoint.
     const effectiveCollapsed =
         isMobileResponsive && !isDesktopViewport ? false : collapsed;
+    const whatsNew = useWhatsNewSummary();
+    const navBadges = whatsNew?.navBadges ?? [];
+    const whatsNewCount = whatsNew?.unseenCount ?? 0;
 
     const STORAGE_KEY = "sidebar_expanded_items";
 
@@ -533,6 +540,8 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
     // Navigate to a link
     const handleNavigate = useCallback(
         (href: string, e?: React.MouseEvent) => {
+            // Cmd/Ctrl/Shift-click: let the browser open the link itself.
+            if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) return;
             e?.preventDefault();
             router.visit(href);
             closeMobileSidebar();
@@ -540,38 +549,37 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
         [closeMobileSidebar],
     );
 
-    // Render a navigation item
+    // Render a navigation item. A leaf with an href is a real link (so
+    // open-in-new-tab works); a group is a button. The children render
+    // beside the trigger, never inside it, so links are never nested.
     const renderNavItem = useCallback(
-        (item: NavItem, depth: number = 0) => {
-            const hasChildren = item.children && item.children.length > 0;
+        (item: NavItem, depth: number = 0): React.ReactNode => {
+            const hasChildren = !!item.children && item.children.length > 0;
             const isItemActive = isActive(item);
             const isExpanded = expandedItems.has(item.key);
+            const isNew =
+                item.isNew === true ||
+                (hasChildren &&
+                    item.children!.some((child) => child.isNew === true));
 
-            const itemContent = (
-                <div
-                    className={`
-                        group flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer
-                        transition-all duration-200 ease-out
-                        ${depth > 0 ? "ml-4 pl-4" : ""}
-                        ${
-                            isItemActive
-                                ? "bg-[#1890ff] text-white shadow-lg shadow-blue-500/25"
-                                : "text-slate-300 hover:bg-[#1890ff50] hover:text-white"
-                        }
-                    `}
-                    onClick={(e) => {
-                        if (hasChildren) {
-                            toggleExpanded(item.key);
-                        } else if (item.href) {
-                            handleNavigate(item.href, e);
-                        }
-                    }}
-                >
+            const className = `
+                group relative flex w-full items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-left
+                transition-all duration-200 ease-out
+                ${depth > 0 ? "ml-4 pl-4" : ""}
+                ${
+                    isItemActive
+                        ? "bg-[#1890ff] text-white shadow-lg shadow-blue-500/25"
+                        : "text-slate-300 hover:bg-[#1890ff50] hover:text-white"
+                }
+            `;
+
+            const inner = (
+                <>
                     {/* Icon */}
                     {item.icon && (
                         <span
                             className={`
-                                flex items-center justify-center w-5 h-5 text-lg
+                                relative flex items-center justify-center w-5 h-5 text-lg
                                 transition-colors duration-200
                                 ${
                                     isItemActive
@@ -581,6 +589,12 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                             `}
                         >
                             {item.icon}
+                            {effectiveCollapsed && isNew && (
+                                <span
+                                    aria-hidden="true"
+                                    className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#001529]"
+                                />
+                            )}
                         </span>
                     )}
 
@@ -591,12 +605,18 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                                 {item.label}
                             </span>
 
-                            {/* Badge */}
-                            {item.badge && (
+                            {isNew && (
+                                <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-emerald-500 text-white rounded-full">
+                                    {t("whats_new.menu.new_badge")}
+                                </span>
+                            )}
+
+                            {/* Badge (a count of 0 renders nothing, not "0") */}
+                            {item.badge ? (
                                 <span className="px-2 py-0.5 text-xs font-semibold bg-blue-500 text-white rounded-full">
                                     {item.badge}
                                 </span>
-                            )}
+                            ) : null}
 
                             {/* Expand/Collapse indicator */}
                             {hasChildren && (
@@ -607,6 +627,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                                     fill="none"
                                     viewBox="0 0 24 24"
                                     stroke="currentColor"
+                                    aria-hidden="true"
                                 >
                                     <path
                                         strokeLinecap="round"
@@ -618,8 +639,31 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                             )}
                         </>
                     )}
-                </div>
+                </>
             );
+
+            const itemContent =
+                !hasChildren && item.href ? (
+                    <a
+                        href={item.href}
+                        className={className}
+                        aria-current={isItemActive ? "page" : undefined}
+                        onClick={(e) => handleNavigate(item.href!, e)}
+                    >
+                        {inner}
+                    </a>
+                ) : (
+                    <button
+                        type="button"
+                        className={className}
+                        aria-expanded={hasChildren ? isExpanded : undefined}
+                        onClick={() => {
+                            if (hasChildren) toggleExpanded(item.key);
+                        }}
+                    >
+                        {inner}
+                    </button>
+                );
 
             // Wrap in tooltip when collapsed
             const wrappedContent = effectiveCollapsed ? (
@@ -631,7 +675,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
             );
 
             return (
-                <a key={item.key} className="mb-1" href={item?.href}>
+                <div key={item.key} className="mb-1">
                     {wrappedContent}
 
                     {/* Children */}
@@ -653,10 +697,10 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                             </div>
                         </div>
                     )}
-                </a>
+                </div>
             );
         },
-        [effectiveCollapsed, expandedItems, isActive, toggleExpanded, handleNavigate],
+        [effectiveCollapsed, expandedItems, isActive, toggleExpanded, handleNavigate, t],
     );
 
     const isMobileDrawer = isMobileResponsive && !isDesktopViewport;
@@ -759,17 +803,39 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                 {navItems
                     .filter((a) => a.hidden !== true)
                     .filter((a) => !isPartnerOnly || PARTNER_NAV_KEYS.has(a.key))
-                    .map((a) => {
-                        a.children = a.children?.filter(
-                            (a) => a.hidden !== true,
-                        );
-                        return a;
-                    })
+                    // Copy rather than mutate the item while rendering.
+                    .map((a) => ({
+                        ...a,
+                        isNew: navBadges.includes(a.key),
+                        children: a.children
+                            ?.filter((child) => child.hidden !== true)
+                            .map((child) => ({
+                                ...child,
+                                isNew: navBadges.includes(child.key),
+                            })),
+                    }))
                     .map((item) => renderNavItem(item))}
             </nav>
 
             {/* Footer */}
             <div className="border-t border-slate-700/50 p-3">
+                {/* What's New — count of features not opened yet; "New" while its own badge is live */}
+                {whatsNew && (
+                    <WhatsNewSidebarLink
+                        href={whatsNew.url}
+                        count={whatsNewCount}
+                        isNew={navBadges.includes("whats-new")}
+                        collapsed={effectiveCollapsed}
+                        active={currentPath.startsWith(whatsNew.url)}
+                        label={t("whats_new.menu.label")}
+                        newLabel={t("whats_new.menu.new_badge")}
+                        countLabel={t("whats_new.menu.unseen_count", {
+                            count: whatsNewCount,
+                        })}
+                        onNavigate={handleNavigate}
+                    />
+                )}
+
                 {/* Integrations Hub */}
                 {integrationsHubUrl && (
                     <div
@@ -878,5 +944,99 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
         </aside>
     );
 };
+
+interface WhatsNewSidebarLinkProps {
+    href: string;
+    count: number;
+    isNew: boolean;
+    collapsed: boolean;
+    active: boolean;
+    label: string;
+    newLabel: string;
+    countLabel: string;
+    onNavigate: (href: string, e?: React.MouseEvent) => void;
+}
+
+/**
+ * The What's New entry at the bottom of the sidebar. Stands out (tinted, with
+ * a pulsing dot) while there are features the user hasn't opened; a quiet
+ * footer link otherwise.
+ */
+function WhatsNewSidebarLink({
+    href,
+    count,
+    isNew,
+    collapsed,
+    active,
+    label,
+    newLabel,
+    countLabel,
+    onNavigate,
+}: WhatsNewSidebarLinkProps) {
+    const hasUnseen = count > 0;
+    const link = (
+        <a
+            href={href}
+            data-tour="sidebar-whats-new"
+            aria-current={active ? "page" : undefined}
+            aria-label={hasUnseen ? `${label} (${countLabel})` : label}
+            onClick={(e) => onNavigate(href, e)}
+            className={`
+                group relative flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer mb-2
+                transition-all duration-200
+                ${collapsed ? "justify-center" : ""}
+                ${
+                    active
+                        ? "bg-[#1890ff] text-white"
+                        : hasUnseen
+                          ? "bg-blue-500/15 text-white ring-1 ring-blue-400/40 hover:bg-blue-500/25"
+                          : "text-slate-300 hover:bg-slate-700/50 hover:text-white"
+                }
+            `}
+        >
+            <span className="relative flex items-center justify-center">
+                <RocketOutlined
+                    className={`text-lg ${active || hasUnseen ? "text-white" : "text-slate-400 group-hover:text-white"}`}
+                />
+                {(hasUnseen || isNew) && (
+                    <span
+                        aria-hidden="true"
+                        className="absolute -top-1 -right-1.5 flex h-2.5 w-2.5"
+                    >
+                        {hasUnseen && (
+                            <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                        )}
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#001529]" />
+                    </span>
+                )}
+            </span>
+            {!collapsed && (
+                <>
+                    <span className="flex-1 text-sm font-medium">{label}</span>
+                    {hasUnseen ? (
+                        <span className="min-w-[20px] px-1.5 py-0.5 text-xs font-semibold text-center bg-emerald-500 text-white rounded-full">
+                            {count}
+                        </span>
+                    ) : isNew ? (
+                        <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide bg-emerald-500 text-white rounded-full">
+                            {newLabel}
+                        </span>
+                    ) : null}
+                </>
+            )}
+        </a>
+    );
+
+    return collapsed ? (
+        <Tooltip
+            title={hasUnseen ? `${label} · ${countLabel}` : label}
+            placement="right"
+        >
+            {link}
+        </Tooltip>
+    ) : (
+        link
+    );
+}
 
 export default Sidebar;
