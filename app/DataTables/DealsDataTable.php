@@ -34,6 +34,12 @@ class DealsDataTable extends BaseDataTable
 
     private $myAgentId;
 
+    /** @var list<int>|null Teammates whose deals the viewer may edit; resolved once per request. */
+    private ?array $editableTeammateIds = null;
+
+    /** @var list<int>|null Leads the viewer is a relationship manager of; resolved once per request. */
+    private ?array $managedLeadIdList = null;
+
     /**
      * @var \App\Models\LeadStatus[]|\Illuminate\Database\Eloquent\Collection
      */
@@ -95,7 +101,7 @@ class DealsDataTable extends BaseDataTable
                 || ($this->editLeadPermission == 'owned' && ((! is_null($row->agent_id) && ! is_null($row->leadAgent) && user()->id == $row->leadAgent->user->id) || $row->dealWatchers->contains('id', user()->id)))
                 || ($this->editLeadPermission == 'both' && (((! is_null($row->agent_id) && ! is_null($row->leadAgent) && user()->id == $row->leadAgent->user->id) || $row->dealWatchers->contains('id', user()->id)) || user()->id == $row->added_by))
                 // Participants, team leads and relationship managers edit through the same rule the server enforces.
-                || (in_array($this->editLeadPermission, ['owned', 'both'], true) && $row->hasTeamMemberAccess((int) user()->id))
+                || (in_array($this->editLeadPermission, ['owned', 'both'], true) && $this->canEditViaGrant($row))
             ) {
                 $action .= '<a class="dropdown-item openRightModal" href="'.route('deals.edit', [$row->id]).'">
                                 <i class="fa fa-edit mr-2"></i>
@@ -287,11 +293,43 @@ class DealsDataTable extends BaseDataTable
     /**
      * @return \Illuminate\Database\Eloquent\Builder
      */
+    /**
+     * Same rule as Deal::hasTeamMemberAccess() (participant, team lead / teammate with Manage,
+     * relationship manager of the lead), answered from the already-loaded relations and
+     * per-request lookups so a page of rows costs no extra queries.
+     */
+    private function canEditViaGrant(Deal $row): bool
+    {
+        $userId = (int) user()->id;
+        $participantIds = $row->dealParticipants->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        if (in_array($userId, $participantIds, true)) {
+            return true;
+        }
+
+        $visibility = app(\App\Services\Visibility\RecordVisibility::class);
+        $this->editableTeammateIds ??= $visibility->teammateIds($userId, \App\Services\Visibility\Entity::Deals, \App\Services\Visibility\Ability::Manage);
+        if ($this->editableTeammateIds !== []) {
+            $assigned = array_filter(array_merge([(int) ($row->leadAgent?->user_id ?? 0)], $participantIds));
+            if (array_intersect($assigned, $this->editableTeammateIds) !== []) {
+                return true;
+            }
+        }
+
+        $this->managedLeadIdList ??= $visibility->rmEnabled()
+            ? $visibility->managedLeadIds($userId)->pluck('lead_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
+        return $row->lead_id !== null && in_array((int) $row->lead_id, $this->managedLeadIdList, true);
+    }
+
     public function query(Deal $model)
     {
         $lead = $model->with([
             'leadAgent',
             'products',
+            // The edit action checks participants per row; load them once.
+            'dealParticipants:users.id',
             'dealWatchers' => function ($query) {
                 $query->withoutGlobalScope(ActiveScope::class)
                     ->select('users.id', 'users.name', 'users.image', 'users.email')
