@@ -13,6 +13,8 @@ import type { WhatsNewSummary } from "@/Types/whats-new";
 type Patch = Pick<WhatsNewSummary, "unseenCount" | "navBadges">;
 
 let local: { base: WhatsNewSummary; patch: Patch } | null = null;
+/** The newest server summary any consumer has rendered with. */
+let latestBase: WhatsNewSummary | null = null;
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -29,6 +31,7 @@ function snapshot() {
 export function useWhatsNewSummary(): WhatsNewSummary | null {
     const { props } = usePage<PageProps>();
     const fromServer = props.whatsNew ?? null;
+    if (fromServer) latestBase = fromServer;
     const current = useSyncExternalStore(subscribe, snapshot, snapshot);
 
     if (!fromServer) return null;
@@ -41,10 +44,13 @@ export function useWhatsNewSummary(): WhatsNewSummary | null {
 export function usePublishWhatsNewSummary(): (summary: Patch) => void {
     const { props } = usePage<PageProps>();
     const fromServer = props.whatsNew ?? null;
+    if (fromServer) latestBase = fromServer;
 
     return useCallback(
         (summary: Patch) => {
-            if (!fromServer) return;
+            // A late response from a page the user has left must not replace
+            // the patch made against the current page's props.
+            if (!fromServer || fromServer !== latestBase) return;
             local = {
                 base: fromServer,
                 patch: {

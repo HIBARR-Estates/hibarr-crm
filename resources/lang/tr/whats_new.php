@@ -11,7 +11,7 @@ return [
         'title' => 'Yenilikler',
         'subtitle' => 'CRM\'deki yeni özellikler ve iyileştirmeler, nasıl kullanılacakları ve her biri için rehberli tur.',
         'new_for_you' => 'Sizin için yeni',
-        'new_for_you_hint' => 'Nasıl çalıştığını okumak için bir özelliği açın. Açana kadar burada kalır.',
+        'new_for_you_hint' => 'Nasıl çalıştığını okumak için bir özelliği açın. Açtıktan sonra artık yeni sayılmaz.',
         'earlier' => 'Daha önce',
         'guided_tours' => 'Rehberli turlar',
         'guided_tours_hint' => 'CRM\'deki tüm turlar. O sayfada size yol göstermesi için birini başlatın.',

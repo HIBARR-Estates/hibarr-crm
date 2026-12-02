@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { usePage } from "@inertiajs/react";
 import type { PageProps } from "@/Components/DashboardLayout";
@@ -70,10 +70,17 @@ export default function useProductTour(tourId: string, stepsCount: number) {
                 (!seenTours.includes(tourId) && !hasSeenLocally(tourId))),
     );
     const [stepIndex, setStepIndex] = useState(0);
+    const startedFromUrl = useRef(false);
 
+    // Keep ?tour= until the tour can start: a page whose steps are built after
+    // mount (empty on the first render) still starts it once they arrive.
     useEffect(() => {
-        if (requested) stripTourParam();
-    }, [requested]);
+        if (!requested || startedFromUrl.current || stepsCount === 0) return;
+        startedFromUrl.current = true;
+        setStepIndex(0);
+        setActive(true);
+        stripTourParam();
+    }, [requested, stepsCount]);
 
     // Fired once per completion/skip — never per step, never on restart.
     const dismiss = useCallback(() => {

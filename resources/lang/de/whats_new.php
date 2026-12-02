@@ -11,7 +11,7 @@ return [
         'title' => 'Neuigkeiten',
         'subtitle' => 'Neue Funktionen und Verbesserungen im CRM, wie man sie nutzt, und zu jeder eine geführte Tour.',
         'new_for_you' => 'Neu für Sie',
-        'new_for_you_hint' => 'Öffnen Sie eine Funktion, um zu lesen, wie sie funktioniert. Sie bleibt hier, bis Sie sie geöffnet haben.',
+        'new_for_you_hint' => 'Öffnen Sie eine Funktion, um zu lesen, wie sie funktioniert. Nach dem Öffnen zählt sie nicht mehr als neu.',
         'earlier' => 'Früher',
         'guided_tours' => 'Geführte Touren',
         'guided_tours_hint' => 'Alle Rundgänge im CRM. Starten Sie einen, um durch die jeweilige Seite geführt zu werden.',

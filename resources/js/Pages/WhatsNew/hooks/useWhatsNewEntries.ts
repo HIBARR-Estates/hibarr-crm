@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { usePublishWhatsNewSummary } from "@/Components/WhatsNew/whatsNewSummary";
 import type { WhatsNewEntry, WhatsNewSummary } from "@/Types/whats-new";
@@ -13,6 +13,9 @@ export interface WhatsNewEntryState extends WhatsNewEntry {
 }
 
 type SummaryPatch = Pick<WhatsNewSummary, "unseenCount" | "navBadges">;
+
+/** Tracking must never hold up reading an entry or starting its tour for long. */
+const TRACKING_TIMEOUT_MS = 5000;
 
 interface InteractionResponse {
     status: string;
@@ -45,27 +48,38 @@ export default function useWhatsNewEntries(initial: WhatsNewEntry[] | undefined)
         );
     }, []);
 
+    /** Resolves true when the server recorded it. Bounded, and never throws. */
     const post = useCallback(
-        async (routeName: string, slug: string) => {
+        async (routeName: string, slug: string): Promise<boolean> => {
             try {
                 const { data } = await axios.post<InteractionResponse>(
                     route(routeName, slug),
                     null,
-                    { headers: { Accept: "application/json" } },
+                    { headers: { Accept: "application/json" }, timeout: TRACKING_TIMEOUT_MS },
                 );
                 if (data?.summary) publishSummary(data.summary);
+                return true;
             } catch {
                 // Tracking only — never block reading the entry or starting a tour.
+                return false;
             }
         },
         [publishSummary],
     );
 
+    const openingSlugs = useRef(new Set<string>());
+
+    // The New chip clears at once; `opened` is set only when the server
+    // confirms, so a failed request is tried again the next time it's opened.
     const markOpened = useCallback(
         (entry: WhatsNewEntryState) => {
-            if (entry.opened) return;
-            patch(entry.slug, { opened: true, isNew: false });
-            void post("whats-new.opened", entry.slug);
+            if (entry.opened || openingSlugs.current.has(entry.slug)) return;
+            openingSlugs.current.add(entry.slug);
+            patch(entry.slug, { isNew: false });
+            void post("whats-new.opened", entry.slug).then((saved) => {
+                openingSlugs.current.delete(entry.slug);
+                if (saved) patch(entry.slug, { opened: true });
+            });
         },
         [patch, post],
     );

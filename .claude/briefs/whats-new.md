@@ -122,8 +122,8 @@ Fixing the first three is a small, separate change. Recommend doing it in Phase 
 
 **Tour registry** `resources/js/Components/ProductTour/tour-registry.json` (PHP reads it too; same idea as `design-tokens.json`):
 ```json
-{ "deals-list-v1": { "launch": "url", "url": "/account/deals", "flag": "crm.list-product-tours", "titleKey": "whats_new.tours.deals-list-v1" },
-  "deal-redesign-v1": { "launch": "record", "record": "deal", "flag": "crm.deal-view-redesign", "titleKey": "…" } }
+{ "deals-list-v1": { "launch": "url", "url": "/account/deals", "flags": ["crm.list-product-tours"], "titleKey": "whats_new.tours.deals-list-v1" },
+  "deal-redesign-v1": { "launch": "record", "record": "deal", "flags": ["crm.deal-view-redesign"], "titleKey": "…" } }
 ```
 The `*_TOUR_ID` constants in the page configs stay as they are; the registry test checks that they all appear in the registry.
 

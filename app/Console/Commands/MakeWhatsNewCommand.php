@@ -39,6 +39,15 @@ class MakeWhatsNewCommand extends Command
 
     public function handle(): int
     {
+        foreach (['new-days', 'steps'] as $option) {
+            $value = $this->option($option);
+            if ($value !== null && ! preg_match('/^\d+$/', (string) $value)) {
+                $this->error("--{$option} must be a whole number of days or steps, got '{$value}'.");
+
+                return self::FAILURE;
+            }
+        }
+
         $attributes = array_filter([
             'slug' => (string) $this->argument('slug'),
             'category' => $this->option('category'),
@@ -65,10 +74,17 @@ class MakeWhatsNewCommand extends Command
         }
 
         if (isset($attributes['nav_key']) && ! isset($attributes['nav_badge_until'])) {
-            $this->warn('No --badge-until given: the nav badge will end 14 days after release. Confirm the date with the developer.');
+            $days = (int) config('whats-new.nav_badge_days', 14);
+            $this->warn("No --badge-until given: the nav badge will end {$days} days after release (config whats-new.nav_badge_days). Confirm the date with the developer.");
         }
 
-        $migration = $this->writeMigration($attributes);
+        // A slug that already has copy is an update: its rollback must not delete the entry.
+        $isUpdate = $this->slugExists($attributes['slug']);
+        if ($isUpdate) {
+            $this->warn("'{$attributes['slug']}' already exists: writing an update migration. Its down() leaves the entry in place.");
+        }
+
+        $migration = $this->writeMigration($attributes, $isUpdate);
         $this->info("Created {$migration}");
 
         foreach (self::LOCALES as $locale) {
@@ -86,9 +102,14 @@ class MakeWhatsNewCommand extends Command
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function writeMigration(array $attributes): string
+    private function writeMigration(array $attributes, bool $isUpdate): string
     {
-        $name = now()->format('Y_m_d_His').'_announce_'.Str::snake(str_replace('-', '_', $attributes['slug'])).'.php';
+        $base = now()->format('Y_m_d_His').'_'.($isUpdate ? 'update' : 'announce').'_'.Str::snake(str_replace('-', '_', $attributes['slug']));
+        $name = $base.'.php';
+        // Never overwrite a migration (two runs in the same second).
+        for ($i = 2; file_exists(database_path('migrations/'.$name)); $i++) {
+            $name = $base.'_'.$i.'.php';
+        }
         $path = database_path('migrations/'.$name);
 
         $lines = [];
@@ -97,6 +118,9 @@ class MakeWhatsNewCommand extends Command
         }
         $body = implode("\n", $lines);
         $slug = var_export($attributes['slug'], true);
+        $down = $isUpdate
+            ? "        // Update of an existing entry: rolling back leaves it in place (deleting it would\n        // also delete every user's interactions). Restore earlier values with a new migration if needed."
+            : "        FeatureAnnouncements::remove({$slug});";
 
         file_put_contents($path, <<<PHP
 <?php
@@ -118,13 +142,27 @@ return new class extends Migration
 
     public function down(): void
     {
-        FeatureAnnouncements::remove({$slug});
+{$down}
     }
 };
 
 PHP);
 
         return 'database/migrations/'.$name;
+    }
+
+    private function slugExists(string $slug): bool
+    {
+        $path = lang_path('eng/whats_new.php');
+        if (is_file($path) && isset((require $path)['entries'][$slug])) {
+            return true;
+        }
+
+        try {
+            return \App\Models\FeatureAnnouncement::where('slug', $slug)->exists();
+        } catch (\Throwable) {
+            return false; // no database (e.g. tables not migrated yet)
+        }
     }
 
     /**

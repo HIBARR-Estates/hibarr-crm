@@ -18,7 +18,7 @@ return [
         'title' => "What's New",
         'subtitle' => 'New features and improvements in the CRM, how to use them, and a guided tour for each.',
         'new_for_you' => 'New for you',
-        'new_for_you_hint' => 'Open a feature to read how it works. It stays here until you have opened it.',
+        'new_for_you_hint' => 'Open a feature to read how it works. Once opened, it no longer counts as new.',
         'earlier' => 'Earlier',
         'guided_tours' => 'Guided tours',
         'guided_tours_hint' => 'Every walkthrough in the CRM. Start one to be shown around that page.',

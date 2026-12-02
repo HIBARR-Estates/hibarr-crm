@@ -648,6 +648,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                         href={item.href}
                         className={className}
                         aria-current={isItemActive ? "page" : undefined}
+                        aria-label={effectiveCollapsed ? item.label : undefined}
                         onClick={(e) => handleNavigate(item.href!, e)}
                     >
                         {inner}
@@ -657,6 +658,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
                         type="button"
                         className={className}
                         aria-expanded={hasChildren ? isExpanded : undefined}
+                        aria-label={effectiveCollapsed ? item.label : undefined}
                         onClick={() => {
                             if (hasChildren) toggleExpanded(item.key);
                         }}
