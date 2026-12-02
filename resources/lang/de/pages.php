@@ -636,6 +636,7 @@ return [
                 'category' => 'Kategorie',
                 'lifecycle_status' => 'Lebenszyklus-Status',
                 'lead_owner' => 'Lead-Verantwortlicher',
+                'temperature' => 'Temperatur',
                 'created' => 'Erstellt',
                 'actions' => 'Aktionen',
             ],
@@ -2803,6 +2804,18 @@ return [
     ],
 
     'meetings' => [
+        'attendance_confirmation_settings' => [
+            'title' => 'Zeitpunkt der Teilnahmebestätigung',
+            'description' => 'Legen Sie fest, wie lange nach Ende eines Meetings Agenten aufgefordert werden zu bestätigen, was passiert ist, und wie lange „Später erinnern“ diese Aufforderung ausblendet.',
+            'delay_label' => 'Bestätigungsverzögerung',
+            'delay_help' => 'Wie lange nach Ende eines Meetings Agenten aufgefordert werden, das Ergebnis zu bestätigen. Leer lassen, um den Standardwert zu verwenden.',
+            'snooze_label' => 'Dauer von „Später erinnern“',
+            'snooze_help' => 'Wie lange „Später erinnern“ ein Meeting im Erinnerungs-Dock ausblendet, bevor erneut gefragt wird. Leer lassen, um den Standardwert zu verwenden.',
+            'minutes' => 'Minuten',
+            'unsaved' => 'Sie haben ungespeicherte Änderungen',
+            'saved' => 'Einstellungen gespeichert',
+            'save_failed' => 'Einstellungen konnten nicht gespeichert werden',
+        ],
         'feedback' => [
             'marked_held' => 'Als stattgefunden markiert',
             'updated' => 'Termin aktualisiert',
