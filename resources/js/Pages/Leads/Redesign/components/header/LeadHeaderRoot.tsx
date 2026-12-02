@@ -14,6 +14,7 @@ import type { MoreMenuActionId } from "../../config/moreMenuItems";
 import useLeadInfoFieldUpdate from "../../hooks/useLeadInfoFieldUpdate";
 import LeadAvatarButton from "./LeadAvatarButton";
 import LeadOwnerCard from "./LeadOwnerCard";
+import LeadRelationshipManagers from "./LeadRelationshipManagers";
 import LifecycleBanner from "./LifecycleBanner";
 import MoreMenu from "./MoreMenu";
 import StatusDropdown, { type LeadStatusOption } from "./StatusDropdown";
@@ -149,6 +150,7 @@ export default function LeadHeaderRoot({
                             canDelete={canDelete}
                             canFindDuplicates={canFindDuplicates}
                             onReplayGuide={onReplayGuide}
+                            leadId={lead.id}
                         />
                     </div>
                     <div
@@ -163,6 +165,7 @@ export default function LeadHeaderRoot({
                 </div>
 
                 <LeadOwnerCard lead={lead} canEdit={canEditOwner} />
+                <LeadRelationshipManagers leadId={lead.id} />
             </header>
 
             {showQualification ? (

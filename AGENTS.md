@@ -41,3 +41,14 @@ Every new or changed feature a CRM user can see ships with a **What's New entry 
 - **Enforced by tests**:
   - `tests/Feature/WhatsNew/WhatsNewLangTest.php`: missing or TODO copy;
   - `tests/Feature/WhatsNew/TourRegistryTest.php`: unregistered or unannounced tours.
+
+## Record visibility (leads, deals, tasks, meetings, calls)
+
+Who may see or edit a record is decided in one place. Do not hand-roll `lead_owner` / agent checks.
+
+- Leads: pass `['owned' => 'lead_owner']` to `PermissionService::checkAccess/applyScope`, or call `LeadAccess::applyOwned()` / `LeadAccess::allows()`. The `'lead_owner'` rule means owner **or** relationship manager (RM) **or** team grant.
+- Deals: `Deal::isVisibleToUser()` / `hasTeamMemberAccess()` for a record, `DealAccess::applyOwned()` for a list query.
+- Tasks: `TaskAccess`. Meetings: `FollowUpAccess` + `MeetingVisibilityService::scopeAccessibleToUser()`.
+- Team and RM tables are read only by `App\Services\Visibility\RecordVisibility`. Grants never override a role permission, never apply to `Ability::Owner` (delete), never let a relationship manager transfer ownership, and let a team lead reassign only within their own team (`ReassignmentGuard`, `LeadAccess::mayTransferOwnership`), and are inert unless `crm.agent-teams` / `crm.lead-relationship-managers` are on.
+- Personal numbers ("mine": dashboards, commission) stay on the owner's own id.
+- `tests/Unit/Visibility/NoHandRolledLeadOwnerRuleTest.php` fails if a new hand-rolled rule appears.

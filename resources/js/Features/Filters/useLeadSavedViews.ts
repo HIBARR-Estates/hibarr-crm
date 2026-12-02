@@ -7,7 +7,7 @@ export interface LeadSavedView {
     id: number;
     name: string;
     filters: Record<string, any>;
-    visibility: "private" | "team";
+    visibility: "private" | "global" | "team";
     pinned: boolean;
     is_owner: boolean;
     /**
@@ -27,7 +27,7 @@ export const canManageView = (view: LeadSavedView): boolean =>
 export interface SaveViewPayload {
     name: string;
     filters: Record<string, any>;
-    visibility: "private" | "team";
+    visibility: "private" | "global" | "team";
     pinned: boolean;
 }
 

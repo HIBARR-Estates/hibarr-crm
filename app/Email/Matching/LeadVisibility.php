@@ -4,6 +4,8 @@ namespace App\Email\Matching;
 
 use App\Models\Lead;
 use App\Models\User;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\LeadAccess;
 use Throwable;
 
 /**
@@ -26,7 +28,7 @@ class LeadVisibility
             return false;
         }
 
-        $owns = $lead->lead_owner !== null && (int) $lead->lead_owner === (int) $user->id;
+        $owns = LeadAccess::allows($lead, $user, Ability::View);
         $added = $lead->added_by !== null && (int) $lead->added_by === (int) $user->id;
 
         return match ($scope) {

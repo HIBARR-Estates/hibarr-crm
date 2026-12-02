@@ -715,6 +715,7 @@ class DealAutomationService
                 'create_note' => $this->performCreateNote($subject, $action, $automation),
                 'meta_conversion' => $this->performMetaConversion($subject, $action, $automation),
                 'assign_lead_owner' => $this->performAssignLeadOwner($subject, $action, $automation),
+                'assign_relationship_manager' => $this->performAssignRelationshipManager($subject, $action, $automation),
                 default => Log::warning("Action type '{$actionType}' is not supported for lead automations (Lead ID: {$subject->id})."),
             };
 
@@ -928,6 +929,36 @@ class DealAutomationService
                 'automation_name' => $automation?->name,
             ],
         ]);
+    }
+
+    /**
+     * assign_relationship_manager (lead automations): adds a named user as a relationship manager
+     * (same access as the owner), per the payload {user_id, can_see_commission}. Commission
+     * visibility defaults to off. Skipped when the user is the owner, already an RM, or invalid.
+     */
+    protected function performAssignRelationshipManager(Lead $lead, $action, ?DealAutomation $automation = null): void
+    {
+        $config = (array) ($action->payload ?? []);
+        $userId = (int) ($config['user_id'] ?? 0);
+
+        $row = $userId > 0
+            ? app(\App\Services\LeadRelationshipManagerService::class)->assign(
+                $lead,
+                $userId,
+                \App\Services\LeadRelationshipManagerService::SOURCE_AUTOMATION,
+                ! empty($config['can_see_commission']),
+                null,
+            )
+            : null;
+
+        $this->logAction(
+            $lead,
+            $automation,
+            $row ? 'Added relationship manager' : 'Relationship manager not added',
+            $row ? DealAutomationLog::STATUS_SUCCESS : DealAutomationLog::STATUS_SKIPPED,
+            'owner',
+            ['user_id' => $userId ?: null, 'can_see_commission' => ! empty($config['can_see_commission'])],
+        );
     }
 
     /**

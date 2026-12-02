@@ -6,6 +6,8 @@ use App\Helper\Common;
 use App\Models\ProjectTimeLogBreak;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use Carbon\CarbonInterval;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Html\Button;
@@ -13,11 +15,14 @@ use Yajra\DataTables\Html\Column;
 
 class ArchiveTasksDataTable extends BaseDataTable
 {
-
     private $editTaskPermission;
+
     private $deleteTaskPermission;
+
     private $viewTaskPermission;
+
     private $changeStatusPermission;
+
     private $viewUnassignedTasksPermission;
 
     public function __construct()
@@ -253,7 +258,6 @@ class ArchiveTasksDataTable extends BaseDataTable
     }
 
     /**
-     * @param Task $model
      * @return mixed
      */
     public function query(Task $model)
@@ -298,7 +302,6 @@ class ArchiveTasksDataTable extends BaseDataTable
             ->with('users', 'activeTimerAll', 'boardColumn', 'activeTimer', 'timeLogged', 'timeLogged.breaks', 'userActiveTimer', 'userActiveTimer.activeBreak', 'labels')
             ->withCount('activeTimerAll')
             ->groupBy('tasks.id');
-
 
         if ($request->pinned == 'pinned') {
             $model->join('pinned', 'pinned.task_id', 'tasks.id');
@@ -373,7 +376,7 @@ class ArchiveTasksDataTable extends BaseDataTable
         if (($request->has('project_admin') && $request->project_admin != 1) || !$request->has('project_admin')) {
             if ($this->viewTaskPermission == 'owned') {
                 $model->where(function ($q) use ($request) {
-                    $q->where('task_users.user_id', '=', user()->id);
+                    TaskAccess::applyOwned($q, user(), Ability::View);
 
                     if (in_array('client', user_roles())) {
                         $q->orWhere('projects.client_id', '=', user()->id);
@@ -395,8 +398,7 @@ class ArchiveTasksDataTable extends BaseDataTable
 
             if ($this->viewTaskPermission == 'both') {
                 $model->where(function ($q) use ($request) {
-                    $q->where('task_users.user_id', '=', user()->id);
-
+                    TaskAccess::applyOwned($q, user(), Ability::View);
                     $q->orWhere('tasks.added_by', '=', user()->id);
 
                     if (in_array('client', user_roles())) {
@@ -502,7 +504,7 @@ class ArchiveTasksDataTable extends BaseDataTable
                 'title' => '<input type="checkbox" name="select_all_table" id="select-all-table" onclick="selectAllTable(this)">',
                 'exportable' => false,
                 'orderable' => false,
-                'searchable' => false
+                'searchable' => false,
             ],
             __('app.id') => ['data' => 'id', 'name' => 'id', 'title' => __('app.id')],
             __('app.timer') . ' ' => ['data' => 'timer', 'name' => 'timer', 'exportable' => false, 'searchable' => false, 'sortable' => false, 'title' => '', 'class' => 'text-right'],
@@ -520,7 +522,7 @@ class ArchiveTasksDataTable extends BaseDataTable
                 ->printable(false)
                 ->orderable(false)
                 ->searchable(false)
-                ->addClass('text-right pr-20')
+                ->addClass('text-right pr-20'),
         ];
     }
 }

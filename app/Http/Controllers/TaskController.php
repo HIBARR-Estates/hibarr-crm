@@ -2065,6 +2065,7 @@ class TaskController extends AccountBaseController
 
         // Sync task users
         if ($request->has('user_id')) {
+            abort_403(! \App\Services\Visibility\ReassignmentGuard::taskAssigneesAllowed($task, (array) $request->user_id));
             $task->users()->sync($request->user_id);
         }
 
