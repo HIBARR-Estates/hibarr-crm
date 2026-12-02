@@ -6,7 +6,12 @@ import {
     createDeviceChallengeSigner,
     createServerSignedTransportClass,
 } from "./ServerSignedSipAuth";
-import { providerMessage, resolveProviderProfile } from "./providerProfile";
+import {
+    providerMessage,
+    registerHeaders,
+    resolveProviderProfile,
+    userAgentIdentityOptions,
+} from "./providerProfile";
 
 /** Where a connection test stopped. `registered` is the only success. */
 export type LineTestStage =
@@ -79,6 +84,7 @@ export async function testLineConnection(
         uri,
         ...(transportConstructor ? { transportConstructor } : {}),
         transportOptions: { server: config.wss_url.trim() },
+        ...userAgentIdentityOptions(profile, config),
         authorizationUsername: config.authorization_username || undefined,
         // Saved lines authenticate via server-side challenge signing; unsaved
         // form tests use the password the admin just typed locally.
@@ -115,6 +121,7 @@ export async function testLineConnection(
 
         // Short expiry so a test that cannot unregister cleanly lapses quickly.
         registerer = new Registerer(userAgent, { expires: 60 });
+        const testRegisterHeaders = registerHeaders(profile);
 
         const outcome = await new Promise<LineTestResult>((resolve) => {
             const timer = window.setTimeout(
@@ -142,6 +149,9 @@ export async function testLineConnection(
 
             registerer!
                 .register({
+                    ...(testRegisterHeaders.length > 0
+                        ? { requestOptions: { extraHeaders: testRegisterHeaders } }
+                        : {}),
                     requestDelegate: {
                         onReject: (response) => {
                             const status = response.message.statusCode;

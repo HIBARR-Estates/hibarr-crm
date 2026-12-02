@@ -40,7 +40,14 @@ import {
     createDeviceChallengeSigner,
     createServerSignedTransportClass,
 } from "./ServerSignedSipAuth";
-import { providerMessage, resolveProviderProfile } from "./providerProfile";
+import {
+    applyDialRules,
+    inviteHeaders,
+    providerMessage,
+    registerHeaders,
+    resolveProviderProfile,
+    userAgentIdentityOptions,
+} from "./providerProfile";
 
 export type {
     SoftphoneCall,
@@ -344,6 +351,8 @@ class SoftphoneClient {
                     uri,
                     ...(transportConstructor ? { transportConstructor } : {}),
                     transportOptions: { server: config.wss_url },
+                    // Contact user part / User-Agent, right from the first request.
+                    ...userAgentIdentityOptions(profile, config),
                     authorizationUsername:
                         config.authorization_username || undefined,
                     // Saved lines sign SIP Digest challenges server-side so
@@ -385,7 +394,12 @@ class SoftphoneClient {
                     return;
                 }
 
-                const registerer = new Registerer(userAgent);
+                const registerer = new Registerer(
+                    userAgent,
+                    profile.register_expires
+                        ? { expires: profile.register_expires }
+                        : undefined,
+                );
                 this.userAgent = userAgent;
                 this.registerer = registerer;
 
@@ -431,8 +445,12 @@ class SoftphoneClient {
                         }
                     });
 
+                    const registerExtraHeaders = registerHeaders(profile);
                     registerer
                         .register({
+                            ...(registerExtraHeaders.length > 0
+                                ? { requestOptions: { extraHeaders: registerExtraHeaders } }
+                                : {}),
                             requestDelegate: {
                                 onReject: (response) => {
                                     const status = response?.message?.statusCode;
@@ -559,7 +577,8 @@ class SoftphoneClient {
 
         const profile = resolveProviderProfile(this.config);
         const domain = domainOf(this.config.uri) || profile.sip_domain || "";
-        const dialTarget = normalizePhoneForSip(target, domain);
+        const cleanedTarget = normalizePhoneForSip(target, domain);
+        const dialTarget = cleanedTarget ? applyDialRules(cleanedTarget, profile) : "";
         if (!dialTarget) {
             this.reportSetupFailure(
                 target,
@@ -599,16 +618,16 @@ class SoftphoneClient {
 
         try {
             // The line's own SIP URI as caller identity, in whichever header
-            // the provider expects (none when its profile says so).
+            // the provider expects (none when its profile says so), plus the
+            // connection username and any custom headers. All of it goes on
+            // the FIRST INVITE: providers like Telnyx identify the connection
+            // from it before they challenge for credentials.
             const identityUri = this.config.uri.startsWith("sip:")
                 ? this.config.uri
                 : domain
                   ? `sip:${this.config.authorization_username || this.config.uri}@${domain}`
                   : null;
-            const extraHeaders =
-                profile.identity_header && identityUri
-                    ? [`${profile.identity_header}: <${identityUri}>`]
-                    : [];
+            const extraHeaders = inviteHeaders(profile, this.config, identityUri);
             trace("softphone INVITE sent", dialTarget.startsWith("+") ? "e164+" : "digits");
             await (inviter as unknown as Inviter).invite({
                 requestDelegate: this.inviteDelegate(inviter),

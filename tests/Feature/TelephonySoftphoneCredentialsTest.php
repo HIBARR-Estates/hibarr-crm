@@ -395,6 +395,50 @@ class TelephonySoftphoneCredentialsTest extends TestCase
             ->once();
     }
 
+    public function test_credentials_lay_the_lines_advanced_settings_over_the_profile(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+        $device = $this->makeDevice('telnyx');
+        $device->advanced_settings = ['dial_prefix' => '00', 'extra_headers' => [['name' => 'X-Tenant', 'value' => '7', 'on' => 'invite']]];
+        $device->save();
+
+        $profile = $this->getJson(route('telephony.softphone.devices.credentials', $device->id))
+            ->assertOk()
+            ->json('data.provider_profile');
+
+        // Provider default and the line's override, side by side.
+        $this->assertTrue($profile['username_in_contact']);
+        $this->assertSame('X-Telnyx-Username', $profile['username_header']);
+        $this->assertSame('00', $profile['dial_prefix']);
+        $this->assertSame('X-Tenant', $profile['extra_headers'][0]['name']);
+    }
+
+    public function test_sign_challenge_only_accepts_a_custom_realm_the_line_configured(): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAsAdmin();
+        $device = $this->makeDevice('sipgate');
+
+        $payload = [
+            'method' => 'REGISTER',
+            'uri' => 'sip:sipgate.de',
+            'realm' => 'auth.example.net',
+            'nonce' => 'nonce-realm',
+        ];
+
+        $this->postJson(route('telephony.softphone.devices.sign-challenge', $device->id), $payload)
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['realm']);
+
+        $device->advanced_settings = ['digest_realm' => 'auth.example.net'];
+        $device->save();
+
+        $this->postJson(route('telephony.softphone.devices.sign-challenge', $device->id), $payload)
+            ->assertOk()
+            ->assertJsonPath('data.realm', 'auth.example.net');
+    }
+
     // Helpers
 
     private function makeDevice(?string $provider, bool $active = true): SoftphoneDevice
@@ -455,6 +499,7 @@ class TelephonySoftphoneCredentialsTest extends TestCase
             $table->boolean('is_default')->default(false);
             $table->boolean('is_active')->default(true);
             $table->unsignedInteger('max_concurrent_calls')->default(2);
+            $table->json('advanced_settings')->nullable();
             $table->unsignedInteger('added_by')->nullable();
             $table->unsignedInteger('last_updated_by')->nullable();
             $table->timestamps();

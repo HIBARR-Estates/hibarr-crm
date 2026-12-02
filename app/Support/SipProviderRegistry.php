@@ -32,7 +32,12 @@ class SipProviderRegistry
      *                         to the generic wording (`:provider` and `:status`
      *                         are filled in)
      *
-     * @var array<string, array{wss: string, sipUriFormat: string, defaultMaxConcurrentCalls: int, stun?: string, digestRealm?: string, label?: string, digestAlgorithms?: list<string>, identityHeader?: string|null, messages?: array<string, mixed>}>
+     *   - `usernameInContact` send the line's SIP username as the Contact user
+     *                         part (from the first request on)
+     *   - `usernameHeader`    header carrying the SIP username on INVITEs, or
+     *                         null to send none
+     *
+     * @var array<string, array{wss: string, sipUriFormat: string, defaultMaxConcurrentCalls: int, stun?: string, digestRealm?: string, label?: string, digestAlgorithms?: list<string>, identityHeader?: string|null, usernameInContact?: bool, usernameHeader?: string|null, messages?: array<string, mixed>}>
      */
     public const PLATFORMS = [
         'sipgate' => [
@@ -60,6 +65,58 @@ class SipProviderRegistry
                 ],
             ],
         ],
+        // Formats mirror OL's `/call-bridge/integrations/providers/{platform}`.
+        // A `{placeholder}` other than `{username}` is account-specific, so
+        // the admin enters that line's WSS URL / SIP URI (see isResolved()).
+        'telnyx' => [
+            // Telnyx credential-based SIP connection over WebRTC. Telnyx serves
+            // SIP over WebSocket on port 7443 only (443 refuses the upgrade);
+            // EU connections use wss://sip.telnyx.eu:7443 (realm = host).
+            'wss' => 'wss://sip.telnyx.com:7443',
+            'sipUriFormat' => 'sip:{username}@sip.telnyx.com',
+            'defaultMaxConcurrentCalls' => 2,
+            'stun' => 'stun:stun.telnyx.com:3478',
+            'digestRealm' => 'sip.telnyx.com',
+            'label' => 'Telnyx',
+            'digestAlgorithms' => ['MD5'],
+            // Telnyx takes the caller ID from the connection, not a header.
+            'identityHeader' => null,
+            // The connection's SIP username must be in the FIRST INVITE (not
+            // only the authenticated retry): without it Telnyx may match the
+            // call to another customer's connection by source IP and ignore
+            // this connection's AnchorSite preference. The Contact user part
+            // is the primary carrier; X-Telnyx-Username is sent as well for
+            // platforms where the Contact cannot be set.
+            'usernameInContact' => true,
+            'usernameHeader' => 'X-Telnyx-Username',
+            'messages' => [
+                'not_registered' => "Your phone line isn't connected to Telnyx. Pick a line in the phone panel, then retry.",
+                'registration_auth_failed' => 'Telnyx rejected this line\'s SIP username or password. Check the credential connection in your Telnyx portal.',
+                'registration_rejected' => 'Telnyx rejected the registration (:status).',
+                'registration_timeout' => 'Telnyx did not answer the registration in time.',
+                'transport_failed' => 'Could not reach the Telnyx SIP WebSocket (port 7443). Check the WSS URL, the internet connection and that the firewall allows outbound port 7443.',
+                'invite_failed' => 'The call could not be placed — the request to Telnyx failed.',
+                'call_status' => [
+                    '401' => 'Telnyx did not accept this line\'s credentials for the call. Check the SIP username and password.',
+                    '403' => 'Telnyx refused the call. Check the connection\'s outbound voice profile, balance and caller ID in your Telnyx portal.',
+                    '404' => 'Telnyx could not route that number. Check the outbound voice profile\'s allowed destinations.',
+                    '488' => 'Telnyx could not accept the call\'s audio settings.',
+                    '503' => 'Telnyx is temporarily unavailable. Try again in a moment.',
+                ],
+            ],
+        ],
+        '3cx' => [
+            'wss' => 'wss://{fqdn}',
+            'sipUriFormat' => 'sip:{username}@{fqdn}',
+            'defaultMaxConcurrentCalls' => 2,
+            'label' => '3CX',
+        ],
+        'voximplant' => [
+            'wss' => 'wss://{host}/platform',
+            'sipUriFormat' => 'sip:{username}@{application}.{account}.voximplant.com',
+            'defaultMaxConcurrentCalls' => 2,
+            'label' => 'Voximplant',
+        ],
     ];
 
     /** Public STUN server every line gets, before the provider's own. */
@@ -76,6 +133,8 @@ class SipProviderRegistry
         'label' => 'your SIP provider',
         'digestAlgorithms' => ['MD5'],
         'identityHeader' => 'P-Preferred-Identity',
+        'usernameInContact' => false,
+        'usernameHeader' => null,
         'messages' => [
             'not_registered' => "Your phone line isn't connected to :provider. Pick a line in the phone panel, then retry.",
             'registration_auth_failed' => 'The line rejected the username or password.',
@@ -114,7 +173,35 @@ class SipProviderRegistry
     /** WebSocket endpoint the browser softphone registers against. */
     public static function wssUrl(?string $platform): ?string
     {
-        return self::defaults($platform)['wss'] ?? null;
+        $wss = self::defaults($platform)['wss'] ?? null;
+
+        return self::isResolved($wss) ? $wss : null;
+    }
+
+    /**
+     * Whether a connection value is concrete, i.e. carries no `{placeholder}`
+     * left for the admin to fill in (3CX's `{fqdn}`, Voximplant's `{host}`).
+     */
+    public static function isResolved(?string $value): bool
+    {
+        return is_string($value) && $value !== '' && ! preg_match('/\{[^}]*\}/', $value);
+    }
+
+    /**
+     * Fill `{username}` into a SIP URI format. Null when the username is
+     * missing or another placeholder is left unresolved.
+     */
+    public static function formatSipUri(?string $format, ?string $username): ?string
+    {
+        $username = trim((string) $username);
+
+        if (! is_string($format) || $format === '' || $username === '') {
+            return null;
+        }
+
+        $uri = str_replace('{username}', $username, $format);
+
+        return self::isResolved($uri) ? $uri : null;
     }
 
     /** Default max concurrent calls for a platform line (default 2). */
@@ -136,9 +223,11 @@ class SipProviderRegistry
     }
 
     /** Digest algorithms the server signs for on this platform (upper-case). */
-    public static function digestAlgorithms(?string $platform): array
+    public static function digestAlgorithms(?string $platform, ?array $advanced = null): array
     {
-        $algorithms = self::defaults($platform)['digestAlgorithms'] ?? self::DEFAULT_CLIENT_PROFILE['digestAlgorithms'];
+        $algorithms = $advanced['digest_algorithms']
+            ?? self::defaults($platform)['digestAlgorithms']
+            ?? self::DEFAULT_CLIENT_PROFILE['digestAlgorithms'];
 
         return array_values(array_intersect(
             array_map('strtoupper', $algorithms),
@@ -156,7 +245,7 @@ class SipProviderRegistry
 
         $domain = trim(explode(';', substr($format, strpos($format, '@') + 1))[0]);
 
-        return $domain !== '' ? $domain : null;
+        return self::isResolved($domain) ? $domain : null;
     }
 
     /**
@@ -166,7 +255,7 @@ class SipProviderRegistry
      *
      * @return array{key: string|null, label: string, sip_domain: string|null, ice_servers: list<array{urls: string}>, digest_algorithms: list<string>, identity_header: string|null, messages: array<string, mixed>}
      */
-    public static function clientProfile(?string $platform): array
+    public static function clientProfile(?string $platform, ?array $advanced = null): array
     {
         $entry = self::defaults($platform) ?? [];
         $base = self::DEFAULT_CLIENT_PROFILE;
@@ -184,15 +273,20 @@ class SipProviderRegistry
             $ice[] = ['urls' => $entry['stun']];
         }
 
-        return [
+        $profile = [
             'key' => self::supports($platform) ? $platform : null,
             'label' => $label,
             'sip_domain' => self::sipDomain($platform),
             'ice_servers' => $ice,
             'digest_algorithms' => self::digestAlgorithms($platform),
             'identity_header' => array_key_exists('identityHeader', $entry) ? $entry['identityHeader'] : $base['identityHeader'],
+            'username_in_contact' => $entry['usernameInContact'] ?? $base['usernameInContact'],
+            'username_header' => array_key_exists('usernameHeader', $entry) ? $entry['usernameHeader'] : $base['usernameHeader'],
             'messages' => $messages,
         ];
+
+        // Per-line overrides (and their empty defaults) always go last.
+        return SipAdvancedSettings::applyToProfile($profile, $advanced);
     }
 
     /**
@@ -237,18 +331,11 @@ class SipProviderRegistry
 
     /**
      * Concrete SIP identity for a platform line, e.g.
-     * `sip:4711@sipgate.de`. Returns null when the username is missing — the
-     * URI format cannot be resolved without it.
+     * `sip:4711@sipgate.de`. Returns null when the username is missing or the
+     * format needs an account-specific value (3CX's `{fqdn}`).
      */
     public static function sipUri(?string $platform, ?string $username): ?string
     {
-        $defaults = self::defaults($platform);
-        $username = trim((string) $username);
-
-        if ($defaults === null || $username === '') {
-            return null;
-        }
-
-        return str_replace('{username}', $username, $defaults['sipUriFormat']);
+        return self::formatSipUri(self::defaults($platform)['sipUriFormat'] ?? null, $username);
     }
 }
