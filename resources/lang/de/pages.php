@@ -161,7 +161,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'status_line' => [
                     'title' => 'Ihr Tag auf einen Blick',
@@ -185,7 +184,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ oben auf dieser Seite erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
                 'team_stats' => [
                     'title' => 'Netzwerk-Gesamtzahlen',
@@ -205,7 +204,7 @@ return [
                 ],
                 'team_closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ erneut ab, solange Sie im Team-Dashboard sind.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -840,7 +839,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'So sehen Sie den Lead auf einen Blick',
@@ -896,11 +894,11 @@ return [
                 ],
                 'actions_menu' => [
                     'title' => 'Weitere Aktionen, einen Klick entfernt',
-                    'body' => 'Über ⋮ neben dem Namen: Qualifizierungsantworten ansehen, Aufgabe oder Notiz hinzufügen, Deal erstellen, Duplikate finden oder Lead löschen. Diese Anleitung starten Sie jederzeit wieder aus demselben Menü.',
+                    'body' => 'Über ⋮ neben dem Namen: Qualifizierungsantworten ansehen, Aufgabe oder Notiz hinzufügen, Deal erstellen, Duplikate finden oder Lead löschen. Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Diese Anleitung starten Sie jederzeit erneut über das ⋮-Menü neben dem Lead-Namen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -909,7 +907,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'header' => [
                     'title' => 'Ihre Leads auf einen Blick',
@@ -945,7 +942,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ in der Kopfzeile erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -1987,7 +1984,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'So sehen Sie den Deal auf einen Blick',
@@ -2039,7 +2035,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Sie können diese Anleitung jederzeit über das ⋮-Menü neben dem Deal-Titel erneut aufrufen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -2048,7 +2044,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'header' => [
                     'title' => 'Ihre Deals auf einen Blick',
@@ -2084,7 +2079,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ in der Kopfzeile erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -3173,7 +3168,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'header' => [
                     'title' => 'Ihre Aufgaben auf einen Blick',
@@ -3217,7 +3211,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ in der Kopfzeile erneut ab.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab.',
                 ],
             ],
         ],
@@ -3364,7 +3358,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'timezone' => [
                     'title' => 'Zeiten im CRM nutzen diese Zone',
@@ -3384,7 +3377,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ oben auf dieser Seite erneut ab. Meeting-Erinnerungszeiten liegen unter Erinnerungseinstellungen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab. Meeting-Erinnerungszeiten liegen unter Erinnerungseinstellungen.',
                 ],
             ],
         ],
@@ -3393,7 +3386,6 @@ return [
             'back' => 'Zurück',
             'done' => 'Fertig',
             'skip' => 'Tour überspringen',
-            'replay_menu_item' => 'Anleitung erneut anzeigen',
             'steps' => [
                 'enable' => [
                     'title' => 'Meeting-Erinnerungen',
@@ -3413,7 +3405,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Sie sind startklar',
-                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Anleitung erneut anzeigen“ oben auf dieser Seite erneut ab. Zeitzone und In-App-Hinweise liegen unter Einstellungen.',
+                    'body' => 'Spielen Sie diese Anleitung jederzeit über „Neuigkeiten“ in der Seitenleiste erneut ab. Zeitzone und In-App-Hinweise liegen unter Einstellungen.',
                 ],
             ],
         ],

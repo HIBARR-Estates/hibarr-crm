@@ -142,7 +142,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'status_line' => [
                     'title' => 'Gününüz bir bakışta',
@@ -166,7 +165,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman sayfanın üstündeki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
                 'team_stats' => [
                     'title' => 'Ağ toplamları',
@@ -186,7 +185,7 @@ return [
                 ],
                 'team_closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Ekip panosundayken bu rehberi istediğiniz zaman Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -821,7 +820,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'Lead’e bir bakışta bakın',
@@ -877,11 +875,11 @@ return [
                 ],
                 'actions_menu' => [
                     'title' => 'Daha fazla eylem, bir tık ötede',
-                    'body' => 'Adın yanındaki ⋮ ile: nitelendirme yanıtlarını görüntüle, görev veya not ekle, anlaşma oluştur, yinelenenleri bul veya lead’i sil. Bu rehberi aynı menüden istediğiniz zaman yeniden oynatın.',
+                    'body' => 'Adın yanındaki ⋮ ile: nitelendirme yanıtlarını görüntüle, görev veya not ekle, anlaşma oluştur, yinelenenleri bul veya lead’i sil. Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman lead adının yanındaki ⋮ menüsünden yeniden oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -890,7 +888,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'header' => [
                     'title' => 'Lead’lerinize bir bakışta bakın',
@@ -926,7 +923,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman üst çubuktaki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -1972,7 +1969,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi tekrar göster',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'Anlaşmanızı tek bakışta görün',
@@ -2024,7 +2020,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman anlaşma adının yanındaki ⋮ menüsünden yeniden başlatabilirsiniz.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -2033,7 +2029,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'header' => [
                     'title' => 'Anlaşmalarınıza bir bakışta bakın',
@@ -2069,7 +2064,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman üst çubuktaki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -3151,7 +3146,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'header' => [
                     'title' => 'Görevlerinize bir bakışta bakın',
@@ -3195,7 +3189,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman üst çubuktaki Rehberi yeniden oynat ile tekrar oynatın.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın.',
                 ],
             ],
         ],
@@ -3342,7 +3336,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'timezone' => [
                     'title' => 'CRM’deki saatler bu dilimi kullanır',
@@ -3362,7 +3355,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman sayfanın üstündeki Rehberi yeniden oynat ile tekrar oynatın. Toplantı hatırlatma saatleri ayrı bir sayfada, Hatırlatma tercihleri altındadır.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın. Toplantı hatırlatma saatleri ayrı bir sayfada, Hatırlatma tercihleri altındadır.',
                 ],
             ],
         ],
@@ -3371,7 +3364,6 @@ return [
             'back' => 'Geri',
             'done' => 'Bitti',
             'skip' => 'Turu atla',
-            'replay_menu_item' => 'Rehberi yeniden oynat',
             'steps' => [
                 'enable' => [
                     'title' => 'Toplantı hatırlatmaları',
@@ -3391,7 +3383,7 @@ return [
                 ],
                 'closing' => [
                     'title' => 'Hazırsınız',
-                    'body' => 'Bu rehberi istediğiniz zaman sayfanın üstündeki Rehberi yeniden oynat ile tekrar oynatın. Saat dilimi ve uygulama içi uyarılar Tercihler altındadır.',
+                    'body' => 'Bu rehberi istediğiniz zaman kenar çubuğundaki Yenilikler bölümünden yeniden oynatın. Saat dilimi ve uygulama içi uyarılar Tercihler altındadır.',
                 ],
             ],
         ],

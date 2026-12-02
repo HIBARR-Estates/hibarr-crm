@@ -169,7 +169,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'status_line' => [
                     'title' => 'Your day at a glance',
@@ -193,7 +192,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide at the top of this page.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
                 'team_stats' => [
                     'title' => 'Network totals',
@@ -213,7 +212,7 @@ return [
                 ],
                 'team_closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide while you are on the Team dashboard.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -848,7 +847,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'This is your lead at a glance',
@@ -904,11 +902,11 @@ return [
                 ],
                 'actions_menu' => [
                     'title' => 'More actions, one click away',
-                    'body' => 'From ⋮ next to the name: view qualification answers, add a task or note, create a deal, find duplicates, or delete the lead. Replay this guide anytime from the same menu.',
+                    'body' => 'From ⋮ next to the name: view qualification answers, add a task or note, create a deal, find duplicates, or delete the lead. Replay this guide anytime from What\'s New in the sidebar.',
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => "Replay this guide anytime from the ⋮ menu next to the lead's name.",
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -917,7 +915,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'header' => [
                     'title' => 'Your leads at a glance',
@@ -953,7 +950,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide in the header.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -1995,7 +1992,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'sticky_header' => [
                     'title' => 'This is your deal at a glance',
@@ -2047,7 +2043,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from the ⋮ menu next to the deal title.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -2056,7 +2052,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'header' => [
                     'title' => 'Your deals at a glance',
@@ -2092,7 +2087,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide in the header.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -3247,7 +3242,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'header' => [
                     'title' => 'Your tasks at a glance',
@@ -3291,7 +3285,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide in the header.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar.',
                 ],
             ],
         ],
@@ -3438,7 +3432,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'timezone' => [
                     'title' => 'Times in the CRM use this zone',
@@ -3458,7 +3451,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide at the top of this page. Meeting reminder times are a separate page under Reminder preferences.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar. Meeting reminder times are a separate page under Reminder preferences.',
                 ],
             ],
         ],
@@ -3467,7 +3460,6 @@ return [
             'back' => 'Back',
             'done' => 'Done',
             'skip' => 'Skip tour',
-            'replay_menu_item' => 'Replay guide',
             'steps' => [
                 'enable' => [
                     'title' => 'Meeting reminders',
@@ -3487,7 +3479,7 @@ return [
                 ],
                 'closing' => [
                     'title' => "You're ready",
-                    'body' => 'Replay this guide anytime from Replay guide at the top of this page. Timezone and in-app alerts live under Preferences.',
+                    'body' => 'Replay this guide anytime from What\'s New in the sidebar. Timezone and in-app alerts live under Preferences.',
                 ],
             ],
         ],
