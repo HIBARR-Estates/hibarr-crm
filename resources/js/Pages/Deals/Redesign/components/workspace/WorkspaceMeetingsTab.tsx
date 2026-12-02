@@ -342,13 +342,13 @@ export default function WorkspaceMeetingsTab({
                                                     ? t(
                                                           "pages.deals.common.select_meeting",
                                                           {
-                                                              title: meeting.title,
+                                                              title: td(meeting.title, { source: "en" }),
                                                           },
                                                       )
                                                     : t(
                                                           "pages.deals.common.open_meeting",
                                                           {
-                                                              title: meeting.title,
+                                                              title: td(meeting.title, { source: "en" }),
                                                           },
                                                       )
                                             }

@@ -187,6 +187,8 @@ interface Props {
     canEdit?: boolean;
     onChange?: (value: any) => void;
     onSave: (value: any) => void;
+    /** Pass false when `field.label` was already translated with `t()`; server labels go through `td()`. */
+    localizeLabel?: boolean;
 }
 
 const TEXT_TYPES = ["text", "number", "email", "url"] as const;
@@ -233,9 +235,11 @@ export default function AnalysisCustomFieldRow({
     canEdit = true,
     onChange,
     onSave,
+    localizeLabel = true,
 }: Props) {
     const { td } = useTd();
     const { t } = useTranslation();
+    const fieldLabel = localizeLabel ? td(field.label, { source: "en" }) : field.label;
     const [editing, setEditing] = useState(false);
     const [editVal, setEditVal] = useState<string | string[]>("");
     const portalFieldWrapperRef = useRef<HTMLDivElement>(null);
@@ -316,7 +320,7 @@ export default function AnalysisCustomFieldRow({
                             : undefined
                     }
                 >
-                    <span className={LABEL_CLS}>{td(field.label, { source: "en" })}</span>
+                    <span className={LABEL_CLS}>{fieldLabel}</span>
                     <span
                         className={`flex-1 text-sm min-w-0 overflow-hidden text-ellipsis whitespace-nowrap ${
                             isEmpty ? "text-dr-text-hint" : "text-dr-text font-medium"
@@ -370,7 +374,7 @@ export default function AnalysisCustomFieldRow({
                                 : LABEL_CLS + " pt-1.5"
                         }
                     >
-                        {td(field.label, { source: "en" })}
+                        {fieldLabel}
                     </span>
                     <div className={isPhone ? "w-full min-w-0" : "flex-1 min-w-0"}>
 

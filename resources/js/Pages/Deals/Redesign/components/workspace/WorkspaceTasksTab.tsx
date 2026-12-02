@@ -295,7 +295,7 @@ export default function WorkspaceTasksTab({
 
     const taskItems = useMemo(
         () => tasks.map((task) => toWorkspaceTaskListItem(task, t)),
-        [tasks],
+        [tasks, t],
     );
 
     const filteredTasks = useMemo(

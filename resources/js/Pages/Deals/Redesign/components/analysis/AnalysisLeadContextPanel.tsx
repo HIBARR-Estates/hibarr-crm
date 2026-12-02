@@ -462,18 +462,21 @@ export default function AnalysisLeadContextPanel({
                     <FieldGroup label={t("pages.deals.view.analysis.personal_info")}>
                         {/* Editable: gender, date_of_birth, age, nationality, occupation */}
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 0, label: t("pages.deals.view.analysis.gender"), type: "select", values: localizeOptions(GENDER_OPTIONS, t) }}
                             value={contact?.gender?.value ?? contact?.gender ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("gender", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 1, label: t("pages.deals.view.analysis.date_of_birth"), type: "date", values: null }}
                             value={contact?.date_of_birth ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("date_of_birth", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 2, label: t("pages.deals.view.analysis.age"), type: "number", values: null }}
                             value={contact?.age ?? null}
                             canEdit={canEdit}
@@ -483,12 +486,14 @@ export default function AnalysisLeadContextPanel({
                             <CoreFieldRow label={t("pages.deals.view.analysis.age_range")} value={ageRange} />
                         )}
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 3, label: t("pages.deals.view.analysis.nationality"), type: "country", values: null }}
                             value={contact?.nationality ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("nationality", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 4, label: t("pages.deals.view.analysis.occupation"), type: "text", values: null }}
                             value={contact?.occupation ?? null}
                             canEdit={canEdit}
@@ -499,36 +504,42 @@ export default function AnalysisLeadContextPanel({
                         <CoreFieldRow label={t("pages.deals.view.analysis.languages")} value={languages.join(", ")} />
 
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 6, label: t("pages.deals.view.analysis.company"), type: "text", values: null }}
                             value={contact?.company_name ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("company_name", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 7, label: t("pages.deals.view.analysis.address"), type: "text", values: null }}
                             value={contact?.address ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("address", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 8, label: t("pages.deals.view.analysis.city"), type: "text", values: null }}
                             value={contact?.city ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("city", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 9, label: t("pages.deals.view.analysis.state"), type: "text", values: null }}
                             value={contact?.state ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("state", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 10, label: t("pages.deals.view.analysis.country"), type: "country", values: null }}
                             value={contact?.country ?? null}
                             canEdit={canEdit}
                             onSave={(v) => onContactFieldSave("country", v)}
                         />
                         <AnalysisCustomFieldRow
+                            localizeLabel={false}
                             field={{ id: 11, label: t("pages.deals.view.analysis.postal_code"), type: "text", values: null }}
                             value={contact?.postal_code ?? null}
                             canEdit={canEdit}

@@ -123,7 +123,7 @@ export default function useDealPayment(dealId: number) {
                 setCreating(false);
             }
         },
-        [dealId, message, upsertPaymentRequest],
+        [dealId, message, t, upsertPaymentRequest],
     );
 
     const confirmTransfer = useCallback(async (): Promise<DealPaymentActionResult> => {
@@ -159,7 +159,7 @@ export default function useDealPayment(dealId: number) {
         } finally {
             setConfirming(false);
         }
-    }, [dealId, message, refreshDeal, upsertPaymentRequest]);
+    }, [dealId, message, refreshDeal, t, upsertPaymentRequest]);
 
     const cancelRequest = useCallback(async (): Promise<DealPaymentActionResult> => {
         setCancelling(true);

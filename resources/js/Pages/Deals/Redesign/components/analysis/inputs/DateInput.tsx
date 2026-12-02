@@ -26,10 +26,11 @@ function parseISO(value: string): Date | null {
     return isNaN(d.getTime()) ? null : d;
 }
 
-function formatDateDisplay(value: string, months: string[]): string {
+/** Full date in the UI locale, so languages with a genitive month form (ru "5 мая") get it. */
+function formatDateDisplay(value: string, locale: string): string {
     const d = parseISO(value);
     if (!d) return "";
-    return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    return new Intl.DateTimeFormat(locale || "en", { day: "numeric", month: "long", year: "numeric" }).format(d);
 }
 
 function daysInMonth(y: number, m: number) { return new Date(y, m + 1, 0).getDate(); }
@@ -125,7 +126,7 @@ export default function DateInput({ value, onChange }: DateInputProps) {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
                 <span style={{ color: value ? T.TEXT : T.TEXT_HINT }}>
-                    {value ? formatDateDisplay(value, MONTHS) : t("pages.deals.view.analysis.select_date")}
+                    {value ? formatDateDisplay(value, locale) : t("pages.deals.view.analysis.select_date")}
                 </span>
                 {value && (
                     <button
