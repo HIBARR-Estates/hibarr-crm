@@ -28,9 +28,10 @@ final class LeadAccess
     }
 
     /**
-     * Owner transfer is never granted by a team or RM grant (decision D17): only
-     * the owner, an admin, or someone whose edit_lead scope is `all` may change
-     * lead_owner. An unowned lead may be claimed by anyone who can edit it.
+     * Who may change lead_owner. A relationship manager never may. Otherwise only the
+     * owner, an admin, or someone whose edit_lead scope is `all` — plus one team
+     * exception (D15): a team lead may move a member's lead to another member of their
+     * own team. An unowned lead may be claimed by anyone who can edit it.
      */
     public static function mayTransferOwnership(Lead $lead, User $user, ?int $newOwnerId = null): bool
     {

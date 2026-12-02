@@ -68,7 +68,7 @@ Teams are **not** MLM (`lead_agents.parent_agent_id`, `agent_hierarchy`) and **n
 | D14 | RMs can be assigned by automations; action has `can_see_commission` toggle, default **off**. |
 | D15 | Team lead may reassign records **only to members of their own team**. |
 | D16 | Leaving a team removes access immediately; records/history untouched. |
-| D17 | RM "edit" = `edit_lead` + children. **Delete and owner transfer are owner/admin-only** (also for team leads). |
+| D17 | RM "edit" = `edit_lead` + children. **Delete is owner/admin-only** (also for team leads and RMs). **Owner transfer** is owner/admin-only for RMs; a team lead may transfer only between members of their own team (D15 wins where the two overlap). |
 | D18 | Saved views: existing `visibility='team'` → renamed `'global'`; new `'team'` = shared with the viewer's agent team. Ship together. |
 | D19 | Audit everything (`AuditLog`); RM changes also `CrmEvent` timeline; admin "why can I see this?" panel. |
 
