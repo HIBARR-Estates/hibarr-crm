@@ -50,7 +50,8 @@ export default function useLeadRelationshipManagers(leadId: number) {
                 );
                 setManagers(data.data);
             } catch (e) {
-                setError(e instanceof Error ? e.message : "error");
+                const errors = axios.isAxiosError(e) ? e.response?.data?.errors : null;
+                setError(errors ? String(Object.values(errors).flat()[0]) : e instanceof Error ? e.message : "error");
             } finally {
                 setSaving(false);
             }

@@ -38,6 +38,12 @@ class LeadRelationshipManagerController extends AccountBaseController
             'can_see_commission' => ['sometimes', 'boolean'],
         ]);
 
+        // Refuse the whole request, with the reason, instead of silently adding nobody.
+        $problems = $this->service->rejectedCandidates($lead, array_map('intval', $validated['user_ids']));
+        if ($problems !== []) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['user_ids' => $problems]);
+        }
+
         foreach (array_unique($validated['user_ids']) as $userId) {
             $this->service->assign(
                 $lead,

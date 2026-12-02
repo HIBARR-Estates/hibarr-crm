@@ -5,6 +5,7 @@ import { Icon, initialsFromName } from "@/Components/Redesign";
 import AgentPicker from "@/Components/Redesign/primitives/AgentPicker";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
 import useTranslation from "@/Hooks/useTranslation";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import useLeadRelationshipManagers, {
     type LeadRelationshipManager,
 } from "../../hooks/useLeadRelationshipManagers";
@@ -20,7 +21,7 @@ interface Props {
  */
 export default function LeadRelationshipManagers({ leadId }: Props) {
     const { t } = useTranslation();
-    const { managers, add, remove, saving, enabled, canManage } =
+    const { managers, add, remove, saving, error, enabled, canManage } =
         useLeadRelationshipManagers(leadId);
     const accessVia = (usePage().props as { accessVia?: "rm" | "team" | null }).accessVia ?? null;
     const [picking, setPicking] = useState(false);
@@ -99,6 +100,12 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
                 >
                     <Icon name="plus" size={14} />
                 </button>
+            ) : null}
+
+            {error ? (
+                <span role="alert" style={{ color: T.RED, fontSize: 11 }}>
+                    {error}
+                </span>
             ) : null}
 
             {picking ? (

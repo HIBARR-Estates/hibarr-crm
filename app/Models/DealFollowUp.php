@@ -136,7 +136,11 @@ class DealFollowUp extends BaseModel
         });
 
         // Keep the participants-by-user index (team visibility) in step with the JSON column.
-        static::saved(fn (self $followUp) => \App\Services\Visibility\MeetingParticipantIndex::sync($followUp));
+        static::saved(function (self $followUp) {
+            if ($followUp->wasRecentlyCreated || $followUp->wasChanged('participants')) {
+                \App\Services\Visibility\MeetingParticipantIndex::sync($followUp);
+            }
+        });
         static::deleted(fn (self $followUp) => \App\Services\Visibility\MeetingParticipantIndex::forget($followUp));
     }
 

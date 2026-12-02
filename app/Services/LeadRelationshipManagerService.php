@@ -83,6 +83,32 @@ class LeadRelationshipManagerService
         return $row;
     }
 
+    /**
+     * Reasons these users cannot be added as RMs of $lead (empty when all can).
+     * Mirrors the checks assign() makes, so a refusal is never silent.
+     *
+     * @param  list<int>  $userIds
+     * @return list<string>
+     */
+    public function rejectedCandidates(Lead $lead, array $userIds): array
+    {
+        $problems = [];
+
+        foreach (array_unique($userIds) as $userId) {
+            $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
+
+            if ($lead->lead_owner !== null && (int) $lead->lead_owner === $userId) {
+                $problems[] = ($user?->name ?? "#{$userId}").': this user already owns the lead.';
+            } elseif ($user === null || (int) $user->company_id !== (int) $lead->company_id) {
+                $problems[] = "#{$userId}: user not found.";
+            } elseif ($user->status !== 'active') {
+                $problems[] = $user->name.': this user is not active.';
+            }
+        }
+
+        return $problems;
+    }
+
     public function remove(Lead $lead, int $userId): bool
     {
         $row = LeadRelationshipManager::query()
