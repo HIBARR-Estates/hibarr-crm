@@ -198,7 +198,7 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.providers', ['sipgate', 'telnyx', '3cx', 'voximplant'])
             ->assertJsonPath('data.platforms.telnyx.profile.username_header', 'X-Telnyx-Username')
-            ->assertJsonPath('data.platforms.telnyx.wss', 'wss://sip.telnyx.com:443');
+            ->assertJsonPath('data.platforms.telnyx.wss', 'wss://sip.telnyx.com:7443');
     }
 
     public function test_updating_only_the_label_keeps_the_stored_connection(): void
@@ -465,7 +465,7 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $device->company_id = self::COMPANY_ID;
         $device->label = 'Telnyx';
         $device->provider = 'telnyx';
-        $device->wss_url = 'wss://sip.telnyx.com:443';
+        $device->wss_url = 'wss://sip.telnyx.com:7443';
         $device->uri = 'sip:alice@sip.telnyx.com';
         $device->authorization_username = 'alice';
         $device->authorization_password = 'secret';

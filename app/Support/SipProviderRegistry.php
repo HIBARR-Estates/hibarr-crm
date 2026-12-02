@@ -69,8 +69,10 @@ class SipProviderRegistry
         // A `{placeholder}` other than `{username}` is account-specific, so
         // the admin enters that line's WSS URL / SIP URI (see isResolved()).
         'telnyx' => [
-            // Telnyx credential-based SIP connection over WebRTC.
-            'wss' => 'wss://sip.telnyx.com:443',
+            // Telnyx credential-based SIP connection over WebRTC. Telnyx serves
+            // SIP over WebSocket on port 7443 only (443 refuses the upgrade);
+            // EU connections use wss://sip.telnyx.eu:7443 (realm = host).
+            'wss' => 'wss://sip.telnyx.com:7443',
             'sipUriFormat' => 'sip:{username}@sip.telnyx.com',
             'defaultMaxConcurrentCalls' => 2,
             'stun' => 'stun:stun.telnyx.com:3478',
@@ -92,7 +94,7 @@ class SipProviderRegistry
                 'registration_auth_failed' => 'Telnyx rejected this line\'s SIP username or password. Check the credential connection in your Telnyx portal.',
                 'registration_rejected' => 'Telnyx rejected the registration (:status).',
                 'registration_timeout' => 'Telnyx did not answer the registration in time.',
-                'transport_failed' => 'Could not reach Telnyx (wss://sip.telnyx.com). Check the internet connection or firewall.',
+                'transport_failed' => 'Could not reach the Telnyx SIP WebSocket (port 7443). Check the WSS URL, the internet connection and that the firewall allows outbound port 7443.',
                 'invite_failed' => 'The call could not be placed — the request to Telnyx failed.',
                 'call_status' => [
                     '401' => 'Telnyx did not accept this line\'s credentials for the call. Check the SIP username and password.',
