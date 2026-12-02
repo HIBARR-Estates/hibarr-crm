@@ -31,6 +31,7 @@ vendor/bin/phpstan analyse --memory-limit=1G
 # T18 — Rollout (checklist, no code)
 - [ ] Enable `crm.lead-relationship-managers` in staging; run T08–T10 manual path: add RM → RM sees/edits lead & children, cannot delete/transfer, gets notifications.
 - [ ] Enable `crm.agent-teams` in staging **together with** T13 migration (saved-view rename). Verify existing shared views still visible as "Global".
+- [ ] **Deploy the code and run `php artisan migrate` in the same release step** (migrations first is fine). The saved-view migration renames `team` → `global` and adds `team_id`; code and migration out of order leaves company-shared saved views invisible until the other half lands.
 - [ ] Pilot company: create team; test lead / member@hidden / member@view / member@manage; confirm commission masking; confirm `AuditLog` rows; confirm "why can I see this?".
 - [ ] Compare visible-record counts per existing user before/after enabling flags on a prod-like dataset (must be identical for users outside teams/RM).
 - [ ] Monitor 403 rate, slow queries on lead/deal/task lists, support tickets for a week.

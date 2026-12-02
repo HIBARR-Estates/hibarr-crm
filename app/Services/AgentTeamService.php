@@ -95,8 +95,11 @@ class AgentTeamService
 
     public function delete(AgentTeam $team): void
     {
-        $team->members()->get()->each->delete(); // per model so each removal is audited
-        $team->delete();
+        // One transaction: members are never removed from a team that then fails to delete.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($team) {
+            $team->members()->get()->each->delete(); // per model so each removal is audited
+            $team->delete();
+        });
     }
 
     /** One team per user: a user already in any team is refused. */
