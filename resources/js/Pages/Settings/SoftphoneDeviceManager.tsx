@@ -284,6 +284,15 @@ export default function SoftphoneDeviceManager() {
         };
     }, [provider]);
 
+    // The integrations request can settle before the devices query delivers
+    // the CRM's own platforms; apply that fallback as soon as it arrives.
+    const localPlatformsData = data?.data?.platforms;
+    useEffect(() => {
+        if (!provider || platformLoading || platformDefaults) return;
+        const fallback = localPlatformsData?.[provider];
+        if (fallback) setPlatformDefaults(fallback);
+    }, [localPlatformsData, provider, platformLoading, platformDefaults]);
+
     const resetForm = () => {
         setEditing(null);
         setLabel("");

@@ -194,11 +194,17 @@ class TelephonySoftphoneDeviceValidationTest extends TestCase
         $this->withoutMiddleware();
         $this->actingAsAdmin();
 
-        $this->getJson(route('telephony.softphone.devices.index'))
+        $response = $this->getJson(route('telephony.softphone.devices.index'))
             ->assertOk()
             ->assertJsonPath('data.providers', ['sipgate', 'telnyx', '3cx', 'voximplant'])
             ->assertJsonPath('data.platforms.telnyx.profile.username_header', 'X-Telnyx-Username')
             ->assertJsonPath('data.platforms.telnyx.wss', 'wss://sip.telnyx.com:7443');
+
+        // Every registry platform must ship complete form defaults.
+        foreach (\App\Support\SipProviderRegistry::names() as $name) {
+            $response->assertJsonStructure(['data' => ['platforms' => [$name => ['wss', 'sipUriFormat', 'profile']]]]);
+            $response->assertJsonPath("data.platforms.{$name}.profile.key", $name);
+        }
     }
 
     public function test_updating_only_the_label_keeps_the_stored_connection(): void
