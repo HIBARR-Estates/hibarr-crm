@@ -240,5 +240,28 @@ return [
                 '3' => 'Mit „Auf Standard zurücksetzen“ kehren Sie zu den Standardzeiten zurück.',
             ],
         ],
+        'agent-teams' => [
+            'title' => 'Agententeams',
+            'summary' => 'Fassen Sie Agenten zu Teams zusammen und legen Sie fest, was Teamkollegen von der Arbeit der anderen sehen.',
+            'body' => 'Erstellen Sie Teams mit Teamleiter und Mitgliedern und legen Sie fest, ob Teamkollegen die Leads, Deals, Aufgaben, Anrufe und Meetings der anderen ansehen oder verwalten können. Ein Teamleiter sieht und bearbeitet die Datensätze seiner Mitglieder immer; niemand erhält mehr, als die eigene Rolle erlaubt.',
+            'guide' => [
+                '1' => 'Öffnen Sie die Einstellungen und wählen Sie Agententeams.',
+                '2' => 'Klicken Sie auf Team hinzufügen, geben Sie einen Namen ein und wählen Sie bei Bedarf einen Teamleiter.',
+                '3' => 'Legen Sie für Leads, Deals, Aufgaben, Anrufe und Meetings fest, was Mitglieder voneinander sehen: Verborgen, Ansehen oder Verwalten.',
+                '4' => 'Fügen Sie die Personen des Teams mit Personen hinzufügen hinzu und klicken Sie dann auf Team erstellen. Jede Person kann nur in einem Team sein.',
+                '5' => 'Um ein Team später zu ändern, klicken Sie in seiner Zeile auf Verwalten. Mit Eigener Zugriff geben Sie einer Person abweichenden Zugriff.',
+            ],
+        ],
+        'lead-relationship-managers' => [
+            'title' => 'Beziehungsmanager bei Leads',
+            'summary' => 'Fügen Sie einem Lead einen Beziehungsmanager hinzu, damit ein zweiter Agent ihn gemeinsam mit dem Inhaber betreut.',
+            'body' => 'Ein Beziehungsmanager betreut einen Lead gemeinsam mit dem Inhaber und kann ihn wie dieser sehen und bearbeiten. Sie fügen ihn auf der Lead-Seite hinzu oder entfernen ihn dort.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead.',
+                '2' => 'Klicken Sie in der Kopfzeile neben Beziehungsmanager auf Beziehungsmanager hinzufügen.',
+                '3' => 'Suchen Sie einen Agenten und wählen Sie ihn aus. Er erscheint sofort in der Liste.',
+                '4' => 'Zum Entfernen klicken Sie auf den Avatar oder öffnen den Dialog erneut und klicken neben dem Namen auf Entfernen.',
+            ],
+        ],
     ],
 ];
