@@ -564,12 +564,12 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
 
             const className = `
                 group relative flex w-full items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-left
-                transition-all duration-200 ease-out
+                transition-all duration-200 ease-out no-underline! hover:no-underline!
                 ${depth > 0 ? "ml-4 pl-4" : ""}
                 ${
                     isItemActive
-                        ? "bg-[#1890ff] text-white shadow-lg shadow-blue-500/25"
-                        : "text-slate-300 hover:bg-[#1890ff50] hover:text-white"
+                        ? "bg-[#1890ff] text-white! hover:text-white! shadow-lg shadow-blue-500/25"
+                        : "text-slate-300! hover:bg-[#1890ff50] hover:text-white!"
                 }
             `;
 
@@ -985,14 +985,14 @@ function WhatsNewSidebarLink({
             onClick={(e) => onNavigate(href, e)}
             className={`
                 group relative flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer mb-2
-                transition-all duration-200
+                transition-all duration-200 no-underline! hover:no-underline!
                 ${collapsed ? "justify-center" : ""}
                 ${
                     active
-                        ? "bg-[#1890ff] text-white"
+                        ? "bg-[#1890ff] text-white! hover:text-white!"
                         : hasUnseen
-                          ? "bg-blue-500/15 text-white ring-1 ring-blue-400/40 hover:bg-blue-500/25"
-                          : "text-slate-300 hover:bg-slate-700/50 hover:text-white"
+                          ? "bg-blue-500/15 text-white! hover:text-white! ring-1 ring-blue-400/40 hover:bg-blue-500/25"
+                          : "text-slate-300! hover:bg-slate-700/50 hover:text-white!"
                 }
             `}
         >
