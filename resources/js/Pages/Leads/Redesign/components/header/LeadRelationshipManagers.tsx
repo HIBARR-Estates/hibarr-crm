@@ -15,18 +15,25 @@ import useLeadRelationshipManagers, {
 
 interface Props {
     leadId: number;
+    /** The lead owner's user id: an owner can't also be a relationship manager. */
+    ownerUserId?: number | null;
 }
 
+/** How many avatars the card shows before the rest collapse into the "+N" in its label. */
+const MAX_AVATARS = 2;
+
+const AVATAR_SIZE = 34;
+
 /**
- * Relationship managers of a lead. Avatars show who they are; the labelled
- * "Add relationship manager" button (managers only) opens a dialog that says
- * what an RM is, lists the current ones with a Remove action, and holds the
- * agent picker. RMs have the same access as the lead owner; nothing is shown
- * if the feature is off.
+ * Relationship managers of a lead, in the same card style as the lead owner.
+ * The whole card is the one entry point (managers only): it opens a dialog that
+ * says what an RM is, lists the current ones with a Remove action, and holds the
+ * agent picker. RMs have the same access as the lead owner; nothing is shown if
+ * the feature is off.
  */
-export default function LeadRelationshipManagers({ leadId }: Props) {
+export default function LeadRelationshipManagers({ leadId, ownerUserId = null }: Props) {
     const { t } = useTranslation();
-    const { managers, add, remove, saving, error, enabled, canManage } =
+    const { managers, add, remove, saving, pendingAgentId, error, enabled, canManage } =
         useLeadRelationshipManagers(leadId);
     const accessVia = (usePage().props as { accessVia?: "rm" | "team" | null }).accessVia ?? null;
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -38,71 +45,147 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
         </Badge>
     ) : null;
 
-    if (!enabled && !viaBadge) return null;
-    if (managers.length === 0 && !canManage && !viaBadge) return null;
+    const showCard = enabled && (managers.length > 0 || canManage);
+    if (!showCard && !viaBadge) return null;
 
-    return (
-        <div
-            className="lr-rm"
-            style={{ display: "inline-flex", alignItems: "center", gap: 6, position: "relative" }}
-        >
-            {viaBadge}
-            <span
-                style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    color: "var(--dr-text-hint)",
-                }}
-            >
-                {t("pages.agent_teams.rm_title")}
-            </span>
+    const shown = managers.slice(0, MAX_AVATARS);
+    const extra = managers.length - shown.length;
+    const summary =
+        managers.length === 0
+            ? null
+            : managers.length === 1
+              ? (managers[0].name ?? "")
+              : `${managers[0].name ?? ""} +${managers.length - 1}`;
 
-            {managers.map((m) => (
-                <button
-                    key={m.id}
-                    type="button"
-                    title={m.name ?? ""}
-                    aria-label={m.name ?? t("pages.agent_teams.rm_title")}
-                    disabled={!canManage}
-                    onClick={() => setDialogOpen(true)}
+    const chip = (
+        <>
+            {managers.length > 0 ? (
+                <span style={{ display: "inline-flex", flexShrink: 0 }}>
+                    {shown.map((m, index) => (
+                        <span
+                            key={m.id}
+                            style={{
+                                width: AVATAR_SIZE,
+                                height: AVATAR_SIZE,
+                                borderRadius: "50%",
+                                background: "var(--dr-navy)",
+                                color: "var(--dr-white)",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: 12,
+                                fontWeight: 700,
+                                marginLeft: index === 0 ? 0 : -10,
+                                boxShadow: "0 0 0 2px var(--dr-surface)",
+                            }}
+                        >
+                            {initialsFromName(m.name)}
+                        </span>
+                    ))}
+                    {extra > 0 ? (
+                        <span
+                            style={{
+                                width: AVATAR_SIZE,
+                                height: AVATAR_SIZE,
+                                borderRadius: "50%",
+                                background: "var(--dr-bg)",
+                                color: "var(--dr-text-muted)",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontSize: 11,
+                                fontWeight: 700,
+                                marginLeft: -10,
+                                boxShadow: "0 0 0 2px var(--dr-surface)",
+                            }}
+                        >
+                            +{extra}
+                        </span>
+                    ) : null}
+                </span>
+            ) : (
+                <span
                     style={{
-                        width: 30,
-                        height: 30,
+                        width: AVATAR_SIZE,
+                        height: AVATAR_SIZE,
                         borderRadius: "50%",
-                        background: "var(--dr-navy)",
-                        color: "var(--dr-white)",
-                        border: "none",
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: canManage ? "pointer" : "default",
+                        background: "var(--dr-bg)",
+                        border: "1px dashed var(--dr-border)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        color: "var(--dr-text-muted)",
+                        flexShrink: 0,
                     }}
                 >
-                    {initialsFromName(m.name)}
-                </button>
-            ))}
-
-            {managers.length === 0 ? (
-                <span style={{ fontSize: 12, color: "var(--dr-text-hint)" }}>
-                    {t("pages.agent_teams.rm_none_yet")}
+                    <Icon name="users" size={15} />
                 </span>
-            ) : null}
-
-            {canManage ? (
-                <Button
-                    size="sm"
-                    icon={<Icon name="plus" size={13} />}
-                    onClick={() => setDialogOpen(true)}
+            )}
+            <span style={{ minWidth: 0 }}>
+                <span
+                    style={{
+                        display: "block",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        letterSpacing: "0.06em",
+                        textTransform: "uppercase",
+                        color: "var(--dr-text-hint)",
+                    }}
                 >
-                    {t("pages.agent_teams.rm_add")}
-                </Button>
-            ) : null}
-
-            {error ? (
-                <span role="alert" style={{ color: T.RED, fontSize: 11 }}>
-                    {error}
+                    {t("pages.agent_teams.rm_title")}
                 </span>
+                <span
+                    style={{
+                        display: "block",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: summary ? "var(--dr-text)" : "var(--dr-blue)",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                    }}
+                >
+                    {summary ?? t("pages.agent_teams.rm_add")}
+                </span>
+            </span>
+        </>
+    );
+
+    const cardStyle = {
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 10,
+        background: "var(--dr-surface)",
+        border: "1px solid var(--dr-border)",
+        borderRadius: 10,
+        padding: "8px 12px",
+    } as const;
+
+    return (
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            {viaBadge}
+
+            {showCard ? (
+                canManage ? (
+                    <button
+                        type="button"
+                        className="lr-owner-card"
+                        aria-haspopup="dialog"
+                        aria-label={
+                            summary
+                                ? `${t("pages.agent_teams.rm_title")}: ${summary}`
+                                : t("pages.agent_teams.rm_add")
+                        }
+                        onClick={() => setDialogOpen(true)}
+                        style={{ ...cardStyle, cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}
+                    >
+                        {chip}
+                    </button>
+                ) : (
+                    <div className="lr-owner-card" style={cardStyle}>
+                        {chip}
+                    </div>
+                )
             ) : null}
 
             <Modal
@@ -115,7 +198,16 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
                 footer={<Button onClick={() => setDialogOpen(false)}>{t("pages.agent_teams.close")}</Button>}
             >
                 <div style={{ marginBottom: 18 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: T.TEXT_MUTED, marginBottom: 8 }}>
+                    <div
+                        style={{
+                            fontSize: 12,
+                            fontWeight: 700,
+                            textTransform: "uppercase",
+                            letterSpacing: "0.05em",
+                            color: T.TEXT_MUTED,
+                            marginBottom: 8,
+                        }}
+                    >
                         {t("pages.agent_teams.rm_current")}
                     </div>
                     {managers.length === 0 ? (
@@ -124,7 +216,13 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
                         managers.map((m) => (
                             <div
                                 key={m.id}
-                                style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 0", borderTop: `1px solid ${T.BORDER_SOFT}` }}
+                                style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 10,
+                                    padding: "6px 0",
+                                    borderTop: `1px solid ${T.BORDER_SOFT}`,
+                                }}
                             >
                                 <Avatar initials={initialsFromName(m.name)} src={m.image} size={28} />
                                 <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600, color: T.TEXT }}>{m.name}</span>
@@ -140,10 +238,22 @@ export default function LeadRelationshipManagers({ leadId }: Props) {
 
                 {canManage ? (
                     <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: T.TEXT_MUTED, marginBottom: 8 }}>
+                        <div
+                            style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.05em",
+                                color: T.TEXT_MUTED,
+                                marginBottom: 8,
+                            }}
+                        >
                             {t("pages.agent_teams.rm_add")}
                         </div>
+                        {/* People already added (and the owner) are left out; the picked agent shows a spinner while it saves. */}
                         <AgentPicker
+                            excludeUserIds={[...managers.map((m) => m.id), ...(ownerUserId != null ? [ownerUserId] : [])]}
+                            pendingId={pendingAgentId}
                             onPick={(agent) => void add(agent)}
                             searchPlaceholder={t("pages.agent_teams.rm_search")}
                             loadingLabel={t("pages.agent_teams.rm_loading")}
