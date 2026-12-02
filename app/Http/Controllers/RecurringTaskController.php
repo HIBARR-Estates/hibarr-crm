@@ -730,6 +730,9 @@ class RecurringTaskController extends AccountBaseController
             )
         );
 
+        // A team lead acting on team authority may add only their own team members as assignees.
+        abort_403(! \App\Services\Visibility\ReassignmentGuard::taskAssigneesAllowed($task, (array) $request->user_id));
+
         $dueDate = ($request->has('without_duedate')) ? null : Carbon::createFromFormat(company()->date_format, $request->due_date);
         $task->heading = $request->heading;
         $task->description = trim_editor($request->description);
