@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import Avatar from "./Avatar";
 import { REDESIGN_TOKENS as T } from "../tokens";
 import { initialsFromName } from "../adapters/initials";
+import useTranslation from "@/Hooks/useTranslation";
 
 export interface PersonOption {
     id: number;
@@ -43,7 +44,7 @@ export default function PeoplePicker({
     exclude = [],
     onPick,
     autoFocus,
-    placeholder = "Search employees…",
+    placeholder: placeholderProp,
     emptyLabel,
     getEmptyLabel,
     pendingId,
@@ -52,6 +53,8 @@ export default function PeoplePicker({
     onQueryChange,
     showSearchInput = true,
 }: PeoplePickerProps) {
+    const { t } = useTranslation();
+    const placeholder = placeholderProp ?? t("pages.redesign_ui.search_employees");
     const [query, setQuery] = useState("");
     const q = query.trim().toLowerCase();
 
@@ -72,10 +75,10 @@ export default function PeoplePicker({
     }, [people, exclude, q, remoteFilter]);
 
     const defaultEmpty = () => {
-        if (loading) return "Loading employees…";
-        if (people.length === 0) return "No employees available to assign";
-        if (!q) return "No employees left to add";
-        return `No employees match "${query}"`;
+        if (loading) return t("pages.redesign_ui.loading_employees");
+        if (people.length === 0) return t("pages.redesign_ui.no_employees");
+        if (!q) return t("pages.redesign_ui.no_employees_left");
+        return t("pages.redesign_ui.no_employees_match", { query });
     };
 
     return (

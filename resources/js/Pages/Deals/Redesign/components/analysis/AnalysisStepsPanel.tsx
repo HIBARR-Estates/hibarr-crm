@@ -1,6 +1,7 @@
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import type { RailSectionGroup, RailStep } from "./analysisRailItems";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface Props {
     groups: RailSectionGroup[];
@@ -13,12 +14,13 @@ interface Props {
 /** Navy "Script steps" tab — every step, grouped under its section. */
 export default function AnalysisStepsPanel({ groups, activeSection, activeStepKey, onJump }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
     return (
         <div className="flex flex-col h-full min-h-0" style={{ background: T.NAVY }}>
             <div className="flex-1 overflow-y-auto min-h-0">
                 {groups.length === 0 ? (
                     <p className="px-4 py-3 text-sm italic" style={{ color: "rgba(255,255,255,0.7)" }}>
-                        {td("No steps configured.", { source: "en" })}
+                        {t("pages.deals.view.analysis.no_steps_configured")}
                     </p>
                 ) : (
                     groups.map((group) => (
@@ -43,8 +45,8 @@ export default function AnalysisStepsPanel({ groups, activeSection, activeStepKe
                                                 : "rgba(255,255,255,0.72)",
                                     }}
                                 >
-                                    {group.sectionTitle}
-                                    {group.locked ? " · Locked" : ""}
+                                    {td(group.sectionTitle, { source: "en" })}
+                                    {group.locked ? ` · ${t("pages.deals.view.analysis.locked_suffix")}` : ""}
                                 </span>
                             </button>
 
@@ -53,7 +55,7 @@ export default function AnalysisStepsPanel({ groups, activeSection, activeStepKe
                                     className="px-4 pb-3 text-[13px] italic"
                                     style={{ color: "rgba(255,255,255,0.5)" }}
                                 >
-                                    {td("No steps in this section.", { source: "en" })}
+                                    {t("pages.deals.view.analysis.no_steps_in_section")}
                                 </p>
                             ) : (
                                 group.steps.map((step) => (

@@ -27,6 +27,7 @@ import {
     pipePhoneToPlain,
 } from "./inputs/fieldValueCodecs";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
+import useTranslation from "@/Hooks/useTranslation";
 
 // ─── Currency helper (kept for external callers like DealAnalysisModal) ──────
 
@@ -97,6 +98,7 @@ function isFieldFilled(value: unknown): boolean {
  * they must interleave in author order rather than render as a whole category.
  */
 export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChange, onSave, onFileSelect }: FieldProps) {
+    const { t } = useTranslation();
     const options = useMemo(() => parseOptions(field.values), [field.values]);
     const portalFieldWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -177,7 +179,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
                     onFocus={() => setFocused(true)}
                     onBlur={(e) => { setFocused(false); commit(e.target.value); }}
-                    placeholder={"Fill in…"}
+                    placeholder={t("pages.deals.view.analysis.fill_in")}
                     style={inputStyle}
                 />
             )}
@@ -208,7 +210,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                     onChange={(e) => { setLocalVal(e.target.value); notifyChange(e.target.value || null); }}
                     onFocus={() => setFocused(true)}
                     onBlur={(e) => { setFocused(false); commit(e.target.value); }}
-                    placeholder={"Fill in…"}
+                    placeholder={t("pages.deals.view.analysis.fill_in")}
                     style={{ ...inputStyle, resize: "none", cursor: canEdit ? "auto" : "not-allowed" }}
                 />
             )}
@@ -323,7 +325,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                 <SelectInput
                     value={localVal as string}
                     options={options}
-                    placeholder={"Select…"}
+                    placeholder={t("pages.deals.view.analysis.select")}
                     onChange={(val) => { setLocalVal(val); notifyChange(val); commit(val); }}
                 />
             )}
@@ -397,7 +399,7 @@ export function FormField({ field, value: rawValue, fieldNumber, canEdit, onChan
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
                     onFocus={() => setFocused(true)}
                     onBlur={(e) => { setFocused(false); commit(e.target.value); }}
-                    placeholder={"Fill in…"}
+                    placeholder={t("pages.deals.view.analysis.fill_in")}
                     style={inputStyle}
                 />
             )}

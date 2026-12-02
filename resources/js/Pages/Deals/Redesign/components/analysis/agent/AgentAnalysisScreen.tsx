@@ -82,7 +82,7 @@ export default function AgentAnalysisScreen({
 
     if (!section) return null;
 
-    const { label: completeLabel, ready } = completeButtonState(requiredMissing, totalMissing, isCompleting);
+    const { labelKey: completeLabelKey, labelParams: completeLabelParams, ready } = completeButtonState(requiredMissing, totalMissing, isCompleting);
 
     return (
         <AgentAnalysisProvider value>
@@ -126,7 +126,7 @@ export default function AgentAnalysisScreen({
                                 {td(next.title, { source: "en" })}
                             </>
                         ) : (
-                            td(completeLabel, { source: "en" })
+                            t(completeLabelKey, completeLabelParams)
                         )
                     }
                     onNext={() => (next ? onGoToSection(next.id) : onComplete())}

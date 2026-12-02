@@ -152,6 +152,29 @@ function toDisplayValue(value: unknown): string {
     return JSON.stringify(value);
 }
 
+const STATUS_LABEL_KEYS: Record<CrmEventStatus, string> = {
+    completed: "pages.deals.timeline.status_completed",
+    error_occurred: "pages.deals.timeline.status_error",
+    missed: "pages.deals.timeline.status_missed",
+    rejected: "pages.deals.timeline.status_rejected",
+    voicemail: "pages.deals.view.timeline.status_voicemail",
+};
+
+const DIRECTION_LABEL_KEYS: Record<CrmEventDirection, string> = {
+    inbound: "pages.deals.timeline.direction_inbound",
+    outbound: "pages.deals.timeline.direction_outbound",
+};
+
+/** Lang key for a status, or undefined for an unknown one (render the raw value). */
+export function getTimelineStatusLabelKey(status: CrmEventStatus): string | undefined {
+    return STATUS_LABEL_KEYS[status];
+}
+
+/** Lang key for a direction, or undefined for an unknown one. */
+export function getTimelineDirectionLabelKey(direction: CrmEventDirection): string | undefined {
+    return DIRECTION_LABEL_KEYS[direction];
+}
+
 export function getTimelineStatusLabel(status: CrmEventStatus): string {
     return STATUS_LABELS[status] ?? status;
 }
@@ -201,15 +224,18 @@ export function crmEventToTimelineViewModel(
     const actor =
         event.user?.name ||
         (type === "system"
-            ? "System"
+            ? t("pages.deals.view.timeline.actor_system")
             : type === "external"
-              ? "External"
-              : "Agent");
+              ? t("pages.deals.view.timeline.actor_external")
+              : t("pages.deals.view.timeline.actor_agent"));
     // Call events get a plain-language summary; everything else uses its
     // event-type name.
     const callSummary = describeCallEvent(event, t);
-    const title = callSummary || event.event_type?.name || "Activity updated";
-    const titleLocalized = callSummary !== null;
+    const eventTypeName = event.event_type?.name;
+    const title = callSummary || eventTypeName || t("pages.deals.view.timeline.activity_updated");
+    // Event-type names are server English (td at render); the call summary
+    // and the fallback are already localised.
+    const titleLocalized = callSummary !== null || !eventTypeName;
 
     const call = buildCallDetails(event);
     const metadata = event.metadata ?? {};

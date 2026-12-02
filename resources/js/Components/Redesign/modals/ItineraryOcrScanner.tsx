@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { IFlightItineraryEntry } from "@/Types/api/ocr";
 import { formatDateWithTime } from "@/Components/Redesign/adapters/dateFormat";
 import useFlightItineraryOcr from "@/Components/Redesign/hooks/useFlightItineraryOcr";
@@ -41,6 +42,7 @@ export default function ItineraryOcrScanner({
     onFileUrlChange,
 }: ItineraryOcrScannerProps) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const inputRef = useRef<HTMLInputElement>(null);
     const [isDragging, setIsDragging] = useState(false);
     const [appliedIndex, setAppliedIndex] = useState<number | null>(null);
@@ -137,10 +139,10 @@ export default function ItineraryOcrScanner({
                     className="font-medium"
                     style={{ fontSize: TY.BODY, color: T.TEXT }}
                 >
-                    {td("Scan a ticket or boarding pass image")}
+                    {t("pages.redesign_ui.ocr.title")}
                 </div>
                 <div style={{ fontSize: TY.CAPTION, color: T.TEXT_HINT, marginTop: 2 }}>
-                    {td("We'll try to fill in the flight details for you")}
+                    {t("pages.redesign_ui.ocr.subtitle")}
                 </div>
             </div>
         );
@@ -174,8 +176,8 @@ export default function ItineraryOcrScanner({
                     </span>
                     <span style={{ fontSize: TY.BODY, color: T.TEXT }}>
                         {scanState === "uploading"
-                            ? td("Uploading image…")
-                            : td("Scanning ticket for flight details…")}
+                            ? t("pages.redesign_ui.ocr.uploading")
+                            : t("pages.redesign_ui.ocr.scanning")}
                     </span>
                 </div>
             )}
@@ -194,18 +196,18 @@ export default function ItineraryOcrScanner({
                                 className="font-medium"
                                 style={{ fontSize: TY.BODY, color: T.TEXT }}
                             >
-                                {td("Couldn't scan that image")}
+                                {t("pages.redesign_ui.ocr.failed_title")}
                             </div>
                             <div style={{ fontSize: TY.CAPTION, color: T.TEXT_MUTED }}>
                                 {errorMessage
-                                    ? td(errorMessage)
-                                    : td("Please try again or fill in the details manually.")}
+                                    ? td(errorMessage, { source: "en" })
+                                    : t("pages.redesign_ui.ocr.failed_hint")}
                             </div>
                         </div>
                     </div>
                     <Button variant="ghost" size="sm" onClick={handleReset}>
                         <Icon name="refresh" size={12} />
-                        {td("Try again")}
+                        {t("pages.redesign_ui.ocr.try_again")}
                     </Button>
                 </div>
             )}
@@ -227,15 +229,15 @@ export default function ItineraryOcrScanner({
                                 }}
                             >
                                 {flights.length === 0
-                                    ? td("No flight details found in this image")
+                                    ? t("pages.redesign_ui.ocr.none_found")
                                     : flights.length === 1
-                                      ? td("Flight details filled in below — please review")
-                                      : td("We found more than one flight — pick the right one")}
+                                      ? t("pages.redesign_ui.ocr.filled")
+                                      : t("pages.redesign_ui.ocr.multiple")}
                             </span>
                         </div>
                         <Button variant="ghost" size="sm" onClick={handleReset}>
                             <Icon name="refresh" size={12} />
-                            {td("Scan another")}
+                            {t("pages.redesign_ui.ocr.scan_another")}
                         </Button>
                     </div>
 
@@ -264,7 +266,7 @@ export default function ItineraryOcrScanner({
                                             cursor: "pointer",
                                         }}
                                     >
-                                        {flightSummaryLabel(entry, td("Flight"))}
+                                        {flightSummaryLabel(entry, t("pages.redesign_ui.ocr.flight"))}
                                     </button>
                                 );
                             })}

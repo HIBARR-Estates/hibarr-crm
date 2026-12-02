@@ -11,7 +11,7 @@ import { useTd } from "@/Hooks/useDynamicTranslation";
 import type { Deal, HibarrDealFields } from "@/Types/api/deals";
 import DealPackagePropertyManager from "./DealPackagePropertyManager";
 import {
-    DEAL_INFO_SECTION_TITLES,
+    DEAL_INFO_SECTION_TITLE_KEYS,
     getCategoriesForCoreSection,
     isCategorySectionId,
     parseCategorySectionId,
@@ -164,17 +164,24 @@ export default function DealInfoSectionPanel({
 
     const sectionTitle = categoryId
         ? customFieldCategories.find((category) => category.id === categoryId)
-            ?.name || "Custom fields"
-        : DEAL_INFO_SECTION_TITLES[sectionId as DealInfoCoreSectionId];
+            ?.name || null
+        : null;
+    // Core sections and the fallback are fixed copy (t); a category name is
+    // server data (td).
+    const sectionTitleText = categoryId
+        ? sectionTitle
+            ? td(sectionTitle, { source: "en" })
+            : t("pages.deals.view.info_nav.custom_fields")
+        : t(DEAL_INFO_SECTION_TITLE_KEYS[sectionId as DealInfoCoreSectionId]);
 
     // v2.2's lock/gdpr-aware subtitle copy (deal-v2-2.jsx:3417-3420) — no
     // per-section static text, since none of it was actually per-section.
     const sectionSubtitle =
         sectionId === "gdpr"
-            ? "Lead-level consent records — read only"
+            ? t("pages.deals.view.info_nav.subtitle_gdpr")
             : isLocked
-                ? "Deal is locked — fields are read only"
-                : "Click any field to edit, or switch the whole section into edit mode";
+                ? t("pages.deals.view.info_nav.subtitle_locked")
+                : t("pages.deals.view.info_nav.subtitle_edit");
 
     const mappedCategories = !categoryId
         ? getCategoriesForCoreSection(
@@ -606,10 +613,10 @@ export default function DealInfoSectionPanel({
             <div className="mb-3.5 flex items-start justify-between gap-3">
                 <div>
                     <h3 className="mb-0.5 text-base font-medium text-dr-text">
-                        {td(sectionTitle, { source: "en" })}
+                        {sectionTitleText}
                     </h3>
                     <p className="text-xs text-dr-text-muted">
-                        {td(sectionSubtitle, { source: "en" })}
+                        {sectionSubtitle}
                     </p>
                 </div>
                 {canEdit && editableSection && (

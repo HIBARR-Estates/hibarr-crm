@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useFormData } from "@/Hooks/useFormData";
 import { useDebounce } from "@/Hooks/useDebounce";
+import useTranslation from "@/Hooks/useTranslation";
 import Avatar from "./Avatar";
 import { REDESIGN_TOKENS as T } from "../tokens";
 import { initialsFromName } from "../adapters/initials";
@@ -44,11 +45,15 @@ export default function AgentPicker({
     onPick,
     autoFocus,
     pendingId,
-    searchPlaceholder = "Search agents…",
-    loadingLabel = "Loading…",
-    emptyLabel = "No agents match",
+    searchPlaceholder: searchPlaceholderProp,
+    loadingLabel: loadingLabelProp,
+    emptyLabel: emptyLabelProp,
     excludePartners,
 }: AgentPickerProps) {
+    const { t } = useTranslation();
+    const searchPlaceholder = searchPlaceholderProp ?? t("pages.redesign_ui.search_agents");
+    const loadingLabel = loadingLabelProp ?? t("pages.redesign_ui.loading");
+    const emptyLabel = emptyLabelProp ?? t("pages.redesign_ui.no_agents");
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebounce(search, 300);
 

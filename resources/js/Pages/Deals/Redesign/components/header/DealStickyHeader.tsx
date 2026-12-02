@@ -313,8 +313,8 @@ export default function DealStickyHeader({
                                     onClick={onOpenAnalysis}
                                 >
                                     {deal.analysis_status === "completed"
-                                        ? td("View Analysis", { source: "en" })
-                                        : td("Open Analysis", { source: "en" })}
+                                        ? t("pages.deals.view.view_analysis")
+                                        : t("pages.deals.view.open_analysis")}
                                 </Button>
                             )}
                             {!embedded && (

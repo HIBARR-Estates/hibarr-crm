@@ -10,6 +10,7 @@ import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { initialsFromName } from "@/Components/Redesign/adapters/initials";
 import { useDebounce } from "@/Hooks/useDebounce";
 import { useFormData } from "@/Hooks/useFormData";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface EmployeeRecord {
     id: number;
@@ -48,10 +49,13 @@ export default function HostField({
     value,
     onChange,
     disabled = false,
-    changeLabel = "Change",
-    pickLabel = "Select host",
+    changeLabel: changeLabelProp,
+    pickLabel: pickLabelProp,
     knownPeople = [],
 }: HostFieldProps) {
+    const { t } = useTranslation();
+    const changeLabel = changeLabelProp ?? t("pages.redesign_ui.change");
+    const pickLabel = pickLabelProp ?? t("pages.redesign_ui.select_host");
     const { props } = usePage<
         PageProps & { employees?: EmployeeRecord[] }
     >();
@@ -160,13 +164,13 @@ export default function HostField({
                     }}
                     getEmptyLabel={(q) => {
                         if (blocked) {
-                            return "Employee directory is unavailable. You may not have permission to view employees.";
+                            return t("pages.redesign_ui.directory_unavailable");
                         }
                         if (!loading && people.length === 0 && !q.trim()) {
-                            return "No employees available to assign";
+                            return t("pages.redesign_ui.no_employees");
                         }
-                        if (!q.trim()) return "No employees left to pick";
-                        return `No employees match "${q}"`;
+                        if (!q.trim()) return t("pages.redesign_ui.no_employees_left_pick");
+                        return t("pages.redesign_ui.no_employees_match", { query: q });
                     }}
                 />
             )}

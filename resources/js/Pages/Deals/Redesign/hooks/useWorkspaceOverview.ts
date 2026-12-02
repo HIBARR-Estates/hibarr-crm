@@ -3,6 +3,7 @@ import type { Note } from "@/Types/api/note";
 import type { Task } from "@/Types/api/tasks";
 import { useMemo } from "react";
 import { useUserDateTime } from "@/Hooks/useUserDateTime";
+import useTranslation from "@/Hooks/useTranslation";
 import { getUserDateTimeContextVersion } from "@/lib/userDateTime";
 import useMeetingClockTick from "./useMeetingClockTick";
 import {
@@ -36,13 +37,17 @@ export default function useWorkspaceOverview({
     dealFollowUps = [],
 }: UseWorkspaceOverviewArgs): WorkspaceOverviewData {
     useUserDateTime();
+    const { t } = useTranslation();
     const dateTimeVersion = getUserDateTimeContextVersion();
     const meetingClockTick = useMeetingClockTick(dealFollowUps);
-    const mappedNotes = useMemo(() => notes.map(toWorkspaceNotePreview), [notes]);
+    const mappedNotes = useMemo(
+        () => notes.map((note) => toWorkspaceNotePreview(note, t)),
+        [notes, t],
+    );
 
     const mappedTasks = useMemo(() => {
         return tasks
-            .map(toWorkspaceTaskPreview)
+            .map((task) => toWorkspaceTaskPreview(task, t))
             .sort((left, right) => {
                 const priorityDelta =
                     getTaskPriorityWeight(right.priority) - getTaskPriorityWeight(left.priority);
@@ -55,7 +60,7 @@ export default function useWorkspaceOverview({
                 if (!left.dueDate && right.dueDate) return 1;
                 return left.title.localeCompare(right.title);
             });
-    }, [tasks]);
+    }, [tasks, t]);
 
     const mappedMeetings = useMemo(() => {
         return dealFollowUps

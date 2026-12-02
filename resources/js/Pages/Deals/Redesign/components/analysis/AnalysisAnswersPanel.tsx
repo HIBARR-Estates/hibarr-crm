@@ -1,6 +1,7 @@
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import type { RailSectionGroup, RailStep } from "./analysisRailItems";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface Props {
     groups: RailSectionGroup[];
@@ -13,6 +14,7 @@ interface Props {
 /** White "Captured answers" tab — only steps that actually hold a value. */
 export default function AnalysisAnswersPanel({ groups, activeSection, activeStepKey, onJump }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
     // Section name belongs on the group heading, not repeated on every card.
     const answeredGroups = groups
         .map((g) => ({ ...g, steps: g.steps.filter((s) => s.filled && s.value) }))
@@ -23,7 +25,7 @@ export default function AnalysisAnswersPanel({ groups, activeSection, activeStep
             <div className="flex-1 overflow-y-auto min-h-0">
                 {answeredGroups.length === 0 ? (
                     <p className="px-4 py-3 text-sm" style={{ color: T.TEXT_MUTED }}>
-                        {td("Answers will appear here as you capture them.", { source: "en" })}
+                        {t("pages.deals.view.analysis.answers_empty")}
                     </p>
                 ) : (
                     answeredGroups.map((group) => (
@@ -46,7 +48,7 @@ export default function AnalysisAnswersPanel({ groups, activeSection, activeStep
                                         color: group.sectionId === activeSection ? "#0284c7" : T.TEXT_HINT,
                                     }}
                                 >
-                                    {group.sectionTitle}
+                                    {td(group.sectionTitle, { source: "en" })}
                                 </span>
                             </button>
 
