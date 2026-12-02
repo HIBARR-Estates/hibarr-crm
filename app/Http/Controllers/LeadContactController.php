@@ -1115,7 +1115,7 @@ class LeadContactController extends AccountBaseController
         $leadContact->note = trim_editor($request->note);
         $leadContact->source_id = $request->source_id;
         if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
-            abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user()));
+            abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user(), $request->lead_owner !== null && $request->lead_owner !== '' ? (int) $request->lead_owner : null));
         }
         $leadContact->lead_owner = $request->lead_owner;
         if ($request->has('lead_lifecycle_status_id')) {
@@ -1307,7 +1307,7 @@ class LeadContactController extends AccountBaseController
             }
             if ($request->has('lead_owner')) {
                 if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
-                    abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user()));
+                    abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user(), $request->lead_owner !== null && $request->lead_owner !== '' ? (int) $request->lead_owner : null));
                 }
                 $leadContact->lead_owner = $request->lead_owner;
             }
@@ -1971,7 +1971,7 @@ class LeadContactController extends AccountBaseController
                     }
 
                     $notTransferable = Lead::whereIn('id', $rowIds)->get()
-                        ->reject(fn ($row) => \App\Services\Visibility\LeadAccess::mayTransferOwnership($row, user()));
+                        ->reject(fn ($row) => \App\Services\Visibility\LeadAccess::mayTransferOwnership($row, user(), $leadOwner));
                     if ($notTransferable->isNotEmpty()) {
                         return __('messages.unAuthorisedUser');
                     }

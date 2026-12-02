@@ -2595,6 +2595,17 @@ class DealController extends AccountBaseController
         }
 
         if (
+            Deal::touchesAgentField($validatedData)
+            && $deal->agentWouldChange($validatedData['agent_id'] ?? null)
+            && ! \App\Services\Visibility\ReassignmentGuard::dealAgentChangeAllowed($deal, $validatedData['agent_id'] ?? null)
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => __('messages.unAuthorisedUser'),
+            ], 403);
+        }
+
+        if (
             $deal->isCommissionLocked()
             && Deal::touchesAgentField($validatedData)
             && $deal->agentWouldChange($validatedData['agent_id'] ?? null)

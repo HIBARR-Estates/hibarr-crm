@@ -32,10 +32,19 @@ final class LeadAccess
      * the owner, an admin, or someone whose edit_lead scope is `all` may change
      * lead_owner. An unowned lead may be claimed by anyone who can edit it.
      */
-    public static function mayTransferOwnership(Lead $lead, User $user): bool
+    public static function mayTransferOwnership(Lead $lead, User $user, ?int $newOwnerId = null): bool
     {
         if ($lead->lead_owner === null) {
             return true;
+        }
+
+        // A team lead may move a member's lead to another member of their own team (D15).
+        $rv = app(RecordVisibility::class);
+        if ($newOwnerId !== null && $rv->isTeamLead($user)) {
+            $members = $rv->teamOf((int) $user->id)['member_ids'] ?? [];
+            if (in_array((int) $lead->lead_owner, $members, true) && in_array($newOwnerId, $members, true)) {
+                return true;
+            }
         }
 
         return (int) $lead->lead_owner === (int) $user->id
