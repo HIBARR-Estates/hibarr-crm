@@ -23,6 +23,8 @@ export interface DealInfoNavItemConfig {
     later?: boolean;
     /** Static badge for later-stage sections (e.g. Prospect / Customer). */
     stageBadge?: string;
+    /** Label and badge are already in the UI language — render as-is. */
+    localized?: boolean;
 }
 
 /**
@@ -108,6 +110,34 @@ export const CORE_SECTION_FIELD_LABELS: Partial<
     gdpr: ["Consents", "Marketing", "Data processing"],
 };
 
+/** Lang keys for DEAL_INFO_SECTION_TITLES — resolve with `t()` at the render site. */
+export const DEAL_INFO_SECTION_TITLE_KEYS: Record<DealInfoCoreSectionId, string> = {
+    general: "pages.deals.view.info_nav.title_general",
+    gdpr: "pages.deals.view.info_nav.title_gdpr",
+    experience: "pages.deals.view.info_nav.title_experience",
+    income: "pages.deals.view.info_nav.title_income",
+    location: "pages.deals.view.info_nav.title_location",
+    preftimeline: "pages.deals.view.info_nav.title_preftimeline",
+    funding: "pages.deals.view.info_nav.title_funding",
+    support: "pages.deals.view.info_nav.title_support",
+};
+
+const CORE_NAV_LABEL_KEYS: Record<DealInfoCoreSectionId, string> = {
+    general: "pages.deals.view.info_nav.general",
+    experience: "pages.deals.view.info_nav.experience",
+    income: "pages.deals.view.info_nav.income",
+    location: "pages.deals.view.info_nav.location",
+    preftimeline: "pages.deals.view.info_nav.preftimeline",
+    funding: "pages.deals.view.info_nav.funding",
+    support: "pages.deals.view.info_nav.support",
+    gdpr: "pages.deals.view.info_nav.gdpr",
+};
+
+const STAGE_BADGE_KEYS: Record<string, string> = {
+    Prospect: "pages.deals.view.info_nav.badge_prospect",
+    Customer: "pages.deals.view.info_nav.badge_customer",
+};
+
 const LATER_STAGE_BADGES: Partial<Record<DealInfoCoreSectionId, string>> = {
     location: "Prospect",
     preftimeline: "Prospect",
@@ -133,14 +163,21 @@ export function toCategorySectionId(categoryId: number): DealInfoSectionId {
 export function buildCoreNavItem(
     id: DealInfoCoreSectionId,
     later: boolean,
+    /** When given, label and stage badge come back translated (`localized`). */
+    t?: (key: string) => string,
 ): DealInfoNavItemConfig {
+    const stageBadge = later ? LATER_STAGE_BADGES[id] : undefined;
     return {
         id,
-        label: CORE_NAV_LABELS[id],
+        label: t ? t(CORE_NAV_LABEL_KEYS[id]) : CORE_NAV_LABELS[id],
         icon: CORE_NAV_ICONS[id],
         badgeVariant: later ? "gray" : "blue",
         later,
-        stageBadge: later ? LATER_STAGE_BADGES[id] : undefined,
+        stageBadge:
+            stageBadge && t && STAGE_BADGE_KEYS[stageBadge]
+                ? t(STAGE_BADGE_KEYS[stageBadge])
+                : stageBadge,
+        localized: Boolean(t),
     };
 }
 

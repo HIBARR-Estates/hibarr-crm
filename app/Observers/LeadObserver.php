@@ -155,7 +155,7 @@ class LeadObserver
 
         if (! isRunningInConsoleOrSeeding() && $leadContact->referred_by_agent_id) {
             DB::afterCommit(function () use ($leadContact) {
-                $lead = $leadContact->fresh(['contact', 'referredByAgent']);
+                $lead = $leadContact->fresh(['referredByAgent']);
                 if (! $lead?->referredByAgent) {
                     return;
                 }

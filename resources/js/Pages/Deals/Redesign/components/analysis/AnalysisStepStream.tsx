@@ -1,5 +1,6 @@
 import { Fragment, useMemo } from "react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { useAgentAnalysis } from "./agent/AgentAnalysisContext";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { FormField } from "./AnalysisCustomFieldForm";
@@ -57,6 +58,7 @@ function StepFooter({
     onClear: () => void;
 }) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const agent = useAgentAnalysis();
     const link = "font-medium underline-offset-2 hover:underline cursor-pointer";
 
@@ -71,10 +73,10 @@ function StepFooter({
                     style={{ color: answered || marked ? "#059669" : T.AMBER_TEXT }}
                 >
                     {answered
-                        ? `${td("Required", { source: "en" })} · ${td("answered", { source: "en" })}`
+                        ? `${t("pages.deals.view.analysis.required")} · ${t("pages.deals.view.analysis.answered")}`
                         : marked
-                          ? `${td("Required", { source: "en" })} · ${td("no answer", { source: "en" })}`
-                          : td("Required", { source: "en" })}
+                          ? `${t("pages.deals.view.analysis.required")} · ${t("pages.deals.view.analysis.no_answer")}`
+                          : t("pages.deals.view.analysis.required")}
                 </span>
             )}
 
@@ -90,8 +92,8 @@ function StepFooter({
                         style={{ color: marked ? T.AMBER_TEXT : T.TEXT_MUTED }}
                     >
                         {marked
-                            ? `${td("No answer provided", { source: "en" })} — ${td("undo", { source: "en" })}`
-                            : td("No answer provided", { source: "en" })}
+                            ? `${t("pages.deals.view.analysis.no_answer_provided")} — ${t("pages.deals.view.analysis.undo")}`
+                            : t("pages.deals.view.analysis.no_answer_provided")}
                     </button>
                 </>
             )}
@@ -105,7 +107,7 @@ function StepFooter({
                         className={link}
                         style={{ color: T.TEXT_MUTED }}
                     >
-                        {td("Clear answer", { source: "en" })}
+                        {t("pages.deals.view.analysis.clear_answer")}
                     </button>
                 </>
             )}
@@ -121,6 +123,7 @@ function SectionHeading({
     section: AnalysisSection;
     progress?: { filled: number; total: number };
 }) {
+    const { td } = useTd();
     const filled = progress?.filled ?? 0;
     const total = progress?.total ?? 0;
     const pct = total > 0 ? Math.round((filled / total) * 100) : 0;
@@ -130,7 +133,7 @@ function SectionHeading({
             <div className="flex items-start justify-between">
                 <div className="flex-1 min-w-0 pr-4">
                     <h2 className="text-base font-semibold text-dr-text leading-snug">
-                        {section.title}
+                        {td(section.title, { source: "en" })}
                     </h2>
                     {section.guideText && (
                         <p className="text-xs mt-0.5 leading-relaxed text-dr-text-muted">

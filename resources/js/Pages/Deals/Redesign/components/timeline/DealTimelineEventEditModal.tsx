@@ -105,7 +105,7 @@ export default function DealTimelineEventEditModal({
         >
             {event && (
                 <div className="mb-3 text-[13px] font-semibold" style={{ color: T.TEXT }}>
-                    {td(event.title, { source: "en" })}
+                    {event.titleLocalized ? event.title : td(event.title, { source: "en" })}
                 </div>
             )}
 

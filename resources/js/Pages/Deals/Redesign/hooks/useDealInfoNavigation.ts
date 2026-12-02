@@ -19,7 +19,7 @@ import {
     toCategorySectionId,
 } from "../config/dealInfoSections";
 import type { DealInfoCoreSectionId, DealInfoSectionId } from "../types";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface CustomFieldDefinition {
     id: number;
@@ -35,9 +35,13 @@ interface CustomFieldDefinition {
 
 interface NavGroup {
     label: string;
+    /** Group label is already translated. */
+    localized?: boolean;
     items: Array<{
         id: DealInfoSectionId;
         label: string;
+        /** Label/badge already translated (core sections); categories are not. */
+        localized?: boolean;
         icon: string;
         badge?: string;
         badgeVariant: "blue" | "gray";
@@ -267,7 +271,7 @@ export default function useDealInfoNavigation(
     gdprSetting?: { enable_gdpr?: boolean } | null,
     visibleFieldKeys?: string[] | null,
 ) {
-    const { td } = useTd();
+    const { t } = useTranslation();
     return useMemo(() => {
         const nowSections = DEAL_INFO_CORE_SECTION_ORDER.slice(
             0,
@@ -328,7 +332,7 @@ export default function useDealInfoNavigation(
                 visibleFieldKeys,
                 visibilityMap,
             );
-            const item = buildCoreNavItem(sectionId, false);
+            const item = buildCoreNavItem(sectionId, false, t);
             return {
                 ...item,
                 badge: total > 0 ? `${filled}/${total}` : "--",
@@ -347,7 +351,7 @@ export default function useDealInfoNavigation(
                     visibleFieldKeys,
                     visibilityMap,
                 );
-                const item = buildCoreNavItem(sectionId, true);
+                const item = buildCoreNavItem(sectionId, true, t);
                 return {
                     ...item,
                     badge:
@@ -387,7 +391,7 @@ export default function useDealInfoNavigation(
             ...(gdprSetting?.enable_gdpr
                 ? [
                       {
-                          ...buildCoreNavItem("gdpr", true),
+                          ...buildCoreNavItem("gdpr", true, t),
                           badge: undefined,
                           searchTerms: [
                               ...(CORE_SECTION_FIELD_LABELS.gdpr ?? []),
@@ -401,8 +405,8 @@ export default function useDealInfoNavigation(
         ];
 
         const navGroups: NavGroup[] = [
-            { label: td("Overview", { source: "en" }), items: nowItems },
-            { label: td("For this pipeline", { source: "en" }), items: laterItems },
+            { label: t("pages.deals.view.info_nav.group_overview"), localized: true, items: nowItems },
+            { label: t("pages.deals.view.info_nav.group_pipeline"), localized: true, items: laterItems },
         ];
 
         return { navGroups };
@@ -412,6 +416,7 @@ export default function useDealInfoNavigation(
         deal,
         fields,
         gdprSetting,
+        t,
         visibleFieldKeys,
     ]);
 }

@@ -7,6 +7,7 @@ import {
     type ReactNode,
 } from "react";
 import { REDESIGN_TOKENS as T } from "../tokens";
+import useTranslation from "@/Hooks/useTranslation";
 import Icon from "./Icon";
 
 const TITLE_STYLE: CSSProperties = {
@@ -33,9 +34,11 @@ export default function EditableTitle({
     onSave,
     canEdit = true,
     prefix,
-    ariaLabel = "Name",
+    ariaLabel: ariaLabelProp,
     className,
 }: EditableTitleProps) {
+    const { t } = useTranslation();
+    const ariaLabel = ariaLabelProp ?? t("pages.redesign_ui.name");
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(value);
     const [saving, setSaving] = useState(false);
@@ -158,7 +161,7 @@ export default function EditableTitle({
             ) : (
                 <button
                     type="button"
-                    aria-label={canEdit ? `Edit ${ariaLabel}` : ariaLabel}
+                    aria-label={canEdit ? t("pages.redesign_ui.edit_label", { label: ariaLabel }) : ariaLabel}
                     disabled={!canEdit}
                     onClick={startEditing}
                     style={{
