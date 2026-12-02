@@ -15,17 +15,17 @@ class PermissionService
     /**
      * Check if a user has access to a model instance based on their permission scope.
      *
-     * @param  User  $user  The user to check access for.
-     * @param  string  $permissionName  The name of the permission (e.g., 'view_deals').
-     * @param  Model|null  $model  The model instance to check.
-     * @param  array  $rules  An associative array defining the conditions for each scope.
-     *                        Keys should be 'added', 'owned', or 'both'.
-     *                        Values can be:
-     *                        - A boolean (result of a check).
-     *                        - A closure returning a boolean: fn($user, $model) => bool.
-     *                        - A string (field name on the model to compare with user ID).
-     *                        - An array with 'condition' (bool/closure/string) and optional 'reason' (string).
-     *
+     * @param User $user The user to check access for.
+     * @param string $permissionName The name of the permission (e.g., 'view_deals').
+     * @param Model|null $model The model instance to check.
+     * @param array $rules An associative array defining the conditions for each scope.
+     *                     Keys should be 'added', 'owned', or 'both'.
+     *                     Values can be:
+     *                     - A boolean (result of a check).
+     *                     - A closure returning a boolean: fn($user, $model) => bool.
+     *                     - A string (field name on the model to compare with user ID).
+     *                     - An array with 'condition' (bool/closure/string) and optional 'reason' (string).
+     * 
      *                     Example:
      *                     [
      *                         'added' => [
@@ -52,9 +52,9 @@ class PermissionService
         }
 
         // If no model is provided but permission is restricted (added/owned/both),
-        // we can't validate against a specific instance.
+        // we can't validate against a specific instance. 
         // Usually, this implies we are checking general access, which is true if not 'none'.
-        if (! $model) {
+        if (!$model) {
             return ['canAccess' => true, 'errors' => []];
         }
 
@@ -85,11 +85,11 @@ class PermissionService
 
         // 3. 'added' - Check added rule
         if ($permissionScope === 'added') {
-            if (! isset($rules['added'])) {
+            if (!isset($rules['added'])) {
                 // Fallback default
                 $rules['added'] = 'added_by';
             }
-
+            
             $eval = $evaluate('added', $rules['added']);
             if ($eval['pass']) {
                 return ['canAccess' => true, 'errors' => []];
@@ -99,7 +99,7 @@ class PermissionService
 
         // 4. 'owned' - Check owned rule
         if ($permissionScope === 'owned') {
-            if (! isset($rules['owned'])) {
+            if (!isset($rules['owned'])) {
                 // Fallback default
                 $rules['owned'] = 'user_id'; // Common default, but often needs override
             }
@@ -136,8 +136,8 @@ class PermissionService
 
     /**
      * Apply permission scope to a query builder.
-     *
-     * @param  array  $rules  ['added' => 'added_by', 'owned' => 'lead_owner'] or closures
+     * 
+     * @param array $rules ['added' => 'added_by', 'owned' => 'lead_owner'] or closures
      */
     public static function applyScope(Builder|Relation $query, User $user, string $permissionName, array $rules = []): Builder|Relation
     {
@@ -173,10 +173,10 @@ class PermissionService
         } elseif ($permissionScope === 'owned') {
             $applyRule($query, $ownedRule);
         } elseif ($permissionScope === 'both') {
-            $query->where(function ($q) use ($applyRule, $addedRule, $ownedRule) {
-                $q->where(function ($subQ) use ($applyRule, $addedRule) {
+            $query->where(function($q) use ($applyRule, $addedRule, $ownedRule) {
+                $q->where(function($subQ) use ($applyRule, $addedRule) {
                     $applyRule($subQ, $addedRule);
-                })->orWhere(function ($subQ) use ($applyRule, $ownedRule) {
+                })->orWhere(function($subQ) use ($applyRule, $ownedRule) {
                     $applyRule($subQ, $ownedRule);
                 });
             });

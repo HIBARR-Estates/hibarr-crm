@@ -55,7 +55,7 @@ class MyCalendarController extends AccountBaseController
 
             $viewEventPerm = user()->permission('view_events');
 
-            if (! is_null($viewEventPerm) && $viewEventPerm != 'none') {
+            if (!is_null($viewEventPerm) && $viewEventPerm != 'none') {
 
                 if (in_array('events', $calendar_type_array)) {
                     // Events
@@ -87,7 +87,7 @@ class MyCalendarController extends AccountBaseController
 
             $viewTaskPerm = user()->permission('view_tasks');
 
-            if (! is_null($viewTaskPerm) && $viewTaskPerm != 'none') {
+            if (!is_null($viewTaskPerm) && $viewTaskPerm != 'none') {
 
                 if (in_array('task', $calendar_type_array)) {
                     // tasks
@@ -122,7 +122,7 @@ class MyCalendarController extends AccountBaseController
 
             $viewTicketPerm = user()->permission('view_tickets');
 
-            if (! is_null($viewTicketPerm) && $viewTicketPerm != 'none') {
+            if (!is_null($viewTicketPerm) && $viewTicketPerm != 'none') {
 
                 if (in_array('tickets', $calendar_type_array)) {
                     // tickets
@@ -151,7 +151,7 @@ class MyCalendarController extends AccountBaseController
 
             $viewleavePerm = user()->permission('view_leave');
 
-            if (! is_null($viewleavePerm) && $viewleavePerm != 'none') {
+            if (!is_null($viewleavePerm) && $viewleavePerm != 'none') {
 
                 if (in_array('leaves', $calendar_type_array)) {
                     // approved leaves of all emoloyees with employee name
@@ -163,11 +163,11 @@ class MyCalendarController extends AccountBaseController
                         ->get();
 
                     foreach ($leaves as $leave) {
-                        $duration = ($leave->duration == 'half day') ? '( '.__('app.halfday').' )' : '';
+                        $duration = ($leave->duration == 'half day') ? '( ' . __('app.halfday') . ' )' : '';
 
                         $eventData[] = [
                             'id' => $leave->id,
-                            'title' => $duration.' '.$leave->user->name,
+                            'title' => $duration . ' ' . $leave->user->name,
                             'start' => $leave->leave_date->toDateString(),
                             'end' => $leave->leave_date->toDateString(),
                             'event_type' => 'leave',
@@ -180,7 +180,7 @@ class MyCalendarController extends AccountBaseController
 
             $viewDealPerm = user()->permission('view_deals');
 
-            if (! is_null($viewDealPerm) && $viewDealPerm != 'none') {
+            if (!is_null($viewDealPerm) && $viewDealPerm != 'none') {
 
                 if (in_array('follow_ups', $calendar_type_array)) {
                     // follow ups

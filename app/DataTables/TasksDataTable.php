@@ -60,7 +60,7 @@ class TasksDataTable extends BaseDataTable
     /**
      * Build DataTable class.
      *
-     * @param  mixed  $query  Results from query() method.
+     * @param mixed $query Results from query() method.
      * @return \Yajra\DataTables\DataTableAbstract
      */
     public function dataTable($query)
@@ -80,7 +80,7 @@ class TasksDataTable extends BaseDataTable
         }
 
         $datatables = datatables()->eloquent($query);
-        $datatables->addColumn('check', fn ($row) => $this->checkBox($row, (bool) $row->activeTimer));
+        $datatables->addColumn('check', fn($row) => $this->checkBox($row, (bool)$row->activeTimer));
         $datatables->addColumn(
             'action',
             function ($row) {
@@ -93,42 +93,42 @@ class TasksDataTable extends BaseDataTable
 
                     <div class="dropdown">
                         <a class="task_view_more d-flex align-items-center justify-content-center dropdown-toggle" type="link"
-                            id="dropdownMenuLink-'.$row->id.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            id="dropdownMenuLink-' . $row->id . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                             <i class="icon-options-vertical icons"></i>
                         </a>
-                        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdownMenuLink-'.$row->id.'" tabindex="0">';
+                        <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdownMenuLink-' . $row->id . '" tabindex="0">';
 
-                $action .= '<a href="'.route('tasks.show', [$row->id]).$this->tabUrl.'" class="dropdown-item openRightModal"><i class="fa fa-eye mr-2"></i>'.__('app.view').'</a>';
+                $action .= '<a href="' . route('tasks.show', [$row->id]) . $this->tabUrl . '" class="dropdown-item openRightModal"><i class="fa fa-eye mr-2"></i>' . __('app.view') . '</a>';
 
                 if ($row->canEditTicket()) {
-                    if ($isAdmin || ($row->approval_send == 0 && $isEmployee && ! $isAdmin) || $row->project_admin == user()->id) {
-                        $action .= '<a class="dropdown-item openRightModal" href="'.route('tasks.edit', [$row->id, 'type' => 'recurring-task']).'">
+                    if ($isAdmin || ($row->approval_send == 0 && $isEmployee && !$isAdmin) || $row->project_admin == user()->id) {
+                        $action .= '<a class="dropdown-item openRightModal" href="' . route('tasks.edit', [$row->id, 'type' => 'recurring-task']) . '">
                                     <i class="fa fa-edit mr-2"></i>
-                                    '.trans('app.edit').'
+                                    ' . trans('app.edit') . '
                                 </a>';
                     }
-                    $action .= '<a class="dropdown-item openRightModal" href="'.route('tasks.create').'?duplicate_task='.$row->id.'">
+                    $action .= '<a class="dropdown-item openRightModal" href="' . route('tasks.create') . '?duplicate_task=' . $row->id . '">
                                 <i class="fa fa-clone"></i>
-                                '.trans('app.duplicate').'
+                                ' . trans('app.duplicate') . '
                             </a>';
                 }
 
                 if ($row->pinned_task == 1) {
-                    $action .= '<a class="dropdown-item" href="javascript:;" id="pinnedTaskItem" data-task-id="'.$row->id.'"
-                                        data-pinned="pinned"><i class="mr-2 fa fa-thumbtack"></i>'.trans('app.unpin').' '.trans('app.task').'
+                    $action .= '<a class="dropdown-item" href="javascript:;" id="pinnedTaskItem" data-task-id="' . $row->id . '"
+                                        data-pinned="pinned"><i class="mr-2 fa fa-thumbtack"></i>' . trans('app.unpin') . ' ' . trans('app.task') . '
                                         </a>';
                 } else {
-                    $action .= '<a class="dropdown-item" href="javascript:;" id="pinnedTaskItem" data-task-id="'.$row->id.'"
-                                        data-pinned="unpinned"><i class="mr-2 fa fa-thumbtack"></i>'.trans('app.pin').' '.trans('app.task').'
+                    $action .= '<a class="dropdown-item" href="javascript:;" id="pinnedTaskItem" data-task-id="' . $row->id . '"
+                                        data-pinned="unpinned"><i class="mr-2 fa fa-thumbtack"></i>' . trans('app.pin') . ' ' . trans('app.task') . '
                                         </a>';
                 }
 
                 if ($row->canDeleteTicket()) {
-                    if ($isAdmin || ($row->approval_send == 0 && $isEmployee && ! $isAdmin)) {
-                        $action .= '<a class="dropdown-item delete-table-row" href="javascript:;" data-active-running = "'.($row->activeTimer ? true : false).'" data-user-id="'.$row->id.'">
+                    if ($isAdmin || ($row->approval_send == 0 && $isEmployee && !$isAdmin)) {
+                        $action .= '<a class="dropdown-item delete-table-row" href="javascript:;" data-active-running = "' . ($row->activeTimer ? true : false) . '" data-user-id="' . $row->id . '">
 
                                     <i class="fa fa-trash mr-2"></i>
-                                    '.trans('app.delete').'
+                                    ' . trans('app.delete') . '
                                 </a>';
                     }
                 }
@@ -141,10 +141,10 @@ class TasksDataTable extends BaseDataTable
             }
         );
 
-        $datatables->editColumn('start_date', fn ($row) => Common::dateColor($row->start_date, false));
-        $datatables->editColumn('due_date', fn ($row) => Common::dateColor($row->due_date));
+        $datatables->editColumn('start_date', fn($row) => Common::dateColor($row->start_date, false));
+        $datatables->editColumn('due_date', fn($row) => Common::dateColor($row->due_date));
 
-        $datatables->editColumn('completed_on', fn ($row) => Common::dateColor($row->completed_on));
+        $datatables->editColumn('completed_on', fn($row) => Common::dateColor($row->completed_on));
 
         $datatables->editColumn('users', function ($row) {
 
@@ -157,15 +157,15 @@ class TasksDataTable extends BaseDataTable
 
             foreach ($row->users as $key => $member) {
                 if ($key < 4) {
-                    $img = '<img data-toggle="tooltip" data-original-title="'.$member->name.'" src="'.$member->image_url.'">';
+                    $img = '<img data-toggle="tooltip" data-original-title="' . $member->name . '" src="' . $member->image_url . '">';
                     $position = $key > 0 ? 'position-absolute' : '';
 
-                    $members .= '<div class="taskEmployeeImg rounded-circle '.$position.'" style="left:  '.($key * 13).'px"><a href="'.route('employees.show', $member->id).'">'.$img.'</a></div> ';
+                    $members .= '<div class="taskEmployeeImg rounded-circle ' . $position . '" style="left:  ' . ($key * 13) . 'px"><a href="' . route('employees.show', $member->id) . '">' . $img . '</a></div> ';
                 }
             }
 
             if (count($row->users) > 4 && $key) {
-                $members .= '<div class="taskEmployeeImg more-user-count text-center rounded-circle bg-amt-grey position-absolute" style="left:  52px"><a href="'.route('tasks.show', [$row->id]).'" class="text-dark f-10">+'.(count($row->users) - 4).'</a></div> ';
+                $members .= '<div class="taskEmployeeImg more-user-count text-center rounded-circle bg-amt-grey position-absolute" style="left:  52px"><a href="' . route('tasks.show', [$row->id]) . '" class="text-dark f-10">+' . (count($row->users) - 4) . '</a></div> ';
             }
 
             $members .= '</div>';
@@ -176,10 +176,10 @@ class TasksDataTable extends BaseDataTable
         $datatables->editColumn('short_code', function ($row) {
 
             if (is_null($row->task_short_code)) {
-                return ' -- '.$this->timer($row);
+                return ' -- ' . $this->timer($row);
             }
 
-            return '<a href="'.route('tasks.show', [$row->id]).$this->tabUrl.'" class="text-darkest-grey openRightModal">'.$row->task_short_code.'</a>'.$this->timer($row);
+            return '<a href="' . route('tasks.show', [$row->id]) . $this->tabUrl . '" class="text-darkest-grey openRightModal">' . $row->task_short_code . '</a>' . $this->timer($row);
         });
 
         $datatables->addColumn('name', function ($row) {
@@ -222,9 +222,9 @@ class TasksDataTable extends BaseDataTable
         //                });
         //        }
 
-        $datatables->editColumn('clientName', fn ($row) => $row->clientName ?: '--');
-        $datatables->addColumn('task', fn ($row) => $row->heading);
-        $datatables->addColumn('task_project_name', fn ($row) => ! is_null($row->project_id) ? $row->project_name : '--');
+        $datatables->editColumn('clientName', fn($row) => $row->clientName ?: '--');
+        $datatables->addColumn('task', fn($row) => $row->heading);
+        $datatables->addColumn('task_project_name', fn($row) => !is_null($row->project_id) ? $row->project_name : '--');
 
         $datatables->addColumn('estimateTime', function ($row) {
 
@@ -252,15 +252,15 @@ class TasksDataTable extends BaseDataTable
 
                 // Format output based on hours and minutes
                 $timeLog = $hours > 0
-                    ? $hours.'h'.($minutes > 0 ? ' '.sprintf('%02dm', $minutes) : '')
+                    ? $hours . 'h' . ($minutes > 0 ? ' ' . sprintf('%02dm', $minutes) : '')
                     : ($minutes > 0 ? sprintf('%dm', $minutes) : '0s');
                 /** @phpstan-ignore-line */
             }
 
             if ($estimatedTime < $loggedHours) {
-                $loggedTime = '<span class="text-danger">'.$timeLog.'</span>';
+                $loggedTime = '<span class="text-danger">' . $timeLog . '</span>';
             } else {
-                $loggedTime = '<span>'.$timeLog.'</span>';
+                $loggedTime = '<span>' . $timeLog . '</span>';
             }
 
             return $loggedTime;
@@ -270,31 +270,31 @@ class TasksDataTable extends BaseDataTable
             $subTask = $dependentTask = $labels = $private = $pin = $timer = '';
 
             if ($row->is_private) {
-                $private = '<span class="badge badge-secondary mr-1"><i class="fa fa-lock"></i> '.__('app.private').'</span>';
+                $private = '<span class="badge badge-secondary mr-1"><i class="fa fa-lock"></i> ' . __('app.private') . '</span>';
             }
 
             if (($row->pinned_task)) {
-                $pin = '<span class="badge badge-secondary mr-1"><i class="fa fa-thumbtack"></i> '.__('app.pinned').'</span>';
+                $pin = '<span class="badge badge-secondary mr-1"><i class="fa fa-thumbtack"></i> ' . __('app.pinned') . '</span>';
             }
 
             if ($row->active_timer_all_count > 1) {
-                $timer .= '<span class="badge badge-primary mr-1" ><i class="fa fa-clock"></i> '.$row->active_timer_all_count.' '.__('modules.projects.activeTimers').'</span>';
+                $timer .= '<span class="badge badge-primary mr-1" ><i class="fa fa-clock"></i> ' . $row->active_timer_all_count . ' ' . __('modules.projects.activeTimers') . '</span>';
             }
 
             if ($row->activeTimer && $row->active_timer_all_count == 1) {
-                $timer .= '<span class="badge badge-primary mr-1" data-toggle="tooltip" data-original-title="'.__('modules.projects.activeTimers').'" ><i class="fa fa-clock"></i> '.$row->activeTimer->timer.'</span>';
+                $timer .= '<span class="badge badge-primary mr-1" data-toggle="tooltip" data-original-title="' . __('modules.projects.activeTimers') . '" ><i class="fa fa-clock"></i> ' . $row->activeTimer->timer . '</span>';
             }
 
             if ($row->subtasks_count > 0) {
-                $subTask .= '<a href="'.route('tasks.show', [$row->id]).'?view=sub_task" class="openRightModal"><span class="border rounded p-1 f-11 mr-1 text-dark-grey" data-toggle="tooltip" data-original-title="'.__('modules.tasks.subTask').'"><i class="bi bi-diagram-2"></i> '.$row->completed_subtasks_count.'/'.$row->subtasks_count.'</span></a>';
+                $subTask .= '<a href="' . route('tasks.show', [$row->id]) . '?view=sub_task" class="openRightModal"><span class="border rounded p-1 f-11 mr-1 text-dark-grey" data-toggle="tooltip" data-original-title="' . __('modules.tasks.subTask') . '"><i class="bi bi-diagram-2"></i> ' . $row->completed_subtasks_count . '/' . $row->subtasks_count . '</span></a>';
             }
 
-            if (! is_null($row->dependent_task_id)) {
-                $dependentTask .= '<a href="'.route('tasks.show', [$row->dependent_task_id]).'?view=dependent_task" class="openRightModal"><span class="border rounded p-1 f-11 mr-1 text-dark-grey" data-toggle="tooltip" data-original-title="'.__('app.dependentTask').'"><i class="fas fa-project-diagram"></i></span></a>';
+            if (!is_null($row->dependent_task_id)) {
+                $dependentTask .= '<a href="' . route('tasks.show', [$row->dependent_task_id]) . '?view=dependent_task" class="openRightModal"><span class="border rounded p-1 f-11 mr-1 text-dark-grey" data-toggle="tooltip" data-original-title="' . __('app.dependentTask') . '"><i class="fas fa-project-diagram"></i></span></a>';
             }
 
             foreach ($row->labels as $label) {
-                $labels .= '<span class="badge badge-secondary mr-1" style="background-color: '.$label->label_color.'">'.$label->label_name.'</span>';
+                $labels .= '<span class="badge badge-secondary mr-1" style="background-color: ' . $label->label_color . '">' . $label->label_name . '</span>';
             }
 
             $name = '';
@@ -311,23 +311,23 @@ class TasksDataTable extends BaseDataTable
             ];
 
             if (isset($priorityColors[$row->priority])) {
-                $priority = '<span style="background-color: '.$priorityColors[$row->priority].'; color: #fff;" class="badge badge-pill badge-light border abc">'
-                    .$priorityLabels[$row->priority].'</span>';
+                $priority = '<span style="background-color: ' . $priorityColors[$row->priority] . '; color: #fff;" class="badge badge-pill badge-light border abc">'
+                    . $priorityLabels[$row->priority] . '</span>';
             } else {
                 $priority = '';
             }
 
-            if (! is_null($row->project_id) && ! is_null($row->id)) {
-                $name .= '<h5 class="f-13 text-darkest-grey mb-0">'.$row->heading.'&nbsp; '.$priority.'</h5><div class="text-muted f-11">'.$row->project_name.'</div>';
-            } elseif (! is_null($row->id)) {
-                $name .= '<h5 class="f-13 text-darkest-grey mb-0 mr-1">'.$row->heading.'&nbsp;  '.$priority.'</h5>';
+            if (!is_null($row->project_id) && !is_null($row->id)) {
+                $name .= '<h5 class="f-13 text-darkest-grey mb-0">' . $row->heading . '&nbsp; ' . $priority . '</h5><div class="text-muted f-11">' . $row->project_name . '</div>';
+            } else if (!is_null($row->id)) {
+                $name .= '<h5 class="f-13 text-darkest-grey mb-0 mr-1">' . $row->heading . '&nbsp;  ' . $priority . '</h5>';
             }
 
             if ($row->repeat) {
-                $name .= '<span class="badge badge-primary">'.__('modules.events.repeat').'</span>';
+                $name .= '<span class="badge badge-primary">' . __('modules.events.repeat') . '</span>';
             }
 
-            return BaseModel::clickAbleLink(route('tasks.show', [$row->id]).$this->tabUrl, $name, $subTask.' '.$private.' '.$pin.' '.$timer.' '.$labels.' '.$dependentTask);
+            return BaseModel::clickAbleLink(route('tasks.show', [$row->id]) . $this->tabUrl, $name, $subTask . ' ' . $private . ' ' . $pin . ' ' . $timer . ' ' . $labels . ' ' . $dependentTask);
         });
 
         $datatables->addColumn('task_category_id', function ($row) {
@@ -337,7 +337,7 @@ class TasksDataTable extends BaseDataTable
         $datatables->addColumn('priority', function ($row) {
             $priority = $row->priority;
 
-            return $priority ? __('modules.tasks.'.strtolower($priority)) : '--';
+            return $priority ? __('modules.tasks.' . strtolower($priority)) : '--';
         });
 
         $datatables->addColumn('labels', function ($row) {
@@ -366,16 +366,16 @@ class TasksDataTable extends BaseDataTable
             ) {
                 $taskBoardColumn = TaskboardColumn::waitingForApprovalColumn();
                 // Check if approval_send is 1, then disable the select dropdown
-                if ($row->approval_send == 1 && $row->need_approval_by_admin == 1 && (in_array('employee', user_roles()) && $row->project_admin != user()->id) && ! in_array('admin', user_roles())) {
+                if ($row->approval_send == 1 && $row->need_approval_by_admin == 1 && (in_array('employee', user_roles())  && $row->project_admin != user()->id) && !in_array('admin', user_roles())) {
                     return '<span class="disabled-select"><i class="fa fa-circle mr-1 text-black"
-                            style="color: '.$row->boardColumn->label_color.'"></i>'.$row->boardColumn->column_name.'</span>';
+                            style="color: ' . $row->boardColumn->label_color . '"></i>' . $row->boardColumn->column_name . '</span>';
                 }
 
                 if (($row->board_column_id == $taskBoardColumn->id) && (in_array('admin', user_roles()) || (in_array('employee', user_roles()) && $row->project_admin == user()->id))) {
-                    return '<a href="'.route('tasks.waiting-approval').'"><span class=" disabled-select"><i class="fa fa-circle mr-1 text-black"
-                            style="color: '.$row->boardColumn->label_color.'"></i>'.$row->boardColumn->column_name.'</span></a>';
+                    return '<a href="' . route('tasks.waiting-approval') . '"><span class=" disabled-select"><i class="fa fa-circle mr-1 text-black"
+                            style="color: ' . $row->boardColumn->label_color . '"></i>' . $row->boardColumn->column_name . '</span></a>';
                 } else {
-                    $status = '<select class="form-control select-picker change-status" data-size="3" data-need-approval="'.$row->need_approval_by_admin.'" data-project-admin="'.$row->project_admin.'" data-task-id="'.$row->id.'">';
+                    $status = '<select class="form-control select-picker change-status" data-size="3" data-need-approval="' . $row->need_approval_by_admin . '" data-project-admin="' . $row->project_admin . '" data-task-id="' . $row->id . '">';
 
                     foreach ($taskBoardColumns as $item) {
                         if ($item->id != $taskBoardColumn->id) {
@@ -384,7 +384,7 @@ class TasksDataTable extends BaseDataTable
                             if ($item->id == $row->board_column_id) {
                                 $status .= 'selected';
                             }
-                            $status .= '  data-content="<i class=\'fa fa-circle mr-2\' style=\'color: '.$item->label_color.'\'></i> '.$item->column_name.'" value="'.$item->slug.'">'.$item->column_name.'</option>';
+                            $status .= '  data-content="<i class=\'fa fa-circle mr-2\' style=\'color: ' . $item->label_color . '\'></i> ' . $item->column_name . '" value="' . $item->slug . '">' . $item->column_name . '</option>';
                         }
                     }
 
@@ -395,7 +395,7 @@ class TasksDataTable extends BaseDataTable
             }
 
             return '<span class="p-2"><i class="fa fa-circle mr-1 text-yellow"
-                    style="color: '.$row->boardColumn->label_color.'"></i>'.$row->boardColumn->column_name.'</span>';
+                    style="color: ' . $row->boardColumn->label_color . '"></i>' . $row->boardColumn->column_name . '</span>';
         });
 
         $datatables->addColumn('milestone', function ($row) use ($incompleteMilestones) {
@@ -421,14 +421,14 @@ class TasksDataTable extends BaseDataTable
             );
 
             if ($showDropdown) {
-                $milestonesDropdown = '<select class="form-control select-picker change-milestone-action" id="change-milestone-action" data-size="5" data-task-id="'.$row->id.'">';
+                $milestonesDropdown = '<select class="form-control select-picker change-milestone-action" id="change-milestone-action" data-size="5" data-task-id="' . $row->id . '">';
                 $milestonesDropdown .= '<option value="">--</option>';
                 foreach ($incompleteMilestones as $milestone) {
-                    $milestonesDropdown .= '<option value="'.$milestone->id.'"';
+                    $milestonesDropdown .= '<option value="' . $milestone->id . '"';
                     if ($milestone->id == $row->milestone_id) {
                         $milestonesDropdown .= ' selected';
                     }
-                    $milestonesDropdown .= '>'.$milestone->milestone_title.'</option>';
+                    $milestonesDropdown .= '>' . $milestone->milestone_title . '</option>';
                 }
                 $milestonesDropdown .= '</select>';
 
@@ -446,9 +446,9 @@ class TasksDataTable extends BaseDataTable
             }
         });
 
-        $datatables->addColumn('status', fn ($row) => $row->boardColumn->column_name);
-        $datatables->setRowId(fn ($row) => 'row-'.$row->id);
-        $datatables->setRowClass(fn ($row) => $row->pinned_task ? 'alert-primary' : '');
+        $datatables->addColumn('status', fn($row) =>  $row->boardColumn->column_name);
+        $datatables->setRowId(fn($row) => 'row-' . $row->id);
+        $datatables->setRowClass(fn($row) => $row->pinned_task ? 'alert-primary' : '');
         $datatables->removeColumn('project_id');
         $datatables->removeColumn('image');
         $datatables->removeColumn('created_image');
@@ -490,7 +490,7 @@ class TasksDataTable extends BaseDataTable
             ->leftJoin('project_milestones', 'project_milestones.id', '=', 'tasks.milestone_id');
 
         if (($this->viewUnassignedTasksPermission == 'all'
-                && ! in_array('client', user_roles())
+                && !in_array('client', user_roles())
                 && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all'))
             || ($request->has('project_admin') && $request->project_admin == 1)
         ) {
@@ -507,7 +507,7 @@ class TasksDataTable extends BaseDataTable
             ->selectRaw(
                 'tasks.id, tasks.approval_send, tasks.priority, tasks.estimate_hours, tasks.estimate_minutes, tasks.completed_on, tasks.task_short_code, tasks.start_date, tasks.added_by, projects.need_approval_by_admin, projects.project_name, projects.project_admin, tasks.heading, tasks.repeat, client.name as clientName, creator_user.name as created_by, creator_user.image as created_image, tasks.board_column_id,
              tasks.due_date, taskboard_columns.column_name as board_column, taskboard_columns.label_color, tasks.task_category_id,
-              tasks.project_id, tasks.is_private ,( select count("id") from pinned where pinned.task_id = tasks.id and pinned.user_id = '.$userId.') as pinned_task,
+              tasks.project_id, tasks.is_private ,( select count("id") from pinned where pinned.task_id = tasks.id and pinned.user_id = ' . $userId . ') as pinned_task,
                project_milestones.milestone_title as milestone_name, project_milestones.id as milestone_id, tasks.dependent_task_id'
             )
             ->addSelect('tasks.company_id') // Company_id is fetched so the we have fetch company relation with it)
@@ -520,7 +520,7 @@ class TasksDataTable extends BaseDataTable
             $model->where('pinned.user_id', $userId);
         }
 
-        if (! in_array('admin', user_roles())) {
+        if (!in_array('admin', user_roles())) {
             if ($request->pinned == 'private') {
                 $model->where(
                     function ($q2) use ($userId) {
@@ -553,7 +553,7 @@ class TasksDataTable extends BaseDataTable
             }
         }
 
-        if ($request->assignedTo == 'unassigned' && $this->viewUnassignedTasksPermission == 'all' && ! in_array('client', user_roles())) {
+        if ($request->assignedTo == 'unassigned' && $this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles())) {
             $model->whereDoesntHave('users');
         }
 
@@ -587,14 +587,14 @@ class TasksDataTable extends BaseDataTable
             $model->where('task_users.user_id', '=', $request->assignedTo);
         }
 
-        if (($request->has('project_admin') && $request->project_admin != 1) || ! $request->has('project_admin')) {
+        if (($request->has('project_admin') && $request->project_admin != 1) || !$request->has('project_admin')) {
             if ($this->viewTaskPermission == 'owned' && $this->projectView == false) {
                 $model->where(
                     function ($q) use ($request, $userId) {
                         TaskAccess::applyOwned($q, user(), Ability::View);
                         $q->orWhere('mention_users.user_id', $userId);
 
-                        if ($this->viewUnassignedTasksPermission == 'all' && ! in_array('client', user_roles()) && $request->assignedTo == 'all') {
+                        if ($this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles()) && $request->assignedTo == 'all') {
                             $q->orWhereDoesntHave('users');
                         }
 
@@ -604,7 +604,7 @@ class TasksDataTable extends BaseDataTable
                     }
                 );
 
-                if ($projectId != 0 && $projectId != null && $projectId != 'all' && ! in_array('client', user_roles())) {
+                if ($projectId != 0 && $projectId != null && $projectId != 'all' && !in_array('client', user_roles())) {
                     $model->where(
                         function ($q) use ($userId) {
                             $q->where('projects.project_admin', '<>', $userId)
@@ -637,7 +637,7 @@ class TasksDataTable extends BaseDataTable
                             $q->orWhere('projects.client_id', '=', $userId);
                         }
 
-                        if ($this->viewUnassignedTasksPermission == 'all' && ! in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
+                        if ($this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles()) && ($request->assignedTo == 'unassigned' || $request->assignedTo == 'all')) {
                             $q->orWhereDoesntHave('users');
                         }
                     }
@@ -688,11 +688,11 @@ class TasksDataTable extends BaseDataTable
             $model->where(
                 function ($query) {
                     $safeTerm = Common::safeString(request('searchText'));
-                    $query->where('tasks.heading', 'like', '%'.$safeTerm.'%')
-                        ->orWhere('member.name', 'like', '%'.$safeTerm.'%')
-                        ->orWhere('projects.project_name', 'like', '%'.$safeTerm.'%')
-                        ->orWhere('projects.project_short_code', 'like', '%'.$safeTerm.'%')
-                        ->orWhere('tasks.task_short_code', 'like', '%'.$safeTerm.'%');
+                    $query->where('tasks.heading', 'like', '%' . $safeTerm . '%')
+                        ->orWhere('member.name', 'like', '%' . $safeTerm . '%')
+                        ->orWhere('projects.project_name', 'like', '%' . $safeTerm . '%')
+                        ->orWhere('projects.project_short_code', 'like', '%' . $safeTerm . '%')
+                        ->orWhere('tasks.task_short_code', 'like', '%' . $safeTerm . '%');
                 }
             );
         }
@@ -739,7 +739,7 @@ class TasksDataTable extends BaseDataTable
             );
 
         if (canDataTableExport()) {
-            $dataTable->buttons(Button::make(['extend' => 'excel', 'text' => '<i class="fa fa-file-export"></i> '.trans('app.exportExcel')]));
+            $dataTable->buttons(Button::make(['extend' => 'excel', 'text' => '<i class="fa fa-file-export"></i> ' . trans('app.exportExcel')]));
         }
 
         return $dataTable;
@@ -772,7 +772,7 @@ class TasksDataTable extends BaseDataTable
         $data2 = [
 
             __('app.task') => ['data' => 'heading', 'name' => 'heading', 'exportable' => false, 'title' => __('app.task')],
-            __('app.menu.tasks').' ' => ['data' => 'task', 'name' => 'heading', 'visible' => false, 'title' => __('app.menu.tasks')],
+            __('app.menu.tasks') . ' ' => ['data' => 'task', 'name' => 'heading', 'visible' => false, 'title' => __('app.menu.tasks')],
             __('app.project') => ['data' => 'task_project_name', 'visible' => false, 'name' => 'task_project_name', 'title' => __('app.project')],
             __('modules.tasks.assigned') => ['data' => 'name', 'name' => 'name', 'visible' => false, 'title' => __('modules.tasks.assigned')],
             __('app.completedOn') => ['data' => 'completed_on', 'name' => 'completed_on', 'title' => __('app.completedOn')],
@@ -826,7 +826,7 @@ class TasksDataTable extends BaseDataTable
             $data[__('app.columnStatus')] = ['data' => 'board_column', 'name' => 'board_column', 'exportable' => false, 'searchable' => false, 'title' => __('app.columnStatus')];
         }
 
-        $data[__('app.task').' '.__('app.status')] = ['data' => 'status', 'name' => 'board_column_id', 'visible' => false, 'title' => __('app.task').' '.__('app.status')];
+        $data[__('app.task') . ' ' . __('app.status')] = ['data' => 'status', 'name' => 'board_column_id', 'visible' => false, 'title' => __('app.task') . ' ' . __('app.status')];
         $data[__('modules.tasks.taskCategory')] = ['data' => 'task_category_id', 'name' => 'task_category_id', 'visible' => false, 'title' => __('modules.tasks.taskCategory')];
         $data[__('modules.tasks.priority')] = ['data' => 'priority', 'name' => 'priority', 'visible' => false, 'title' => __('modules.tasks.priority')];
         $data[__('app.label')] = ['data' => 'labels', 'name' => 'labels', 'visible' => false, 'title' => __('app.label')];
@@ -850,21 +850,21 @@ class TasksDataTable extends BaseDataTable
         }
 
         if (is_null($row->userActiveTimer)) {
-            return '<br/>  <a href="javascript:;" class="text-primary  border f-15 start-timer p-1 rounded-sm" data-task-id="'.$row->id.'" data-toggle="tooltip" data-original-title="'.__('modules.timeLogs.startTimer').'"><i class="bi bi-play-circle-fill"></i></a>';
+            return '<br/>  <a href="javascript:;" class="text-primary  border f-15 start-timer p-1 rounded-sm" data-task-id="' . $row->id . '" data-toggle="tooltip" data-original-title="' . __('modules.timeLogs.startTimer') . '"><i class="bi bi-play-circle-fill"></i></a>';
         }
 
         $timerButtons = '<br/><div class="btn-group" role="group">';
 
         if (is_null($row->userActiveTimer->activeBreak)) {
-            $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 pause-timer p-1 rounded-sm" data-time-id="'.$row->userActiveTimer->id.'" data-toggle="tooltip" data-original-title="'.__('modules.timeLogs.pauseTimer').'"><i class="bi bi-pause-circle-fill"></i></a>';
-            $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 stop-timer p-1 rounded-sm" data-time-id="'.$row->userActiveTimer->id.'" data-toggle="tooltip" data-original-title="'.__('modules.timeLogs.stopTimer').'"><i class="bi bi-stop-circle-fill"></i></a>';
+            $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 pause-timer p-1 rounded-sm" data-time-id="' . $row->userActiveTimer->id . '" data-toggle="tooltip" data-original-title="' . __('modules.timeLogs.pauseTimer') . '"><i class="bi bi-pause-circle-fill"></i></a>';
+            $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 stop-timer p-1 rounded-sm" data-time-id="' . $row->userActiveTimer->id . '" data-toggle="tooltip" data-original-title="' . __('modules.timeLogs.stopTimer') . '"><i class="bi bi-stop-circle-fill"></i></a>';
             $timerButtons .= '</div>';
 
             return $timerButtons;
         }
 
-        $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 resume-timer p-1 rounded-sm" data-time-id="'.$row->userActiveTimer->activeBreak->id.'" data-toggle="tooltip" data-original-title="'.__('modules.timeLogs.resumeTimer').'"><i class="bi bi-play-circle-fill"></i></a>';
-        $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 stop-timer p-1 rounded-sm" data-time-id="'.$row->userActiveTimer->id.'" data-toggle="tooltip" data-original-title="'.__('modules.timeLogs.stopTimer').'"><i class="bi bi-stop-circle-fill"></i></a>';
+        $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 resume-timer p-1 rounded-sm" data-time-id="' . $row->userActiveTimer->activeBreak->id . '" data-toggle="tooltip" data-original-title="' . __('modules.timeLogs.resumeTimer') . '"><i class="bi bi-play-circle-fill"></i></a>';
+        $timerButtons .= '<a href="javascript:;" class="text-secondary  border f-15 stop-timer p-1 rounded-sm" data-time-id="' . $row->userActiveTimer->id . '" data-toggle="tooltip" data-original-title="' . __('modules.timeLogs.stopTimer') . '"><i class="bi bi-stop-circle-fill"></i></a>';
         $timerButtons .= '</div>';
 
         return $timerButtons;

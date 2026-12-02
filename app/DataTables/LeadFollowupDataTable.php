@@ -26,7 +26,7 @@ class LeadFollowupDataTable extends BaseDataTable
     /**
      * Build DataTable class.
      *
-     * @param  mixed  $query  Results from query() method.
+     * @param mixed $query Results from query() method.
      * @return \Yajra\DataTables\DataTableAbstract
      */
     public function dataTable($query)
@@ -38,22 +38,22 @@ class LeadFollowupDataTable extends BaseDataTable
                 $action = '<div class="task_view">
                 <div class="dropdown">
                 <a class="task_view_more d-flex align-items-center justify-content-center dropdown-toggle" type="link"
-                    id="dropdownMenuLink-'.$row->id.'" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    id="dropdownMenuLink-' . $row->id . '" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                     <i class="icon-options-vertical icons"></i>
                 </a>
-                <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdownMenuLink-'.$row->id.'" tabindex="0">';
+                <div class="dropdown-menu dropdown-menu-right" aria-labelledby="dropdownMenuLink-' . $row->id . '" tabindex="0">';
 
                 if ($this->editFollowupPermission == 'all' || ($this->editFollowupPermission == 'added' && user()->id == $row->added_by)) {
-                    $action .= '<a class="dropdown-item edit-table-row-lead" href="javascript:;" data-followup-id="'.$row->id.'">
+                    $action .= '<a class="dropdown-item edit-table-row-lead" href="javascript:;" data-followup-id="' . $row->id . '">
                     <i class="fa fa-edit mr-2"></i>
-                    '.trans('app.edit').'
+                    ' . trans('app.edit') . '
                     </a>';
                 }
 
                 if ($this->deleteFollowupermission == 'all' || ($this->deleteFollowupermission == 'added' && user()->id == $row->added_by)) {
-                    $action .= '<a class="dropdown-item delete-table-row-lead" href="javascript:;" data-followup-id="'.$row->id.'">
+                    $action .= '<a class="dropdown-item delete-table-row-lead" href="javascript:;" data-followup-id="' . $row->id . '">
                     <i class="fa fa-trash mr-2"></i>
-                    '.trans('app.delete').'
+                    ' . trans('app.delete') . '
                     </a>';
                 }
                 $action .= '</div>
@@ -66,7 +66,7 @@ class LeadFollowupDataTable extends BaseDataTable
 
                 $status = '';
 
-                $status .= '<select class="form-control statusChange status" data-followup-id = " '.$row->id.'">';
+                $status .= '<select class="form-control statusChange status" data-followup-id = " ' . $row->id . '">';
 
                 // Values must match the lead_follow_up.status enum
                 // (scheduled|completed|cancelled). They previously read
@@ -79,7 +79,7 @@ class LeadFollowupDataTable extends BaseDataTable
                 }
 
                 $status .= ' data-content="<i class=\'fa fa-circle mr-2 text-warning\'></i>'
-                    .trans('app.pending').' " > '.trans('app.pending').'</option>';
+                    . trans('app.pending') . ' " > ' . trans('app.pending') . '</option>';
 
                 $status .= '<option value="cancelled"';
 
@@ -88,7 +88,7 @@ class LeadFollowupDataTable extends BaseDataTable
                 }
 
                 $status .= ' data-content="<i class=\'fa fa-circle mr-2 text-red\'></i>'
-                    .trans('app.canceled').' " > '.trans('app.canceled').'</option>';
+                    . trans('app.canceled') . ' " > ' . trans('app.canceled') . '</option>';
 
                 $status .= '<option value="completed"';
 
@@ -96,24 +96,24 @@ class LeadFollowupDataTable extends BaseDataTable
                     $status .= 'selected';
                 }
 
-                $status .= ' data-content="<i class=\'fa fa-circle mr-2 text-dark-green\'></i>'.trans('app.completed').'" > '.trans('app.completed').'</option>';
+                $status .= ' data-content="<i class=\'fa fa-circle mr-2 text-dark-green\'></i>' . trans('app.completed') . '" > ' . trans('app.completed') . '</option>';
 
                 $status .= '</select>';
 
                 return $status;
             })
-            ->addColumn('statusChange', fn ($row) => $row->status)
-            ->addColumn('created_at', fn ($row) => $row->created_at->timezone($this->viewerTimezone())->format(company()->date_format.' '.company()->time_format))
-            ->addColumn('next_follow_up', fn ($row) => $row->next_follow_up_date->timezone($this->viewerTimezone())->format(company()->date_format.' '.company()->time_format))
+            ->addColumn('statusChange', fn($row) => $row->status)
+            ->addColumn('created_at', fn($row) => $row->created_at->timezone($this->viewerTimezone())->format(company()->date_format . ' ' . company()->time_format))
+            ->addColumn('next_follow_up', fn($row) => $row->next_follow_up_date->timezone($this->viewerTimezone())->format(company()->date_format . ' ' . company()->time_format))
             ->smart(false)
-            ->setRowId(fn ($row) => 'row-'.$row->id)
+            ->setRowId(fn($row) => 'row-' . $row->id)
             ->rawColumns(['action', 'status']);
     }
 
     /**
      * Get query source of dataTable.
      *
-     * @param  LeadFollowup  $model
+     * @param LeadFollowup $model
      * @return \Illuminate\Database\Eloquent\Builder
      */
     public function query(DealFollowup $model)
@@ -153,7 +153,7 @@ class LeadFollowupDataTable extends BaseDataTable
             ]);
 
         if (canDataTableExport()) {
-            $dataTable->buttons(Button::make(['extend' => 'excel', 'text' => '<i class="fa fa-file-export"></i> '.trans('app.exportExcel')]));
+            $dataTable->buttons(Button::make(['extend' => 'excel', 'text' => '<i class="fa fa-file-export"></i> ' . trans('app.exportExcel')]));
         }
 
         return $dataTable;
