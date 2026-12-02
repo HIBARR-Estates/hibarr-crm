@@ -26,7 +26,7 @@ class AgentTeamController extends AccountBaseController
         $this->gate();
 
         return Inertia::render('Settings/AgentTeams/AgentTeamsPage', [
-            'pageTitle' => 'Agent teams',
+            'pageTitle' => __('pages.agent_teams.title'),
             'teams' => $this->service->listTeams(),
             'users' => \App\Models\User::query()
                 ->where('company_id', (int) company()->id)

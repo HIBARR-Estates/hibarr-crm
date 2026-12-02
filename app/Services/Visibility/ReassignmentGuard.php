@@ -30,7 +30,10 @@ final class ReassignmentGuard
         }
 
         $current = $task->users()->pluck('users.id')->map(fn ($id) => (int) $id)->all();
-        $isOwnTask = in_array((int) $user->id, $current, true) || (int) $task->added_by === (int) $user->id;
+        // Own task, creator, or the project's admin: authority that does not come from the team role.
+        $isOwnTask = in_array((int) $user->id, $current, true)
+            || (int) $task->added_by === (int) $user->id
+            || ($task->project && (int) $task->project->project_admin === (int) $user->id);
         if ($isOwnTask) {
             return true;
         }
