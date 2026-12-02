@@ -98,11 +98,11 @@ class LeadRelationshipManagerService
             $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
 
             if ($lead->lead_owner !== null && (int) $lead->lead_owner === $userId) {
-                $problems[] = ($user?->name ?? "#{$userId}").': this user already owns the lead.';
+                $problems[] = __('pages.agent_teams.err_owner', ['name' => $user?->name ?? "#{$userId}"]);
             } elseif ($user === null || (int) $user->company_id !== (int) $lead->company_id) {
-                $problems[] = "#{$userId}: user not found.";
+                $problems[] = __('pages.agent_teams.err_not_found', ['id' => $userId]);
             } elseif ($user->status !== 'active') {
-                $problems[] = $user->name.': this user is not active.';
+                $problems[] = __('pages.agent_teams.err_inactive', ['name' => $user->name]);
             }
         }
 

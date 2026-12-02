@@ -111,7 +111,7 @@ class AgentTeamService
         }
 
         if (AgentTeamMember::query()->where('user_id', $userId)->exists()) {
-            throw ValidationException::withMessages(['user_id' => 'This user already belongs to a team.']);
+            throw ValidationException::withMessages(['user_id' => __('pages.agent_teams.err_in_team')]);
         }
 
         return AgentTeamMember::create([

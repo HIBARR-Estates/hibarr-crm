@@ -26,7 +26,7 @@ final class SavedViewTeamScope
 
         $teamId = self::viewerTeamId((int) user()->id);
         if ($teamId === null) {
-            throw ValidationException::withMessages(['visibility' => 'You are not in an agent team.']);
+            throw ValidationException::withMessages(['visibility' => __('pages.agent_teams.err_no_team')]);
         }
 
         return $teamId;
