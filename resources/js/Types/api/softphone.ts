@@ -27,7 +27,50 @@ export interface SipProviderProfile {
     digest_algorithms: string[];
     /** Header carrying the line's URI on outgoing INVITEs, or null for none. */
     identity_header: string | null;
+    /** Send the SIP username as the Contact user part (first request on). */
+    username_in_contact: boolean;
+    /** Header carrying the SIP username on INVITEs (e.g. X-Telnyx-Username). */
+    username_header: string | null;
+    /** User part of the identity header instead of the SIP username. */
+    caller_id: string | null;
+    /** Custom SIP headers from the line's Advanced settings. */
+    extra_headers: SipExtraHeader[];
+    /** REGISTER expiry in seconds; null keeps the SIP library default. */
+    register_expires: number | null;
+    user_agent: string | null;
+    /** Digits put in front of every dialled number. */
+    dial_prefix: string;
+    /** Drop the leading "+" of dialled numbers. */
+    strip_plus: boolean;
     messages: SipProviderMessages;
+}
+
+export type SipHeaderScope = "invite" | "register" | "both";
+
+export interface SipExtraHeader {
+    name: string;
+    value: string;
+    on: SipHeaderScope;
+}
+
+/**
+ * Per-line overrides of the provider defaults (the Advanced phone line modal;
+ * SipAdvancedSettings on the server). A missing key means "provider default".
+ */
+export interface SoftphoneAdvancedSettings {
+    sip_domain?: string;
+    digest_realm?: string;
+    digest_algorithms?: string[];
+    identity_header?: string;
+    caller_id?: string;
+    username_in_contact?: boolean;
+    username_header?: string;
+    extra_headers?: SipExtraHeader[];
+    stun_servers?: string[];
+    register_expires?: number;
+    user_agent?: string;
+    dial_prefix?: string;
+    strip_plus?: boolean;
 }
 
 /** WebRTC config for one device/line (from its credentials). */
@@ -84,6 +127,7 @@ export interface SoftphoneDeviceDetails extends SoftphoneDeviceSummary {
     display_name: string | null;
     has_password: boolean;
     max_concurrent_calls?: number;
+    advanced_settings?: SoftphoneAdvancedSettings | null;
 }
 
 /** Full credentials for one device so the browser can register it. */

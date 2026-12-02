@@ -246,7 +246,7 @@ Mutations follow the CLAUDE.md pattern: a hook `useWhatsNewInteractions` wraps a
 | Tour registry | `resources/js/Components/ProductTour/tour-registry.json` + `App\Support\WhatsNew\TourRegistry` |
 | Service | `App\Services\WhatsNew\WhatsNewService` (visibility, new-ness, cached summary, nav badges, interactions, record tour targets) |
 | HTTP | `WhatsNewController`; routes `whats-new.index`, `.opened`, `.tour-started`, `.tour-target`; shared prop `whatsNew` |
-| i18n | `resources/lang/{eng,de,tr,ru}/whats_new.php`, added to `I18nTranslationService::TRANSLATION_FILES`; `I18N_DICT_VERSION` 164 |
+| i18n | `resources/lang/{eng,de,tr,ru}/whats_new.php`, added to `I18nTranslationService::TRANSLATION_FILES`; `I18N_DICT_VERSION` 168 |
 | Tour deep link | `useProductTour`: `?tour=<id>` forces the tour, then is stripped with `history.replaceState` |
 | Sidebar | `Sidebar.tsx`: footer What's New link (count, pulse, "New"), nav "New" pills/dots, bug fixes from §3 |
 | Agent workspace | `Components/Redesign/agent/AgentWhatsNewButton.tsx` |

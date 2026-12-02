@@ -212,7 +212,7 @@ export default function MeetingDetailModal({
                 open={!!meeting}
                 onClose={onClose}
                 closeOnBackdrop
-                title={td(item.title)}
+                title={td(item.title, { source: "en" })}
                 footer={
                     <>
                         {footerLeading}

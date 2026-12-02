@@ -61,19 +61,15 @@ export default function MeetingSummaryPanelLegacy({
                 <EmptyState
                     icon="clock"
                     title={t("pages.meetings.card.generating_summary")}
-                    description={td(
-                        "The recording is still being processed. The summary appears here once it is ready.",
-                    )}
+                    description={t("pages.redesign_ui.summary.processing")}
                 />
             );
         }
         return (
             <EmptyState
                 icon="file-text"
-                title={td("No summary for this meeting")}
-                description={td(
-                    "Summaries are built from the recording of a Zoho or Zoom meeting. Meetings held on another platform, by phone or in person cannot produce one.",
-                )}
+                title={t("pages.redesign_ui.summary.none_title")}
+                description={t("pages.redesign_ui.summary.none_hint")}
             />
         );
     }
@@ -90,7 +86,7 @@ export default function MeetingSummaryPanelLegacy({
                             color: T.TEXT_HINT,
                         }}
                     >
-                        {td(key.replace(/[_-]/g, " "))}
+                        {td(key.replace(/[_-]/g, " "), { source: "en" })}
                     </span>
                     <p
                         className="m-0 leading-relaxed"
@@ -103,7 +99,7 @@ export default function MeetingSummaryPanelLegacy({
 
             {meeting.meeting_summary?.created_at && (
                 <p className="m-0" style={{ fontSize: 11, color: T.TEXT_HINT }}>
-                    {td("Generated")}{" "}
+                    {t("pages.redesign_ui.summary.generated")}{" "}
                     {formatDateTime(meeting.meeting_summary.created_at, {
                         separator: " at ",
                     })}

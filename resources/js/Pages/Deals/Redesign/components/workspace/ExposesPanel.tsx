@@ -133,11 +133,11 @@ export default function ExposesPanel({
                 const meta = exposeStatusMeta(status);
                 return {
                     value: status,
-                    label: td(meta.label),
+                    label: t(meta.labelKey),
                     dot: meta.dot,
                 };
             }),
-        [td],
+        [t],
     );
 
     const summaryRow: Array<{
@@ -145,14 +145,14 @@ export default function ExposesPanel({
         count: number;
         label: string;
     }> = [
-        { status: "shown", count: summary.shown, label: td("awaiting response", { source: "en" }) },
-        { status: "accepted", count: summary.accepted, label: "accepted" },
+        { status: "shown", count: summary.shown, label: t("pages.deals.view.exposes.summary_awaiting") },
+        { status: "accepted", count: summary.accepted, label: t("pages.deals.view.exposes.summary_accepted") },
         {
             status: "not_accepted",
             count: summary.not_accepted,
-            label: td("not accepted", { source: "en" }),
+            label: t("pages.deals.view.exposes.summary_not_accepted"),
         },
-        { status: "not_sent", count: summary.not_sent, label: td("not sent", { source: "en" }) },
+        { status: "not_sent", count: summary.not_sent, label: t("pages.deals.view.exposes.summary_not_sent") },
     ];
 
     const hasExposes = exposes.length > 0;
@@ -621,24 +621,14 @@ export default function ExposesPanel({
                                                     className="shrink-0 cursor-pointer border-none bg-transparent p-0.5"
                                                     title={
                                                         linked
-                                                            ? td(
-                                                                  "Open expose",
-                                                                  {
-                                                                      source: "en",
-                                                                  },
-                                                              )
+                                                            ? t("pages.deals.view.exposes.open")
                                                             : t(
                                                                   "pages.deals.workspace.files.download",
                                                               )
                                                     }
                                                     aria-label={
                                                         linked
-                                                            ? td(
-                                                                  "Open expose",
-                                                                  {
-                                                                      source: "en",
-                                                                  },
-                                                              )
+                                                            ? t("pages.deals.view.exposes.open")
                                                             : t(
                                                                   "pages.deals.workspace.files.download",
                                                               )

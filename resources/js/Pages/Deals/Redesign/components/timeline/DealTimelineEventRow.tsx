@@ -7,8 +7,10 @@ import useTranslation from "@/Hooks/useTranslation";
 import {
     TimelineEventViewModel,
     getTimelineDirectionLabel,
+    getTimelineDirectionLabelKey,
     getTimelineDirectionTone,
     getTimelineStatusLabel,
+    getTimelineStatusLabelKey,
     getTimelineStatusTone,
 } from "../../adapters/timelineAdapter";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
@@ -130,14 +132,20 @@ export default function DealTimelineEventRow({
                         <span
                             className={`dr-pill ${getTimelineDirectionTone(event.direction)}`}
                         >
-                            {td(getTimelineDirectionLabel(event.direction), { source: "en" })}
+                            {(() => {
+                                const key = getTimelineDirectionLabelKey(event.direction);
+                                return key ? t(key) : getTimelineDirectionLabel(event.direction);
+                            })()}
                         </span>
                     )}
                     {!event.hideStatusChip && (
                         <span
                             className={`dr-pill ${getTimelineStatusTone(event.status)}`}
                         >
-                            {td(getTimelineStatusLabel(event.status), { source: "en" })}
+                            {(() => {
+                                const key = getTimelineStatusLabelKey(event.status);
+                                return key ? t(key) : getTimelineStatusLabel(event.status);
+                            })()}
                         </span>
                     )}
 

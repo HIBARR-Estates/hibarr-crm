@@ -8,6 +8,7 @@ import type { TaskboardColumn } from "@/Features/Dashboard/Components/TaskStatus
 import TaskStatusDropdownPill from "@/Features/Dashboard/Components/TaskStatusDropdownPill";
 import { useDealPermissions } from "@/Hooks/useDealPermissions";
 import useTranslation from "@/Hooks/useTranslation";
+import { useTd } from "@/Hooks/useDynamicTranslation";
 import Avatar from "@/Components/Redesign/primitives/Avatar";
 import Button from "@/Components/Redesign/primitives/Button";
 import OverviewColumn from "@/Components/Redesign/workspace/OverviewColumn";
@@ -49,6 +50,7 @@ export default function WorkspaceOverviewTab({
     onAddNote,
 }: WorkspaceOverviewTabProps) {
     const { t } = useTranslation();
+    const { td } = useTd();
     const { props } = usePage();
     const userId = props.auth?.user?.id;
     const { isWatcherOnly } = useDealPermissions(deal);
@@ -259,7 +261,7 @@ export default function WorkspaceOverviewTab({
                                             className="min-w-0 truncate text-xs font-semibold"
                                             style={{ color: T.TEXT }}
                                         >
-                                            {meeting.title}
+                                            {td(meeting.title, { source: "en" })}
                                         </span>
                                     </span>
                                     <span

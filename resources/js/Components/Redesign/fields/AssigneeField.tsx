@@ -9,7 +9,7 @@ import PeoplePicker, {
 } from "@/Components/Redesign/primitives/PeoplePicker";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { initialsFromName } from "@/Components/Redesign/adapters/initials";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { useDebounce } from "@/Hooks/useDebounce";
 import { useFormData } from "@/Hooks/useFormData";
 
@@ -69,12 +69,15 @@ export default function AssigneeField({
     lockedIds = [],
     excludeIds = [],
     lockedRemovalMessage,
-    removeLabel = "Remove",
-    addLabel = "+ Add",
-    doneLabel = "Done",
+    removeLabel: removeLabelProp,
+    addLabel: addLabelProp,
+    doneLabel: doneLabelProp,
     knownPeople = [],
 }: AssigneeFieldProps) {
-    const { td } = useTd();
+    const { t } = useTranslation();
+    const removeLabel = removeLabelProp ?? t("pages.redesign_ui.remove");
+    const addLabel = addLabelProp ?? t("pages.redesign_ui.add");
+    const doneLabel = doneLabelProp ?? t("pages.redesign_ui.done");
     const { props } = usePage<
         PageProps & { employees?: EmployeeRecord[] }
     >();
@@ -161,10 +164,7 @@ export default function AssigneeField({
             setRemovalError(
                 lockedRemovalMessage
                     ? lockedRemovalMessage(name)
-                    : td(
-                          `${name} can't be removed from this meeting while they aren't the host.`,
-                          { source: "en" },
-                      ),
+                    : t("pages.redesign_ui.cannot_remove_host", { name }),
             );
             return;
         }
@@ -261,13 +261,13 @@ export default function AssigneeField({
                     onPick={(person) => onChange([...value, person.id])}
                     getEmptyLabel={(q) => {
                         if (blocked) {
-                            return "Employee directory is unavailable. You may not have permission to view employees.";
+                            return t("pages.redesign_ui.directory_unavailable");
                         }
                         if (!loading && people.length === 0 && !q.trim()) {
-                            return "No employees available to assign";
+                            return t("pages.redesign_ui.no_employees");
                         }
-                        if (!q.trim()) return "No employees left to add";
-                        return `No employees match "${q}"`;
+                        if (!q.trim()) return t("pages.redesign_ui.no_employees_left");
+                        return t("pages.redesign_ui.no_employees_match", { query: q });
                     }}
                 />
             )}
