@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Visibility\RecordVisibility;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -32,6 +33,7 @@ class LeadFilterFacetsService
             'lead_source' => $this->countBy('source_id'),
             'lead_origin' => $this->countBy('lead_origin_id'),
             'lead_owner_id' => $this->countBy('lead_owner'),
+            'relationship_manager_id' => $this->countRelationshipManagers(),
             'added_by_id' => $this->countBy('added_by'),
             'referred_by_agent_id' => $this->countBy('referred_by_agent_id'),
             'gender' => $this->countBy('gender'),
@@ -51,6 +53,29 @@ class LeadFilterFacetsService
             ->whereNotNull($column)
             ->groupBy($column)
             ->pluck(DB::raw('count(*) as aggregate'), $column)
+            ->mapWithKeys(fn ($count, $value) => [(string) $value => (int) $count])
+            ->all();
+    }
+
+    /**
+     * Leads per relationship manager (a lead can have several, so one lead counts once under each).
+     * Empty while the RM feature is off.
+     *
+     * @return array<string, int>
+     */
+    private function countRelationshipManagers(): array
+    {
+        if (! app(RecordVisibility::class)->rmEnabled()) {
+            return [];
+        }
+
+        return $this->leadService->scopedQuery()
+            ->join('lead_relationship_managers', 'lead_relationship_managers.lead_id', '=', 'leads.id')
+            ->groupBy('lead_relationship_managers.user_id')
+            ->pluck(
+                DB::raw('count(distinct leads.id) as aggregate'),
+                'lead_relationship_managers.user_id'
+            )
             ->mapWithKeys(fn ($count, $value) => [(string) $value => (int) $count])
             ->all();
     }
