@@ -165,8 +165,10 @@ Resolved:
 - **D6/D7** gRPC and the deal link are deferred. ✔
 - **D8** Branch is `feat/lead-financial-assessments`. ✔
 
-Open:
-- **Q4** Custom-field mapping creates drafts, each needing a manual finalise. For a large backfill that is impractical. Options: (a) drafts only, finalised one by one *(default)*; (b) an explicit admin checkbox on the mapping run, "finalise as part of this import" (still a deliberate manual admin action; freezes FX per assessment; fails the lead on missing rates).
+Open: none.
+
+Previously open:
+- **Q4** (resolved: option a) A custom-field migration **never finalises**; it creates drafts that a person finalises one by one. No "finalise as part of this import" option will be built.
 
 ## 12. Phase 1 as built
 
@@ -289,7 +291,7 @@ Delivered behind `crm.lead-financial-assessments`; with the flag off every filte
 - Each is checked **together with** the lead permission for that lead (`view_lead` / `edit_lead` including "added" and "owned"): the financial permission opens the door, the lead permission picks the leads. Editing and finalising also need view.
 - Enforced in the controller per action (403 otherwise) and by the payload (`permissions: {view, edit, finalise}`). The UI follows it: no tab without view; a person who can edit but not finalise sees "Someone with finalise permission completes it" instead of "Review and finalise", and no Verify button.
 - Without view: the list filters, sort, column, export columns and filter-modal section do nothing and are not sent (asking for "assessed only" cannot reveal who has been assessed). `financialAccess` goes to the lead page and `canViewFinancials` to the Leads list.
-- **Migration grants only company admins** (decision, differs from the usual keep-today's-access backfill: the feature ships off, so nobody holds access to keep). Everyone else is granted per role.
+- **Access is carried over, not admin-only** (decision after review; supersedes the first version of this phase): `LeadFinancialPermissionBackfill`, run by migration `2026_12_03_100000`, grants `view_lead_financials` to every role and user with `view_lead`, and `edit_lead_financials` and `finalise_lead_financials` to every one with `edit_lead` (any level except none; all-or-none; existing rows untouched, re-runnable). Company admins still get all three from `2026_12_02_100000`, and `PermissionRole::employeeRolePermissions()` includes them so new employee roles start the same way. Narrow a role afterwards in Role Permissions.
 - Not gated by these permissions: automation conditions (the system evaluates them, the builder lists field names only) and the read API (governed by its token scopes, as built in Phase 3).
 
 **Merge** (`FinancialAssessmentMerger`, inside the merge transaction, no feature flag needed): assessments move to the kept lead untouched. Both have a current final: the survivor's stays current, the duplicate's becomes superseded. Only the duplicate has one: it becomes the survivor's current final and the summary row is rebuilt. Both have an open draft: the survivor's is kept and the duplicate's discarded (counted). Lines crediting the duplicate as contributor now credit the survivor. The merge event records counts only; the merge review modal does not show assessment counts (existence is permission-sensitive).
@@ -304,4 +306,6 @@ Delivered behind `crm.lead-financial-assessments`; with the flag off every filte
 
 **Verification**: 145 harness tests pass (16 new: permission matrix incl. owned scope, flag off and signed-out, filters inert without view, merge in all four situations, erasure, observer guard, AI-summary guard, timeline rows without figures). `tsc`: only the 7 pre-existing errors. Pint clean on new files. **Not run**: PHPStan (not installable in this environment), the migrations on MySQL, role-permission screens, and anything in a browser or against a live app. The staging checklist in the doc is the way to cover that.
 
-**Still open**: Q4 (a custom-field migration can only create drafts), proof upload inside the collect drawer, line reordering and the "manage kinds and types" shortcut, an optional "allow in AI summaries" setting, a retry job for failed erasure, and the deferred deal link and gRPC.
+**Decided since**: Q4 (a custom-field migration never finalises; drafts only) and access (carried over from the lead permissions). **Not built**: proof upload inside the collect drawer, line reordering and the "manage kinds and types" shortcut, an optional "allow in AI summaries" setting, a retry job for failed erasure, and the deferred deal link and gRPC.
+
+**Follow-up fixes**: the Blade automation editor's `triggerHelp` object had an unescaped apostrophe in the `meeting_attended` text (a JavaScript syntax error that disabled that page's script); it is escaped and the whole script block now passes `node --check`.

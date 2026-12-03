@@ -125,6 +125,7 @@ abstract class FinancialAssessmentTestCase extends TestCase
             $table->unsignedInteger('user_id');
             $table->unsignedInteger('permission_id');
             $table->unsignedInteger('permission_type_id');
+            $table->timestamps(); // as on the real table
         });
         DB::table('permission_types')->insert([
             ['id' => 1, 'name' => 'added'], ['id' => 2, 'name' => 'owned'], ['id' => 3, 'name' => 'both'],

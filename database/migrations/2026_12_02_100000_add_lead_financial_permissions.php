@@ -13,10 +13,9 @@ use Illuminate\Database\Migrations\Migration;
  * Three permissions for lead financial assessments, kept apart from the lead
  * permissions so a role can work a lead without seeing its money.
  *
- * Only company admins are granted them here. That is deliberate and differs from
- * the usual "keep today's access" backfill: the feature ships switched off, so
- * nobody holds access today, and financial figures should reach a role by someone
- * choosing to give it (Role Permissions > Leads).
+ * This migration creates them and gives them to company admins. Everyone else who can already
+ * work leads receives them from 2026_12_03_100000_grant_lead_financial_permissions_from_lead_permissions,
+ * so access follows today's lead permissions and can then be narrowed per role.
  */
 return new class extends Migration
 {

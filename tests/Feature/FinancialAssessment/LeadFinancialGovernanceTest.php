@@ -14,6 +14,7 @@ use App\Services\FinancialAssessment\FinancialAssessmentMerger;
 use App\Services\FinancialAssessment\FinancialAssessmentRetention;
 use App\Services\FinancialAssessment\LeadFinancialAccess;
 use App\Services\FinancialAssessment\LeadFinancialFilters;
+use App\Services\FinancialAssessment\LeadFinancialPermissionBackfill;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -154,6 +155,44 @@ class LeadFinancialGovernanceTest extends FinancialAssessmentTestCase
         }
         // All-or-none, so a role either has the door or does not.
         $this->assertSame(3, preg_match_all("/ALL_NONE,\s+'display_name' => '[^']*Lead Financials',/", $module));
+    }
+
+    public function test_the_backfill_carries_lead_access_over_to_roles_and_users(): void
+    {
+        foreach (['view_lead', 'edit_lead', 'view_lead_financials', 'edit_lead_financials', 'finalise_lead_financials'] as $name) {
+            DB::table('permissions')->insert(['name' => $name]);
+        }
+        $id = fn (string $name) => (int) DB::table('permissions')->where('name', $name)->value('id');
+        $type = ['added' => 1, 'owned' => 2, 'both' => 3, 'all' => 4, 'none' => 5];
+
+        // Roles: 10 views and edits (narrowed scopes still count), 11 only views, 12 has leads switched off.
+        DB::statement('CREATE TABLE IF NOT EXISTS permission_role (permission_id INTEGER, role_id INTEGER, permission_type_id INTEGER DEFAULT 5)');
+        foreach ([[10, 'view_lead', 'owned'], [10, 'edit_lead', 'added'], [11, 'view_lead', 'all'], [11, 'edit_lead', 'none'], [12, 'view_lead', 'none'], [12, 'edit_lead', 'none']] as [$role, $perm, $level]) {
+            DB::table('permission_role')->insert(['permission_id' => $id($perm), 'role_id' => $role, 'permission_type_id' => $type[$level]]);
+        }
+        // Users: 5 views and edits, 6 only views. User 1 already had an explicit "none" for finalise.
+        foreach ([[5, 'view_lead', 'all'], [5, 'edit_lead', 'all'], [6, 'view_lead', 'both'], [6, 'edit_lead', 'none']] as [$user, $perm, $level]) {
+            DB::table('user_permissions')->insert(['user_id' => $user, 'permission_id' => $id($perm), 'permission_type_id' => $type[$level]]);
+        }
+        DB::table('user_permissions')->insert(['user_id' => 5, 'permission_id' => $id('finalise_lead_financials'), 'permission_type_id' => $type['none']]);
+
+        $granted = app(LeadFinancialPermissionBackfill::class)->run();
+
+        $roleHas = fn (int $role, string $perm) => DB::table('permission_role')->where('role_id', $role)->where('permission_id', $id($perm))->value('permission_type_id');
+        $userHas = fn (int $user, string $perm) => DB::table('user_permissions')->where('user_id', $user)->where('permission_id', $id($perm))->value('permission_type_id');
+
+        // View follows view_lead; edit and finalise follow edit_lead; always all-or-none (4).
+        $this->assertSame([4, 4, 4], [$roleHas(10, 'view_lead_financials'), $roleHas(10, 'edit_lead_financials'), $roleHas(10, 'finalise_lead_financials')]);
+        $this->assertSame([4, null, null], [$roleHas(11, 'view_lead_financials'), $roleHas(11, 'edit_lead_financials'), $roleHas(11, 'finalise_lead_financials')]);
+        $this->assertSame([null, null, null], [$roleHas(12, 'view_lead_financials'), $roleHas(12, 'edit_lead_financials'), $roleHas(12, 'finalise_lead_financials')]);
+        $this->assertSame([4, 4], [$userHas(5, 'view_lead_financials'), $userHas(5, 'edit_lead_financials')]);
+        $this->assertSame([4, null, null], [$userHas(6, 'view_lead_financials'), $userHas(6, 'edit_lead_financials'), $userHas(6, 'finalise_lead_financials')]);
+        // An explicit choice already on file is left alone.
+        $this->assertSame(5, $userHas(5, 'finalise_lead_financials'));
+        $this->assertSame(['roles' => 4, 'users' => 3], $granted);
+
+        // Running it again changes nothing.
+        $this->assertSame(['roles' => 0, 'users' => 0], app(LeadFinancialPermissionBackfill::class)->run());
     }
 
     // ------------------------------------------------------------ merge

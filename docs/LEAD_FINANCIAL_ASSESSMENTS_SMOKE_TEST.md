@@ -32,6 +32,7 @@ Run `php artisan migrate --force` and read the output.
   - `2026_11_26_100000_add_target_options_to_qualification_field_mappings`
   - `2026_11_27_100000_add_stale_notified_for_to_lead_financial_summaries`
   - `2026_12_02_100000_add_lead_financial_permissions`
+  - `2026_12_03_100000_grant_lead_financial_permissions_from_lead_permissions`
 - [ ] Running `php artisan migrate --force` a second time reports nothing to migrate.
 - [ ] The tables exist: `financial_assessment_kinds`, `financial_assessment_line_types`, `financial_crypto_assets`, `financial_assessments`, `financial_assessment_lines`, `lead_financial_summaries`.
 
@@ -42,7 +43,7 @@ Create these once and reuse them. Use test records only, never real leads.
 | Name used below | What it is |
 | --- | --- |
 | **Admin** | A company admin user |
-| **Viewer** | A user whose role has `view_lead` (all) and **no** financial permissions |
+| **Viewer** | A user whose role has `view_lead` (all) and **no** financial permissions. The migration gives every lead-permission holder the financial permissions, so **remove** them from this role (and from the user's own permissions) before testing |
 | **Collector** | A role with `view_lead`, `edit_lead` and `view_lead_financials` + `edit_lead_financials` only |
 | **Finaliser** | A role with `view_lead`, `edit_lead` and all three financial permissions |
 | **Owner-only** | A user with `view_lead` = owned, `edit_lead` = owned and all three financial permissions |
@@ -50,7 +51,9 @@ Create these once and reuse them. Use test records only, never real leads.
 | **Lead O** | A test lead owned by Owner-only |
 
 - [ ] The roles above exist (Settings > Role Permissions). Confirm the three financial permissions appear in the **Leads** module list.
-- [ ] Company admins already hold all three permissions (check one admin's role).
+- [ ] Company admins hold all three permissions (check one admin's role).
+- [ ] **Carry-over:** a role that had `view_lead` and `edit_lead` before the migration now has all three financial permissions; a role with `view_lead` only has just `view_lead_financials`; a role with leads switched off has none. Check one role of each kind (and one individual user with a personal permission set).
+- [ ] A **new** employee role created after the migration starts with all three (Role Permissions > reset to default also does this).
 
 ---
 
@@ -281,7 +284,7 @@ Settings > Custom fields > map & migrate.
 
 - [ ] Assessment lines appear as targets (labelled `Financial · ...`), with currency, frequency and certainty selectors prefilled from the type's defaults.
 - [ ] Run a **dry run** on a custom field that holds amounts: the preview counts what would be written and skipped.
-- [ ] Run it for real. The lead gets the values as **draft** lines (source: import); nothing is finalised. Re-running does not duplicate them.
+- [ ] Run it for real, including a run that touches many leads. Every lead gets the values as **draft** lines (source: import); **none** is finalised, and there is no option to finalise as part of the run. Re-running does not duplicate them.
 
 ---
 

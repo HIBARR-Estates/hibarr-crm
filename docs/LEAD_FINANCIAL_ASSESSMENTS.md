@@ -13,7 +13,7 @@ Dated snapshots of a lead's financial picture (income, assets, funding, commitme
 
 1. Environment: `COINGECKO_API_KEY` (or `COINMARKETCAP_API_KEY` with `CRYPTO_RATE_PROVIDER=coinmarketcap`). Without a key fiat works and crypto lines cannot be finalised. Settings shows whether the key is set and has a "Test rate fetch" button.
 2. Run the migrations (new tables, plus `lead_setting` and `qualification_field_mappings.target_options` columns, `lead_financial_summaries.stale_notified_for`, and the permissions).
-3. Grant the permissions below (company admins already hold them).
+3. Check the permissions below. The migrations give them to everyone who can already work leads (see Permissions), so most roles need no change; narrow them per role where finances should be hidden.
 4. Enable the flag `crm.lead-financial-assessments`. Automations need `crm.automation-v2` as well; filters on the Leads list also show in the redesigned filter modal under `crm.leads-filter-v2` and in the legacy drawer otherwise.
 5. Make sure the scheduler runs (`financial-assessments:process-stale` daily at 08:45).
 
@@ -25,7 +25,7 @@ Dated snapshots of a lead's financial picture (income, assets, funding, commitme
 | `edit_lead_financials` | Starting and editing a draft assessment (also needs `view_lead_financials`) |
 | `finalise_lead_financials` | Finalising, verifying and overriding "available now" (also needs `view_lead_financials`) |
 
-Each is checked together with the matching lead permission for that lead (`view_lead` / `edit_lead`, including their "added" and "owned" scopes). Only company admins are granted them by the migration: nobody holds access today, so there is no access to "keep". The timeline shows that an assessment was finalised, verified or overridden, never the figures.
+Each is checked together with the matching lead permission for that lead (`view_lead` / `edit_lead`, including their "added" and "owned" scopes). The migrations carry today's lead access over: company admins get all three, and every role and user that already has `view_lead` gets view, and every one that has `edit_lead` gets edit and finalise (any level but none; which leads is still decided by the lead permission). New employee roles start the same way. Remove the permission from a role to hide its members' finances. The timeline shows that an assessment was finalised, verified or overridden, never the figures.
 
 ## Where it shows up
 
@@ -40,6 +40,7 @@ Each is checked together with the matching lead permission for that lead (`view_
 
 ## Data handling
 
+- **Custom-field migration never finalises** (decided): "map & migrate" into assessment lines only ever creates drafts, however large the run. A person finalises each one on the lead page.
 - **Lead merge:** assessments follow the surviving lead. If both leads have a current final assessment, the survivor's stays current and the duplicate's becomes superseded history; the survivor keeps one open draft. The merge event records counts only.
 - **Erasure:** deleting a lead hard-deletes its assessments, lines (including discarded drafts) and summary row. Leads soft-delete, so the database cascade alone would not do it; the lead observer does. A failure is logged (`Failed to erase financial assessments for lead ID ...`) and should be investigated, as the figures would remain.
 - **AI summaries:** the lead summary input never reads financial data (a test guards this). Adding it later would be an explicit, reviewed opt-in.
