@@ -2,7 +2,7 @@
   "features": [
     {
       "name": "crm.lead-financial-assessments",
-      "description": null,
+      "description": "Shows the Financials tab on a lead, with finalise and verify, and adds financial filters, automations and API fields. Off by default; automation triggers also need crm.automation-v2.",
       "type": "release",
       "project": "default",
       "stale": false,
