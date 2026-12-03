@@ -230,9 +230,18 @@ const Index = ({
                         : formData["lead-lifecycle-statuses"] || [],
                 financial: financialFilterOptions,
                 filterV2: useFilterV2,
+                relationshipManagersEnabled:
+                    pageProps.featureFlags?.["crm.lead-relationship-managers"] === true,
                 excludeFields: ["search"],
             }),
-        [formData, leadLifecycleStatuses, preferredContactTimes, financialFilterOptions, useFilterV2],
+        [
+            formData,
+            leadLifecycleStatuses,
+            preferredContactTimes,
+            financialFilterOptions,
+            useFilterV2,
+            pageProps.featureFlags,
+        ],
     );
 
     // Post-action receipt: survives the toast so the operator can read it.

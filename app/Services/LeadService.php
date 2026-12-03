@@ -15,6 +15,7 @@ use App\Services\FinancialAssessment\LeadFinancialFilters;
 use App\Services\Visibility\Ability;
 use App\Services\Visibility\FollowUpAccess;
 use App\Services\Visibility\LeadAccess;
+use App\Services\Visibility\RecordVisibility;
 use App\Support\ExclusionFilter;
 use App\Support\LeadSearchQuery;
 use App\Support\TaskWallClock;
@@ -40,6 +41,7 @@ class LeadService
         'lead_origin',
         'category_id',
         'lead_owner_id',
+        'relationship_manager_id',
         'added_by_id',
         'referred_by_agent_id',
         'lifecycle_status_id',
@@ -103,6 +105,7 @@ class LeadService
      */
     private const MODE_FILTER_MODES = [
         'lead_owner_id' => ['not_in', 'empty', 'any'],
+        'relationship_manager_id' => ['not_in', 'empty', 'any'],
         'referred_by_agent_id' => ['not_in', 'empty', 'any'],
         'added_by_id' => ['not_in'],
         'contact_score' => ['empty'],
@@ -127,6 +130,7 @@ class LeadService
         'lead_origin',
         'category_id',
         'lead_owner_id',
+        'relationship_manager_id',
         'added_by_id',
         'referred_by_agent_id',
         'lifecycle_status_id',
@@ -707,6 +711,7 @@ class LeadService
         $this->applyColumnFilter($query, $this->listFilter($request, 'lead_origin'), 'leads.lead_origin_id');
         $this->applyCategoryFilter($query, $this->listFilter($request, 'category_id'));
         $this->applyColumnFilter($query, $this->listFilter($request, 'lead_owner_id'), 'leads.lead_owner');
+        $this->applyRelationshipManagerFilter($query, $this->listFilter($request, 'relationship_manager_id'));
         $this->applyColumnFilter($query, $this->listFilter($request, 'added_by_id'), 'leads.added_by');
         $this->applyColumnFilter($query, $this->listFilter($request, 'referred_by_agent_id'), 'leads.referred_by_agent_id');
 
@@ -774,6 +779,22 @@ class LeadService
     private function applyColumnFilter(Builder $query, ?array $filter, string $column, bool $isText = false): void
     {
         ExclusionFilter::column($query, $filter, $column, $isText);
+    }
+
+    /**
+     * Relationship managers (RMs) are many-to-many (`lead_relationship_managers`), so this uses the
+     * relation form of the shared filter: is one of / not in / empty / any. It does nothing while the
+     * RM feature is off: the table is unused then, and "empty" would match every lead.
+     *
+     * @param  array{0: string, 1: array<int, string>}|null  $filter
+     */
+    private function applyRelationshipManagerFilter(Builder $query, ?array $filter): void
+    {
+        if ($filter === null || ! app(RecordVisibility::class)->rmEnabled()) {
+            return;
+        }
+
+        ExclusionFilter::relation($query, $filter, 'relationshipManagers', 'users.id');
     }
 
     /**
