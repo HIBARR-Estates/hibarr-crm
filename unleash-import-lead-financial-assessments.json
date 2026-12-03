@@ -1,0 +1,29 @@
+{
+  "features": [
+    {
+      "name": "crm.lead-financial-assessments",
+      "description": null,
+      "type": "release",
+      "project": "default",
+      "stale": false,
+      "impressionData": false,
+      "archived": false
+    }
+  ],
+  "featureStrategies": [],
+  "featureEnvironments": [
+    {
+      "enabled": true,
+      "featureName": "crm.lead-financial-assessments",
+      "environment": "development",
+      "variants": [],
+      "name": "crm.lead-financial-assessments"
+    }
+  ],
+  "contextFields": [],
+  "featureTags": [],
+  "segments": [],
+  "tagTypes": [],
+  "dependencies": [],
+  "links": []
+}
