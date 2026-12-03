@@ -43,8 +43,9 @@ class FinancialStaleScanner
 
     public function scanCompany(Company $company, Carbon $now): int
     {
+        // deal_automations has no company column (lead-subject automations are shared, as in the
+        // date-trigger command and DealAutomationService), so there is nothing to filter by here.
         $hasAutomation = DealAutomation::withoutGlobalScopes()
-            ->where('company_id', $company->id)
             ->where('active', true)
             ->where('subject_type', DealAutomation::SUBJECT_LEAD)
             ->where('trigger', DealAutomation::TRIGGER_FINANCIAL_ASSESSMENT_STALE)

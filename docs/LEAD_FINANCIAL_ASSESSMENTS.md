@@ -32,9 +32,9 @@ Each is checked together with the matching lead permission for that lead (`view_
 | Surface | Detail |
 | --- | --- |
 | Lead page | Financials tab (view, collect in a drawer, review and finalise, verify, compare) and an Overview snapshot card |
-| Lead field catalog | `GET api/lead-fields` lists `assessment.{type}` (writable) and `assessment.metric.*` (read only); `lead_fields` on `contact/create` writes to the lead's open draft |
+| Lead field catalog | `GET api/v1/lead-fields` lists `assessment.{type}` (writable) and `assessment.metric.*` (read only); `lead_fields` on `contact/create` writes to the lead's open draft |
 | Mappings | Qualification mappings and custom-field "map & migrate" can target assessment lines (drafts only) |
-| Read API | `GET api/leads/{id}/financial-assessments`, `.../current`, `.../{assessmentId}`; token scope group `financial_assessments`; drafts are never exposed |
+| Read API | `GET api/v1/leads/{id}/financial-assessments`, `.../current`, `.../{assessmentId}`; token scope group `financial_assessments`; drafts are never exposed |
 | Automations | Conditions `lead_financial_*` (condition-only, never a merge tag); triggers finalised, verified, stale |
 | Leads list | Filters (assessed / not / refresh overdue / draft, verified, amount ranges, assessed within N days, line type and certainty), an "Available now" column and sort, export columns |
 

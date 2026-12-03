@@ -1391,7 +1391,7 @@ class DealAutomationService
 
         $this->recordCrmEvent($slug, $subject, [
             'generation_type' => 'system_generated',
-            'status' => $success ? 'completed' : 'failed',
+            'status' => $success ? 'completed' : 'error_occurred',
             'metadata' => array_merge($metadata, [
                 'automation_id' => $automation?->id,
                 'automation_name' => $automation?->name,

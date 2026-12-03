@@ -63,7 +63,9 @@ export default function Drawer({
             {footer && (
                 <div
                     style={{
-                        padding: "14px 22px",
+                        // The softphone dock floats bottom-right above every overlay (z-index 9999),
+                        // so keep the footer actions clear of it instead of tucked underneath.
+                        padding: "14px 150px 14px 22px",
                         flexShrink: 0,
                         borderTop: `1px solid ${T.BORDER}`,
                         display: "flex",

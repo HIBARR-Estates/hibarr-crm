@@ -62,10 +62,10 @@ Create these once and reuse them. Use test records only, never real leads.
 With the flag **off**:
 
 - [ ] A lead page shows no **Financials** tab and no financial card on Overview.
-- [ ] `GET /lead-contact/{leadId}/financial` returns 404.
+- [ ] `GET /account/lead-contact/{leadId}/financial` returns 404.
 - [ ] The Leads list has no "Available now" column, and the filter modal has no **Financial** section.
-- [ ] `GET /api/lead-fields` (with a valid token) lists no `assessment.*` fields.
-- [ ] `GET /api/leads/{leadId}/financial-assessments` returns 404.
+- [ ] `GET /api/v1/lead-fields` (with a valid token) lists no `assessment.*` fields.
+- [ ] `GET /api/v1/leads/{leadId}/financial-assessments` returns 404.
 - [ ] The automation builder shows no "Financial Assessment ..." triggers and no **Lead Financial** field group.
 
 Now switch the flag **on** and reload.
@@ -147,7 +147,7 @@ Sign in as each user in turn (a private window per user is easiest).
 ### 4.1 Viewer (no financial permissions)
 
 - [ ] No Financials tab and no Overview financial card on Lead A.
-- [ ] `GET /lead-contact/{leadA}/financial` returns 403.
+- [ ] `GET /account/lead-contact/{leadA}/financial` returns 403.
 - [ ] Leads list: no "Available now" column; no **Financial** section in the filter modal; the export dialog (admin only) is not relevant here.
 - [ ] Add `?fa_has=any` to the Leads list URL. The list is **not** narrowed (the filter is ignored).
 - [ ] `?sort_by=fa_available_now` does not sort by money (falls back to the normal order).
@@ -167,7 +167,7 @@ Sign in as each user in turn (a private window per user is easiest).
 ### 4.4 Owner-only (leads scope respected)
 
 - [ ] On **Lead O** (owned): Financials tab visible and fully usable.
-- [ ] On **Lead A** (not owned): opening `/lead-contact/{leadA}/financial` returns 403 and the lead's page shows no tab.
+- [ ] On **Lead A** (not owned): opening `/account/lead-contact/{leadA}/financial` returns 403 and the lead's page shows no tab.
 
 ### 4.5 Change a role live
 
@@ -230,12 +230,12 @@ Set `BASE` to the staging URL and use a token for the test company. Send `X-API-
 
 ### 6.1 Field catalog
 
-- [ ] `GET {BASE}/api/lead-fields` lists, besides the column fields, fields named `assessment.<type>` (writable, with `accepts`, `defaults`, `kind`, `role`) and `assessment.metric.*` (read only), including `assessment.metric.total.<type>`.
+- [ ] `GET {BASE}/api/v1/lead-fields` lists, besides the column fields, fields named `assessment.<type>` (writable, with `accepts`, `defaults`, `kind`, `role`) and `assessment.metric.*` (read only), including `assessment.metric.total.<type>`.
 - [ ] The type you added in section 2 appears as `assessment.smoke_type`; the one you deactivated does not.
 
 ### 6.2 Writing through `contact/create`
 
-`POST {BASE}/api/contact/create` with the usual contact fields (name, email) for an **existing** test lead, plus:
+`POST {BASE}/api/v1/contact/create` with the usual contact fields (name, email) for an **existing** test lead, plus:
 
 ```json
 {
@@ -259,7 +259,7 @@ Set `BASE` to the staging URL and use a token for the test company. Send `X-API-
 
 Use a token **with no scope list** first, then a scoped token that has only the three `financial_assessments` scopes.
 
-- [ ] `GET {BASE}/api/leads/{id}/financial-assessments` returns finals and superseded assessments, newest first, without lines; `per_page=5000` is capped at 200.
+- [ ] `GET {BASE}/api/v1/leads/{id}/financial-assessments` returns finals and superseded assessments, newest first, without lines; `per_page=5000` is capped at 200.
 - [ ] `GET .../financial-assessments/current` returns the current final with lines and a `summary` block.
 - [ ] `GET .../financial-assessments/{assessmentId}` returns one with its lines. Using the id of a **draft** returns 404 (drafts are never exposed).
 - [ ] `GET .../financial-assessments/abc` returns 404, not a server error.
@@ -375,6 +375,39 @@ SELECT COUNT(*) FROM financial_assessment_lines  WHERE assessment_id IN (SELECT 
 - [ ] Response times: the Leads list loads in about the same time with the flag on as off; the Financials tab loads in the background without blocking the lead page.
 - [ ] Turn the flag **off** again: section 1's "off" list holds, and the data is still there when you switch it back on.
 - [ ] Rollback rehearsal (optional): `php artisan migrate:rollback` is **not** safe for this release on a shared database; to back out, switch the flag off and leave the tables in place.
+
+---
+
+## Run log: what was already executed (sandbox, 3 Dec 2026)
+
+Before this was handed over, the checklist was run against a real copy of the app (the branch at `2bfb6aed` plus the fixes listed below) on MariaDB 10.11, over real HTTP with real middleware, plus Chromium for the screens. It is **not** a substitute for staging: there is no SSO, no scheduler daemon, no crypto key, and the frontend was built with Vite (production uses the Mix layout). Re-run everything on staging; use this log to know what to expect.
+
+| Section | Result |
+| --- | --- |
+| 0.2 Migrations | All seven ran on MySQL; a second run is a no-op. Upgrade path checked: with roles and users already holding lead permissions, the carry-over migration gave `sm_editor` and `sm_owner` all three financial permissions, `sm_viewer` view only, `sm_none` nothing, and individual users the same |
+| 1 Flag | Off: Financials endpoint 404, list filters/column/export ignored, read API 404, catalog has no `assessment.*`, lead page `financialAccess` all false, Blade editor shows no financial triggers. Back on: data intact |
+| 2 Settings | Defaults, kind and type add / rename / deactivate all work. "Test rate fetch" was not run (no key) |
+| 3 Lead page | Start, edit, finalise, manual-rate path, verify, update with carry-forward, superseded history intact, override (reason required), discard, single draft. Totals checked by hand. Crypto lines accept a draft but finalising without a rate is refused with the currency named |
+| 4 Permissions | No access, view-only, collector (no finalise, no verify), owner-only scope, and a stripped view permission all behave; the Collector drawer shows the "someone with finalise permission" note and no finalise button |
+| 5 List | Every filter, the "same line" type + certainty rule, saved-view keys, sort with unassessed last both ways, column, the filter modal Financial section (applying "Refresh overdue" narrows the list), and an admin CSV export with correct values. A user without view permission gets no filtering, no summaries and a 403 on export |
+| 6 API | Catalog, writes through `contact/create` (skipped fields reported, draft created, fill / overwrite, new contact), read API incl. draft 404, bad ids 404, scoped / unrestricted / missing / other-company tokens |
+| 7 Mappings | Qualification mapping saves with target options and rejects a bad frequency. Custom-field migration: dry run reports counts, apply creates a **draft** only (source: import), unparseable values skipped, re-run does not duplicate. A real qualification call (needs OL) was not run |
+| 8 Automations | Finalised / verified triggers with a condition, never-assessed leads do not match "less than", the hand-typed merge tag resolves blank with a warning logged, stale scan once / re-arm / off. The schedule lists the command at 08:45 |
+| 9 Timeline | Finalised, override and verified rows with the acting user and no figures |
+| 10 Merge | Both-final, duplicate-only, both-drafts and lone-draft cases, summary rebuilt, merge review endpoint still answers |
+| 11 Erasure | Deleting a lead (single and bulk) removed every assessment (including a discarded draft), line and summary row |
+
+Browser (Chromium, 1500x1000): Financials tab, collect drawer, finalise dialog, Overview card, list column, filter modal and the compare dialog all render and work with no console errors.
+
+**Bugs this run found, all fixed in the same commit:**
+
+1. The stale-assessment scan queried `deal_automations.company_id`, a column that does not exist, so the stale trigger could never run (the earlier tests had invented the column).
+2. `DealAutomationService` recorded a failed action with the status `failed`, which is not a valid `CrmEventStatus`; any failed automation action threw out of `processLead`. It now records `error_occurred`.
+3. The collect drawer's primary button sat under the softphone dock (it floats bottom-right above every overlay) and could not be clicked; the drawer footer now keeps its actions clear of it.
+
+**Not covered here, still for staging:** crypto rates and "Test rate fetch" (keys pending), a live role-permission change reaching users through the one-minute sync job (4.5), a real qualification run through OL (7.1), the AI summary (12), two browsers on one lead at the same time (3.7), real SSO sign-in, and the Mix-built frontend.
+
+**Things noticed that are not this feature** (they affected setting up the sandbox, not the feature): a database built only from the migrations lacks `tasks.source_email_message_id` (so the Create-task automation action fails on it); `OrganisationSettingsTableSeeder` aborts on an `email_notification_settings` column-count mismatch, which stops a new company's setup steps; and the 2024 `password_encrypt` migration cannot be replayed on an empty database. Staging's existing database is unaffected by all three.
 
 ---
 

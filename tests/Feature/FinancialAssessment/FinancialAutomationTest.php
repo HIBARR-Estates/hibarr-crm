@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\FinancialAssessment;
 
+use App\Enums\CrmEventStatus;
 use App\Events\FinancialAssessmentFinalised;
 use App\Events\FinancialAssessmentVerified;
 use App\Listeners\FinancialAssessmentAutomationListener;
@@ -49,7 +50,6 @@ class FinancialAutomationTest extends FinancialAssessmentTestCase
         Schema::dropIfExists('deal_automations');
         Schema::create('deal_automations', function (Blueprint $table) {
             $table->increments('id');
-            $table->unsignedInteger('company_id')->nullable();
             $table->string('name')->nullable();
             $table->string('subject_type')->default('deal');
             $table->string('trigger')->nullable();
@@ -353,12 +353,23 @@ class FinancialAutomationTest extends FinancialAssessmentTestCase
         }
     }
 
+    public function test_a_failed_automation_outcome_uses_a_status_the_event_enum_accepts(): void
+    {
+        // The service once wrote 'failed', which CrmEventStatus rejects, so any failed action threw out of processLead.
+        $source = file_get_contents(dirname(__DIR__, 3).'/app/Services/DealAutomationService.php');
+
+        $this->assertStringContainsString("'error_occurred'", $source);
+        $this->assertStringNotContainsString("? 'completed' : 'failed'", $source);
+        $this->assertNotNull(CrmEventStatus::tryFrom('error_occurred'));
+        $this->assertNull(CrmEventStatus::tryFrom('failed'));
+    }
+
     // ------------------------------------------------------------ stale scan
 
     private function staleAutomation(bool $active = true): void
     {
         DB::table('deal_automations')->insert([
-            'company_id' => $this->companyId, 'name' => 'Refresh', 'subject_type' => 'lead',
+            'name' => 'Refresh', 'subject_type' => 'lead',
             'trigger' => 'financial_assessment_stale', 'active' => $active,
         ]);
     }
@@ -469,7 +480,7 @@ class FinancialAutomationTest extends FinancialAssessmentTestCase
         $this->finalised($lead, ['bank' => 1000]);
         DB::table('companies')->insert(['id' => 2, 'company_name' => 'Other', 'currency_id' => 1]);
         DB::table('deal_automations')->insert([
-            'company_id' => 2, 'name' => 'Other', 'subject_type' => 'lead',
+            'name' => 'Other', 'subject_type' => 'lead',
             'trigger' => 'financial_assessment_stale', 'active' => true,
         ]);
 
