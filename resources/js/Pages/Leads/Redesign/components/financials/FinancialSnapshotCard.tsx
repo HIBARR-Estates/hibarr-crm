@@ -47,7 +47,15 @@ export default function FinancialSnapshotCard({ financials, onOpen }: { financia
 
             {summary ? (
                 <>
-                    <div className="flex flex-wrap" style={{ gap: "10px 28px", marginTop: 12 }}>
+                    {/* One tile per figure, sharing the card's full width instead of bunching up on the left. */}
+                    <div
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                            gap: 12,
+                            marginTop: 12,
+                        }}
+                    >
                         {(
                             [
                                 ["available_now", summary.available_now, T.BLUE_DARK],
@@ -55,9 +63,18 @@ export default function FinancialSnapshotCard({ financials, onOpen }: { financia
                                 ["projected", summary.available_projected, T.TEXT],
                             ] as const
                         ).map(([key, value, color]) => (
-                            <div key={key}>
+                            <div
+                                key={key}
+                                style={{
+                                    background: overdue ? T.WHITE : T.SURFACE_2,
+                                    border: `1px solid ${overdue ? T.AMBER_BORDER : T.BORDER_SOFT}`,
+                                    borderRadius: 10,
+                                    padding: "10px 14px",
+                                    minWidth: 0,
+                                }}
+                            >
                                 <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>{t(`pages.leads.financials.snapshot.${key}`)}</div>
-                                <div style={{ fontSize: 22, fontWeight: 600, color, fontVariantNumeric: "tabular-nums" }}>
+                                <div style={{ fontSize: 22, fontWeight: 600, color, fontVariantNumeric: "tabular-nums", overflowWrap: "anywhere" }}>
                                     {formatMoney(value, summary.currency, crypto)}
                                 </div>
                             </div>
