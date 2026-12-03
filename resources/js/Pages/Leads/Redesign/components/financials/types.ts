@@ -43,6 +43,11 @@ export interface FinLine {
         frequency: FinFrequency;
         certainty: FinCertainty;
     } | null;
+    /**
+     * Client-only: stable across a line's temporary-to-saved id change, so its
+     * row keeps focus and typed text while the server catches up. Never sent.
+     */
+    clientKey?: string;
 }
 
 export interface FinTotals {
