@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use ReflectionMethod;
+use Tests\Concerns\SetsFeatureFlags;
 use Tests\TestCase;
 
 /**
@@ -21,6 +22,8 @@ use Tests\TestCase;
  */
 class LeadFilterExclusionTest extends TestCase
 {
+    use SetsFeatureFlags;
+
     private int $companyId = 1;
 
     protected function setUp(): void
@@ -126,6 +129,72 @@ class LeadFilterExclusionTest extends TestCase
         $this->insertLead(['referred_by_agent_id' => null]);
 
         $this->assertSame([$referred], $this->ids(['referred_by_agent_id_mode' => 'any']));
+    }
+
+    // ── relationship managers (to-many, via lead_relationship_managers) ──
+
+    public function test_relationship_manager_filter_matches_any_of_the_picked_managers(): void
+    {
+        $this->setFeatureFlag('crm.lead-relationship-managers', true);
+        $a = $this->insertLead();
+        $b = $this->insertLead();
+        $both = $this->insertLead();
+        $this->insertLead(); // no manager
+        $this->addManager($a, 10);
+        $this->addManager($b, 20);
+        $this->addManager($both, 10);
+        $this->addManager($both, 20);
+
+        $ids = $this->ids(['relationship_manager_id' => '10']);
+
+        $this->assertSame($this->sorted([$a, $both]), $this->sorted($ids));
+    }
+
+    public function test_relationship_manager_not_in_keeps_leads_without_any_manager(): void
+    {
+        $this->setFeatureFlag('crm.lead-relationship-managers', true);
+        $managed = $this->insertLead();
+        $other = $this->insertLead();
+        $none = $this->insertLead();
+        $this->addManager($managed, 10);
+        $this->addManager($other, 20);
+
+        $ids = $this->ids(['relationship_manager_id' => '10', 'relationship_manager_id_mode' => 'not_in']);
+
+        $this->assertSame($this->sorted([$other, $none]), $this->sorted($ids));
+    }
+
+    public function test_relationship_manager_empty_and_any(): void
+    {
+        $this->setFeatureFlag('crm.lead-relationship-managers', true);
+        $managed = $this->insertLead();
+        $none = $this->insertLead();
+        $this->addManager($managed, 10);
+
+        $this->assertSame([$none], $this->ids(['relationship_manager_id_mode' => 'empty']));
+        $this->assertSame([$managed], $this->ids(['relationship_manager_id_mode' => 'any']));
+    }
+
+    public function test_a_deactivated_manager_does_not_count(): void
+    {
+        $this->setFeatureFlag('crm.lead-relationship-managers', true);
+        $lead = $this->insertLead();
+        $this->addManager($lead, 99, 'deactive');
+
+        $this->assertSame([], $this->ids(['relationship_manager_id' => '99']));
+        $this->assertSame([$lead], $this->ids(['relationship_manager_id_mode' => 'empty']));
+    }
+
+    public function test_relationship_manager_filter_is_ignored_while_the_feature_is_off(): void
+    {
+        $this->setFeatureFlag('crm.lead-relationship-managers', false);
+        $a = $this->insertLead();
+        $b = $this->insertLead();
+        $this->addManager($a, 10);
+
+        // "empty" would otherwise hide $a; with the feature off the filter must not narrow anything.
+        $this->assertSame($this->sorted([$a, $b]), $this->sorted($this->ids(['relationship_manager_id_mode' => 'empty'])));
+        $this->assertSame($this->sorted([$a, $b]), $this->sorted($this->ids(['relationship_manager_id' => '10'])));
     }
 
     // ── categories (scalar column + pivot) ───────────────────────────────
@@ -562,6 +631,24 @@ class LeadFilterExclusionTest extends TestCase
     }
 
     /** @param  array<string, mixed>  $attributes */
+    private function addManager(int $leadId, int $userId, string $status = 'active'): void
+    {
+        DB::table('users')->updateOrInsert(
+            ['id' => $userId],
+            ['company_id' => $this->companyId, 'name' => "User {$userId}", 'status' => $status]
+        );
+
+        DB::table('lead_relationship_managers')->insert([
+            'company_id' => $this->companyId,
+            'lead_id' => $leadId,
+            'user_id' => $userId,
+            'source' => 'manual',
+            'can_see_commission' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     private function insertLead(array $attributes = []): int
     {
         return (int) DB::table('leads')->insertGetId(array_merge([
@@ -585,7 +672,7 @@ class LeadFilterExclusionTest extends TestCase
         foreach ([
             'lead_qualification_answers', 'lead_qualifications', 'lead_utm_touches', 'lead_marketing',
             'lead_lead_category', 'lead_category', 'custom_fields_data', 'custom_fields', 'custom_field_groups',
-            'lead_follow_up', 'taskables', 'tasks', 'taskboard_columns', 'leads', 'companies',
+            'lead_follow_up', 'taskables', 'tasks', 'taskboard_columns', 'lead_relationship_managers', 'users', 'leads', 'companies',
         ] as $table) {
             Schema::dropIfExists($table);
         }
@@ -620,6 +707,24 @@ class LeadFilterExclusionTest extends TestCase
             $table->unsignedInteger('merged_into_lead_id')->nullable();
             $table->json('languages')->nullable();
             $table->softDeletes();
+            $table->timestamps();
+        });
+
+        Schema::create('users', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('company_id')->nullable();
+            $table->string('name')->nullable();
+            $table->string('status')->default('active');
+        });
+
+        Schema::create('lead_relationship_managers', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedInteger('company_id')->nullable();
+            $table->unsignedInteger('lead_id');
+            $table->unsignedInteger('user_id');
+            $table->string('source')->default('manual');
+            $table->boolean('can_see_commission')->default(true);
+            $table->unsignedInteger('assigned_by')->nullable();
             $table->timestamps();
         });
 

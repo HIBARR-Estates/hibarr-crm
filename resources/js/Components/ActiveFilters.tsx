@@ -51,6 +51,7 @@ const defaultFilterConfig: Record<
     city: { label: "City" },
     lead_source: { label: "Lead Source" },
     lead_owner_id: { label: "Lead Owner" },
+    relationship_manager_id: { label: "Relationship Manager" },
     added_by_id: { label: "Added By" },
     lead_pipeline_id: { label: "Pipeline" },
     pipeline_stage_id: { label: "Stage" },

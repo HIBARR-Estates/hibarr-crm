@@ -242,6 +242,25 @@ export const createLeadFilterConfig = (props: any): FilterConfig => ({
                 })) || [],
         },
         {
+            // Relationship managers work a lead alongside its owner. A lead can have
+            // several, so this matches any of them; hidden while the feature is off.
+            key: "relationship_manager_id",
+            exclusions: ["not_in", "empty", "any"],
+            label: "Relationship manager",
+            type: "multiselect",
+            control: "checklist",
+            facetKey: "relationship_manager_id",
+            sentence: "relationship manager",
+            section: "Assignment & Source",
+            placeholder: "Search agents…",
+            hidden: !props.relationshipManagersEnabled,
+            options:
+                props.employees?.map((employee: any) => ({
+                    value: employee.id,
+                    label: employee.name,
+                })) || [],
+        },
+        {
             key: "referred_by_agent_id",
             exclusions: ["not_in", "empty", "any"],
             label: "Referrer",
