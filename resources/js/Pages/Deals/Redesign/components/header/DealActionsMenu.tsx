@@ -10,7 +10,6 @@ interface DealActionsMenuProps {
     onScheduleMeeting: () => void;
     onDelete: () => void;
     /** Omitted (not just a no-op) when the product-tour feature flag is off — hides the menu item entirely. */
-    onReplayGuide?: () => void;
     canDelete: boolean;
     /** Hide write actions for watcher-only users (backend rejects their writes). */
     canAddNote?: boolean;
@@ -22,6 +21,8 @@ interface DealActionsMenuProps {
      */
     onSetOutcome?: (outcome: "won" | "lost" | null) => void;
     currentOutcome?: "won" | "lost" | null;
+    /** Admin-only "Why can I see this?" panel; omitted for everyone else. */
+    onExplainAccess?: () => void;
 }
 
 /**
@@ -35,7 +36,7 @@ export default function DealActionsMenu({
     onAddTask,
     onScheduleMeeting,
     onDelete,
-    onReplayGuide,
+    onExplainAccess,
     canDelete,
     canAddNote = true,
     canAddTask = true,
@@ -106,10 +107,10 @@ export default function DealActionsMenu({
                 : []),
         ];
 
-    if (onReplayGuide) {
+    if (onExplainAccess) {
         items.push({
-            label: t("pages.deals.tour.replay_menu_item"),
-            action: onReplayGuide,
+            label: t("pages.agent_teams.x_title"),
+            action: onExplainAccess,
         });
     }
 

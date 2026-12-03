@@ -154,6 +154,14 @@ return [
     'timerStarted' => [
         'subject' => 'Таймер запущен',
     ],
+    'leadRelationshipManager' => [
+        'subject' => 'Менеджер по работе с клиентом',
+        'assigned' => 'Вас добавили менеджером по работе с клиентом для :name.',
+        'inboundActivity' => 'Новое сообщение по :name.',
+        'slaBreached' => 'Срок связи с :name истёк.',
+        'teamLeadAssigned' => 'Лид назначен участнику вашей команды: :name.',
+        'ownerChanged' => 'Владелец :name изменился.',
+    ],
     'leadMerged' => [
         'subject' => 'Лид объединён с другой записью',
         'text' => ':duplicate объединён с :kept пользователем :mergedBy. Заметки, задачи, сделки, встречи, звонки и файлы теперь находятся в этом лиде.',

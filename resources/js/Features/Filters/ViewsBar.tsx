@@ -92,9 +92,14 @@ export default function ViewsBar({
                             >
                                 {isActive && <span className="lfm-viewpill__dot" />}
                                 {view.name}
-                                {view.visibility === "team" && (
+                                {view.visibility === "global" && (
                                     <span className="lfm-viewpill__meta">
                                         {t("pages.filters.team_tag")}
+                                    </span>
+                                )}
+                                {view.visibility === "team" && (
+                                    <span className="lfm-viewpill__meta">
+                                        {t("pages.filters.myteam_tag")}
                                     </span>
                                 )}
                             </button>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import FloatingDropdown from "../ui/FloatingDropdown";
+import useTranslation from "@/Hooks/useTranslation";
 
 type SelectOption = string | { value: string; label: string };
 function getVal(o: SelectOption) { return typeof o === "string" ? o : o.value; }
@@ -13,7 +14,9 @@ interface SelectInputProps {
     onChange: (value: string) => void;
 }
 
-export default function SelectInput({ value, options, placeholder = "Select an option", onChange }: SelectInputProps) {
+export default function SelectInput({ value, options, placeholder: placeholderProp, onChange }: SelectInputProps) {
+    const { t } = useTranslation();
+    const placeholder = placeholderProp ?? t("pages.deals.view.analysis.select_option");
     const [open, setOpen] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);

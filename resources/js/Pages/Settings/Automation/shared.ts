@@ -11,6 +11,8 @@ const ACTION_TYPE_ICON: Record<ActionType, string> = {
     create_note: "file-text",
     meta_conversion: "target",
     wait: "clock",
+    assign_lead_owner: "user",
+    assign_relationship_manager: "users",
 };
 
 export function actionTypeIcon(actionType: ActionType): string {
@@ -36,6 +38,10 @@ export function actionTypeSubtitle(actionType: ActionType): string {
             return "Sends a Meta Conversion event";
         case "wait":
             return "Pauses the flow before continuing";
+        case "assign_lead_owner":
+            return "Hands the lead to a user, or to the next person in a pool";
+        case "assign_relationship_manager":
+            return "Adds a relationship manager with the same access as the owner";
         default:
             return "";
     }
@@ -50,6 +56,8 @@ const ACTION_TYPE_LABEL: Record<ActionType, string> = {
     create_note: "Add note",
     meta_conversion: "Meta conversion",
     wait: "Wait",
+    assign_lead_owner: "Assign lead owner",
+    assign_relationship_manager: "Add relationship manager",
 };
 
 /** English source string — wrap with td() at the render site. */
@@ -75,6 +83,7 @@ const TRIGGER_LABEL: Record<TriggerKey, string> = {
     financial_assessment_finalised: "Financial Assessment Finalised",
     financial_assessment_verified: "Financial Assessment Verified",
     financial_assessment_stale: "Financial Assessment Stale",
+    lead_entry_received: "Lead Entry Received",
 };
 
 /** English source string — wrap with td() at the render site. */
@@ -102,6 +111,7 @@ export const TRIGGER_SUBJECT: Record<TriggerKey, "deal" | "lead" | "any"> = {
     financial_assessment_finalised: "lead",
     financial_assessment_verified: "lead",
     financial_assessment_stale: "lead",
+    lead_entry_received: "lead",
 };
 
 const TRIGGER_ICON: Record<TriggerKey, string> = {
@@ -122,6 +132,7 @@ const TRIGGER_ICON: Record<TriggerKey, string> = {
     financial_assessment_finalised: "check-square",
     financial_assessment_verified: "check-square",
     financial_assessment_stale: "clock",
+    lead_entry_received: "zap",
 };
 
 /** Plain-language explanation of exactly what fires each trigger, rendered
@@ -144,6 +155,7 @@ const TRIGGER_EXPLANATION: Record<TriggerKey, string> = {
     lead_created_api: "Fires whenever an external system creates a new lead through the CRM's API (contact/create or deal/create) — this is the only reliable trigger for API-originated leads, since those API writes normally bypass the regular \"Lead Created\" trigger above.",
     lead_updated_api: "Fires whenever an external system updates an existing lead's details through the CRM's API (contact/create or deal/create) — this is the only reliable trigger for API-originated lead edits, since those API writes normally bypass the regular \"Lead Updated\" trigger above.",
     deal_created_api: "Fires whenever an external system creates a new deal through the CRM's API (deal/create) — this is the only reliable trigger for API-originated deals, since those API writes normally bypass the regular \"Deal Created\" trigger above.",
+    lead_entry_received: "Fires every time a lead comes in through one of the channels the website reports (a webinar registration, a consultation booking, a lead magnet, an ad form, a package interest...), whether the lead is new or returning. Runs after the Lead Created / Updated (via API) triggers. Optionally limit it to particular channels. This is the trigger to route lead ownership from.",
     deal_updated_api: "Fires whenever an external system updates an existing deal through the CRM's API (deal/create with an existing lead_id) — this is the only reliable trigger for API-originated deal edits, since those API writes normally bypass the regular \"Deal Updated\" trigger above.",
     financial_assessment_finalised: "Fires when a person finalises a financial assessment on the lead page, including an update that replaces an earlier one. Assessments an external system, an import or a call script adds stay drafts until a person finalises them, so those never fire this by themselves. Use the \"change since the previous assessment\" conditions to react to movement.",
     financial_assessment_verified: "Fires when a person marks the lead's financial assessment as verified (proof checked).",
@@ -169,6 +181,7 @@ const CHANNEL_ICON: Record<LogChannel, string> = {
     note: "file-text",
     meta: "target",
     wait: "clock",
+    owner: "user",
 };
 
 export function channelIcon(channel: LogChannel | null): string {

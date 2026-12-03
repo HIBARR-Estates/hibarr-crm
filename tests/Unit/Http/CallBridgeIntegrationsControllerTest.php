@@ -3,6 +3,7 @@
 namespace Tests\Unit\Http;
 
 use App\Http\Controllers\Api\CallBridgeIntegrationsController;
+use App\Support\SipProviderRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -32,7 +33,7 @@ class CallBridgeIntegrationsControllerTest extends TestCase
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(
-            ['status' => 'success', 'data' => ['providers' => ['sipgate']]],
+            ['status' => 'success', 'data' => ['providers' => ['sipgate', 'telnyx', '3cx', 'voximplant']]],
             $response->getData(true),
         );
     }
@@ -48,6 +49,7 @@ class CallBridgeIntegrationsControllerTest extends TestCase
                 'data' => [
                     'wss' => 'wss://sip.sipgate.de',
                     'sipUriFormat' => 'sip:{username}@sipgate.de',
+                    'profile' => SipProviderRegistry::clientProfile('sipgate'),
                 ],
             ],
             $response->getData(true),
@@ -90,6 +92,26 @@ class CallBridgeIntegrationsControllerTest extends TestCase
             && $request->hasHeader('X-Api-Key', 'test-key'));
     }
 
+    public function test_providers_read_ols_plain_list_response(): void
+    {
+        $this->enableBridge();
+        // OL's actual contract: the list itself is `data`.
+        Http::fake([
+            'https://ol.test/v1/call-bridge/integrations/providers' => Http::response([
+                'success' => true,
+                'message' => 'CallBridge SIP providers fetched.',
+                'data' => ['sipgate', '3cx', 'twilio'],
+            ]),
+        ]);
+
+        $response = (new CallBridgeIntegrationsController())->providers(new Request());
+
+        $this->assertSame(
+            ['status' => 'success', 'data' => ['providers' => ['sipgate', '3cx']]],
+            $response->getData(true),
+        );
+    }
+
     public function test_platform_defaults_are_served_from_ol_when_the_bridge_is_configured(): void
     {
         $this->enableBridge();
@@ -112,6 +134,8 @@ class CallBridgeIntegrationsControllerTest extends TestCase
                 'data' => [
                     'wss' => 'wss://ol.example/de',
                     'sipUriFormat' => 'sip:{username}@ol.example',
+                    // The softphone profile is always the CRM's own.
+                    'profile' => SipProviderRegistry::clientProfile('sipgate'),
                 ],
             ],
             $response->getData(true),
@@ -132,7 +156,7 @@ class CallBridgeIntegrationsControllerTest extends TestCase
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(
-            ['status' => 'success', 'data' => ['providers' => ['sipgate']]],
+            ['status' => 'success', 'data' => ['providers' => ['sipgate', 'telnyx', '3cx', 'voximplant']]],
             $response->getData(true),
         );
     }

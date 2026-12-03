@@ -155,7 +155,7 @@ export default function WorkspaceContextRail({
     }> = useMemo(
         () => [
             {
-                title: td("Lead", { source: "en" }),
+                title: "Lead",
                 summary: leadName,
                 body: (
                     <>
@@ -247,7 +247,7 @@ export default function WorkspaceContextRail({
                 ),
             },
             {
-                title: td("Deal details", { source: "en" }),
+                title: "Deal details",
                 summary: packageSummary,
                 body: (
                     <PackagePropertyManager
@@ -257,7 +257,7 @@ export default function WorkspaceContextRail({
                 ),
             },
             {
-                title: td("Documents", { source: "en" }),
+                title: "Documents",
                 summary: `${documentSlots.filter((doc) => doc.uploaded).length}/${documentSlots.length}`,
                 body: (
                     <div>

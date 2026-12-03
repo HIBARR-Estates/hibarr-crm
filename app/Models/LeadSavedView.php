@@ -12,6 +12,9 @@ class LeadSavedView extends BaseModel
 
     public const VISIBILITY_PRIVATE = 'private';
 
+    public const VISIBILITY_GLOBAL = 'global';
+
+    /** Shared with the viewer's agent team (team_id). */
     public const VISIBILITY_TEAM = 'team';
 
     protected $table = 'lead_saved_views';
@@ -22,6 +25,7 @@ class LeadSavedView extends BaseModel
         'name',
         'filters',
         'visibility',
+        'team_id',
         'pinned',
     ];
 
@@ -40,9 +44,14 @@ class LeadSavedView extends BaseModel
      */
     public function scopeVisibleTo(Builder $query, int $userId): Builder
     {
-        return $query->where(function (Builder $q) use ($userId) {
+        $teamId = \App\Support\SavedViewTeamScope::viewerTeamId($userId);
+
+        return $query->where(function (Builder $q) use ($userId, $teamId) {
             $q->where('user_id', $userId)
-                ->orWhere('visibility', self::VISIBILITY_TEAM);
+                ->orWhere('visibility', self::VISIBILITY_GLOBAL)
+                ->when($teamId !== null, fn ($w) => $w->orWhere(
+                    fn ($x) => $x->where('visibility', self::VISIBILITY_TEAM)->where('team_id', $teamId)
+                ));
         });
     }
 
@@ -57,7 +66,7 @@ class LeadSavedView extends BaseModel
             return true;
         }
 
-        return $isAdmin && $this->visibility === self::VISIBILITY_TEAM;
+        return $isAdmin && $this->visibility === self::VISIBILITY_GLOBAL;
     }
 
     public function isOwnedBy(int $userId): bool

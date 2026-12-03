@@ -66,6 +66,9 @@ use App\Http\Controllers\KnowledgeBaseFileController;
 use App\Http\Controllers\LeadBoardController;
 use App\Http\Controllers\LeadCategoryController;
 use App\Http\Controllers\LeadContactController;
+use App\Http\Controllers\LeadRelationshipManagerController;
+use App\Http\Controllers\AgentTeamController;
+use App\Http\Controllers\AccessExplainController;
 use App\Http\Controllers\LeadContactFileController;
 use App\Http\Controllers\LeadFinancialAssessmentController;
 use App\Http\Controllers\LeadContactMethodController;
@@ -544,6 +547,19 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::delete('lead-contact-files/{lead_contact_file}', [LeadContactFileController::class, 'destroy'])->name('lead-contact-files.destroy');
     Route::get('lead-contact/{leadId}/files', [LeadContactFileController::class, 'index'])->name('lead-contact.files.index');
     Route::get('lead-contact/{leadId}/sally-insights', [LeadContactController::class, 'leadSallyInsights'])->name('lead-contact.sally-insights.index');
+    Route::get('lead-contact/{leadId}/contact-sla', [LeadContactController::class, 'contactSla'])->name('lead-contact.contact-sla')->whereNumber('leadId');
+    Route::get('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'index'])->name('lead-contact.relationship-managers.index')->whereNumber('leadId');
+    Route::post('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'store'])->name('lead-contact.relationship-managers.store')->whereNumber('leadId');
+    Route::get('visibility/explain', [AccessExplainController::class, 'show'])->name('visibility.explain');
+    Route::get('agent-teams-settings', [AgentTeamController::class, 'page'])->name('agent-teams.page');
+    Route::get('agent-teams', [AgentTeamController::class, 'index'])->name('agent-teams.index');
+    Route::post('agent-teams', [AgentTeamController::class, 'store'])->name('agent-teams.store');
+    Route::put('agent-teams/{team}', [AgentTeamController::class, 'update'])->name('agent-teams.update')->whereNumber('team');
+    Route::delete('agent-teams/{team}', [AgentTeamController::class, 'destroy'])->name('agent-teams.destroy')->whereNumber('team');
+    Route::post('agent-teams/{team}/members', [AgentTeamController::class, 'addMember'])->name('agent-teams.members.store')->whereNumber('team');
+    Route::put('agent-teams/{team}/members/{member}', [AgentTeamController::class, 'updateMember'])->name('agent-teams.members.update')->whereNumber(['team', 'member']);
+    Route::delete('agent-teams/{team}/members/{member}', [AgentTeamController::class, 'removeMember'])->name('agent-teams.members.destroy')->whereNumber(['team', 'member']);
+    Route::delete('lead-contact/{leadId}/relationship-managers/{userId}', [LeadRelationshipManagerController::class, 'destroy'])->name('lead-contact.relationship-managers.destroy')->whereNumber(['leadId', 'userId']);
     Route::patch('sally-insights/{insight}', [LeadContactController::class, 'updateSallyInsight'])->name('sally-insights.update');
 
     // Lead financial assessments (Financials tab; feature flag crm.lead-financial-assessments)
@@ -629,6 +645,12 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
 
     // Product tours (guided page walkthroughs) — page-agnostic, reused by any page's ProductTour instance
     Route::post('product-tours/{tourId}/seen', [\App\Http\Controllers\ProductTourController::class, 'markSeen'])->name('product-tours.seen');
+
+    // What's New — feature announcements, their guides and tour links (crm.whats-new). Open to partner accounts too.
+    Route::get('whats-new', [\App\Http\Controllers\WhatsNewController::class, 'index'])->name('whats-new.index');
+    Route::post('whats-new/{slug}/opened', [\App\Http\Controllers\WhatsNewController::class, 'opened'])->name('whats-new.opened');
+    Route::post('whats-new/{slug}/tour-started', [\App\Http\Controllers\WhatsNewController::class, 'tourStarted'])->name('whats-new.tour-started');
+    Route::get('whats-new/tours/{tourId}/target', [\App\Http\Controllers\WhatsNewController::class, 'tourTarget'])->name('whats-new.tour-target');
 
     // deal board routes
     Route::post('leadboards/get-stage-slug', [LeadBoardController::class, 'getStageSlug'])->name('leadboards.get_stage_slug');
@@ -1509,7 +1531,8 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::get('telephony/softphone/devices', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'index'])->name('telephony.softphone.devices.index');
     Route::post('telephony/softphone/devices', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'store'])->name('telephony.softphone.devices.store');
     Route::get('telephony/softphone/devices/{id}', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'show'])->name('telephony.softphone.devices.show')->whereNumber('id');
-    Route::get('telephony/softphone/devices/{id}/credentials', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'credentials'])->name('telephony.softphone.devices.credentials')->whereNumber('id');
+    Route::get('telephony/softphone/devices/{id}/credentials', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'credentials'])->name('telephony.softphone.devices.credentials')->whereNumber('id')->middleware('throttle:30,1');
+    Route::post('telephony/softphone/devices/{id}/sign-challenge', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'signChallenge'])->name('telephony.softphone.devices.sign-challenge')->whereNumber('id')->middleware('throttle:120,1');
     Route::post('telephony/softphone/devices/{id}/capacity/reserve', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'reserveCapacity'])->name('telephony.softphone.devices.capacity.reserve')->whereNumber('id');
     Route::post('telephony/softphone/devices/{id}/capacity/release', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'releaseCapacity'])->name('telephony.softphone.devices.capacity.release')->whereNumber('id');
 

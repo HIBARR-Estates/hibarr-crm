@@ -9,7 +9,6 @@ import {
 import DashboardLayout, { PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import BulkLeadActionSelector from "@/Features/Leads/BulkActions/BulkLeadActionSelector";
 import { LEAD_TABLE_COLUMNS } from "@/Features/Leads/Columns";
@@ -166,7 +165,6 @@ const Index = ({
     const [marketingOpen, setMarketingOpen] = useState(false);
     const marketingSavedRef = useRef(0);
 
-    const tourRef = useRef<ProductTourHandle>(null);
     const leadListTourSteps = useMemo(() => buildLeadListTourSteps(), []);
 
     const {
@@ -497,7 +495,6 @@ const Index = ({
             >
                 {showProductTour && (
                     <ProductTour
-                        ref={tourRef}
                         tourId={LEADS_LIST_TOUR_ID}
                         steps={leadListTourSteps}
                         labels={LEADS_LIST_TOUR_LABELS}
@@ -652,16 +649,6 @@ const Index = ({
                     }
                     filterSentenceTourTarget={
                         useFilterV2 ? "leads-list-filter-sentence" : undefined
-                    }
-                    onReplayGuide={
-                        showProductTour
-                            ? () => tourRef.current?.restart()
-                            : undefined
-                    }
-                    replayGuideLabel={
-                        showProductTour
-                            ? t("pages.leads.list_tour.replay_menu_item")
-                            : undefined
                     }
                     // maxWidth={1560}
                 />

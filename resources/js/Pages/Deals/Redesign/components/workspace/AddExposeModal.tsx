@@ -109,10 +109,10 @@ export default function AddExposeModal({
     }, [open]);
 
     const emptyMessage = activeProject
-        ? td("No unit types found", { source: "en" })
+        ? t("pages.deals.view.exposes.no_unit_types")
         : tab === "properties"
-          ? td("No properties found", { source: "en" })
-          : td("No projects found", { source: "en" });
+          ? t("pages.deals.view.exposes.no_properties")
+          : t("pages.deals.view.exposes.no_projects");
 
     const pickEntity = async (entity: DealExposeLinkableEntity) => {
         if (linkingBusy) return;
@@ -190,10 +190,7 @@ export default function AddExposeModal({
             }
             subtitle={
                 isLinked
-                    ? td(
-                          "Pick a property, or a project and unit, to generate a personalized exposé link for this deal's lead",
-                          { source: "en" },
-                      )
+                    ? t("pages.deals.view.exposes.linked_subtitle")
                     : t("pages.deals.workspace.exposes.add_manual_hint")
             }
             maxWidth={isLinked ? 760 : undefined}
@@ -293,7 +290,7 @@ export default function AddExposeModal({
                                             setFilterText("");
                                         }}
                                     >
-                                        {td("Properties", { source: "en" })}
+                                        {t("pages.deals.view.exposes.tab_properties")}
                                     </Button>
                                     <Button
                                         variant={
@@ -308,7 +305,7 @@ export default function AddExposeModal({
                                             setFilterText("");
                                         }}
                                     >
-                                        {td("Projects", { source: "en" })}
+                                        {t("pages.deals.view.exposes.tab_projects")}
                                     </Button>
                                 </div>
                             )}
@@ -316,9 +313,7 @@ export default function AddExposeModal({
                             <input
                                 className="dr-input"
                                 value={filterText}
-                                placeholder={td("Filter by name...", {
-                                    source: "en",
-                                })}
+                                placeholder={t("pages.deals.view.exposes.filter_placeholder")}
                                 onChange={(event) =>
                                     setFilterText(event.target.value)
                                 }
@@ -334,10 +329,7 @@ export default function AddExposeModal({
                                     >
                                         {activeProject && (
                                             <EntityCard
-                                                title={td(
-                                                    "Link this project (no specific unit)",
-                                                    { source: "en" },
-                                                )}
+                                                title={t("pages.deals.view.exposes.link_project")}
                                                 coverImage={
                                                     activeProject.cover_image
                                                 }
@@ -399,9 +391,7 @@ export default function AddExposeModal({
                                                 }
                                                 onClick={loadMoreEntities}
                                             >
-                                                {td("Load more", {
-                                                    source: "en",
-                                                })}
+                                                {t("pages.deals.view.exposes.load_more")}
                                             </Button>
                                         </div>
                                     )}

@@ -156,7 +156,7 @@ class LeadObserver
 
         if (! isRunningInConsoleOrSeeding() && $leadContact->referred_by_agent_id) {
             DB::afterCommit(function () use ($leadContact) {
-                $lead = $leadContact->fresh(['contact', 'referredByAgent']);
+                $lead = $leadContact->fresh(['referredByAgent']);
                 if (! $lead?->referredByAgent) {
                     return;
                 }
@@ -315,6 +315,17 @@ class LeadObserver
         if ($oldOwnerId === $newOwnerId) {
             return;
         }
+
+        // The owner can never also be a relationship manager; the other RMs are told who owns the lead now.
+        $rmService = app(\App\Services\LeadRelationshipManagerService::class);
+        $rmService->dedupeOwner((int) $leadContact->id, (int) $newOwnerId);
+        $rmService->notifyManagers($leadContact, \App\Notifications\LeadRelationshipManagerAssigned::EVENT_OWNER_CHANGED, (int) $newOwnerId);
+        app(\App\Services\TeamLeadNotificationService::class)->notifyForOwner($leadContact, (int) $newOwnerId, \App\Notifications\LeadRelationshipManagerAssigned::EVENT_TEAM_LEAD_ASSIGNED, user()?->id);
+
+        // A new owner starts a contact clock that was waiting for one, or takes over a running one.
+        app(\App\Services\LeadContactSlaService::class)->safely(
+            fn () => app(\App\Services\LeadContactSlaService::class)->ownerAssigned($leadContact)
+        );
 
         $newOwner = User::find($newOwnerId);
         if (! $newOwner) {

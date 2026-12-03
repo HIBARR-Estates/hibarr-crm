@@ -1,11 +1,16 @@
 import { useMemo, useState } from "react";
 import { useFormData } from "@/Hooks/useFormData";
+import useTranslation from "@/Hooks/useTranslation";
 import { useDealWorkspace } from "../../context/DealWorkspaceContext";
 import useDealNoteCreate from "../../hooks/useDealNoteCreate";
 import Switch from "@/Components/Redesign/primitives/Switch";
 import AnalysisFieldRow from "./center/AnalysisFieldRow";
 import { FormField } from "./AnalysisCustomFieldForm";
-import { ANALYSIS_FIELD_META } from "../../config/analysisFieldMeta";
+import {
+    ANALYSIS_FIELD_META,
+    analysisFieldLabel,
+    localizeOptions,
+} from "../../config/analysisFieldMeta";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import type { AnalysisSectionItem } from "./types/analysisTypes";
 
@@ -49,12 +54,16 @@ export default function AnalysisQuestionRow({
     onAnswered,
     answered = false,
 }: Props) {
+    const { t } = useTranslation();
     const { deal } = useDealWorkspace();
     const { createNote, isSaving } = useDealNoteCreate(deal.id);
     const [answer, setAnswer] = useState("");
 
     const meta = ANALYSIS_FIELD_META[item.scriptItem.item_key];
-    const label = item.scriptItem.label_override || meta?.label || item.scriptItem.item_key;
+    const label =
+        item.scriptItem.label_override ||
+        analysisFieldLabel(item.scriptItem.item_key, t) ||
+        item.scriptItem.item_key;
 
     // Prompt body lives in guide_text, but scripts authored in the old builder put it
     // in label_override (its input was the prominent one) — fall back so those render
@@ -79,7 +88,10 @@ export default function AnalysisQuestionRow({
 
     const saveAnswer = () => {
         if (!answer.trim()) return;
-        createNote({ title: label, text: answer }, () => {
+        // Note titles are stored data: persist the canonical English label, not the translated one.
+        const storedTitle =
+            item.scriptItem.label_override || meta?.label || item.scriptItem.item_key;
+        createNote({ title: storedTitle, text: answer }, () => {
             setAnswer("");
             onAnswered?.();
         });
@@ -87,18 +99,18 @@ export default function AnalysisQuestionRow({
 
     if (item.kind === "instruction") {
         return (
-            <InstructionCard text={promptText || "No instruction text provided."} />
+            <InstructionCard text={promptText || t("pages.deals.view.analysis.no_instruction")} />
         );
     }
 
     if (item.kind === "question") {
         return (
-            <AnalysisFieldRow number={number} answered={answered} label={promptText || "No question text provided."}>
+            <AnalysisFieldRow number={number} answered={answered} label={promptText || t("pages.deals.view.analysis.no_question")}>
                 <div>
                     <textarea
                         value={answer}
                         onChange={(e) => setAnswer(e.target.value)}
-                        placeholder={"Type the lead's answer here…"}
+                        placeholder={t("pages.deals.view.analysis.answer_placeholder")}
                         rows={3}
                         className="w-full resize-y rounded-xl px-3 py-2 text-sm placeholder-dr-text-hint focus:outline-none transition-colors"
                         style={{
@@ -126,7 +138,7 @@ export default function AnalysisQuestionRow({
                                 disabled={isSaving}
                                 onClick={saveAnswer}
                             >
-                                {isSaving ? "Saving…" : "Save as note"}
+                                {isSaving ? t("pages.deals.view.analysis.saving_ellipsis") : t("pages.deals.view.analysis.save_as_note")}
                             </button>
                         </div>
                     )}
@@ -139,7 +151,7 @@ export default function AnalysisQuestionRow({
     if (!meta) {
         return (
             <AnalysisFieldRow number={number} answered={false} label={label}>
-                <p className="text-xs italic" style={{ color: T.TEXT_HINT }}>{"Field not configured."}</p>
+                <p className="text-xs italic" style={{ color: T.TEXT_HINT }}>{t("pages.deals.view.analysis.field_not_configured")}</p>
             </AnalysisFieldRow>
         );
     }
@@ -177,7 +189,7 @@ export default function AnalysisQuestionRow({
     return (
         <FormField
             // id is only used for file uploads, which native fields never are
-            field={{ id: 0, label, type: meta.fieldType, values: meta.formDataType ? fkOptions : meta.options }}
+            field={{ id: 0, label, type: meta.fieldType, values: meta.formDataType ? fkOptions : localizeOptions(meta.options, t) }}
             value={currentValue}
             fieldNumber={number}
             canEdit={canEdit}

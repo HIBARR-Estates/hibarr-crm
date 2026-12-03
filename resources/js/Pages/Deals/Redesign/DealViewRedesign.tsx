@@ -1,11 +1,10 @@
 import PageLayout from "@/Components/PageLayout";
 import usePageRefresh from "@/Hooks/usePageRefresh";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePage } from "@inertiajs/react";
 import type { PageProps } from "@/Components/DashboardLayout";
 import EntityAiSummaryCard from "@/Components/EntitySummary/EntityAiSummaryCard";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import {
     DEAL_TOUR_ID,
@@ -180,7 +179,6 @@ function DealViewRedesignInner(
         advanceToNextStage,
         dealFileVisibilityMap,
     } = model;
-    const tourRef = useRef<ProductTourHandle>(null);
     const dealTourSteps = useMemo(
         () => buildDealTourSteps(nav.setTab),
         [nav.setTab],
@@ -239,7 +237,6 @@ function DealViewRedesignInner(
                 sourceEmailMessageId={sourceEmailMessageId}
             />
             <ProductTour
-                ref={tourRef}
                 tourId={DEAL_TOUR_ID}
                 steps={dealTourSteps}
                 labels={DEAL_TOUR_LABELS}
@@ -262,7 +259,6 @@ function DealViewRedesignInner(
                         onOpenAnalysis={
                             showAnalysis ? analysis.open : undefined
                         }
-                        onReplayGuide={() => tourRef.current?.restart()}
                         isMobileResponsive={isMobileResponsive}
                         emailQuickAction={emailQuickActionForUi}
                         onEmail={() => openCommunication(null)}

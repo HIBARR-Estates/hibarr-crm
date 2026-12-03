@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface PasswordInputProps {
     value: string;
@@ -9,7 +9,7 @@ interface PasswordInputProps {
 }
 
 export default function PasswordInput({ value, disabled, onChange, onBlur }: PasswordInputProps) {
-    const { td } = useTd();
+    const { t } = useTranslation();
     const [show, setShow] = useState(false);
 
     return (
@@ -20,7 +20,7 @@ export default function PasswordInput({ value, disabled, onChange, onBlur }: Pas
                 disabled={disabled}
                 onChange={(e) => onChange(e.target.value)}
                 onBlur={onBlur}
-                placeholder={td("Enter value…", { source: "en" })}
+                placeholder={t("pages.deals.view.analysis.enter_value")}
                 className="w-full bg-white border border-dr-border rounded-xl px-3 py-2.5 text-sm text-dr-text placeholder-dr-text-hint focus:outline-none focus:ring-2 focus:ring-sky-100 focus:border-sky-400 transition-colors pr-10 disabled:opacity-40"
             />
             <button
@@ -28,7 +28,7 @@ export default function PasswordInput({ value, disabled, onChange, onBlur }: Pas
                 tabIndex={-1}
                 onClick={() => setShow((s) => !s)}
                 className="absolute right-3 text-dr-text-hint hover:text-dr-text-muted transition-colors"
-                aria-label={show ? "Hide password" : "Show password"}
+                aria-label={show ? t("pages.deals.view.analysis.hide_password") : t("pages.deals.view.analysis.show_password")}
             >
                 {show ? (
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

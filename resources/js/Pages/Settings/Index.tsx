@@ -67,6 +67,7 @@ export default function SettingsIndex({ pageTitle }: { pageTitle: string }) {
     const softphoneEnabled = pageProps.featureFlags?.["crm.softphone"] === true;
     const agentWorkspaceEnabled =
         pageProps.featureFlags?.["crm.agent-workspace"] === true;
+    const agentTeamsEnabled = pageProps.featureFlags?.["crm.agent-teams"] === true;
 
     const cards: EntitySettingCard[] = [
         {
@@ -241,6 +242,20 @@ export default function SettingsIndex({ pageTitle }: { pageTitle: string }) {
                       connected: true,
                       onOpen: () =>
                           router.visit(route("agent-workspace-access.index")),
+                  },
+              ]
+            : []),
+        ...(isAdmin && agentTeamsEnabled
+            ? [
+                  {
+                      key: "agent-teams",
+                      icon: <TeamOutlined />,
+                      iconBg: "bg-green-50",
+                      iconColor: "text-green-600",
+                      title: t("pages.agent_teams.title"),
+                      description: t("pages.agent_teams.card_desc"),
+                      connected: true,
+                      onOpen: () => router.visit(route("agent-teams.page")),
                   },
               ]
             : []),

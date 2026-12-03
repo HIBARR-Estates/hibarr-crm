@@ -267,7 +267,7 @@ trait ImportExcel
     }
 
     /**
-     * Drain an import queue within a strict job/time budget (legacy Blade flow polls
+     * Drain an import queue in small slices within a strict time budget (legacy Blade flow polls
      * ImportController::getImportProgress for unbounded progress). When batch objects
      * are supplied, stop early once every batch has finished.
      *
@@ -275,7 +275,13 @@ trait ImportExcel
      */
     protected function runImportQueueUntilEmpty(string $queueName, array $batches = []): void
     {
-        $maxJobsPerSlice = max(1, (int) (ini_get('max_execution_time') / 10));
+        // Work in small slices: each queue:work call handles a few jobs and then returns, so no
+        // single worker run accumulates memory. This request has already loaded the spreadsheet
+        // and is past the worker's default 128MB limit, in which case the worker exits with
+        // Worker::EXIT_MEMORY_LIMIT (12) after each job. That is a normal slice boundary, not a
+        // failure: keep going until the time budget is spent. Anything left over is picked up by
+        // the regular queue worker, and the caller reports the import as started.
+        $jobsPerSlice = 10;
         $budgetSeconds = min(55, max(10, (int) (ini_get('max_execution_time') / 5)));
         $deadline = microtime(true) + $budgetSeconds;
 
@@ -284,17 +290,23 @@ trait ImportExcel
                 return;
             }
 
-            $exitCode = Artisan::call('queue:work', [
-                'connection' => 'database',
-                '--queue' => $queueName,
-                '--max-jobs' => $maxJobsPerSlice,
-                '--stop-when-empty' => true,
-                '--tries' => 3,
-            ]);
+            try {
+                $exitCode = Artisan::call('queue:work', [
+                    'connection' => 'database',
+                    '--queue' => $queueName,
+                    '--max-jobs' => $jobsPerSlice,
+                    '--stop-when-empty' => true,
+                    '--tries' => 3,
+                ]);
+            } finally {
+                $this->forgetQueueWorkCommandListeners(app('events'));
+            }
 
-            if ($exitCode !== 0) {
+            if ($exitCode !== 0 && $exitCode !== 12) {
                 throw new \RuntimeException("Import queue worker exited with code {$exitCode}.");
             }
+
+            gc_collect_cycles();
 
             if ($batches === [] || $this->importBatchesAreFinished($batches)) {
                 return;
@@ -302,6 +314,48 @@ trait ImportExcel
 
             if (! $this->importQueueHasPendingJobs($queueName)) {
                 break;
+            }
+        }
+    }
+
+    /**
+     * `queue:work` registers its job-event listeners on the shared dispatcher and never removes them,
+     * so every in-request slice would stack another set. Remove exactly the closures WorkCommand
+     * registered; listeners added by the application or by jobs themselves are left in place.
+     */
+    protected function forgetQueueWorkCommandListeners(\Illuminate\Contracts\Events\Dispatcher $events): void
+    {
+        $workerEvents = array_filter([
+            \Illuminate\Queue\Events\JobProcessing::class,
+            \Illuminate\Queue\Events\JobProcessed::class,
+            \Illuminate\Queue\Events\JobReleasedAfterException::class,
+            \Illuminate\Queue\Events\JobFailed::class,
+            \Illuminate\Queue\Events\JobExceptionOccurred::class,
+        ], 'class_exists');
+
+        // getRawListeners() is on the concrete Dispatcher, not the Dispatcher contract.
+        if (! method_exists($events, 'getRawListeners')) {
+            return;
+        }
+
+        $raw = $events->getRawListeners();
+
+        foreach ($workerEvents as $event) {
+            $listeners = $raw[$event] ?? [];
+
+            $keep = array_values(array_filter($listeners, function ($listener) {
+                return ! ($listener instanceof \Closure
+                    && (new \ReflectionFunction($listener))->getClosureThis() instanceof \Illuminate\Queue\Console\WorkCommand);
+            }));
+
+            if (count($keep) === count($listeners)) {
+                continue;
+            }
+
+            $events->forget($event);
+
+            foreach ($keep as $listener) {
+                $events->listen($event, $listener);
             }
         }
     }

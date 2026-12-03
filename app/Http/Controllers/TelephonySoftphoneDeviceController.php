@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Models\SoftphoneDevice;
 use App\Services\CallBridge\LineConcurrencyManager;
+use App\Services\CallBridge\SipPlatformResolver;
 use App\Support\FeatureFlags;
+use App\Support\SipAdvancedSettings;
 use App\Support\SipProviderRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -53,6 +56,15 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
                 // offer the (required) provider field when the
                 // callbridge.integrations endpoint is unavailable or off.
                 'providers' => SipProviderRegistry::names(),
+                // Connection defaults + client profile per platform, so the form's
+                // Advanced settings and Test connection also work without that API.
+                'platforms' => collect(SipProviderRegistry::names())
+                    ->mapWithKeys(fn (string $name): array => [$name => [
+                        'wss' => SipProviderRegistry::defaults($name)['wss'],
+                        'sipUriFormat' => SipProviderRegistry::defaults($name)['sipUriFormat'],
+                        'profile' => SipProviderRegistry::clientProfile($name),
+                    ]])
+                    ->all(),
             ],
         ]);
     }
@@ -84,39 +96,35 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
                 'is_default' => $device->is_default,
                 'is_active' => $device->is_active !== false,
                 'max_concurrent_calls' => LineConcurrencyManager::maxConcurrentCalls($device),
+                'advanced_settings' => $device->advanced_settings,
                 'has_password' => $device->authorization_password !== null
                     && $device->authorization_password !== '',
             ],
         ]);
     }
 
-    /** Full credentials for ONE line so the browser can register it. */
+    /**
+     * Connection config for ONE line so the browser can register it.
+     *
+     * Never returns `authorization_password` or `authorization_ha1`: the
+     * browser authenticates SIP 401/407 Digest challenges via `signChallenge()`
+     * so no reusable SIP secret ever leaves the server.
+     */
     public function credentials(Request $request, int $id): JsonResponse
     {
-        $this->assertSoftphoneEnabled();
+        $device = $this->findCallableDevice($id);
 
-        // This returns the SIP authorization_password in cleartext, so it is
-        // gated on the softphone permission rather than the feature flag alone.
-        // Admins bypass the permission check, matching assertCanManage().
-        // Non-admins may only fetch credentials for lines they are assigned
-        // to under Call routing (fallback-list users may use any line).
-        if (! user()->hasRole('admin')) {
-            $allowedLines = \App\Models\SoftphoneCallPoolAgent::allowedDeviceIdsForUser(
-                (int) company()->id,
-                (int) user()->id
-            );
-            abort_if($allowedLines !== null && ! in_array($id, $allowedLines, true), 403);
-        }
-        abort_403(
-            ! user()->hasRole('admin')
-            && ! in_array(user()->permission('make_softphone_calls'), ['all', 'added'])
-        );
-
-        $device = SoftphoneDevice::findOrFail($id);
-
-        // A disabled line hands out no credentials: no browser can register
-        // it, so it can neither place nor receive calls until it is enabled.
+        // A disabled line cannot register, place, or receive calls.
         abort_if($device->is_active === false, 423, 'This line is disabled.');
+
+        // Audit trail for every config hand-out; never includes any secret.
+        Log::info('softphone.credentials_issued', [
+            'user_id' => user()->id,
+            'company_id' => company()->id,
+            'device_id' => $device->id,
+            'ip' => $request->ip(),
+            'mode' => 'challenge',
+        ]);
 
         return response()->json([
             'status' => 'success',
@@ -127,10 +135,131 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
                 'wss_url' => $device->wss_url,
                 'uri' => $device->uri,
                 'authorization_username' => $device->authorization_username,
-                'authorization_password' => $device->authorization_password,
                 'display_name' => $device->display_name,
                 'stun_url' => SipProviderRegistry::stunUrl($device->provider),
                 'max_concurrent_calls' => LineConcurrencyManager::maxConcurrentCalls($device),
+                'auth_mode' => 'challenge',
+                // Per-provider behaviour and wording for the browser client.
+                // (with this line's Advanced overrides laid over it)
+                'provider_profile' => SipProviderRegistry::clientProfile($device->provider, $device->advanced_settings),
+            ],
+        ]);
+    }
+
+    /**
+     * Sign a single SIP 401/407 Digest challenge on behalf of the browser.
+     *
+     * Returns only the single-use response bound to that specific nonce,
+     * method, and request URI, in a Digest algorithm the line's provider
+     * allows (SipProviderRegistry::digestAlgorithms). Neither the SIP password nor HA1 ever leaves
+     * the server, and revoking a user or disabling a line stops signing
+     * immediately.
+     */
+    public function signChallenge(Request $request, int $id): JsonResponse
+    {
+        $device = $this->findCallableDevice($id);
+
+        abort_if($device->is_active === false, 423, 'This line is disabled.');
+
+        $validated = $request->validate([
+            'method' => ['required', 'string', Rule::in([
+                'REGISTER', 'INVITE', 'BYE', 'CANCEL', 'ACK',
+                'OPTIONS', 'PRACK', 'UPDATE', 'INFO', 'REFER',
+                'SUBSCRIBE', 'NOTIFY', 'PUBLISH', 'MESSAGE',
+            ])],
+            'uri' => 'required|string|max:512',
+            'realm' => 'required|string|max:255',
+            'nonce' => 'required|string|max:512',
+            'qop' => ['nullable', 'string', Rule::in(['auth', 'auth-int'])],
+            'nc' => ['nullable', 'string', 'regex:/^[0-9a-fA-F]{8}$/', 'required_with:qop'],
+            'cnonce' => ['nullable', 'string', 'max:128', 'required_with:qop'],
+            'algorithm' => ['nullable', 'string', 'max:20'],
+            // Kept for older clients; auth-int is only signed for empty bodies.
+            'body_md5' => ['nullable', 'string', 'regex:/^[0-9a-fA-F]{32}$/'],
+        ]);
+
+        // RFC 2617: an absent algorithm means MD5.
+        $algorithm = strtoupper((string) ($validated['algorithm'] ?? 'MD5'));
+        if (! in_array($algorithm, SipProviderRegistry::digestAlgorithms($device->provider, $device->advanced_settings), true)) {
+            throw ValidationException::withMessages([
+                'algorithm' => 'This line\'s provider does not use the '.$algorithm.' Digest algorithm.',
+            ]);
+        }
+
+        // Pin the digest realm to the provider's known realm (or the line's
+        // configured SIP URI domain) so this endpoint cannot be abused as an
+        // oracle for arbitrary unrelated realms.
+        $expectedRealm = SipProviderRegistry::digestRealm($device->provider);
+        $uriDomain = is_string($device->uri) ? self::sipUriHost($device->uri) : null;
+        $wssHost = is_string($device->wss_url) ? parse_url($device->wss_url, PHP_URL_HOST) : null;
+        $customRealm = $device->advanced_settings['digest_realm'] ?? null;
+        $allowedRealms = array_values(array_filter(array_unique([$expectedRealm, $uriDomain, is_string($wssHost) ? $wssHost : null, is_string($customRealm) ? $customRealm : null])));
+        // Custom lines have no registry realm but are still pinned to their
+        // own SIP URI domain or WSS host. A line with none of these cannot be
+        // pinned, so it is refused rather than signing any realm.
+        if ($allowedRealms === [] || ! collect($allowedRealms)->contains(fn (string $r) => strcasecmp($r, $validated['realm']) === 0)) {
+            Log::warning('softphone.challenge_realm_mismatch', [
+                'user_id' => user()->id,
+                'company_id' => company()->id,
+                'device_id' => $device->id,
+                'received_realm' => $validated['realm'],
+                'allowed_realms' => $allowedRealms,
+            ]);
+            throw ValidationException::withMessages([
+                'realm' => 'Unexpected SIP authentication realm for this line.',
+            ]);
+        }
+
+        $username = trim((string) ($device->authorization_username ?? ''));
+        if ($username === '' && is_string($device->uri)) {
+            $withoutScheme = preg_replace('/^sips?:/i', '', trim($device->uri)) ?? '';
+            $atPos = strpos($withoutScheme, '@');
+            $username = $atPos !== false ? trim(substr($withoutScheme, 0, $atPos)) : trim($withoutScheme);
+        }
+        $password = (string) ($device->authorization_password ?? '');
+
+        if ($username === '' || $password === '') {
+            abort(422, 'This line is missing SIP credentials.');
+        }
+
+        $qop = $validated['qop'] ?? null;
+        $nc = $qop !== null ? strtolower((string) $validated['nc']) : null;
+        $cnonce = $qop !== null ? (string) $validated['cnonce'] : null;
+
+        $response = SipProviderRegistry::signDigestChallenge(
+            username: $username,
+            password: $password,
+            realm: $validated['realm'],
+            method: $validated['method'],
+            uri: $validated['uri'],
+            nonce: $validated['nonce'],
+            qop: $qop,
+            nc: $nc,
+            cnonce: $cnonce,
+            algorithm: $algorithm,
+        );
+
+        Log::info('softphone.challenge_signed', [
+            'user_id' => user()->id,
+            'company_id' => company()->id,
+            'device_id' => $device->id,
+            'method' => $validated['method'],
+            'realm' => $validated['realm'],
+            'ip' => $request->ip(),
+        ]);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'username' => $username,
+                'realm' => $validated['realm'],
+                'nonce' => $validated['nonce'],
+                'uri' => $validated['uri'],
+                'response' => $response,
+                'algorithm' => $algorithm,
+                'qop' => $qop,
+                'nc' => $nc,
+                'cnonce' => $cnonce,
             ],
         ]);
     }
@@ -156,11 +285,48 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
     /** Free the caller's slot on the line once their call is over. */
     public function releaseCapacity(int $id): JsonResponse
     {
-        $device = $this->findCallableDevice($id);
+        // Release only ever frees the caller's own slot, so it is not gated on
+        // the call permissions: a user whose login is disabled, or who loses
+        // the line, mid-call must still free the slot they hold instead of
+        // blocking the line until the stale timeout. Reserving a slot and
+        // signing challenges stay refused (findCallableDevice).
+        $this->assertSoftphoneEnabled();
+        abort_if(user() === null, 403);
+
+        $device = SoftphoneDevice::findOrFail($id);
 
         LineConcurrencyManager::release((int) $device->id, (int) user()->id);
 
         return response()->json(['status' => 'success']);
+    }
+
+    /**
+     * Host of a SIP URI (RFC 3261 §19.1.1) without user, port, URI
+     * parameters or headers: `sip:alice@PBX.example:5061;transport=tls?x=y`
+     * gives `PBX.example`. Null without a `user@host` part, so a bare
+     * `sip:4711` never turns the user into an allowed realm.
+     */
+    public static function sipUriHost(string $uri): ?string
+    {
+        $rest = preg_replace('/^\s*<?\s*sips?:/i', '', trim($uri)) ?? '';
+        // Parameters, headers and a closing angle bracket end the authority.
+        $rest = preg_split('/[;?>]/', $rest)[0];
+        $at = strrpos($rest, '@');
+        if ($at === false) {
+            return null;
+        }
+        $hostport = substr($rest, $at + 1);
+
+        if (str_starts_with($hostport, '[')) {
+            $end = strpos($hostport, ']');
+            $host = $end === false ? '' : substr($hostport, 0, $end + 1);
+        } else {
+            $host = explode(':', $hostport)[0];
+        }
+
+        $host = trim($host);
+
+        return $host !== '' ? $host : null;
     }
 
     /** A line of this company that the current user may call on. */
@@ -168,15 +334,23 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
     {
         $this->assertSoftphoneEnabled();
 
-        abort_403(
-            ! user()->hasRole('admin')
-            && ! in_array(user()->permission('make_softphone_calls'), ['all', 'added'], true)
+        $currentUser = user();
+        abort_if(
+            $currentUser === null
+            || (($currentUser->status ?? 'active') !== 'active')
+            || (($currentUser->login ?? 'enable') === 'disable'),
+            403
         );
 
-        if (! user()->hasRole('admin')) {
+        abort_403(
+            ! $currentUser->hasRole('admin')
+            && ! in_array($currentUser->permission('make_softphone_calls'), ['all', 'added'], true)
+        );
+
+        if (! $currentUser->hasRole('admin')) {
             $allowedLines = \App\Models\SoftphoneCallPoolAgent::allowedDeviceIdsForUser(
                 (int) company()->id,
-                (int) user()->id
+                (int) $currentUser->id
             );
             abort_if($allowedLines !== null && ! in_array($id, $allowedLines, true), 403);
         }
@@ -191,7 +365,7 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
 
         $validated = $this->validateDevice($request);
 
-        $device = new SoftphoneDevice();
+        $device = new SoftphoneDevice;
         $device->company_id = (int) company()->id;
         $device->added_by = (int) user()->id;
         $this->fill($device, $validated);
@@ -317,12 +491,22 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
             'display_name' => 'sometimes|nullable|string|max:120',
             'is_default' => 'sometimes|boolean',
             'max_concurrent_calls' => 'sometimes|nullable|integer|min:1|max:100',
-        ], [
+        ] + SipAdvancedSettings::rules(), [
             // OL may already list a platform this CRM build has no defaults
             // for; the registry is what the line's connection is resolved
             // from, so say so plainly instead of the generic rule message.
             'provider.in' => 'This CRM does not support the ":input" provider yet.',
         ]);
+
+        // Blank overrides are dropped so the line keeps following the
+        // provider's defaults; an absent key leaves a stored value untouched.
+        // (read from the request: the validator drops an empty array, which is
+        // how the form clears every override.)
+        if ($request->has('advanced_settings')) {
+            $validated['advanced_settings'] = SipAdvancedSettings::normalize(
+                $validated['advanced_settings'] ?? $request->input('advanced_settings') ?? null,
+            );
+        }
 
         $this->applyProviderDefaults($validated, $device);
 
@@ -347,9 +531,12 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
     /**
      * Resolve the connection details from the selected platform.
      *
-     * The form only sends the platform + credentials; the registry owns the
-     * endpoint and the URI format (`sipgate` serves German and Swedish lines
-     * from the same endpoint and derives the URI from the channel username).
+     * The form only sends the platform + credentials; the endpoint and the URI
+     * format come from OL's platform defaults, or the local registry when OL
+     * is unavailable (`sipgate` serves German and Swedish lines from the same
+     * endpoint and derives the URI from the channel username). Platforms
+     * whose defaults are account-specific (3CX's `{fqdn}`) need the admin to
+     * send the WSS URL / SIP URI explicitly.
      * On create the connection always comes from the platform; on update it is
      * kept as stored unless the admin switched the platform or changed the
      * username the URI is built from.
@@ -366,6 +553,12 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
             return;
         }
 
+        $defaults = null;
+        $platformDefaults = function () use (&$defaults, $provider): array {
+            return $defaults ??= app(SipPlatformResolver::class)->defaults($provider) ?? [];
+        };
+        $label = SipProviderRegistry::clientProfile($provider)['label'];
+
         $switched = $device === null
             || (array_key_exists('provider', $validated) && $validated['provider'] !== $device->provider);
 
@@ -373,7 +566,15 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         // explicitly cleared it. An explicit value (custom endpoint) and an
         // untouched stored one are both kept.
         if (($switched || array_key_exists('wss_url', $validated)) && empty($validated['wss_url'])) {
-            $validated['wss_url'] = SipProviderRegistry::wssUrl($provider);
+            $wss = $platformDefaults()['wss'] ?? null;
+
+            if (! SipProviderRegistry::isResolved($wss)) {
+                throw ValidationException::withMessages([
+                    'wss_url' => "Enter this line's WSS URL — {$label} has no shared endpoint.",
+                ]);
+            }
+
+            $validated['wss_url'] = $wss;
         }
 
         $username = array_key_exists('authorization_username', $validated)
@@ -397,11 +598,17 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         $uri = $validated['uri'] ?? null;
 
         if (empty($uri)) {
-            $uri = SipProviderRegistry::sipUri($provider, $username);
+            if (trim((string) $username) === '') {
+                throw ValidationException::withMessages([
+                    'authorization_username' => "A username is required to build the SIP URI for {$provider}.",
+                ]);
+            }
+
+            $uri = SipProviderRegistry::formatSipUri($platformDefaults()['sipUriFormat'] ?? null, $username);
 
             if ($uri === null) {
                 throw ValidationException::withMessages([
-                    'authorization_username' => "A username is required to build the SIP URI for {$provider}.",
+                    'uri' => "Enter this line's SIP URI — {$label} addresses depend on the account.",
                 ]);
             }
 
@@ -416,7 +623,7 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         // Only overwrite connection fields that were actually sent. On create
         // they are all present (explicitly or resolved from the platform); on
         // update an absent key means "unchanged" rather than "clear it".
-        foreach (['provider', 'wss_url', 'uri', 'authorization_username', 'display_name', 'max_concurrent_calls'] as $field) {
+        foreach (['provider', 'wss_url', 'uri', 'authorization_username', 'display_name', 'max_concurrent_calls', 'advanced_settings'] as $field) {
             if (array_key_exists($field, $validated)) {
                 $device->{$field} = $validated[$field];
             }

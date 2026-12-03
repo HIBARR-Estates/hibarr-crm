@@ -162,7 +162,7 @@ export default function DealTaskDetailModal({
                             {
                                 type: "deal",
                                 id: deal.id,
-                                name: deal.name || td("Deal", { source: "en" }),
+                                name: deal.name || t("pages.deals.sally.deal_fallback"),
                             },
                         ]}
                         saving={isUpdatingRedesignedTask}

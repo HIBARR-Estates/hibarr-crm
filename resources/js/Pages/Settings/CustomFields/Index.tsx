@@ -322,6 +322,7 @@ function CustomFieldsSettingsBody({ pageTitle, moduleGroups, definedFields, asse
             <FieldModal
                 open={fieldModalOpen}
                 moduleGroups={moduleGroups}
+                fields={fields}
                 categories={categories}
                 editingField={editingField}
                 defaultModuleId={defaultModuleId}

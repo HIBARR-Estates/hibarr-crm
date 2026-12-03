@@ -53,32 +53,23 @@ function resolveAddExposeErrorMessage(
     td: TdFn,
 ): string {
     if (axios.isCancel(error)) {
-        return td("Upload cancelled.", { source: "en" });
+        return t("pages.deals.view.exposes.upload_cancelled");
     }
 
     if (axios.isAxiosError(error)) {
         if (error.code === "ECONNABORTED") {
-            return td(
-                "Upload timed out. Large files need a stable connection — try again or use a smaller file.",
-                { source: "en" },
-            );
+            return t("pages.deals.view.exposes.upload_timeout");
         }
 
         if (error.response?.status === 413) {
-            return td(
-                "This file is too large for the CRM web server limit (nginx/PHP post_max_size). Increase upload limits or use a smaller file.",
-                { source: "en" },
-            );
+            return t("pages.deals.view.exposes.upload_too_large_server");
         }
 
         if (
             error.response?.status === 401 ||
             error.response?.status === 403
         ) {
-            return td(
-                "You do not have permission to add exposes on this deal.",
-                { source: "en" },
-            );
+            return t("pages.deals.view.exposes.no_permission");
         }
 
         const apiMessage = error.response?.data?.message;
@@ -462,10 +453,7 @@ export default function useDealExposes(scope: Scope) {
             try {
                 if (input.file) {
                     if (input.file.size > DEAL_EXPOSE_MAX_UPLOAD_BYTES) {
-                        const msg = td(
-                            "This file exceeds the 20 GB maximum size.",
-                            { source: "en" },
-                        );
+                        const msg = t("pages.deals.view.exposes.too_large");
                         message.error(msg);
                         return msg;
                     }
@@ -475,7 +463,7 @@ export default function useDealExposes(scope: Scope) {
                     });
 
                     if (uploaded === null) {
-                        return td("Upload cancelled.", { source: "en" });
+                        return t("pages.deals.view.exposes.upload_cancelled");
                     }
                     if (uploaded.length === 0) {
                         return t(
@@ -518,7 +506,7 @@ export default function useDealExposes(scope: Scope) {
                 return null;
             } catch (error) {
                 if (axios.isCancel(error)) {
-                    return td("Upload cancelled.", { source: "en" });
+                    return t("pages.deals.view.exposes.upload_cancelled");
                 }
                 const msg = resolveAddExposeErrorMessage(error, t, td);
                 message.error(msg);

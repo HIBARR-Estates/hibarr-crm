@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useDealWorkspace } from "../../context/DealWorkspaceContext";
 import useDealNoteCreate from "../../hooks/useDealNoteCreate";
+import useTranslation from "@/Hooks/useTranslation";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 export default function AnalysisQuickNote() {
+    const { t } = useTranslation();
     const { deal } = useDealWorkspace();
     const [text, setText] = useState("");
     const { createNote, isSaving } = useDealNoteCreate(deal.id);
@@ -16,7 +18,7 @@ export default function AnalysisQuickNote() {
     return (
         <div className="flex flex-col gap-2">
             <textarea
-                aria-label={"Add a note"}
+                aria-label={t("pages.deals.view.analysis.add_note")}
                 className="w-full resize-none rounded-lg border px-3 py-2 text-[13px] outline-none transition-shadow"
                 style={{
                     borderColor: T.BORDER,
@@ -25,7 +27,7 @@ export default function AnalysisQuickNote() {
                     fontFamily: "inherit",
                     background: T.SURFACE_2,
                 }}
-                placeholder={"Add a note about this call..."}
+                placeholder={t("pages.deals.view.analysis.add_note_placeholder")}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
@@ -45,7 +47,7 @@ export default function AnalysisQuickNote() {
             {text.trim() && (
                 <div className="flex items-center justify-between">
                     <span className="text-[11px]" style={{ color: T.TEXT_HINT }}>
-                        {"⌘↵ to save"}
+                        {t("pages.deals.view.analysis.save_shortcut")}
                     </span>
                     <button
                         type="button"
@@ -53,7 +55,7 @@ export default function AnalysisQuickNote() {
                         disabled={isSaving}
                         onClick={save}
                     >
-                        {isSaving ? "Saving..." : "Save note"}
+                        {isSaving ? t("pages.deals.view.analysis.saving_ellipsis") : t("pages.deals.view.analysis.save_note")}
                     </button>
                 </div>
             )}

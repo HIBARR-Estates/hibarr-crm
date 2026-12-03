@@ -2,24 +2,36 @@
 
 namespace App\DataTables;
 
-use App\Models\LeadStatus;
+use App\Helper\Common;
 use App\Models\CustomField;
 use App\Models\CustomFieldGroup;
 use App\Models\Lead;
-use App\Helper\Common;
+use App\Models\LeadStatus;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\LeadAccess;
 use App\Support\LeadSearchQuery;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
-use Illuminate\Support\Facades\DB;
 
 class LeadContactDataTable extends BaseDataTable
 {
-
     private $editLeadPermission;
+
+    /** @var list<int>|null Teammates whose leads the viewer may edit; resolved once per request. */
+    private ?array $editableTeammateIds = null;
+
+    /** @var list<int>|null Leads the viewer is a relationship manager of; resolved once per request. */
+    private ?array $managedLeadIdList = null;
+
     private $viewLeadFollowUpPermission;
+
     private $deleteLeadPermission;
+
     private $addFollowUpPermission;
+
     private $changeLeadStatusPermission;
+
     private $viewLeadPermission;
 
     /**
@@ -67,9 +79,9 @@ class LeadContactDataTable extends BaseDataTable
                 $this->editLeadPermission == 'all'
                 || $this->editLeadPermission == 'both' && (user()->id == $row->added_by || user()->id == $row->lead_owner)
                 || ($this->editLeadPermission == 'owned' && user()->id == $row->lead_owner )
-                || ($this->editLeadPermission == 'added' && user()->id == $row->added_by) )
-
-            {
+                || ($this->editLeadPermission == 'added' && user()->id == $row->added_by)
+                // Team leads, teammates with Manage, and relationship managers edit through the same rule the server enforces.
+                || (in_array($this->editLeadPermission, ['owned', 'both'], true) && $this->canEditViaGrant($row))) {
                 $action .= '<a class="dropdown-item openRightModal" href="' . route('lead-contact.edit', [$row->id]) . '">
                                 <i class="fa fa-edit mr-2"></i>
                                 ' . trans('app.edit') . '
@@ -144,7 +156,6 @@ class LeadContactDataTable extends BaseDataTable
     }
 
     /**
-     * @param Lead $model
      * @return \Illuminate\Database\Eloquent\Builder
      */
     public function query(Lead $model)
@@ -170,8 +181,7 @@ class LeadContactDataTable extends BaseDataTable
 
             if ($this->request()->type == 'lead') {
                 $leadContact = $leadContact->whereNull('client_id');
-            }
-            else {
+            } else {
                 $leadContact = $leadContact->whereNotNull('client_id');
             }
         }
@@ -186,7 +196,6 @@ class LeadContactDataTable extends BaseDataTable
             $endDate = companyToDateString($this->request()->endDate);
             $leadContact = $leadContact->having(DB::raw('DATE(leads.`created_at`)'), '<=', $endDate);
         }
-
 
         if ($this->request()->startDate !== null && $this->request()->startDate != 'null' && $this->request()->startDate != '' && request()->date_filter_on == 'updated_at') {
             $startDate = companyToDateString($this->request()->startDate);
@@ -221,7 +230,7 @@ class LeadContactDataTable extends BaseDataTable
         }
 
         if ($this->viewLeadPermission == 'owned') {
-            $leadContact = $leadContact->where('leads.lead_owner', user()->id);
+            LeadAccess::applyOwned($leadContact, user(), Ability::View);
         }
 
         if ($this->viewLeadPermission == 'added') {
@@ -230,8 +239,8 @@ class LeadContactDataTable extends BaseDataTable
 
         if ($this->viewLeadPermission == 'both') {
             $leadContact = $leadContact->where(function ($query) {
-                $query->where('leads.lead_owner', user()->id)
-                      ->orWhere('leads.added_by', user()->id);
+                LeadAccess::applyOwned($query, user(), Ability::View);
+                $query->orWhere('leads.added_by', user()->id);
             });
         }
 
@@ -290,7 +299,7 @@ class LeadContactDataTable extends BaseDataTable
                 'title' => '<input type="checkbox" name="select_all_table" id="select-all-table" onclick="selectAllTable(this)">',
                 'exportable' => false,
                 'orderable' => false,
-                'searchable' => false
+                'searchable' => false,
             ],
             '#' => ['data' => 'DT_RowIndex', 'orderable' => false, 'searchable' => false, 'visible' => false, 'title' => '#'],
             __('app.id') => ['data' => 'id', 'name' => 'id', 'title' => __('app.id'), 'visible' => showId()],
@@ -310,13 +319,35 @@ class LeadContactDataTable extends BaseDataTable
                 ->printable(false)
                 ->orderable(false)
                 ->searchable(false)
-                ->addClass('text-right pr-20')
+                ->addClass('text-right pr-20'),
         ];
 
-
-        return array_merge($data, CustomFieldGroup::customFieldsDataMerge(new Lead()), $action);
+        return array_merge($data, CustomFieldGroup::customFieldsDataMerge(new Lead), $action);
 
     }
+    /**
+     * Same rule as LeadAccess::allows(..., Manage) for the grants beyond the owner
+     * (team lead / teammate with Manage, relationship manager), answered from
+     * per-request lookups so a page of rows costs no extra queries.
+     */
+    private function canEditViaGrant($row): bool
+    {
+        $visibility = app(\App\Services\Visibility\RecordVisibility::class);
+        if (! $visibility->teamsEnabled() && ! $visibility->rmEnabled()) {
+            return false; // flags off: the legacy conditions are the whole rule
+        }
 
+        $userId = (int) user()->id;
+
+        $this->editableTeammateIds ??= $visibility->teammateIds($userId, \App\Services\Visibility\Entity::Leads, \App\Services\Visibility\Ability::Manage);
+        if ($row->lead_owner !== null && in_array((int) $row->lead_owner, $this->editableTeammateIds, true)) {
+            return true;
+        }
+
+        $this->managedLeadIdList ??= $visibility->rmEnabled()
+            ? $visibility->managedLeadIds($userId)->pluck('lead_id')->map(fn ($id) => (int) $id)->all()
+            : [];
+
+        return in_array((int) $row->id, $this->managedLeadIdList, true);
+    }
 }
-

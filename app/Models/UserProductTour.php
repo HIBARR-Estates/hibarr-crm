@@ -47,6 +47,8 @@ class UserProductTour extends BaseModel
 
         static::saved(function (UserProductTour $tour) {
             $tour->clearCache();
+            // Finishing a tour counts as having seen the What's New entry that links it.
+            \App\Services\WhatsNew\WhatsNewService::forgetUserSummary((int) $tour->user_id);
         });
     }
 

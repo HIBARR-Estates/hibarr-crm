@@ -45,6 +45,12 @@ return [
         'crm.deal-exposes-tab',
         'crm.tasks-workspace-redesign',
         'crm.automation-v2',
+        // Routes a lead on the entry channel it came in through: the lead_entry_received trigger and the
+        // assign_lead_owner action. Needs crm.automation-v2. Entries are stored whether or not it is on.
+        'crm.lead-entry-routing',
+        // Starts a first-contact clock for the assigned agent when a lead arrives through a channel that
+        // sets an SLA, shows it on the lead, and logs the outcome. Entries are stored without it.
+        'crm.lead-contact-sla',
         'crm.custom-fields-cross-model-optimizations',
         'crm.meeting-attendance-confirmation',
         'crm.meeting-host',
@@ -53,6 +59,8 @@ return [
         'crm.personal-dashboard',
         'crm.manager-dashboard',
         'crm.team-dashboard',
+        'crm.agent-teams',
+        'crm.lead-relationship-managers',
         // Company-wide dashboard (?view=leadership) and its switcher tab (HIB-1330); cleanup HIB-1952.
         'crm.company-dashboard',
         'crm.partner-flag-routing',
@@ -80,6 +88,9 @@ return [
         // per-user access list in Settings → Agent workspace access (lead agents by default).
         'crm.agent-workspace',
         'softphone.voicemail',
+        // What's New: the sidebar entry, its unread count and nav "New" badges, the /account/whats-new
+        // page with every announcement and guided tour, and ?tour= links that start a tour on its page.
+        'crm.whats-new',
     ],
 
     /*
@@ -111,5 +122,8 @@ return [
         'crm.agent-workspace' => true,
         'softphone.voicemail' => true,
         'crm.softphone' => true,
+        'crm.automation-v2' => true,
+        'crm.deal-view-redesign' => true,
+        'crm.whats-new' => true,
     ],
 ];

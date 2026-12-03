@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import type { TdFn } from "@/lib/dynamicTranslation";
 import { formatMobileForDisplay } from "@/lib/utils";
 import { parseCurrencyValue } from "./AnalysisCustomFieldForm";
@@ -50,7 +51,13 @@ export function parseOptions(rawValues: any): FieldOption[] {
 
 /** Renders a stored value for display. Exported so the right rail formats
  *  captured answers exactly the way the field rows do. */
-export function formatDisplay(type: string, rawValue: any, options: FieldOption[]): string {
+export function formatDisplay(
+    type: string,
+    rawValue: any,
+    options: FieldOption[],
+    /** Translator for Yes/No; English when omitted (hook-free callers). */
+    t?: (key: string) => string,
+): string {
     if (rawValue === null || rawValue === undefined || rawValue === "") return "";
 
     switch (type) {
@@ -113,7 +120,8 @@ export function formatDisplay(type: string, rawValue: any, options: FieldOption[
         }
 
         case "boolean":
-            return rawValue ? "Yes" : "No";
+            if (rawValue) return t ? t("pages.deals.view.analysis.yes") : "Yes";
+            return t ? t("pages.deals.view.analysis.no") : "No";
 
         case "country":
             return String(rawValue);
@@ -179,6 +187,8 @@ interface Props {
     canEdit?: boolean;
     onChange?: (value: any) => void;
     onSave: (value: any) => void;
+    /** Pass false when `field.label` was already translated with `t()`; server labels go through `td()`. */
+    localizeLabel?: boolean;
 }
 
 const TEXT_TYPES = ["text", "number", "email", "url"] as const;
@@ -189,7 +199,8 @@ const INPUT_CLS = "w-full bg-white border border-sky-400 ring-2 ring-sky-100 rou
 
 const LABEL_CLS = "w-[130px] shrink-0 text-[11px] font-semibold uppercase tracking-wide text-dr-text truncate";
 
-function SaveCancel({ onSave, onCancel, td }: { onSave: () => void; onCancel: () => void; td: TdFn }) {
+function SaveCancel({ onSave, onCancel }: { onSave: () => void; onCancel: () => void; td?: TdFn }) {
+    const { t } = useTranslation();
     return (
         <div className="flex items-center gap-2 mt-1.5">
             <button
@@ -197,7 +208,7 @@ function SaveCancel({ onSave, onCancel, td }: { onSave: () => void; onCancel: ()
                 onMouseDown={(e) => { e.preventDefault(); onSave(); }}
                 className="text-[10px] font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
             >
-                {td("Save", { source: "en" })} ↵
+                {t("pages.deals.view.analysis.save")} ↵
             </button>
             <span className="text-dr-text-hint">·</span>
             <button
@@ -205,7 +216,7 @@ function SaveCancel({ onSave, onCancel, td }: { onSave: () => void; onCancel: ()
                 onMouseDown={(e) => { e.preventDefault(); onCancel(); }}
                 className="text-[10px] font-semibold text-dr-text-hint hover:text-dr-text-muted transition-colors"
             >
-                {td("Cancel", { source: "en" })}
+                {t("pages.deals.view.analysis.cancel")}
             </button>
         </div>
     );
@@ -224,8 +235,11 @@ export default function AnalysisCustomFieldRow({
     canEdit = true,
     onChange,
     onSave,
+    localizeLabel = true,
 }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
+    const fieldLabel = localizeLabel ? td(field.label, { source: "en" }) : field.label;
     const [editing, setEditing] = useState(false);
     const [editVal, setEditVal] = useState<string | string[]>("");
     const portalFieldWrapperRef = useRef<HTMLDivElement>(null);
@@ -247,8 +261,8 @@ export default function AnalysisCustomFieldRow({
 
     const options = useMemo(() => parseOptions(field.values), [field.values]);
     const displayValue = useMemo(
-        () => formatDisplay(field.type, rawValue, options),
-        [field.type, rawValue, options],
+        () => formatDisplay(field.type, rawValue, options, t),
+        [field.type, rawValue, options, t],
     );
     const isEmpty = displayValue === "";
 
@@ -300,11 +314,13 @@ export default function AnalysisCustomFieldRow({
                     className="flex items-center gap-3 py-2 px-4 w-full text-left hover:bg-dr-surface-2 group transition-colors disabled:hover:bg-transparent disabled:cursor-default"
                     aria-label={
                         canEdit
-                            ? `${field.label}: ${isEmpty ? "empty, click to fill" : displayValue + ", click to edit"}`
+                            ? isEmpty
+                                ? t("pages.deals.view.analysis.aria_empty", { label: field.label })
+                                : t("pages.deals.view.analysis.aria_value", { label: field.label, value: displayValue })
                             : undefined
                     }
                 >
-                    <span className={LABEL_CLS}>{td(field.label, { source: "en" })}</span>
+                    <span className={LABEL_CLS}>{fieldLabel}</span>
                     <span
                         className={`flex-1 text-sm min-w-0 overflow-hidden text-ellipsis whitespace-nowrap ${
                             isEmpty ? "text-dr-text-hint" : "text-dr-text font-medium"
@@ -358,7 +374,7 @@ export default function AnalysisCustomFieldRow({
                                 : LABEL_CLS + " pt-1.5"
                         }
                     >
-                        {td(field.label, { source: "en" })}
+                        {fieldLabel}
                     </span>
                     <div className={isPhone ? "w-full min-w-0" : "flex-1 min-w-0"}>
 

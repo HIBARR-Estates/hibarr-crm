@@ -38,6 +38,7 @@ class TaskSavedViewController extends AccountBaseController
             'name' => $data['name'],
             'filters' => TaskSavedView::sanitizeFilters($data['filters'] ?? []),
             'visibility' => $data['visibility'],
+            'team_id' => \App\Support\SavedViewTeamScope::teamIdFor($data['visibility']),
             'pinned' => $data['pinned'] ?? true,
         ]);
 
@@ -65,6 +66,7 @@ class TaskSavedViewController extends AccountBaseController
         }
         if (array_key_exists('visibility', $data)) {
             $view->visibility = $data['visibility'];
+            $view->team_id = \App\Support\SavedViewTeamScope::teamIdFor($data['visibility']);
         }
         if (array_key_exists('pinned', $data)) {
             $view->pinned = $data['pinned'];
@@ -103,7 +105,7 @@ class TaskSavedViewController extends AccountBaseController
             'filters' => [$partial ? 'sometimes' : 'required', 'array'],
             'visibility' => [
                 $required,
-                Rule::in([TaskSavedView::VISIBILITY_PRIVATE, TaskSavedView::VISIBILITY_TEAM]),
+                Rule::in([TaskSavedView::VISIBILITY_PRIVATE, TaskSavedView::VISIBILITY_GLOBAL, TaskSavedView::VISIBILITY_TEAM]),
             ],
             'pinned' => ['sometimes', 'boolean'],
         ]);

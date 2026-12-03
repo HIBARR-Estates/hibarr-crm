@@ -10,6 +10,8 @@ use App\Enums\LeadTemperature;
 use App\Enums\PreferredContactTime;
 use App\Enums\Salutation;
 use App\Scopes\ActiveScope;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\LeadAccess;
 use App\Support\LeadLocaleResolver;
 use App\Traits\CustomFieldsTrait;
 use App\Traits\HasCompany;
@@ -499,6 +501,16 @@ class Lead extends BaseModel
         return $this->belongsTo(User::class, 'lead_owner')->withoutGlobalScope(ActiveScope::class);
     }
 
+    public function relationshipManagers(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            User::class,
+            'lead_relationship_managers',
+            'lead_id',
+            'user_id'
+        )->withPivot(['source', 'can_see_commission', 'assigned_by'])->withTimestamps();
+    }
+
     public function marketing(): HasOne
     {
         return $this->hasOne(LeadMarketing::class, 'lead_id');
@@ -571,7 +583,7 @@ class Lead extends BaseModel
         $leadsQuery = Lead::select('*')->orderBy('client_name');
 
         if ($viewLeadPermission == 'owned') {
-            $leadsQuery = $leadsQuery->where('lead_owner', user()->id);
+            LeadAccess::applyOwned($leadsQuery, user(), Ability::View);
         }
 
         if ($viewLeadPermission == 'added') {
@@ -580,8 +592,8 @@ class Lead extends BaseModel
 
         if ($viewLeadPermission == 'both') {
             $leadsQuery = $leadsQuery->where(function ($query) {
-                $query->where('lead_owner', user()->id)
-                    ->orWhere('added_by', user()->id);
+                LeadAccess::applyOwned($query, user(), Ability::View);
+                $query->orWhere('leads.added_by', user()->id);
             });
         }
 
