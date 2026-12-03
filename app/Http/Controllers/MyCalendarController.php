@@ -3,21 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\DealFollowUp;
-use App\Models\EmployeeDetails;
 use App\Models\Event;
-use App\Models\Holiday;
 use App\Models\Leave;
-use App\Models\MyCalendar;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class MyCalendarController extends AccountBaseController
 {
-
     public function __construct()
     {
         parent::__construct();
@@ -37,7 +35,7 @@ class MyCalendarController extends AccountBaseController
             'events' => __('app.menu.events'),
             'tickets' => __('app.menu.tickets'),
             'leaves' => __('app.menu.leaves'),
-            'follow_ups' => __('modules.dashboard.followUps')
+            'follow_ups' => __('modules.dashboard.followUps'),
         ];
 
         $startDate = Carbon::parse(request('start'));
@@ -47,14 +45,12 @@ class MyCalendarController extends AccountBaseController
         // get calendar view current logined user
         if ($type == null || $type == 'null' || $type == 'all') {
             $calendar_type_array = ['task', 'events', 'tickets', 'leaves', 'follow_ups'];
-        }
-        else {
+        } else {
             $calendar_type_array = [$type];
         }
 
-        if (request('start') && request('end'))
-        {
-            $eventData = array();
+        if (request('start') && request('end')) {
+            $eventData = [];
 
             $viewEventPerm = user()->permission('view_events');
 
@@ -75,7 +71,6 @@ class MyCalendarController extends AccountBaseController
 
                     $events = $model->get();
 
-
                     foreach ($events as $event) {
                         $eventData[] = [
                             'id' => $event->id,
@@ -83,7 +78,7 @@ class MyCalendarController extends AccountBaseController
                             'start' => $event->start_date_time,
                             'end' => $event->end_date_time,
                             'event_type' => 'event',
-                            'extendedProps' => ['bg_color' => $event->label_color, 'color' => '#fff', 'icon' => 'fa-calendar']
+                            'extendedProps' => ['bg_color' => $event->label_color, 'color' => '#fff', 'icon' => 'fa-calendar'],
                         ];
                     }
                 }
@@ -100,9 +95,7 @@ class MyCalendarController extends AccountBaseController
                     $tasks = Task::with(['boardColumn', 'project.client'])
                         ->where('board_column_id', '<>', $completedTaskColumn->id)
                         ->where(function ($query) {
-                            $query->whereHas('users', function ($q) {
-                                $q->where('user_id', user()->id);
-                            });
+                            TaskAccess::applyOwned($query, user(), Ability::View);
                             $query->orWhereHas('project.client', function ($q) {
                                 $q->where('id', user()->id);
                             });
@@ -120,7 +113,7 @@ class MyCalendarController extends AccountBaseController
                             'start' => $task->start_date,
                             'end' => $task->due_date ?: $task->start_date,
                             'event_type' => 'task',
-                            'extendedProps' => ['bg_color' => $task->boardColumn->label_color, 'color' => '#fff', 'icon' => 'fa-list']
+                            'extendedProps' => ['bg_color' => $task->boardColumn->label_color, 'color' => '#fff', 'icon' => 'fa-list'],
                         ];
                     }
                 }
@@ -148,7 +141,7 @@ class MyCalendarController extends AccountBaseController
                             'start' => $startTime?->toDateTimeString(),
                             'end' => $endTime?->toDateTimeString(),
                             'event_type' => 'ticket',
-                            'extendedProps' => ['bg_color' => '#1d82f5', 'color' => '#fff', 'icon' => 'fa-ticket-alt']
+                            'extendedProps' => ['bg_color' => '#1d82f5', 'color' => '#fff', 'icon' => 'fa-ticket-alt'],
                         ];
                     }
                 }
@@ -178,7 +171,7 @@ class MyCalendarController extends AccountBaseController
                             'end' => $leave->leave_date->toDateString(),
                             'event_type' => 'leave',
                             /** @phpstan-ignore-next-line */
-                            'extendedProps' => ['name' => 'Leave : ' . $leave->user->name, 'bg_color' => $leave->color, 'color' => '#fff', 'icon' => 'fa-plane-departure']
+                            'extendedProps' => ['name' => 'Leave : '.$leave->user->name, 'bg_color' => $leave->color, 'color' => '#fff', 'icon' => 'fa-plane-departure'],
                         ];
                     }
                 }
@@ -190,12 +183,12 @@ class MyCalendarController extends AccountBaseController
 
                 if (in_array('follow_ups', $calendar_type_array)) {
                     // follow ups
+                    // Personal calendar: follow-ups on leads where I am the lead agent (unchanged by teams).
                     $followUps = DealFollowUp::with('lead')->whereHas('lead.leadAgent', function ($query) {
-                            $query->where('user_id', user()->id);
+                        $query->where('user_id', user()->id);
                     })
                         ->whereBetween(DB::raw('DATE(next_follow_up_date)'), [$startDate->startOfDay()->toDateTimeString(), $endDate->endOfDay()->toDateTimeString()])
                         ->get();
-
 
                     foreach ($followUps as $followUp) {
                         $eventData[] = [
@@ -204,7 +197,7 @@ class MyCalendarController extends AccountBaseController
                             'start' => $followUp->next_follow_up_date->timezone(company()->timezone),
                             'end' => $followUp->next_follow_up_date->timezone(company()->timezone),
                             'event_type' => 'follow_up',
-                            'extendedProps' => ['bg_color' => '#1d82f5', 'color' => '#fff', 'icon' => 'fa-thumbs-up']
+                            'extendedProps' => ['bg_color' => '#1d82f5', 'color' => '#fff', 'icon' => 'fa-thumbs-up'],
                         ];
                     }
                 }
@@ -217,5 +210,4 @@ class MyCalendarController extends AccountBaseController
 
         return view('my-calendar.index', $this->data);
     }
-
 }

@@ -1,0 +1,268 @@
+<?php
+
+return [
+    'menu' => [
+        'label' => 'Yenilikler',
+        'new_badge' => 'Yeni',
+        'unseen_count' => '{{count}} yeni',
+    ],
+
+    'page' => [
+        'title' => 'Yenilikler',
+        'subtitle' => 'CRM\'deki yeni özellikler ve iyileştirmeler, nasıl kullanılacakları ve her biri için rehberli tur.',
+        'new_for_you' => 'Sizin için yeni',
+        'new_for_you_hint' => 'Nasıl çalıştığını okumak için bir özelliği açın. Açtıktan sonra artık yeni sayılmaz.',
+        'earlier' => 'Daha önce',
+        'guided_tours' => 'Rehberli turlar',
+        'guided_tours_hint' => 'CRM\'deki tüm turlar. O sayfada size yol göstermesi için birini başlatın.',
+        'filter_label' => 'Alana göre filtrele',
+        'all_categories' => 'Tümü',
+        'search_placeholder' => 'Özellik ara',
+        'search_label' => 'Özellik ara',
+        'empty_new' => 'Her şeyi gördünüz. Son ziyaretinizden bu yana yeni bir şey yok.',
+        'empty_all' => 'Henüz hiçbir şey duyurulmadı.',
+        'no_results' => 'Aramanızla eşleşen özellik yok.',
+        'no_tours' => 'Hesabınız için henüz rehberli tur yok.',
+        'kind_new' => 'Yeni',
+        'kind_improved' => 'İyileştirildi',
+        'unread' => 'Henüz açılmadı',
+        'has_tour' => 'Rehberli tur',
+        'completed' => 'Tamamlandı',
+        'start' => 'Başlat',
+        'replay' => 'Tekrar oynat',
+        'start_tour' => 'Rehberli turu başlat',
+        'go_to_feature' => 'Özelliğe git',
+        'close' => 'Kapat',
+        'how_to_use' => 'Nasıl kullanılır',
+        'published_on' => 'Yayın tarihi: {{date}}',
+        'view_details' => 'Ayrıntıları gör',
+        'starting_tour' => 'Tur açılıyor…',
+        'replay_guide' => 'Rehberi tekrar oynat',
+        'show_more' => 'Daha fazla göster ({{count}} tane daha)',
+    ],
+
+    'categories' => [
+        'general' => 'Genel',
+        'dashboard' => 'Pano',
+        'leads' => 'Potansiyel müşteriler',
+        'deals' => 'Fırsatlar',
+        'tasks' => 'Görevler',
+        'meetings' => 'Toplantılar',
+        'calls' => 'Aramalar',
+        'properties' => 'Mülkler',
+        'projects' => 'Projeler',
+        'partners' => 'Ortaklar',
+        'reports' => 'Raporlar',
+        'settings' => 'Ayarlar',
+        'agent-workspace' => 'Temsilci çalışma alanı',
+    ],
+
+    'errors' => [
+        'not_found' => 'Bu özellik sizin için kullanılabilir değil.',
+        'no_tour_target' => 'Bu turu çalıştıracak bir kayıt henüz yok. Önce bu türde bir kayıt açın.',
+        'tour_failed' => 'Tur açılamadı. Lütfen tekrar deneyin.',
+    ],
+
+    'tour' => [
+        'next' => 'İleri',
+        'back' => 'Geri',
+        'done' => 'Bitti',
+        'skip' => 'Atla',
+        'steps' => [
+            'header' => [
+                'title' => 'Tüm yenilikler tek yerde',
+                'body' => 'CRM\'e bir şey eklediğimizde veya iyileştirdiğimizde, kısa bir rehberle burada duyurulur.',
+            ],
+            'filters' => [
+                'title' => 'Bir özellik bulun',
+                'body' => 'CRM alanına göre filtreleyin veya adıyla arayın.',
+            ],
+            'new_for_you' => [
+                'title' => 'Henüz görmedikleriniz',
+                'body' => 'Yakın zamanda yayınlanan ve henüz açmadığınız özellikler. Nasıl çalıştığını okumak ve turunu başlatmak için birini açın. Kenar çubuğundaki sayı bunları sayar.',
+            ],
+            'earlier' => [
+                'title' => 'Daha önce yayınlananlar',
+                'body' => 'Aya göre gruplanmış eski özellikler. Rehbere ihtiyaç duyduğunuzda istediğinizi yeniden açın.',
+            ],
+            'guided_tours' => [
+                'title' => 'Tüm rehberli turlar',
+                'body' => 'CRM\'deki tüm turlar. Birini başlattığınızda, tur çalışır halde ilgili sayfaya götürülürsünüz.',
+            ],
+            'closing' => [
+                'title' => 'Hazırsınız',
+                'body' => 'Kenar çubuğunun altındaki Yenilikler\'den geri dönün. Bu rehberi istediğiniz zaman başlıktaki "Rehberi tekrar oynat" ile tekrar izleyin.',
+            ],
+        ],
+    ],
+
+    'tours' => [
+        'whats-new-v1' => [
+            'title' => 'Yenilikler',
+            'description' => 'Bu sayfa nasıl çalışır: yeni özellikler, eskiler ve turlar.',
+        ],
+        'personal-dashboard-v1' => [
+            'title' => 'Panonuz',
+            'description' => 'Gününüze bir bakış: sayılar, görev kuyruğunuz, satış hatları ve ajandanız.',
+        ],
+        'team-dashboard-v1' => [
+            'title' => 'Ekip panosu',
+            'description' => 'Ağ toplamları, ağ haritası, komisyon eğilimleri ve son komisyonlar.',
+        ],
+        'leads-list-v1' => [
+            'title' => 'Potansiyel müşteri listesi',
+            'description' => 'Listede sayılar, hızlı filtreler, arama, içe aktarma ve toplu işlemler.',
+        ],
+        'lead-redesign-v1' => [
+            'title' => 'Potansiyel müşteri sayfası',
+            'description' => 'Durum, sonraki en iyi adım, yapay zekâ özeti, sekmeler ve hızlı işlemler. En son güncellenen kaydınızı açar.',
+        ],
+        'deals-list-v1' => [
+            'title' => 'Fırsat listesi',
+            'description' => 'Tablo ve pano görünümleri, satış hatları, filtreler ve toplu işlemler.',
+        ],
+        'deal-redesign-v1' => [
+            'title' => 'Fırsat sayfası',
+            'description' => 'Fırsatın değeri, aşamaları ve gereksinimleri, yapay zekâ özeti ve sekmeler. En son güncellenen fırsatınızı açar.',
+        ],
+        'tasks-list-v1' => [
+            'title' => 'Görevler',
+            'description' => 'Liste ve pano görünümleri, hızlı filtreler, gruplama ve görevler için toplu işlemler.',
+        ],
+        'preferences-v1' => [
+            'title' => 'Tercihler',
+            'description' => 'Saat diliminiz, uygulama içi uyarılar ve hangi bildirimleri aldığınız.',
+        ],
+        'reminder-preferences-v1' => [
+            'title' => 'Hatırlatma tercihleri',
+            'description' => 'Toplantılardan ne kadar önce hatırlatılacağınız ve varsayılanlara nasıl dönüleceği.',
+        ],
+    ],
+
+    'entries' => [
+        'whats-new' => [
+            'title' => 'Yenilikler sayfasıyla tanışın',
+            'summary' => 'CRM\'e neyin eklendiğini, nasıl kullanılacağını ve her özellik için rehberli turu görebileceğiniz tek yer.',
+            'body' => 'Bir özellik eklendiğinde veya iyileştirildiğinde, kısa bir açıklama ve kullanım adımlarıyla burada görünür. Henüz açmadığınız özellikler kenar çubuğunda sayılır ve yeni menü öğeleri bir süre "Yeni" rozeti taşır.',
+            'guide' => [
+                '1' => 'Kenar çubuğunun altındaki Yenilikler\'e tıklayın. Sayı, henüz açmadığınız özellik sayısını gösterir.',
+                '2' => 'Ne yaptığını ve nasıl kullanılacağını okumak için bir özelliği açın.',
+                '3' => 'Rehberli bir turla özelliğe gitmek için "Rehberli turu başlat"a tıklayın.',
+                '4' => 'CRM\'deki herhangi bir turu tekrar izlemek için Rehberli turlar bölümünü kullanın.',
+            ],
+        ],
+        'personal-dashboard' => [
+            'title' => 'Kişisel panonuz',
+            'summary' => 'Gününüze göre kurulmuş bir giriş sayfası: sizi bekleyenler, fırsatlarınız, toplantılarınız ve komisyonunuz.',
+            'body' => 'Pano bugün sizi bekleyenleri, potansiyel müşterilerinizi, fırsatlarınızı, toplantılarınızı ve komisyonunuzu dört sayı olarak, açık görevlerinizi bitiş tarihine göre, açık fırsatlarınızı satış hattına göre ve ajandanızı gösterir.',
+            'guide' => [
+                '1' => 'Kenar çubuğundan Pano\'yu açın.',
+                '2' => 'Bir sayıdaki kırmızı çip, bir şeye bakılması gerektiği anlamına gelir. Doğrudan oraya gitmek için tıklayın.',
+                '3' => '"İlgilenmeniz gerekenler" bölümünde bir görevi kendi satırından tamamlayın veya yeniden planlayın.',
+            ],
+        ],
+        'team-dashboard' => [
+            'title' => 'Ekip panosu',
+            'summary' => 'Ağınızın durumunu görün: toplamlar, altınızdaki herkesin haritası ve komisyon eğilimleri.',
+            'body' => 'Panonun Ekip görünümü tüm ağınız için temel sayıları, kişileri karşılaştırmak için kaydırıp yakınlaştırabileceğiniz bir haritayı, aylık ödenen komisyonu ve son komisyon paylarını gösterir.',
+            'guide' => [
+                '1' => 'Pano\'yu açın ve Ekip görünümüne geçin.',
+                '2' => 'Kendi rakamlarını ağıyla karşılaştırmak için ağ haritasında bir kişiye tıklayın.',
+                '3' => 'Her sayının nasıl hesaplandığını görmek için karttaki (i) simgesinin üzerine gelin.',
+            ],
+        ],
+        'lead-page-redesign' => [
+            'title' => 'Yeni potansiyel müşteri sayfası',
+            'summary' => 'Durum, sonraki en iyi adım, yapay zekâ özeti ve kaydın tüm bölümleri tek sayfada.',
+            'body' => 'Sayfa, durumu ve sahibi en üstte tutar, duruma göre sonraki en iyi adımı önerir, kaydı yapay zekâ ile özetler ve notları, görevleri, toplantıları, dosyaları ve fırsatları bir sekme uzağa getirir.',
+            'guide' => [
+                '1' => 'Listeden herhangi bir potansiyel müşteriyi açın.',
+                '2' => 'Adın yanındaki açılır menüden durumu değiştirin ve sonraki adım için başlığı izleyin.',
+                '3' => 'Notlar, görevler, toplantılar ve dosyalar için sekmeleri, diğer işlemler için ⋮ menüsünü kullanın.',
+            ],
+        ],
+        'leads-list-guide' => [
+            'title' => 'Potansiyel müşteri listesi rehberi',
+            'summary' => 'Listede bir tur: sayılar, hızlı filtreler, arama, içe aktarma ve toplu işlemler.',
+            'body' => 'Liste, başlığın altında toplamları ve geciken sonraki adımları, bu hafta yapılacaklar için hızlı bir filtreyi, etkin filtreleri açık dille anlatan bir satırı ve satır seçtiğinizde toplu güncellemeleri gösterir.',
+            'guide' => [
+                '1' => 'Kenar çubuğundan Potansiyel müşteriler\'i açın.',
+                '2' => 'Listeyi çiplerle ve Filtreler ile daraltın; filtrelerin altındaki satır neye baktığınızı söyler.',
+                '3' => 'Birden fazla kaydı aynı anda güncellemek için onay kutularıyla satır seçin.',
+            ],
+        ],
+        'deal-page-redesign' => [
+            'title' => 'Yeni fırsat sayfası',
+            'summary' => 'Fırsat değeri, satış hattı aşamaları ve gereksinimleri, yapay zekâ özeti ve sekmeler tek sayfada.',
+            'body' => 'Sayfa adı, değeri ve aşamayı en üstte sabit tutar, bir aşamaya tıklayarak fırsatı ilerletmenizi sağlar, her aşamanın neyi gerektirdiğini gösterir ve tüm fırsatı bir sekme uzağa getirir.',
+            'guide' => [
+                '1' => 'Listeden herhangi bir fırsatı açın.',
+                '2' => 'Fırsatı taşımak için satış hattında bir aşamaya tıklayın. Bilgi simgeli aşamalar gereksinimlerini gösterir.',
+                '3' => 'Dökümünü görmek için değere tıklayın; not, görev veya toplantı eklemek için ⋮ menüsünü kullanın.',
+            ],
+        ],
+        'deals-list-guide' => [
+            'title' => 'Fırsat listesi rehberi',
+            'summary' => 'Listede bir tur: tablo ve pano, satış hatları, filtreler ve toplu işlemler.',
+            'body' => 'Göz atmak ve toplu işlemler için tablo ile fırsatları aşamalar arasında sürüklediğiniz pano arasında geçiş yapın. Bir satış hattını sabitleyin, filtre ekleyin ve etkin filtreleri açık dille okuyun.',
+            'guide' => [
+                '1' => 'Kenar çubuğundan Fırsatlar\'ı açın ve bir satış hattı seçin.',
+                '2' => 'Tablo ile Pano arasında geçiş yapın; fırsatı taşımak için panodaki kartı sürükleyin.',
+                '3' => 'Birden fazla fırsatı aynı anda güncellemek için tabloda satır seçin.',
+            ],
+        ],
+        'tasks-workspace' => [
+            'title' => 'Görev çalışma alanı',
+            'summary' => 'Liste ve pano görünümleri, canlı sayılı hızlı filtreler, gruplama ve toplu işlemler.',
+            'body' => 'Görevler açık, geciken ve bugün biten görev sayılarını, canlı sayılı hızlı filtreleri, bitiş tarihine veya kategoriye göre gruplamayı ve görevleri durumlar arasında sürüklediğiniz panoyu gösterir.',
+            'guide' => [
+                '1' => 'Kenar çubuğundan Görevler\'i açın.',
+                '2' => 'Listeyi düzenlemek için hızlı filtreleri (Bana atanan, Bugün biten, Geciken…) ve Grupla seçeneğini kullanın.',
+                '3' => 'Görevleri durumlar arasında sürüklemek için Pano\'ya geçin veya toplu güncelleme için Liste\'de satır seçin.',
+            ],
+        ],
+        'preferences-guide' => [
+            'title' => 'Tercihler rehberi',
+            'summary' => 'Saat diliminizi, uygulama içi uyarılarınızı ve aldığınız bildirimleri ayarlayın.',
+            'body' => 'Tercihler, saat diliminizi (CRM\'deki tüm saatler buna uyar), uygulama içi uyarıların nasıl görüneceğini ve hangi bildirimleri e-posta, uygulama içi ve anlık bildirim olarak alacağınızı içerir.',
+            'guide' => [
+                '1' => 'Kenar çubuğunun altındaki hesap menünüzü açın ve Tercihler\'i seçin.',
+                '2' => 'Saat diliminizi seçin veya tarayıcınızla eşitlenmesini sağlayın.',
+                '3' => 'İstemediğiniz bildirim türlerini kapatın.',
+            ],
+        ],
+        'reminder-preferences-guide' => [
+            'title' => 'Hatırlatma tercihleri rehberi',
+            'summary' => 'Bir toplantıdan ne kadar önce hatırlatılacağınızı seçin.',
+            'body' => 'Toplantılarınızdan önce bir veya daha fazla hatırlatma zamanı belirleyin, hatırlatmaları kapatın veya 1 saat, 30, 15 ve 5 dakikalık varsayılanlara dönün.',
+            'guide' => [
+                '1' => 'Hesap menünüzü açın ve Hatırlatma tercihleri\'ni seçin.',
+                '2' => 'Hatırlatma zamanlarını ekleyin, değiştirin veya kaldırın, sonra Kaydet\'e tıklayın.',
+                '3' => 'Standart zamanlara dönmek için Varsayılanlara sıfırla\'yı kullanın.',
+            ],
+        ],
+        'agent-teams' => [
+            'title' => 'Temsilci ekipleri',
+            'summary' => 'Temsilcileri ekiplerde toplayın ve ekip arkadaşlarının birbirinin işinden neleri göreceğini belirleyin.',
+            'body' => 'Ekip lideri ve üyelerle ekipler oluşturun; ekip arkadaşlarının birbirinin müşteri adaylarını, anlaşmalarını, görevlerini, aramalarını ve toplantılarını görüntüleyip yönetip yönetemeyeceğine karar verin. Ekip lideri üyelerinin kayıtlarını her zaman görür ve düzenler; kimse kendi rolünün izin verdiğinden fazlasını alamaz.',
+            'guide' => [
+                '1' => "Ayarlar'ı açın ve Temsilci ekipleri'ni seçin.",
+                '2' => "Takım ekle'ye tıklayın, bir ad verin ve isterseniz bir ekip lideri seçin.",
+                '3' => 'Müşteri adayları, anlaşmalar, görevler, aramalar ve toplantılar için üyelerin birbirinden ne göreceğini belirleyin: Gizli, Görüntüle veya Yönet.',
+                '4' => "Ekibin kişilerini Kişi ekle ile ekleyin, ardından Takım oluştur'a tıklayın. Her kişi yalnızca bir ekipte olabilir.",
+                '5' => "Bir ekibi sonra değiştirmek için satırındaki Yönet'e tıklayın. Bir kişiye farklı erişim vermek için Özel erişim'i kullanın.",
+            ],
+        ],
+        'lead-relationship-managers' => [
+            'title' => 'Müşteri adaylarında ilişki yöneticileri',
+            'summary' => 'Bir müşteri adayına ilişki yöneticisi ekleyin; ikinci bir temsilci onunla sahibiyle birlikte ilgilensin.',
+            'body' => 'İlişki yöneticisi, bir müşteri adayıyla sahibiyle birlikte ilgilenir ve onu sahibi gibi görüp düzenleyebilir. Onları müşteri adayı sayfasından ekleyebilir veya kaldırabilirsiniz.',
+            'guide' => [
+                '1' => 'Bir müşteri adayını açın.',
+                '2' => "Üst bölümde, İlişki yöneticileri'nin yanındaki İlişki yöneticisi ekle'ye tıklayın.",
+                '3' => 'Bir temsilci arayıp seçin. Listede hemen görünür.',
+                '4' => "Birini kaldırmak için avatarına tıklayın veya pencereyi yeniden açıp adının yanındaki Kaldır'a tıklayın.",
+            ],
+        ],
+    ],
+];

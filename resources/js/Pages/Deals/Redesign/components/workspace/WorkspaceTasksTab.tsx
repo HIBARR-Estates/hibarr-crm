@@ -294,8 +294,8 @@ export default function WorkspaceTasksTab({
         employeeOptions.length > 0;
 
     const taskItems = useMemo(
-        () => tasks.map((task) => toWorkspaceTaskListItem(task)),
-        [tasks],
+        () => tasks.map((task) => toWorkspaceTaskListItem(task, t)),
+        [tasks, t],
     );
 
     const filteredTasks = useMemo(
@@ -601,10 +601,7 @@ export default function WorkspaceTasksTab({
                             count={section.tasks.length}
                             hint={
                                 sectionIndex === 0
-                                    ? td(
-                                          "Each card is one task — use the title, due date, assignee, and status to find it.",
-                                          { source: "en" },
-                                      )
+                                    ? t("pages.deals.view.hint_tasks")
                                     : undefined
                             }
                         />

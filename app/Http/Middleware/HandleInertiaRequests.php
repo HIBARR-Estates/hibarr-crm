@@ -8,6 +8,7 @@ use App\Models\SoftphoneCallPoolAgent;
 use App\Models\UserProductTour;
 use App\Services\EmployeeImpersonationService;
 use App\Services\I18nTranslationService;
+use App\Services\WhatsNew\WhatsNewService;
 use App\Support\AgentWorkspaceAccess;
 use App\Support\AppBuild;
 use App\Support\FeatureFlags;
@@ -102,6 +103,9 @@ class HandleInertiaRequests extends Middleware
             'isRtl' => fn () => $this->isRtlLocale(),
             'availableLocales' => fn () => app(I18nTranslationService::class)->getAvailableLocales(),
             'featureFlags' => fn () => FeatureFlags::forInertia(),
+            // Whether the signed-in user is in an agent team (gates the "share with my team" option on saved views).
+            'hasAgentTeam' => fn () => $request->user() !== null
+                && app(\App\Services\Visibility\RecordVisibility::class)->teamOf((int) $request->user()->id) !== null,
             // Null unless the flag is on and this user is allowlisted. The flag
             // check is first so a disabled module never touches the allowlist.
             'emailMailbox' => fn () => EmailFeature::enabled() && EmailFeature::enabledFor($request->user())
@@ -115,6 +119,9 @@ class HandleInertiaRequests extends Middleware
             // Null unless the user is in a department picked for the marketing
             // lead flow (Lead settings); the leads list and sidebar offer it then.
             'marketingLeadIntake' => fn () => $this->canUseMarketingLeadIntake($request),
+            // What's New sidebar entry: unread count and nav "New" badges. Null while
+            // crm.whats-new is off or for guests. Cached per user in WhatsNewService.
+            'whatsNew' => fn () => $this->getWhatsNew($request),
             'emailPilot' => fn () => EmailFeature::enabled() && $request->user()?->hasRole('admin')
                 ? ['manageUrl' => '/account/settings/email-pilot']
                 : null,
@@ -313,6 +320,27 @@ class HandleInertiaRequests extends Middleware
      * Clone before setAttribute so those keys never dirty the live
      * auth/session User (they are not users columns).
      */
+    /**
+     * @return array{url: string, unseenCount: int, navBadges: array<int, string>}|null
+     */
+    private function getWhatsNew(Request $request): ?array
+    {
+        $user = $request->user();
+
+        if (! $user || ! FeatureFlags::enabled('crm.whats-new')) {
+            return null;
+        }
+
+        try {
+            return ['url' => '/account/whats-new'] + app(WhatsNewService::class)->summaryFor($user);
+        } catch (\Throwable $e) {
+            // Never break page chrome over a badge (e.g. the tables are not migrated yet).
+            report($e);
+
+            return ['url' => '/account/whats-new', 'unseenCount' => 0, 'navBadges' => []];
+        }
+    }
+
     private function getUserWithLeadAgentId()
     {
         $user = auth()->user()->load(['roles', 'employeeDetail.designation']);

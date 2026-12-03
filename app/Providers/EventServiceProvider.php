@@ -382,6 +382,7 @@ use App\Observers\EmployeeShiftChangeObserver;
 use App\Observers\EmployeeShiftObserver;
 use App\Observers\EmployeeShiftScheduleObserver;
 use App\Observers\EmployeeSkillObserver;
+use App\Observers\CommunicationActivityRelationshipManagerObserver;
 use App\Observers\EmployeeTeamObserver;
 use App\Observers\EstimateObserver;
 use App\Observers\EstimateRequestObserver;
@@ -737,6 +738,7 @@ class EventServiceProvider extends ServiceProvider
         CustomFieldGroup::class => [CustomFieldGroupObserver::class],
         EmployeeSkill::class => [EmployeeSkillObserver::class],
         EmployeeTeam::class => [EmployeeTeamObserver::class],
+        \App\Models\CommunicationActivity::class => [CommunicationActivityRelationshipManagerObserver::class],
         NoticeView::class => [NoticeViewObserver::class],
         PaymentGatewayCredentials::class => [PaymentGatewayCredentialsObserver::class],
         TicketTag::class => [TicketTagObserver::class],

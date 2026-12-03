@@ -2,25 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Helper\Common;
+use App\Helper\Reply;
 use App\Models\Deal;
 use App\Models\Lead;
-use App\Models\User;
-use App\Helper\Reply;
 use App\Models\LeadAgent;
-use App\Models\LeadSource;
 use App\Models\LeadCategory;
 use App\Models\LeadPipeline;
-use Illuminate\Http\Request;
+use App\Models\LeadSource;
 use App\Models\PipelineStage;
 use App\Models\Product;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
 use App\Models\UserLeadboardSetting;
-use App\Helper\Common;
+use App\Services\PermissionService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\DealAccess;
 use App\Support\LeadSearchQuery;
 use App\Traits\DealAutomationTrait;
 use App\Traits\DealFormDataTrait;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
-use App\Services\PermissionService;
 
 class LeadBoardController extends AccountBaseController
 {
@@ -158,22 +160,9 @@ class LeadBoardController extends AccountBaseController
                 // Apply permission-based filtering
                 $dealRules = [
                     'added' => 'deals.added_by',
-                    'owned' => function($q, $user) {
-                        $q->where(function($query) use ($user) {
-                            $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
-                            
-                            if (!empty($myAgentId)) {
-                                $query->whereIn('agent_id', $myAgentId);
-                            }
-                            
-                            $query->orWhereExists(function ($subQuery) use ($user) {
-                                $subQuery->select(DB::raw(1))
-                                        ->from('deal_watchers')
-                                        ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                        ->where('deal_watchers.user_id', $user->id);
-                            });
-                        });
-                    }
+                    'owned' => function ($q, $user) {
+                        DealAccess::applyOwned($q, $user, Ability::View, false);
+                    },
                 ];
 
                 if ($request->agent_id != 'all' && $request->agent_id != 'undefined' && $request->agent_id != '') {
@@ -202,22 +191,9 @@ class LeadBoardController extends AccountBaseController
                     // Apply permission-based filtering
                     $dealRules = [
                         'added' => 'deals.added_by',
-                        'owned' => function($q, $user) {
-                            $q->where(function($query) use ($user) {
-                                $myAgentId = \App\Models\LeadAgent::where('user_id', $user->id)->pluck('id')->toArray();
-                                
-                                if (!empty($myAgentId)) {
-                                    $query->whereIn('agent_id', $myAgentId);
-                                }
-                                
-                                $query->orWhereExists(function ($subQuery) use ($user) {
-                                    $subQuery->select(DB::raw(1))
-                                            ->from('deal_watchers')
-                                            ->whereColumn('deal_watchers.deal_id', 'deals.id')
-                                            ->where('deal_watchers.user_id', $user->id);
-                                });
-                            });
-                        }
+                        'owned' => function ($q, $user) {
+                            DealAccess::applyOwned($q, $user, Ability::View, false);
+                        },
                     ];
                     PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
 
@@ -281,7 +257,7 @@ class LeadBoardController extends AccountBaseController
 
             $boardColumns = $boardColumns->with('userSetting')->orderBy('priority', 'asc')->get();
 
-            $result = array();
+        $result = [];
 
             foreach ($boardColumns as $key => $boardColumn) {
                 $result['boardColumns'][] = $boardColumn;
@@ -295,9 +271,7 @@ class LeadBoardController extends AccountBaseController
                     ->orderBy('deals.column_priority', 'asc')
                     ->groupBy('deals.id');
 
-
                 $this->dateFilter($leads, $startDate, $endDate, $request);
-
 
                 if ($request->filled('min_value_range') && $request->min_value_range != 'undefined') {
                     $leads->where('deals.value', '>=', $request->min_value_range);
@@ -324,7 +298,6 @@ class LeadBoardController extends AccountBaseController
                     $leads->leftJoin('lead_products', 'lead_products.deal_id', '=', 'deals.id')
                         ->where('lead_products.product_id', $request->product);
                 }
-
 
                             if ($request->deal_watcher_id !== null && $request->deal_watcher_id != 'all' && $request->deal_watcher_id != '') {
                 $leads->whereExists(function ($query) use ($request) {
@@ -535,14 +508,8 @@ class LeadBoardController extends AccountBaseController
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function($q, $user) {
-                    $q->where(function($query) use ($user) {
-                        $query->whereHas('leadAgent', function($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealWatchers', function($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
-                }
+                    DealAccess::applyOwned($q, $user, Ability::View, false);
+                },
             ];
 
             if ($request->agent_status == 'unassigned') {
@@ -565,7 +532,7 @@ class LeadBoardController extends AccountBaseController
 
             $q->select(DB::raw('count(distinct deals.id)'));
         }])
-        ->where(function ($query) use ($request, $pipelineId) {
+            ->where(function ($query) use ($pipelineId) {
             if ($pipelineId != 'all' && $pipelineId != '' && $pipelineId != null) {
                 $query->where('lead_pipeline_id', $pipelineId);
             }
@@ -581,7 +548,7 @@ class LeadBoardController extends AccountBaseController
 
         $boardColumns = $boardColumns->with('userSetting')->orderBy('priority', 'asc')->get();
 
-        $result = array();
+        $result = [];
 
         foreach ($boardColumns as $key => $boardColumn) {
             $result['boardColumns'][] = $boardColumn;
@@ -638,14 +605,8 @@ class LeadBoardController extends AccountBaseController
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function($q, $user) {
-                    $q->where(function($query) use ($user) {
-                        $query->whereHas('leadAgent', function($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealWatchers', function($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
-                }
+                    DealAccess::applyOwned($q, $user, Ability::View, false);
+                },
             ];
             PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
 
@@ -675,8 +636,6 @@ class LeadBoardController extends AccountBaseController
             ->where('deals.pipeline_stage_id', $pipelineStageId)
             ->orderBy('deals.created_at', 'desc')
             ->groupBy('deals.id');
-
-
 
         $this->dateFilter($leads, $startDate, $endDate, $request);
 
@@ -721,14 +680,8 @@ class LeadBoardController extends AccountBaseController
         $dealRules = [
             'added' => 'deals.added_by',
             'owned' => function($q, $user) {
-                $q->where(function($query) use ($user) {
-                    $query->whereHas('leadAgent', function($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    })->orWhereHas('dealWatchers', function($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    });
-                });
-            }
+                DealAccess::applyOwned($q, $user, Ability::View, false);
+            },
         ];
         PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
 
@@ -759,7 +712,6 @@ class LeadBoardController extends AccountBaseController
         }
     }
     
-
     public function loadMore(Request $request)
     {
         $startDate = ($request->start_date && $request->start_date != 'null' && $request->start_date != '') ? companyToDateString($request->start_date) : null;
@@ -831,14 +783,8 @@ class LeadBoardController extends AccountBaseController
         $dealRules = [
             'added' => 'deals.added_by',
             'owned' => function($q, $user) {
-                $q->where(function($query) use ($user) {
-                    $query->whereHas('leadAgent', function($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    })->orWhereHas('dealWatchers', function($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    });
-                });
-            }
+                DealAccess::applyOwned($q, $user, Ability::View, false);
+            },
         ];
         PermissionService::applyScope($leads, user(), 'view_deals', $dealRules);
 
@@ -891,6 +837,7 @@ class LeadBoardController extends AccountBaseController
 
                     if (!$canEdit) {
                         $skippedTaskIds[] = $taskId;
+
                         continue;
                     }
 
@@ -900,7 +847,7 @@ class LeadBoardController extends AccountBaseController
                     $task->update(
                         [
                             'pipeline_stage_id' => $boardColumnId,
-                            'column_priority' => $priorities[$key]
+                            'column_priority' => $priorities[$key],
                         ]
                     );
 
@@ -934,6 +881,7 @@ class LeadBoardController extends AccountBaseController
     public function getStageSlug(Request $request)
     {
         $stage = PipelineStage::find($request->statusID);
+
         return response()->json(['slug' => $stage->slug]);
     }
 }

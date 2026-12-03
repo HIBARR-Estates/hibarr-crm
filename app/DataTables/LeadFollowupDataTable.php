@@ -3,13 +3,16 @@
 namespace App\DataTables;
 
 use App\Models\DealFollowUp;
+use App\Services\Visibility\FollowUpAccess;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
 
 class LeadFollowupDataTable extends BaseDataTable
 {
     private $editFollowupPermission;
+
     private $deleteFollowupermission;
+
     private $viewFollowupPermission;
 
     public function __construct()
@@ -26,7 +29,6 @@ class LeadFollowupDataTable extends BaseDataTable
      * @param mixed $query Results from query() method.
      * @return \Yajra\DataTables\DataTableAbstract
      */
-
     public function dataTable($query)
     {
         return datatables()
@@ -114,7 +116,6 @@ class LeadFollowupDataTable extends BaseDataTable
      * @param LeadFollowup $model
      * @return \Illuminate\Database\Eloquent\Builder
      */
-
     public function query(DealFollowup $model)
     {
         $lead = $model->newQuery();
@@ -124,7 +125,7 @@ class LeadFollowupDataTable extends BaseDataTable
         }
 
         if ($this->viewFollowupPermission == 'added') {
-            $lead->where('added_by', user()->id);
+            $lead->whereIn('added_by', FollowUpAccess::addedByIds(user()));
         }
 
         return $lead;
@@ -176,9 +177,8 @@ class LeadFollowupDataTable extends BaseDataTable
                 ->printable(false)
                 ->orderable(false)
                 ->searchable(false)
-                ->addClass('text-right pr-20')
+                ->addClass('text-right pr-20'),
         ];
 
     }
-
 }

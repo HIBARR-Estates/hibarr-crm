@@ -72,14 +72,22 @@ export function getTaskPriorityWeight(priority: WorkspaceTaskPreview["priority"]
     return PRIORITY_WEIGHT[priority] ?? 0;
 }
 
-export function toWorkspaceTaskPreview(task: Task): WorkspaceTaskPreview {
+/** `t` localises the empty-title/description fallbacks; English when omitted. */
+export function toWorkspaceTaskPreview(
+    task: Task,
+    t?: (key: string) => string,
+): WorkspaceTaskPreview {
     const dueDate = parseDueDate(task.due_date);
     const priority = (task.priority || "medium") as WorkspaceTaskPreview["priority"];
 
     return {
         id: task.id,
-        title: task.heading?.trim() || "Untitled task",
-        description: task.description?.trim() || "No description",
+        title:
+            task.heading?.trim() ||
+            (t ? t("pages.deals.common.untitled_task") : "Untitled task"),
+        description:
+            task.description?.trim() ||
+            (t ? t("pages.deals.common.no_description") : "No description"),
         priority,
         dueDate,
         dueDateLabel: formatDueDate(task.due_date),
@@ -92,12 +100,17 @@ function stripHtml(html: string): string {
     return html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").trim();
 }
 
-export function toWorkspaceTaskListItem(task: Task): WorkspaceTaskListItem {
-    const preview = toWorkspaceTaskPreview(task);
-    const assigneeName = task.users?.[0]?.name?.trim() || "Unassigned";
+export function toWorkspaceTaskListItem(
+    task: Task,
+    t?: (key: string) => string,
+): WorkspaceTaskListItem {
+    const preview = toWorkspaceTaskPreview(task, t);
+    const assigneeName =
+        task.users?.[0]?.name?.trim() ||
+        (t ? t("pages.deals.common.unassigned") : "Unassigned");
     const assignees = (task.users ?? []).map((user) => ({
         id: user.id,
-        name: user.name?.trim() || "Unknown",
+        name: user.name?.trim() || (t ? t("pages.deals.common.unknown") : "Unknown"),
         initials: initialsFromName(user.name),
     }));
 

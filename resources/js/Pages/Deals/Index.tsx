@@ -6,7 +6,6 @@ import "./deals-table.css";
 import { REDESIGN_FONT_STACK } from "@/Components/Redesign/tokens";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import BulkDealActionSelector from "@/Features/Deals/BulkActions/BulkDealActionSelector";
 import { useGenericEntityAction } from "@/Hooks/useGenericEntityAction";
@@ -53,7 +52,7 @@ import AddFollowup from "./Components/Tabs/followups/AddFollowup";
 import EntityListHeader, {
     type EntityListHeaderViewOption,
 } from "@/Components/Redesign/primitives/EntityListHeader";
-import { useMemo, useState, useCallback, useRef } from "react";
+import { useMemo, useState, useCallback } from "react";
 import React from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import PipelineSelector from "@/Features/Deals/PipelineSelector";
@@ -182,7 +181,6 @@ const Index = ({
     const isMobileResponsive = useMobileResponsiveLayoutFlag();
     const showProductTour =
         pageProps.featureFlags?.["crm.list-product-tours"] === true;
-    const tourRef = useRef<ProductTourHandle>(null);
 
     const queryClient = useQueryClient();
 
@@ -661,7 +659,6 @@ const Index = ({
             >
                 {showProductTour && (
                     <ProductTour
-                        ref={tourRef}
                         tourId={DEALS_LIST_TOUR_ID}
                         steps={dealListTourSteps}
                         labels={DEALS_LIST_TOUR_LABELS}
@@ -736,16 +733,6 @@ const Index = ({
                         />
                     }
                     filterSentenceTourTarget="deals-list-filter-sentence"
-                    onReplayGuide={
-                        showProductTour
-                            ? () => tourRef.current?.restart()
-                            : undefined
-                    }
-                    replayGuideLabel={
-                        showProductTour
-                            ? t("pages.deals.list_tour.replay_menu_item")
-                            : undefined
-                    }
                     // maxWidth={1440}
                 />
 

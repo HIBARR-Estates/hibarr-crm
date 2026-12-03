@@ -534,27 +534,30 @@ class MlmCommissionService
         }
 
         $seesEverything = \App\Support\PermissionGates::canViewFullDealCommission($viewer);
+        // A team lead / relationship manager sees the commission figures, but not the house margin.
+        $seesLegs = $seesEverything
+            || \App\Services\Visibility\CommissionAccess::grantsCommissionView($viewer, $deal);
         $summary = $this->getCommissionSummary($deal, $viewer);
         $earnedOnThisDeal = $summary['own_total'] !== null;
 
-        if (! $seesEverything && ! $earnedOnThisDeal) {
+        if (! $seesLegs && ! $earnedOnThisDeal) {
             $breakdown['commission'] = null;
 
             return $breakdown;
         }
 
         $breakdown['commission'] = [
-            'legs' => $seesEverything ? $this->describeLegs($summary['legs'], $viewer) : null,
-            'paid' => $seesEverything ? $summary['paid_total'] : null,
-            'percentage' => $seesEverything ? $summary['paid_percentage'] : null,
+            'legs' => $seesLegs ? $this->describeLegs($summary['legs'], $viewer) : null,
+            'paid' => $seesLegs ? $summary['paid_total'] : null,
+            'percentage' => $seesLegs ? $summary['paid_percentage'] : null,
             'revenue_to_company' => $seesEverything ? $summary['revenue_to_company'] : null,
             // Already flagged within the legs above for a privileged viewer;
             // repeating it there would read as a second, smaller total.
-            'own' => $seesEverything ? null : $summary['own_total'],
-            'own_percentage' => $seesEverything ? null : $summary['own_percentage'],
+            'own' => $seesLegs ? null : $summary['own_total'],
+            'own_percentage' => $seesLegs ? null : $summary['own_percentage'],
             'deal_type' => $summary['is_package_deal'] ? 'package' : 'property',
             'is_projected' => $summary['is_projected'],
-            'referral' => $seesEverything ? $summary['referral'] : null,
+            'referral' => $seesLegs ? $summary['referral'] : null,
         ];
 
         return $breakdown;

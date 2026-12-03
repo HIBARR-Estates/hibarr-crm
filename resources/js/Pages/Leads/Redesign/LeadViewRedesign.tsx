@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { router, usePage } from "@inertiajs/react";
 import PageLayout from "@/Components/PageLayout";
-import ProductTour, { ProductTourHandle } from "@/Components/ProductTour/ProductTour";
+import ProductTour from "@/Components/ProductTour/ProductTour";
 import { ConfirmDialog } from "@/Components/Redesign";
 import type { PageProps } from "@/Components/DashboardLayout";
 import { useTd } from "@/Hooks/useDynamicTranslation";
@@ -195,7 +195,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         (leadFollowUpsLoading && leadFollowUps.length === 0);
 
     const nav = useLeadViewNavigation(props.customFieldCategories);
-    const tourRef = useRef<ProductTourHandle>(null);
 
     useEffect(() => {
         if (!showQualification && nav.tab === "qualification") {
@@ -702,7 +701,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
             >
                 {showProductTour && (
                     <ProductTour
-                        ref={tourRef}
                         tourId={LEAD_TOUR_ID}
                         steps={leadTourSteps}
                         labels={LEAD_TOUR_LABELS}
@@ -738,11 +736,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                         onStatusChange={(key) => void changeStatus(key)}
                         statusSaving={statusSaving}
                         onMoreAction={handleMoreAction}
-                        onReplayGuide={
-                            showProductTour
-                                ? () => tourRef.current?.restart()
-                                : undefined
-                        }
                         bannerBusy={
                             qualification.isStartingFlow ||
                             qualification.resumingId != null

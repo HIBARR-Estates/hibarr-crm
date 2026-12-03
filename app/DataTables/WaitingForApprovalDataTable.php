@@ -4,26 +4,33 @@ namespace App\DataTables;
 
 use App\Helper\Common;
 use App\Models\BaseModel;
-use App\Models\Task;
 use App\Models\CustomField;
-use App\Models\TaskboardColumn;
-use App\Models\Project;
 use App\Models\CustomFieldGroup;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\TaskboardColumn;
 use App\Models\TaskSetting;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use Carbon\CarbonInterval;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Html\Button;
 use Yajra\DataTables\Html\Column;
-use Illuminate\Support\Facades\DB;
 
 class WaitingForApprovalDataTable extends BaseDataTable
 {
-
     private $editTaskPermission;
+
     private $deleteTaskPermission;
+
     private $viewTaskPermission;
+
     private $changeStatusPermission;
+
     private $viewUnassignedTasksPermission;
+
     private $hasTimelogModule;
+
     private $projectView;
 
     public function __construct($projectView = false)
@@ -95,7 +102,6 @@ class WaitingForApprovalDataTable extends BaseDataTable
                     }
                 }
 
-
                 $action .= '</div>
                     </div>
                 </div>';
@@ -162,6 +168,7 @@ class WaitingForApprovalDataTable extends BaseDataTable
         $datatables->addColumn('estimateTime', function ($row) {
 
             $time = $row->estimate_hours * 60 + $row->estimate_minutes;
+
             return CarbonInterval::formatHuman($time);
         });
 
@@ -194,6 +201,7 @@ class WaitingForApprovalDataTable extends BaseDataTable
             } else {
                 $loggedTime = '<span>' . $timeLog . '</span>';
             }
+
             return $loggedTime;
         });
         $datatables->editColumn('heading', function ($row) {
@@ -290,7 +298,6 @@ class WaitingForApprovalDataTable extends BaseDataTable
     }
 
     /**
-     * @param Task $model
      * @return mixed
      */
     public function query(Task $model)
@@ -378,7 +385,6 @@ class WaitingForApprovalDataTable extends BaseDataTable
             }
         }
 
-
         if ($request->assignedTo == 'unassigned' && $this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles())) {
             $model->whereDoesntHave('users');
         }
@@ -417,7 +423,7 @@ class WaitingForApprovalDataTable extends BaseDataTable
             if ($this->viewTaskPermission == 'owned' && $this->projectView == false) {
                 $model->where(
                     function ($q) use ($request) {
-                        $q->where('task_users.user_id', '=', user()->id);
+                        TaskAccess::applyOwned($q, user(), Ability::View);
                         $q->orWhere('mention_users.user_id', user()->id);
 
                         if ($this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles()) && $request->assignedTo == 'all') {
@@ -452,7 +458,7 @@ class WaitingForApprovalDataTable extends BaseDataTable
             if ($this->viewTaskPermission == 'both' && $this->projectView == false) {
                 $model->where(
                     function ($q) use ($request, $projectIds) {
-                        $q->where('task_users.user_id', '=', user()->id);
+                        TaskAccess::applyOwned($q, user(), Ability::View);
                         $q->orwhereIn('tasks.project_id', $projectIds);
                         $q->orWhere('tasks.added_by', '=', user()->id)
                             ->orWhere('mention_users.user_id', user()->id);
@@ -570,7 +576,7 @@ class WaitingForApprovalDataTable extends BaseDataTable
                 'searchable' => false,
             ],
             __('app.id') => ['data' => 'id', 'name' => 'id', 'title' => __('app.id'), 'visible' => false],
-            __('modules.taskCode') => ['data' => 'short_code', 'name' => 'task_short_code', 'title' => __('modules.taskCode')]
+            __('modules.taskCode') => ['data' => 'short_code', 'name' => 'task_short_code', 'title' => __('modules.taskCode')],
         ];
 
         // if (in_array('timelogs', user_modules())) {
@@ -583,7 +589,7 @@ class WaitingForApprovalDataTable extends BaseDataTable
             __('app.menu.tasks') . ' ' => ['data' => 'task', 'name' => 'heading', 'visible' => false, 'title' => __('app.menu.tasks')],
             __('app.project') => ['data' => 'task_project_name', 'visible' => false, 'name' => 'task_project_name', 'title' => __('app.project')],
             __('modules.tasks.assigned') => ['data' => 'name', 'name' => 'name', 'visible' => false, 'title' => __('modules.tasks.assigned')],
-            __('app.completedOn') => ['data' => 'completed_on', 'name' => 'completed_on', 'title' => __('app.completedOn')]
+            __('app.completedOn') => ['data' => 'completed_on', 'name' => 'completed_on', 'title' => __('app.completedOn')],
         ];
 
         $data = array_merge($data, $data2);
@@ -637,9 +643,9 @@ class WaitingForApprovalDataTable extends BaseDataTable
                 ->printable(false)
                 ->orderable(false)
                 ->searchable(false)
-                ->addClass('text-right pr-20')
+                ->addClass('text-right pr-20'),
         ];
 
-        return array_merge($data, CustomFieldGroup::customFieldsDataMerge(new Task()), $action);
+        return array_merge($data, CustomFieldGroup::customFieldsDataMerge(new Task), $action);
     }
 }

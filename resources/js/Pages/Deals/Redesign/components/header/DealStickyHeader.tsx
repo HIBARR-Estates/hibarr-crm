@@ -12,6 +12,7 @@ import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
 import EditableTitle from "@/Components/Redesign/primitives/EditableTitle";
 import DeleteDeal from "@/Features/Deals/DeleteDeal";
 import { router, usePage } from "@inertiajs/react";
+import ExplainAccessModal from "@/Components/Redesign/modals/ExplainAccessModal";
 import useDealOutcome, { DealOutcome } from "../../hooks/useDealOutcome";
 import useDealOutcomePreview from "../../hooks/useDealOutcomePreview";
 import useDealHeaderData from "../../hooks/useDealHeaderData";
@@ -42,7 +43,6 @@ interface DealStickyHeaderProps {
     onAddNote: () => void;
     onAddTask: () => void;
     onScheduleMeeting: () => void;
-    onReplayGuide?: () => void;
     onOpenAnalysis?: () => void;
     isMobileResponsive?: boolean;
     /** Fail-closed Email Quick action (flag + pilot). */
@@ -65,7 +65,6 @@ export default function DealStickyHeader({
     onAddNote,
     onAddTask,
     onScheduleMeeting,
-    onReplayGuide,
     onOpenAnalysis,
     isMobileResponsive = false,
     emailQuickAction = null,
@@ -86,6 +85,7 @@ export default function DealStickyHeader({
     const dealPermissions = useDealPermissions(deal);
     const { handleFieldUpdate } = useDealInfoFieldUpdate();
     const [deleteOpen, setDeleteOpen] = useState(false);
+    const [explainOpen, setExplainOpen] = useState(false);
     const isAdmin = useIsAdminRole();
     const dealOutcome = useDealOutcome(deal);
     const [pendingOutcome, setPendingOutcome] = useState<{
@@ -278,7 +278,6 @@ export default function DealStickyHeader({
                                 onAddTask={onAddTask}
                                 onScheduleMeeting={onScheduleMeeting}
                                 onDelete={() => setDeleteOpen(true)}
-                                onReplayGuide={onReplayGuide}
                                 canDelete={dealPermissions.canDelete}
                                 canAddNote={
                                     !dealPermissions.isWatcherOnly &&
@@ -305,7 +304,18 @@ export default function DealStickyHeader({
                                         : undefined
                                 }
                                 currentOutcome={outcome}
+                                onExplainAccess={
+                                    isAdmin ? () => setExplainOpen(true) : undefined
+                                }
                             />
+                            {isAdmin && (
+                                <ExplainAccessModal
+                                    open={explainOpen}
+                                    type="deal"
+                                    id={deal.id}
+                                    onClose={() => setExplainOpen(false)}
+                                />
+                            )}
                             {onOpenAnalysis && (
                                 <Button
                                     variant="ghost"
@@ -313,8 +323,8 @@ export default function DealStickyHeader({
                                     onClick={onOpenAnalysis}
                                 >
                                     {deal.analysis_status === "completed"
-                                        ? td("View Analysis", { source: "en" })
-                                        : td("Open Analysis", { source: "en" })}
+                                        ? t("pages.deals.view.view_analysis")
+                                        : t("pages.deals.view.open_analysis")}
                                 </Button>
                             )}
                             {!embedded && (

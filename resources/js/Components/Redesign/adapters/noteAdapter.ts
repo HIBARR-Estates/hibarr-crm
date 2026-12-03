@@ -75,35 +75,39 @@ export function normalizeNoteDetailsFromSave<T extends { details?: string; creat
  * no clear rule a reader can predict. Special-casing yesterday and falling
  * back to the shared absolute date past a week keeps the transitions
  * deliberate instead of whatever dayjs's raw thresholds happen to produce. */
-function relativeNoteLabel(date: Date, absoluteFallback: string): string {
+type Translate = (key: string) => string;
+
+function relativeNoteLabel(date: Date, absoluteFallback: string, t?: Translate): string {
     const diffDays = dayjs().startOf("day").diff(dayjs(date).startOf("day"), "day");
-    if (diffDays === 1) return "Yesterday";
+    if (diffDays === 1) return t ? t("pages.deals.view.notes.yesterday") : "Yesterday";
     if (diffDays >= 2 && diffDays < 7) return dayjs(date).fromNow();
     if (diffDays >= 7) return absoluteFallback;
     return dayjs(date).fromNow();
 }
 
-export function toWorkspaceNotePreview(note: Note): WorkspaceNotePreview {
+/** `t` localises the fallbacks (no body, unknown author, "Yesterday"); English when omitted. */
+export function toWorkspaceNotePreview(note: Note, t?: Translate): WorkspaceNotePreview {
     const { date, label } = parseNoteDate(note.created_at);
     const body = stripHtml(note.details?.trim() || "");
     const authorName =
         note.added_by?.name ??
         (note as Note & { added_by_user?: { name?: string } }).added_by_user
             ?.name ??
-        "Unknown";
+        (t ? t("pages.deals.workspace.notes.unknown_author") : "Unknown");
+    const noDetails = t ? t("pages.deals.view.notes.no_details") : "No note details yet.";
     return {
         id: note.id,
         // Left empty (not "Untitled note") when the note has no title —
         // consumers fall back to showing the author name instead of a
         // placeholder string in that slot.
         title: note.title?.trim() || "",
-        preview: body || "No note details yet.",
-        body: body || "No note details yet.",
+        preview: body || noDetails,
+        body: body || noDetails,
         authorName,
         authorInitials: initialsFromName(authorName),
         createdAt: date,
         createdAtLabel: label,
-        timeLabel: date ? relativeNoteLabel(date, label) : label,
+        timeLabel: date ? relativeNoteLabel(date, label, t) : label,
         edited: Boolean(note.updated_at && note.updated_at !== note.created_at),
         integrationOrigin: note.integration_origin ?? null,
     };

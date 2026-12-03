@@ -81,8 +81,9 @@ export function canManageDealExposes(
  */
 
 export interface ExposeStatusMeta {
-    /** English source label; wrap in td() where it is rendered. */
+    /** English source label (fallback); render `t(labelKey)`. */
     label: string;
+    labelKey: string;
     background: string;
     border: string;
     text: string;
@@ -100,6 +101,7 @@ export const EXPOSE_STATUS_ORDER: DealExposeStatus[] = [
 export const EXPOSE_STATUS_META: Record<DealExposeStatus, ExposeStatusMeta> = {
     not_sent: {
         label: "Not sent",
+        labelKey: "pages.deals.view.exposes.status_not_sent",
         background: T.SURFACE_2,
         border: T.BORDER,
         text: T.TEXT_MUTED,
@@ -107,6 +109,7 @@ export const EXPOSE_STATUS_META: Record<DealExposeStatus, ExposeStatusMeta> = {
     },
     shown: {
         label: "Shown",
+        labelKey: "pages.deals.view.exposes.status_shown",
         background: T.BLUE_LIGHT,
         border: T.BLUE_MID,
         text: T.BLUE_DARK,
@@ -114,6 +117,7 @@ export const EXPOSE_STATUS_META: Record<DealExposeStatus, ExposeStatusMeta> = {
     },
     accepted: {
         label: "Accepted",
+        labelKey: "pages.deals.view.exposes.status_accepted",
         background: T.GREEN_LIGHT,
         border: T.GREEN_MID,
         text: T.GREEN,
@@ -121,6 +125,7 @@ export const EXPOSE_STATUS_META: Record<DealExposeStatus, ExposeStatusMeta> = {
     },
     not_accepted: {
         label: "Not accepted",
+        labelKey: "pages.deals.view.exposes.status_not_accepted",
         background: T.RED_SOFT,
         border: T.RED_MID,
         text: T.RED,

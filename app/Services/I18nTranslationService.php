@@ -10,7 +10,7 @@ class I18nTranslationService
 
     private const CACHE_TTL_SECONDS = 3600;
 
-    private const TRANSLATION_FILES = ['app', 'modules', 'messages', 'permissions', 'placeholders', 'pages'];
+    private const TRANSLATION_FILES = ['app', 'modules', 'messages', 'permissions', 'placeholders', 'pages', 'whats_new'];
 
     /**
      * Locale to language folder mapping

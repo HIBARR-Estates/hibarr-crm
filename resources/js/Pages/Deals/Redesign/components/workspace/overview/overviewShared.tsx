@@ -21,7 +21,7 @@ export function OverviewColumnHeader({
     iconColor,
     title,
     count,
-    addLabel = "+ Add",
+    addLabel,
     onAdd,
     addActive,
 }: OverviewColumnHeaderProps) {
@@ -42,7 +42,9 @@ export function OverviewColumnHeader({
             <div className="flex justify-end">
                 {onAdd && (
                     <Button variant="ghost" size="sm" onClick={onAdd}>
-                        {addActive ? t("pages.deals.common.cancel") : addLabel}
+                        {addActive
+                            ? t("pages.deals.common.cancel")
+                            : (addLabel ?? `+ ${t("pages.deals.common.add")}`)}
                     </Button>
                 )}
             </div>

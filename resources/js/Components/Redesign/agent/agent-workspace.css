@@ -1602,3 +1602,24 @@ button .agent-new-tag {
     padding: 0 11px;
     border-radius: 9px;
 }
+
+/* What's New beside the bell (AgentWhatsNewButton). Reuses the bell's round
+   button; green marks features not opened yet, so it reads apart from alerts. */
+.agent-whats-new--unseen {
+    color: var(--dr-white);
+}
+
+.agent-whats-new__badge {
+    background: var(--dr-green);
+}
+
+.agent-whats-new__dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--dr-navy);
+    border-radius: 50%;
+    background: var(--dr-green);
+}

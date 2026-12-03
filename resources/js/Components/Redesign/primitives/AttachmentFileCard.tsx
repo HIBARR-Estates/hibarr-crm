@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import useTranslation from "@/Hooks/useTranslation";
 import Icon from "./Icon";
 import Button from "./Button";
 import { REDESIGN_TOKENS as T } from "../tokens";
@@ -46,15 +47,20 @@ export default function AttachmentFileCard({
     onDownload,
     onDelete,
     onRename,
-    renameLabel = "Rename",
-    renameSaveLabel = "Save",
-    renameCancelLabel = "Cancel",
+    renameLabel: renameLabelProp,
+    renameSaveLabel: renameSaveLabelProp,
+    renameCancelLabel: renameCancelLabelProp,
     renamePlaceholder,
     renaming = false,
     onReplace,
-    replaceLabel = "Replace",
+    replaceLabel: replaceLabelProp,
     replacing = false,
 }: AttachmentFileCardProps) {
+    const { t } = useTranslation();
+    const renameLabel = renameLabelProp ?? t("pages.redesign_ui.rename");
+    const renameSaveLabel = renameSaveLabelProp ?? t("pages.redesign_ui.save");
+    const renameCancelLabel = renameCancelLabelProp ?? t("pages.redesign_ui.cancel");
+    const replaceLabel = replaceLabelProp ?? t("pages.redesign_ui.replace");
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(name);
     const replaceInputRef = useRef<HTMLInputElement>(null);

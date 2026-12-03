@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Lead;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\LeadAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class PermissionService
@@ -31,7 +34,6 @@ class PermissionService
      *                         ],
      *                         'owned' => fn($u, $m) => $u->id === $m->lead_owner
      *                     ]
-     * 
      * @return array ['canAccess' => bool, 'errors' => array]
      */
     public static function checkAccess(User $user, string $permissionName, ?Model $model, array $rules = []): array
@@ -57,7 +59,7 @@ class PermissionService
         }
 
         // Helper to evaluate a rule
-        $evaluate = function ($scope, $rule) use ($user, $model) {
+        $evaluate = function ($scope, $rule) use ($user, $model, $permissionName) {
             $condition = $rule;
             $reason = "You do not have '$scope' access to this resource.";
 
@@ -67,8 +69,11 @@ class PermissionService
             }
 
             if (is_string($condition)) {
-                // Assume it's a field name
-                $result = ($model->{$condition} == $user->id);
+                if ($condition === LeadAccess::OWNER_RULE && $model instanceof Lead) {
+                    $result = LeadAccess::allows($model, $user, Ability::fromPermission($permissionName));
+                } else {
+                    $result = ($model->{$condition} == $user->id); // unchanged
+                }
             } elseif (is_callable($condition)) {
                 $result = $condition($user, $model);
             } else {
@@ -132,11 +137,7 @@ class PermissionService
     /**
      * Apply permission scope to a query builder.
      * 
-     * @param Builder|Relation $query
-     * @param User $user
-     * @param string $permissionName
      * @param array $rules ['added' => 'added_by', 'owned' => 'lead_owner'] or closures
-     * @return Builder|Relation
      */
     public static function applyScope(Builder|Relation $query, User $user, string $permissionName, array $rules = []): Builder|Relation
     {
@@ -151,9 +152,14 @@ class PermissionService
             return $query->whereRaw('1 = 0');
         }
 
-        $applyRule = function($q, $rule) use ($user) {
+        $applyRule = function ($q, $rule) use ($user, $permissionName) {
             if (is_string($rule)) {
-                $q->where($rule, $user->id);
+                if ($rule === LeadAccess::OWNER_RULE
+                    && method_exists($q, 'getModel') && $q->getModel() instanceof Lead) {
+                    LeadAccess::applyOwned($q, $user, Ability::fromPermission($permissionName));
+                } else {
+                    $q->where($rule, $user->id); // unchanged
+                }
             } elseif (is_callable($rule)) {
                 $rule($q, $user);
             }

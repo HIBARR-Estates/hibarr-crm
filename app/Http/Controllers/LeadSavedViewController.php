@@ -38,6 +38,7 @@ class LeadSavedViewController extends AccountBaseController
             'name' => $data['name'],
             'filters' => LeadSavedView::sanitizeFilters($data['filters'] ?? []),
             'visibility' => $data['visibility'],
+            'team_id' => \App\Support\SavedViewTeamScope::teamIdFor($data['visibility']),
             'pinned' => $data['pinned'] ?? true,
         ]);
 
@@ -73,6 +74,7 @@ class LeadSavedViewController extends AccountBaseController
         }
         if (array_key_exists('visibility', $data)) {
             $view->visibility = $data['visibility'];
+            $view->team_id = \App\Support\SavedViewTeamScope::teamIdFor($data['visibility']);
         }
         if (array_key_exists('pinned', $data)) {
             $view->pinned = $data['pinned'];
@@ -112,7 +114,7 @@ class LeadSavedViewController extends AccountBaseController
             'filters' => [$partial ? 'sometimes' : 'required', 'array'],
             'visibility' => [
                 $required,
-                Rule::in([LeadSavedView::VISIBILITY_PRIVATE, LeadSavedView::VISIBILITY_TEAM]),
+                Rule::in([LeadSavedView::VISIBILITY_PRIVATE, LeadSavedView::VISIBILITY_GLOBAL, LeadSavedView::VISIBILITY_TEAM]),
             ],
             'pinned' => ['sometimes', 'boolean'],
         ]);
