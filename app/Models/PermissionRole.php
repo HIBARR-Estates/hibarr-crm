@@ -108,6 +108,10 @@ class PermissionRole extends BaseModel
             'add_lead' => PermissionType::ADDED,
             'view_lead' => PermissionType::ALL,
             'edit_lead' => PermissionType::ADDED,
+            // Financials follow lead access (all-or-none; which leads is still decided by view_lead / edit_lead).
+            'view_lead_financials' => PermissionType::ALL,
+            'edit_lead_financials' => PermissionType::ALL,
+            'finalise_lead_financials' => PermissionType::ALL,
             'view_lead_files' => PermissionType::ADDED,
             'add_lead_files' => PermissionType::ALL,
             'view_lead_follow_up' => PermissionType::ALL,

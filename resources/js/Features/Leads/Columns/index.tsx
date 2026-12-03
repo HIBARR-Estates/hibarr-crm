@@ -18,6 +18,7 @@ import { identityTd, type TdFn } from "@/lib/dynamicTranslation";
 import Icon from "@/Components/Redesign/primitives/Icon";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import FinancialCell from "./FinancialCell";
 
 /** Soft-fill triplets — same recipe as the Next Action urgency pills. */
 const LEAD_TEMPERATURE_STYLE: Record<string, { bg: string; fg: string; bd: string }> = {
@@ -286,6 +287,8 @@ interface LeadColumnOptions {
     td?: TdFn;
     onScheduleNextStep?: (lead: Lead) => void;
     onOpenNextAction?: (action: { type: "task" | "meeting"; id: number }) => void;
+    /** Adds the sortable "Available now" column (financial assessments feature). */
+    showFinancial?: boolean;
 }
 
 export const LEAD_TABLE_COLUMNS = (
@@ -301,6 +304,7 @@ export const LEAD_TABLE_COLUMNS = (
                   td,
                   onScheduleNextStep: undefined,
                   onOpenNextAction: undefined,
+                  showFinancial: false,
               }
             : {
                   actionItems: options.actionItems,
@@ -308,6 +312,7 @@ export const LEAD_TABLE_COLUMNS = (
                   td: options.td ?? td,
                   onScheduleNextStep: options.onScheduleNextStep,
                   onOpenNextAction: options.onOpenNextAction,
+                  showFinancial: options.showFinancial ?? false,
               };
 
     const {
@@ -316,6 +321,7 @@ export const LEAD_TABLE_COLUMNS = (
         td: translateDynamic,
         onScheduleNextStep,
         onOpenNextAction,
+        showFinancial,
     } = resolved;
 
     return [
@@ -415,6 +421,32 @@ export const LEAD_TABLE_COLUMNS = (
                 />
             ),
         },
+        ...(showFinancial
+            ? [
+                  {
+                      title: (
+                          <span className="flex items-center">
+                              {translateDynamic("Available now", { source: "en" })}
+                              <PageDataSorter
+                                  field="fa_available_now"
+                                  routeName="lead-contact.index"
+                              />
+                          </span>
+                      ),
+                      dataIndex: "financial_summary",
+                      key: "financial_summary",
+                      width: 170,
+                      onHeaderCell: () => headerCell(),
+                      onCell: () => bodyCell(),
+                      render: (_: unknown, record: Lead) => (
+                          <FinancialCell
+                              summary={record.financial_summary}
+                              td={translateDynamic}
+                          />
+                      ),
+                  },
+              ]
+            : []),
         {
             title: translateDynamic("Category", { source: "en" }),
             dataIndex: "category",

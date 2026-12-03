@@ -70,6 +70,114 @@ export function buildLeadCustomFieldFilterFields(
         });
 }
 
+/** What the Financial filters offer (null/absent while financial assessments are off). */
+export interface FinancialFilterOptions {
+    types: Array<{ value: string; label: string }>;
+    certainties: Array<{ value: string; label: string }>;
+    reporting_currency: string;
+}
+
+/**
+ * Filters over a lead's current final financial assessment. Amounts are in the
+ * company's reporting currency; a lead with no assessment never matches a figure.
+ */
+export function buildFinancialFilterFields(
+    options: FinancialFilterOptions,
+): FilterFieldConfig[] {
+    const section = "Financial";
+    const currency = options.reporting_currency
+        ? ` (${options.reporting_currency})`
+        : "";
+
+    return [
+        {
+            key: "fa_has",
+            label: "Assessment",
+            type: "select",
+            control: "segmented",
+            sentence: "financial assessment",
+            section,
+            options: [
+                { value: "any", label: "Assessed" },
+                { value: "none", label: "Not assessed" },
+                { value: "stale", label: "Refresh overdue" },
+                { value: "draft", label: "Draft in progress" },
+            ],
+        },
+        {
+            key: "fa_verified",
+            label: "Financially verified",
+            type: "select",
+            control: "segmented",
+            sentence: "financially verified",
+            section,
+            options: [
+                { value: "1", label: "Verified" },
+                { value: "0", label: "Not verified yet" },
+            ],
+        },
+        {
+            key: "fa_available_now",
+            label: `Available now${currency}`,
+            type: "numberrange",
+            control: "scoreRange",
+            sentence: "available now",
+            section,
+        },
+        {
+            key: "fa_income_monthly",
+            label: `Monthly income${currency}`,
+            type: "numberrange",
+            control: "scoreRange",
+            sentence: "monthly income",
+            section,
+        },
+        {
+            key: "fa_disposable_monthly",
+            label: `Disposable per month${currency}`,
+            type: "numberrange",
+            control: "scoreRange",
+            sentence: "disposable per month",
+            section,
+        },
+        {
+            key: "fa_age_days_max",
+            label: "Assessed within",
+            type: "select",
+            control: "segmented",
+            sentence: "assessed within",
+            section,
+            options: [
+                { value: "30", label: "30 days" },
+                { value: "90", label: "90 days" },
+                { value: "180", label: "6 months" },
+                { value: "365", label: "1 year" },
+            ],
+        },
+        // A type and a certainty picked together describe the same line.
+        {
+            key: "fa_type",
+            exclusions: ["not_in"],
+            exclusionLabels: { in: "Has a line of", not_in: "Has no line of" },
+            label: "Line type",
+            type: "multiselect",
+            control: options.types.length > 12 ? "checklist" : "pills",
+            sentence: "line type",
+            section,
+            options: options.types,
+        },
+        {
+            key: "fa_certainty",
+            label: "Line certainty",
+            type: "multiselect",
+            control: "pills",
+            sentence: "line certainty",
+            section,
+            options: options.certainties,
+        },
+    ];
+}
+
 /**
  * Schema for the Leads filter modal. `type` drives URL/draft state in
  * FilterContext; `control` picks the visual treatment in LeadFilterModal.
@@ -486,6 +594,11 @@ export const createLeadFilterConfig = (props: any): FilterConfig => ({
 
         // ── Custom fields (option-valued only) ───────────────────
         ...buildLeadCustomFieldFilterFields(props.customFields || []),
+
+        // ── Financial (only while the feature is on) ──────────────
+        ...(props.financial
+            ? buildFinancialFilterFields(props.financial as FinancialFilterOptions)
+            : []),
 
         // ── Qualification ─────────────────────────────────────────
         {

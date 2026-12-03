@@ -11,6 +11,7 @@ use App\Models\PipelineStage;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\User;
+use App\Services\FinancialAssessment\LeadFinancialFilters;
 use App\Services\Visibility\Ability;
 use App\Services\Visibility\FollowUpAccess;
 use App\Services\Visibility\LeadAccess;
@@ -67,6 +68,18 @@ class LeadService
         'utm_audience',
         'next_action',
         'contact_status',
+        // Financial assessment filters (LeadFinancialFilters; ignored while the feature flag is off).
+        'fa_has',
+        'fa_verified',
+        'fa_age_days_max',
+        'fa_type',
+        'fa_certainty',
+        'min_fa_available_now',
+        'max_fa_available_now',
+        'min_fa_income_monthly',
+        'max_fa_income_monthly',
+        'min_fa_disposable_monthly',
+        'max_fa_disposable_monthly',
     ];
 
     /**
@@ -96,6 +109,8 @@ class LeadService
         'referred_by_agent_id' => ['not_in', 'empty', 'any'],
         'added_by_id' => ['not_in'],
         'contact_score' => ['empty'],
+        // "Has no line of these types" — a lead with no assessment has none, so it matches too.
+        'fa_type' => ['not_in'],
     ];
 
     /**
@@ -136,6 +151,7 @@ class LeadService
         // answers take `not_in` (answer is not X) and `empty` (no answer yet).
         'contact_score',
         'qualification_answer_values',
+        'fa_type',
     ];
 
     /** Option-valued custom field types that can appear in the Leads filter modal. */
@@ -184,6 +200,11 @@ class LeadService
                 'leads.country', 'leads.postal_code', 'leads.website', 'leads.cell', 'leads.office',
                 'leads.languages', 'leads.date_of_birth', 'leads.age', 'leads.age_range', 'leads.nationality', 'leads.occupation',
             ]);
+
+        // The figures the optional "Available now" column shows (one indexed row per lead).
+        if (LeadFinancialFilters::enabled()) {
+            $query->with('financialSummary:lead_id,currency,available_now,available_now_overridden,verified,as_of_date,refresh_due_on');
+        }
 
         // Next action date as a select expression so the column can be sorted
         // and filtered server-side; the display payload is attached per page
@@ -726,6 +747,7 @@ class LeadService
         $this->applyMarketingFilters($query, $request);
         $this->applyQualificationFilter($query, $request);
         $this->applyCustomFieldFilters($query, $request);
+        app(LeadFinancialFilters::class)->apply($query, $request);
     }
 
     /**
@@ -1019,10 +1041,26 @@ class LeadService
                 continue;
             }
 
+            // Financial filters carry a fixed word or a number; anything else would filter nothing.
+            if (is_string($key) && ! self::isValidFinancialFilterValue($key, $value)) {
+                continue;
+            }
+
             $cleaned[$key] = $value;
         }
 
         return $cleaned;
+    }
+
+    private static function isValidFinancialFilterValue(string $key, mixed $value): bool
+    {
+        return match (true) {
+            $key === 'fa_has' => is_string($value) && in_array($value, LeadFinancialFilters::HAS, true),
+            $key === 'fa_verified' => in_array((string) $value, ['1', '0'], true),
+            $key === 'fa_age_days_max' => is_numeric($value) && (int) $value >= 0,
+            (bool) preg_match('/^(min|max)_fa_/', $key) => is_numeric($value),
+            default => true,
+        };
     }
 
     /**
@@ -1303,6 +1341,13 @@ class LeadService
             // empty cell is never the most urgent row on the page.
             if ($sortBy === 'next_action') {
                 $query->orderByRaw("next_action_at is null, next_action_at {$sortDirection}");
+
+                return;
+            }
+
+            // Available now (financial assessment); leads with no assessment sort last both ways.
+            if ($sortBy === LeadFinancialFilters::SORT_KEY && LeadFinancialFilters::enabled()) {
+                app(LeadFinancialFilters::class)->applySort($query, $sortDirection);
 
                 return;
             }

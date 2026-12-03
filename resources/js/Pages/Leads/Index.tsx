@@ -49,7 +49,7 @@ import { useUserDateTime } from "@/Hooks/useUserDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import UniversalSearchBox from "@/Components/UniversalSearchBox";
 import usePageSearchAndFilter from "@/Hooks/usePageSearchAndFilter";
-import { createLeadFilterConfig } from "@/configs/leadFilterConfig";
+import { createLeadFilterConfig, type FinancialFilterOptions } from "@/configs/leadFilterConfig";
 import LeadFilterModal from "@/Features/Filters/EntityFilterModal";
 import ActiveFilterSentence from "@/Features/Filters/ActiveFilterSentence";
 import BulkActionSummary, {
@@ -101,6 +101,10 @@ export interface IndexProps extends Omit<PageProps, "filters"> {
     hotLeadsCount?: number;
     taskBoardColumns?: TaskboardColumn[];
     preferredContactTimes?: Array<{ value: string; label: string }>;
+    /** Line types / certainties for the Financial filters; absent unless the viewer may see financials. */
+    financialFilterOptions?: FinancialFilterOptions;
+    /** Feature on and the viewer holds view_lead_financials: shows the Available now column. */
+    canViewFinancials?: boolean;
 }
 
 const EMPTY_LIFECYCLE_STATUSES: NonNullable<
@@ -122,6 +126,8 @@ const Index = ({
     hotLeadsCount,
     taskBoardColumns = EMPTY_TASK_BOARD_COLUMNS,
     preferredContactTimes = EMPTY_PREFERRED_CONTACT_TIMES,
+    financialFilterOptions,
+    canViewFinancials = false,
 }: IndexProps) => {
     const { t } = useTranslation();
     const { td } = useTd();
@@ -152,6 +158,7 @@ const Index = ({
         pageProps.featureFlags?.["crm.leads-filter-v2"] === true;
     const showProductTour =
         pageProps.featureFlags?.["crm.list-product-tours"] === true;
+    const showFinancial = canViewFinancials;
     // Members of the departments picked in Lead settings get the marketing
     // lead flow; everyone else never sees the button.
     const canUseMarketingIntake = pageProps.marketingLeadIntake === true;
@@ -221,6 +228,7 @@ const Index = ({
                     leadLifecycleStatuses.length > 0
                         ? leadLifecycleStatuses
                         : formData["lead-lifecycle-statuses"] || [],
+                financial: financialFilterOptions,
                 filterV2: useFilterV2,
                 relationshipManagersEnabled:
                     pageProps.featureFlags?.["crm.lead-relationship-managers"] === true,
@@ -230,6 +238,7 @@ const Index = ({
             formData,
             leadLifecycleStatuses,
             preferredContactTimes,
+            financialFilterOptions,
             useFilterV2,
             pageProps.featureFlags,
         ],
@@ -453,11 +462,12 @@ const Index = ({
                     td,
                     onScheduleNextStep: setScheduleNextStepLead,
                     onOpenNextAction: setOpenNextAction,
+                    showFinancial,
                 }),
                 ["category", "source", "temperature", "created_at"],
                 isMobileResponsive,
             ),
-        [getActionItems, t, td, isMobileResponsive, viewerTimezone],
+        [getActionItems, t, td, isMobileResponsive, viewerTimezone, showFinancial],
     );
 
     // ── Page-level refresh ──────────────────────────────────────────

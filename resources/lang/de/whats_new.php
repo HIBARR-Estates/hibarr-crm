@@ -264,5 +264,18 @@ return [
                 '4' => 'Zum Entfernen klicken Sie auf den Avatar oder öffnen den Dialog erneut und klicken neben dem Namen auf Entfernen.',
             ],
         ],
+        'lead-financial-assessments' => [
+            'title' => 'Finanzbewertungen',
+            'summary' => 'Erfassen Sie die Finanzen eines Leads, halten Sie sie aktuell und filtern Sie Ihre Leads danach.',
+            'body' => 'Der neue Reiter Finanzen bei einem Lead enthält datierte Momentaufnahmen von Einkommen, Ersparnissen und Verpflichtungen. Jede Aktualisierung wird als neue Momentaufnahme gespeichert, sodass Sie immer sehen, was sich geändert hat, und in der Lead-Liste finden Sie Leads danach, was sie sich leisten können.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead und wählen Sie den Reiter Finanzen.',
+                '2' => 'Klicken Sie auf Bewertung starten (oder Bewertung aktualisieren, sobald es eine gibt) und fügen Sie Einkommen, Ersparnisse, Finanzierungsquellen oder Verpflichtungen mit Position hinzufügen hinzu.',
+                '3' => 'Legen Sie bei jeder Position Betrag, Währung und Sicherheit fest (Bestätigt, Wahrscheinlich oder Unsicher). Alles wird laufend gespeichert; mit Speichern und schließen machen Sie später weiter.',
+                '4' => 'Klicken Sie auf Prüfen und abschließen, um die Summen zu kontrollieren und die Zahlen festzuhalten. Ein Entwurf zählt erst, wenn Sie das getan haben.',
+                '5' => 'Um festzuhalten, dass Sie den Nachweis geprüft haben, klicken Sie bei der aktuellen Bewertung auf Als geprüft markieren.',
+                '6' => 'Mit Bewertungen vergleichen sehen Sie, was sich zwischen zwei Momentaufnahmen geändert hat. In der Lead-Liste öffnen Sie Filter und wählen Finanzen, um Leads danach zu finden, was sie sich leisten können.',
+            ],
+        ],
     ],
 ];

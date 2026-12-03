@@ -40,6 +40,8 @@ export interface LeadShowProps {
      * to roll up (LeadContactController@show).
      */
     hasLeadExposes?: boolean;
+    /** What the viewer may do with this lead's financial assessment (all false while the feature is off). */
+    financialAccess?: { view: boolean; edit: boolean; finalise: boolean };
     /** Deferred: the lead's call totals (Calls tab count); null when calls are off. */
     callSummary?: import("@/Components/Redesign/calls/types").CallLogSummary | null;
     notePermissions: Record<string, string>;
