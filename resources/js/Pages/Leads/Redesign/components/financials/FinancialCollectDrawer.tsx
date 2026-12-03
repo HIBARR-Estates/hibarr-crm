@@ -136,7 +136,7 @@ export default function FinancialCollectDrawer({
                         <Button variant="ghost" disabled={!draft} onClick={() => setConfirmDiscard(true)} style={{ color: T.RED }}>
                             {t("pages.leads.financials.drawer.discard")}
                         </Button>
-                        <Button variant={canFinalise ? "ghost" : "primary"} onClick={close}>
+                        <Button variant="primary" onClick={close}>
                             {t("pages.leads.financials.drawer.close")}
                         </Button>
                     </>
