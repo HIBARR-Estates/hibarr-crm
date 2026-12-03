@@ -47,6 +47,8 @@ Each is checked together with the matching lead permission for that lead (`view_
 
 ## Rollout checklist (staging first)
 
+The full step-by-step test, with expected results, is `docs/LEAD_FINANCIAL_ASSESSMENTS_SMOKE_TEST.md`. The short version:
+
 1. Settings > Leads > Financial assessments: defaults seeded for each company; crypto key shows as set; "Test rate fetch" succeeds.
 2. Give a test role view / edit / finalise separately and confirm each gate (a role with only view cannot start a draft; edit without finalise sees "Someone with finalise permission completes it").
 3. Lead page: start an update, enter lines in EUR and one crypto asset, finalise (rates frozen), verify, compare two assessments.
