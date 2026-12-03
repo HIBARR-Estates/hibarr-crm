@@ -13,6 +13,7 @@ use App\Services\DealAutomationService;
 use App\Services\LeadContactMethodService;
 use App\Services\LeadLifecycleStatusService;
 use App\Services\LeadNotificationService;
+use App\Services\FinancialAssessment\FinancialAssessmentRetention;
 use App\Services\LeadAutomationService;
 use App\Services\MlmNotificationService;
 use App\Support\LeadMergeContext;
@@ -220,6 +221,15 @@ class LeadObserver
             app(\Illuminate\Contracts\Bus\Dispatcher::class)->dispatch(
                 new \App\Jobs\PurgeSallyInsightRetentionJob('lead', $leadContact->id)
             );
+        }
+
+        // Financial assessments are erased with the lead (a merge moves them to the kept lead first).
+        try {
+            if (! LeadMergeContext::involves($leadContact->id)) {
+                app(FinancialAssessmentRetention::class)->purgeForLead((int) $leadContact->id);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('Failed to erase financial assessments for lead ID '.$leadContact->id.': '.$e->getMessage());
         }
 
         try {

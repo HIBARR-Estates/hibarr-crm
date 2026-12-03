@@ -264,5 +264,18 @@ return [
                 '4' => "Birini kaldırmak için avatarına tıklayın veya pencereyi yeniden açıp adının yanındaki Kaldır'a tıklayın.",
             ],
         ],
+        'lead-financial-assessments' => [
+            'title' => 'Finansal değerlendirmeler',
+            'summary' => 'Bir müşteri adayının finansal durumunu kaydedin, güncel tutun ve adaylarınızı buna göre filtreleyin.',
+            'body' => 'Bir adayın yeni Finans sekmesi, gelir, birikim ve yükümlülüklerinin tarihli kayıtlarını tutar. Her güncelleme yeni bir kayıt olarak saklanır; böylece nelerin değiştiğini her zaman görebilir, aday listesinde adayları karşılayabilecekleri tutara göre bulabilirsiniz.',
+            'guide' => [
+                '1' => 'Bir aday açın ve Finans sekmesini seçin.',
+                '2' => 'Değerlendirmeyi başlat\'a tıklayın (varsa Değerlendirmeyi güncelle) ve her gelir, birikim, finansman kaynağı veya yükümlülüğü Kalem ekle ile ekleyin.',
+                '3' => 'Her kalem için tutarı, para birimini ve ne kadar emin olduğunuzu (Onaylı, Olası veya Belirsiz) belirleyin. Her şey siz çalışırken kaydedilir; sonra devam etmek için Kaydet ve kapat\'ı kullanın.',
+                '4' => 'Toplamları kontrol etmek ve rakamları sabitlemek için İncele ve kesinleştir\'e tıklayın. Bunu yapana kadar taslak hesaba katılmaz.',
+                '5' => 'Belgeyi kontrol ettiğinizi kaydetmek için güncel değerlendirmede Doğrulandı olarak işaretle\'ye tıklayın.',
+                '6' => 'İki kayıt arasında neyin değiştiğini görmek için Değerlendirmeleri karşılaştır\'a tıklayın. Aday listesinde Filtreler\'i açıp Finans\'ı seçerek adayları karşılayabilecekleri tutara göre bulun.',
+            ],
+        ],
     ],
 ];

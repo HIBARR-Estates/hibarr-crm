@@ -273,5 +273,18 @@ return [
                 '4' => 'To remove one, click their avatar, or reopen the dialog and click Remove next to their name.',
             ],
         ],
+        'lead-financial-assessments' => [
+            'title' => 'Financial assessments',
+            'summary' => 'Record a lead\'s finances, keep them up to date, and filter your leads by them.',
+            'body' => 'The new Financials tab on a lead holds dated snapshots of their income, savings and commitments. Each update is saved as a new snapshot, so you can always see what changed, and you can find leads by what they can afford in the Leads list.',
+            'guide' => [
+                '1' => 'Open a lead and choose the Financials tab.',
+                '2' => 'Click Start assessment (or Update assessment once there is one) and add each income, saving, funding source or commitment with Add line.',
+                '3' => 'Set the amount, currency and how sure you are (Confirmed, Likely or Uncertain) on each line. Everything saves as you go; use Save and close to come back later.',
+                '4' => 'Click Review and finalise to check the totals and freeze the figures. A draft is not counted until you do this.',
+                '5' => 'To record that you have checked the proof, click Mark as verified on the current assessment.',
+                '6' => 'Click Compare assessments to see what changed between two snapshots. In the Leads list, open Filters and choose Financial to find leads by what they can afford.',
+            ],
+        ],
     ],
 ];

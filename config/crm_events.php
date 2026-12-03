@@ -567,6 +567,47 @@ return [
                 'primary_id' => ['type' => 'number', 'label' => 'Surviving Lead ID'],
             ],
         ],
+        // Financial assessment milestones. Timeline rows are visible to everyone who can open the lead,
+        // so these carry who/when/which assessment, never an amount, a reason or a figure.
+        [
+            'slug' => 'financial_assessment_finalised',
+            'name' => 'Financial Assessment Finalised',
+            'category' => 'lead',
+            'model_type' => 'App\\Models\\Lead',
+            'description' => 'A financial assessment was finalised on the lead.',
+            'sync_processing' => true,
+            'metadata_schema' => [
+                'comment' => ['type' => 'string', 'label' => 'Description'],
+                'assessment_id' => ['type' => 'number', 'label' => 'Assessment ID'],
+                'as_of_date' => ['type' => 'string', 'label' => 'Assessed As Of'],
+                'source' => ['type' => 'string', 'label' => 'Source'],
+            ],
+        ],
+        [
+            'slug' => 'financial_assessment_verified',
+            'name' => 'Financial Assessment Verified',
+            'category' => 'lead',
+            'model_type' => 'App\\Models\\Lead',
+            'description' => 'The lead\'s financial assessment was marked as verified.',
+            'sync_processing' => true,
+            'metadata_schema' => [
+                'comment' => ['type' => 'string', 'label' => 'Description'],
+                'assessment_id' => ['type' => 'number', 'label' => 'Assessment ID'],
+                'as_of_date' => ['type' => 'string', 'label' => 'Assessed As Of'],
+            ],
+        ],
+        [
+            'slug' => 'financial_assessment_override',
+            'name' => 'Available Now Overridden',
+            'category' => 'lead',
+            'model_type' => 'App\\Models\\Lead',
+            'description' => 'A person replaced the calculated "available now" figure when finalising a financial assessment.',
+            'sync_processing' => true,
+            'metadata_schema' => [
+                'comment' => ['type' => 'string', 'label' => 'Description'],
+                'assessment_id' => ['type' => 'number', 'label' => 'Assessment ID'],
+            ],
+        ],
         [
             'slug' => 'lead_first_contact',
             'name' => 'First Contact',

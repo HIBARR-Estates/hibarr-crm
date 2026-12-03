@@ -110,6 +110,20 @@ export interface Lead {
 
     /** Soonest open task or scheduled meeting; null when the lead has neither. */
     next_action?: LeadNextAction | null;
+
+    /** Current final financial assessment, when the feature is on and the lead has one. */
+    financial_summary?: LeadFinancialSummaryRow | null;
+}
+
+export interface LeadFinancialSummaryRow {
+    /** Reporting currency of the assessment (ISO code). */
+    currency: string;
+    /** Decimal strings, as the API serialises them. */
+    available_now: string;
+    available_now_overridden: boolean;
+    verified: boolean;
+    as_of_date: string;
+    refresh_due_on: string | null;
 }
 
 export interface LeadNextAction {
