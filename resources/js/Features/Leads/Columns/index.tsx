@@ -18,6 +18,9 @@ import { identityTd, type TdFn } from "@/lib/dynamicTranslation";
 import Icon from "@/Components/Redesign/primitives/Icon";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import ContactSlaCell from "@/Features/Leads/ContactSla/ContactSlaCell";
+import type { ContactCtaActions } from "@/Features/Leads/ContactSla/contactCta";
+import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
 
 /** Soft-fill triplets — same recipe as the Next Action urgency pills. */
 const LEAD_TEMPERATURE_STYLE: Record<string, { bg: string; fg: string; bd: string }> = {
@@ -286,6 +289,14 @@ interface LeadColumnOptions {
     td?: TdFn;
     onScheduleNextStep?: (lead: Lead) => void;
     onOpenNextAction?: (action: { type: "task" | "meeting"; id: number }) => void;
+    /** The contact clock of each lead, keyed by lead id. Present (even empty) once the column should show. */
+    contactSlas?: Record<number, ContactSla> | null;
+    /** The company's mapping of recommended method to what the button does. */
+    contactCtaActions?: Partial<ContactCtaActions> | null;
+    /** Whether this user can place a call from the CRM. */
+    canPlaceCall?: boolean;
+    /** Show the Time to contact column (the contact-clock feature is on). */
+    showContactSla?: boolean;
 }
 
 export const LEAD_TABLE_COLUMNS = (
@@ -301,6 +312,10 @@ export const LEAD_TABLE_COLUMNS = (
                   td,
                   onScheduleNextStep: undefined,
                   onOpenNextAction: undefined,
+                  contactSlas: undefined,
+                  contactCtaActions: undefined,
+                  canPlaceCall: false,
+                  showContactSla: false,
               }
             : {
                   actionItems: options.actionItems,
@@ -308,6 +323,10 @@ export const LEAD_TABLE_COLUMNS = (
                   td: options.td ?? td,
                   onScheduleNextStep: options.onScheduleNextStep,
                   onOpenNextAction: options.onOpenNextAction,
+                  contactSlas: options.contactSlas,
+                  contactCtaActions: options.contactCtaActions,
+                  canPlaceCall: options.canPlaceCall ?? false,
+                  showContactSla: options.showContactSla ?? false,
               };
 
     const {
@@ -316,6 +335,10 @@ export const LEAD_TABLE_COLUMNS = (
         td: translateDynamic,
         onScheduleNextStep,
         onOpenNextAction,
+        contactSlas,
+        contactCtaActions,
+        canPlaceCall,
+        showContactSla,
     } = resolved;
 
     return [
@@ -378,6 +401,35 @@ export const LEAD_TABLE_COLUMNS = (
                 );
             },
         },
+        ...(showContactSla
+            ? [
+            {
+                title: (
+                    <span className="flex items-center">
+                        {translateDynamic("Time to contact", { source: "en" })}
+                        <PageDataSorter
+                            field="contact_due"
+                            routeName="lead-contact.index"
+                        />
+                    </span>
+                ),
+                key: "contact_sla",
+                width: 190,
+                onHeaderCell: () =>
+                    headerCell({ color: T.NAVY }, "leads-th-contact-sla"),
+                onCell: () => bodyCell({}),
+                render: (_: unknown, record: Lead) => (
+                    <ContactSlaCell
+                        lead={record}
+                        sla={contactSlas?.[record.id]}
+                        loaded={contactSlas != null}
+                        actions={contactCtaActions}
+                        canCall={canPlaceCall}
+                    />
+                ),
+            },
+              ]
+            : []),
         {
             title: (
                 <span className="flex items-center">

@@ -339,16 +339,56 @@ class LeadContactSlaService
     }
 
     /**
+     * The clock to show for each of many leads (the lead table), in two queries rather than one per
+     * row. Same pick as currentFor(): the open clock due first, else the latest ended one. Leads
+     * with no clock are absent from the result.
+     *
+     * @param  list<int>  $leadIds
+     * @return array<int, array<string, mixed>>  keyed by lead id
+     */
+    public function currentForMany(array $leadIds, ?CarbonImmutable $now = null): array
+    {
+        $leadIds = array_values(array_unique(array_map('intval', $leadIds)));
+        if ($leadIds === [] || ! self::enabled()) {
+            return [];
+        }
+
+        $rows = LeadContactSla::withoutGlobalScopes()
+            ->whereIn('lead_id', $leadIds)
+            ->get()
+            ->groupBy('lead_id');
+
+        $picked = [];
+        foreach ($rows as $leadId => $group) {
+            $open = $group
+                ->whereIn('status', [LeadContactSla::STATUS_AWAITING_OWNER, LeadContactSla::STATUS_RUNNING])
+                // A clock with no deadline yet (waiting for an owner) sorts after those with one.
+                ->sortBy(fn (LeadContactSla $row) => $row->due_at?->getTimestamp() ?? PHP_INT_MAX)
+                ->first();
+            $picked[(int) $leadId] = $open ?? $group->sortByDesc('id')->first();
+        }
+
+        // One lookup of every name the page shows, not one per row.
+        $userIds = collect($picked)->flatMap(fn ($row) => [$row->owner_user_id, $row->contacted_by_user_id])->filter()->unique()->all();
+        $names = $userIds === [] ? collect() : User::withoutGlobalScopes()->whereIn('id', $userIds)->pluck('name', 'id');
+
+        return collect($picked)
+            ->map(fn (LeadContactSla $row) => $this->present($row, $now, $names))
+            ->all();
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, string>|null  $names  user id => name, to skip the lookup
      * @return array<string, mixed>
      */
-    public function present(LeadContactSla $row, ?CarbonImmutable $now = null): array
+    public function present(LeadContactSla $row, ?CarbonImmutable $now = null, ?\Illuminate\Support\Collection $names = null): array
     {
         $now ??= CarbonImmutable::now();
         $running = $row->status === LeadContactSla::STATUS_RUNNING;
         $window = $row->window;
         $open = $window === null || BusinessHours::isOpen($now, $window);
 
-        $names = User::withoutGlobalScopes()
+        $names ??= User::withoutGlobalScopes()
             ->whereIn('id', array_filter([$row->owner_user_id, $row->contacted_by_user_id]))
             ->pluck('name', 'id');
 

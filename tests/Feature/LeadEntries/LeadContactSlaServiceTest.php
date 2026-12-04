@@ -450,4 +450,54 @@ class LeadContactSlaServiceTest extends LeadEntryTestCase
         $this->assertSame('2026-11-23T16:00:00+00:00', CarbonImmutable::parse($present['window_closes_at'])->setTimezone('UTC')->toIso8601String());
         $this->assertNull($this->service->present($this->service->openForEntry($this->entry(['window' => null], '07')))['remaining_working_seconds']);
     }
+
+    public function test_the_lead_table_lookup_returns_the_running_clock_keyed_by_lead(): void
+    {
+        $entry = $this->entry();
+        $row = $this->sla($entry);
+
+        $many = $this->service->currentForMany([$this->leadId, 999999]);
+
+        $this->assertSame([$this->leadId], array_keys($many));
+        $this->assertSame($row->id, $many[$this->leadId]['id']);
+        $this->assertSame('running', $many[$this->leadId]['status']);
+        $this->assertSame('call', $many[$this->leadId]['recommended_method']);
+        $this->assertNotNull($many[$this->leadId]['due_at']);
+        // The same clock the lead page shows.
+        $this->assertSame($this->service->currentFor($this->leadId)['id'], $many[$this->leadId]['id']);
+    }
+
+    public function test_the_lead_table_lookup_prefers_an_open_clock_to_an_ended_one(): void
+    {
+        $first = $this->entry([], '01');
+        $this->service->registerContact($this->leadId, 'call', 1, CarbonImmutable::now()->addMinutes(2));
+        $this->assertSame('met', $this->sla($first)->status);
+
+        $second = $this->entry([], '02');
+        $many = $this->service->currentForMany([$this->leadId]);
+
+        $this->assertSame($this->sla($second)->id, $many[$this->leadId]['id']);
+        $this->assertSame('running', $many[$this->leadId]['status']);
+    }
+
+    public function test_the_lead_table_lookup_shows_how_an_ended_clock_went_when_nothing_is_open(): void
+    {
+        $this->entry();
+        $this->service->registerContact($this->leadId, 'email', 1, CarbonImmutable::now()->addMinutes(2));
+
+        $many = $this->service->currentForMany([$this->leadId]);
+
+        $this->assertSame('met', $many[$this->leadId]['status']);
+        $this->assertSame('email', $many[$this->leadId]['contact_method']);
+        $this->assertFalse($many[$this->leadId]['used_recommended_method']);
+    }
+
+    public function test_the_lead_table_lookup_is_empty_when_the_feature_is_off_or_there_are_no_ids(): void
+    {
+        $this->entry();
+        $this->assertSame([], $this->service->currentForMany([]));
+
+        $this->setFeatureFlag(LeadContactSlaService::FLAG, false);
+        $this->assertSame([], $this->service->currentForMany([$this->leadId]));
+    }
 }

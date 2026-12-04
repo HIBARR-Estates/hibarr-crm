@@ -3,6 +3,11 @@ export interface SlaSettings {
     min_hours: number;
     max_hours: number;
     default_hours: number;
+    contact_actions?: import("@/Features/Leads/ContactSla/contactCta").ContactCtaActions;
+    contact_action_options?: Record<
+        import("@/Pages/Leads/Redesign/adapters/contactSla").ContactMethod,
+        import("@/Features/Leads/ContactSla/contactCta").ContactCtaAction[]
+    >;
 }
 
 export interface LeadSourceRow {

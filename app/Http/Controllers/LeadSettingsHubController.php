@@ -11,6 +11,7 @@ use App\Models\LeadSetting;
 use App\Models\LeadSource;
 use App\Services\Dashboard\DashboardMetricsService;
 use App\Services\LeadLifecycleStatusService;
+use App\Support\ContactCtaActions;
 use App\Support\MarketingLeadIntake;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -215,6 +216,25 @@ class LeadSettingsHubController extends AccountBaseController
         return response()->json(Reply::success(__('messages.updateSuccess')));
     }
 
+    /**
+     * What the call-to-action on the lead table does for each recommended contact method.
+     */
+    public function updateContactActions(Request $request)
+    {
+        $rules = [];
+        foreach (ContactCtaActions::METHODS as $method) {
+            $rules[$method] = ['required', 'string', Rule::in(ContactCtaActions::ALLOWED[$method])];
+        }
+        $validated = $request->validate($rules);
+
+        $actions = ContactCtaActions::resolve($validated);
+        LeadSetting::persistContactCtaActions($actions, (int) user()->id);
+
+        return response()->json(Reply::successWithData(__('messages.updateSuccess'), [
+            'contact_actions' => $actions,
+        ]));
+    }
+
     public function storeSource(Request $request)
     {
         abort_403(! in_array(user()->permission('add_lead_sources'), ['all', 'added'], true));
@@ -357,7 +377,7 @@ class LeadSettingsHubController extends AccountBaseController
     }
 
     /**
-     * @return array{first_contact_sla_hours: int, min_hours: int, max_hours: int, default_hours: int}
+     * @return array{first_contact_sla_hours: int, min_hours: int, max_hours: int, default_hours: int, contact_actions: array<string, string>, contact_action_options: array<string, list<string>>}
      */
     private function settingsData(): array
     {
@@ -368,6 +388,8 @@ class LeadSettingsHubController extends AccountBaseController
             'min_hours' => DashboardMetricsService::SLA_HOURS_MIN,
             'max_hours' => DashboardMetricsService::SLA_HOURS_MAX,
             'default_hours' => DashboardMetricsService::SLA_HOURS_DEFAULT,
+            'contact_actions' => ContactCtaActions::forCompany(),
+            'contact_action_options' => ContactCtaActions::ALLOWED,
         ];
     }
 

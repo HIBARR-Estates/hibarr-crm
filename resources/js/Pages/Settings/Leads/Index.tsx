@@ -12,6 +12,7 @@ import useTranslation from "@/Hooks/useTranslation";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { useApiMutate } from "@/lib/api/client/useApiMutate";
 import type { ApiResponse } from "@/lib/api/types";
+import ContactActionsSection from "./ContactActionsSection";
 import FirstContactSlaTab from "./FirstContactSlaTab";
 import LeadOriginsSection from "./LeadOriginsSection";
 import LeadSourcesSection from "./LeadSourcesSection";
@@ -324,6 +325,7 @@ export default function LeadSettingsIndex({
                             />
                         )}
                         {tab === "sla" && (
+                            <>
                             <FirstContactSlaTab
                                 settings={settings}
                                 hours={hours}
@@ -335,6 +337,11 @@ export default function LeadSettingsIndex({
                                 }}
                                 onSave={handleSave}
                             />
+                            <ContactActionsSection
+                                actions={settings.contact_actions}
+                                options={settings.contact_action_options}
+                            />
+                            </>
                         )}
                     </div>
                 </div>
