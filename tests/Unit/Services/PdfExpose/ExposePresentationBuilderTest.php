@@ -24,9 +24,7 @@ class ExposePresentationBuilderTest extends TestCase
         $this->assertSame(ExposeClientDto::SCHEMA_VERSION, $dto['schema_version']);
         $this->assertSame([], $dto['facility_items']);
         $this->assertSame([], $dto['infrastructure_items']);
-        $this->assertIsArray($dto['airport_items']);
-        $this->assertCount(3, $dto['airport_items']);
-        $this->assertSame('fallback', $dto['airport_items'][0]['source']);
+        $this->assertSame([], $dto['airport_items']);
         $this->assertArrayHasKey('hero', $dto['assets']);
         $this->assertSame([], $dto['assets']['hero']);
         $this->assertFalse($dto['presence']['facilities']);
@@ -63,7 +61,7 @@ class ExposePresentationBuilderTest extends TestCase
         $this->assertTrue(ExposePresentationBuilder::from($config)->toClientDto()->toArray()['presence']['facilities']);
     }
 
-    public function test_airport_fallbacks_are_marked_as_fallback_source(): void
+    public function test_client_dto_returns_only_configured_airports_without_padding(): void
     {
         $config = $this->makeConfig([
             'location_airports' => [
@@ -83,15 +81,57 @@ class ExposePresentationBuilderTest extends TestCase
             ],
         ]);
 
+        $dto = ExposePresentationBuilder::from($config)->toClientDto()->toArray();
+        $airports = $dto['airport_items'];
+
+        $this->assertCount(1, $airports);
+        $this->assertSame('location', $airports[0]['source']);
+        $this->assertSame('Real Airport', $airports[0]['name']);
+        $this->assertSame('ECN', $airports[0]['code']);
+        $this->assertSame('https://cdn.example/airport.jpg', $airports[0]['image_url']);
+        $this->assertTrue($dto['presence']['airports']);
+    }
+
+    public function test_client_dto_does_not_substitute_project_photos_for_missing_airport_images(): void
+    {
+        $config = $this->makeConfig([
+            'location_airports' => [
+                ['name' => 'No Image Airport', 'code' => 'LCA', 'travelTimeInMin' => 55, 'image' => null],
+            ],
+            'assets' => [
+                'exterior' => ['https://cdn.example/ext-0.jpg'],
+            ],
+        ]);
+
         $airports = ExposePresentationBuilder::from($config)->toClientDto()->toArray()['airport_items'];
+
+        $this->assertCount(1, $airports);
+        $this->assertNull($airports[0]['image_url']);
+    }
+
+    public function test_pdf_props_still_pad_airports_to_three_fallback_tiles(): void
+    {
+        $config = $this->makeConfig([
+            'location_airports' => [
+                ['name' => 'Real Airport', 'code' => 'ECN', 'travelTimeInMin' => 40, 'image' => 'https://cdn.example/airport.jpg'],
+            ],
+            'assets' => [
+                'exterior' => [
+                    'https://cdn.example/ext-0.jpg',
+                    'https://cdn.example/ext-1.jpg',
+                    'https://cdn.example/ext-2.jpg',
+                ],
+            ],
+        ]);
+
+        $airports = ExposePresentationBuilder::from($config)->toPdfProps()['airportItems'];
 
         $this->assertCount(3, $airports);
         $this->assertSame('location', $airports[0]['source']);
-        $this->assertSame('Real Airport', $airports[0]['name']);
         $this->assertSame('fallback', $airports[1]['source']);
         $this->assertSame('Larnaca International', $airports[1]['name']);
+        $this->assertSame('https://cdn.example/ext-1.jpg', $airports[1]['image']);
         $this->assertSame('fallback', $airports[2]['source']);
-        $this->assertTrue(ExposePresentationBuilder::from($config)->toClientDto()->toArray()['presence']['airports']);
     }
 
     public function test_to_pdf_props_includes_blade_aliases(): void
