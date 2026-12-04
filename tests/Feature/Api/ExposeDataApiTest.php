@@ -66,7 +66,9 @@ class ExposeDataApiTest extends TestCase
 
         $this->assertIsArray($response->json('data.facility_items'));
         $this->assertIsArray($response->json('data.assets.hero'));
-        $this->assertCount(3, $response->json('data.airport_items'));
+        // No airports configured on the project location → no padded placeholders.
+        $this->assertSame([], $response->json('data.airport_items'));
+        $this->assertFalse($response->json('data.presence.airports'));
         $this->assertSame([], $response->json('data.infrastructure_items'));
     }
 
