@@ -621,6 +621,11 @@ return [
                 'title' => 'Noch keine Finanzbewertung',
                 'description' => 'Erfassen Sie Einkommen, Ersparnisse, Finanzierungsquellen und Verpflichtungen. Jede Aktualisierung wird zu einer datierten Momentaufnahme, so lässt sich die Entwicklung nachvollziehen.',
                 'start' => 'Bewertung starten',
+                'steps' => [
+                    'collect' => ['title' => 'Erfassen', 'hint' => 'Einkommen, Vermögen, Finanzierung und Verpflichtungen Position für Position hinzufügen.'],
+                    'review' => ['title' => 'Prüfen', 'hint' => 'Summen und Wechselkurse prüfen, bevor etwas gezählt wird.'],
+                    'finalise' => ['title' => 'Abschließen', 'hint' => 'Als datierten Stand einfrieren. Die Verifizierung ist ein separater Schritt.'],
+                ],
             ],
             'drawer' => [
                 'title_new' => 'Neue Finanzbewertung',
@@ -642,6 +647,16 @@ return [
                 'review' => 'Prüfen und abschließen',
                 'needs_finaliser' => 'Sie können dies ausfüllen und speichern. Eine Person mit Abschlussberechtigung prüft und schließt es ab.',
                 'no_provider' => 'Für den Kursanbieter ist kein API-Schlüssel gesetzt, Krypto-Positionen können daher noch nicht umgerechnet werden. Bitten Sie einen Admin, ihn einzutragen.',
+                'step_details' => 'Über diese Bewertung',
+                'step_details_hint' => 'Woher die Zahlen stammen und für welches Datum sie gelten.',
+                'step_lines' => 'Positionen',
+                'step_lines_hint' => 'Fügen Sie je Einkommen, Vermögenswert, Finanzierungsquelle oder Verpflichtung eine Position hinzu. Überspringen Sie, was nicht zutrifft.',
+                'step_review' => 'Prüfen',
+                'step_review_hint' => 'Prüfen Sie den bisherigen Entwurf. Erst mit dem Abschließen wird etwas gezählt.',
+                'add_a_line' => 'Position hinzufügen:',
+                'starting' => 'Entwurf wird gestartet…',
+                'totals_title' => 'Entwurf bisher',
+                'totals_pending' => 'Die Summen aktualisieren sich beim Speichern des Entwurfs.',
             ],
             'editor' => [
                 'amount_for' => 'Betrag für {{type}}',
@@ -660,6 +675,9 @@ return [
                 'proof_hint' => 'Laden Sie Dokumente im Tab „Dateien“ hoch und wählen Sie sie hier aus.',
                 'note' => 'Notiz',
                 'remove' => 'Position entfernen',
+                'details' => 'Details',
+                'remove_for' => '{{type}} entfernen',
+                'amount_placeholder' => '0',
             ],
             'finalise' => [
                 'subtitle_one' => 'Entwurf vom {{date}} · {{count}} Position',

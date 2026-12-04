@@ -65,6 +65,20 @@ export function formatMoney(
     return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: 8 }).format(amount)} ${code}`;
 }
 
+/** The symbol drawn inside an amount box ("€"); empty for crypto tickers, which have none. */
+export function currencySymbol(currency: string, cryptoCurrencies: readonly string[] = []): string {
+    const code = currency.toUpperCase();
+    if (cryptoCurrencies.includes(code) || code.length !== 3) return "";
+    try {
+        const part = new Intl.NumberFormat(undefined, { style: "currency", currency: code, currencyDisplay: "narrowSymbol" })
+            .formatToParts(0)
+            .find((entry) => entry.type === "currency");
+        return part?.value ?? "";
+    } catch {
+        return "";
+    }
+}
+
 /** "+€500" / "−€500"; null when nothing changed. */
 export function formatDelta(
     now: number,

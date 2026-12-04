@@ -629,6 +629,11 @@ return [
                 'title' => 'No financial assessment yet',
                 'description' => 'Capture income, savings, funding sources and commitments. Every update becomes a dated snapshot, so you can see how the picture changes over time.',
                 'start' => 'Start assessment',
+                'steps' => [
+                    'collect' => ['title' => 'Collect', 'hint' => 'Add income, assets, funding and commitments line by line.'],
+                    'review' => ['title' => 'Review', 'hint' => 'Check the totals and exchange rates before anything is counted.'],
+                    'finalise' => ['title' => 'Finalise', 'hint' => 'Freeze it as a dated snapshot. Verification is a separate step.'],
+                ],
             ],
             'drawer' => [
                 'title_new' => 'New financial assessment',
@@ -650,6 +655,16 @@ return [
                 'review' => 'Review and finalise',
                 'needs_finaliser' => 'You can fill this in and save it. Someone with finalise permission reviews and finalises it.',
                 'no_provider' => 'No API key is set for the crypto rate provider, so crypto lines cannot be converted yet. Ask an admin to add it.',
+                'step_details' => 'About this assessment',
+                'step_details_hint' => 'Where the figures come from and the date they are true for.',
+                'step_lines' => 'Lines',
+                'step_lines_hint' => 'Add a line for each income, asset, funding source or commitment. Skip what does not apply.',
+                'step_review' => 'Review',
+                'step_review_hint' => 'Check the draft so far. Nothing is counted until you finalise.',
+                'add_a_line' => 'Add a line:',
+                'starting' => 'Starting your draft…',
+                'totals_title' => 'Draft so far',
+                'totals_pending' => 'Totals update as the draft saves.',
             ],
             'editor' => [
                 'amount_for' => 'Amount for {{type}}',
@@ -668,6 +683,9 @@ return [
                 'proof_hint' => 'Upload documents on the Files tab, then pick one here.',
                 'note' => 'Note',
                 'remove' => 'Remove line',
+                'details' => 'Details',
+                'remove_for' => 'Remove {{type}}',
+                'amount_placeholder' => '0',
             ],
             'finalise' => [
                 'subtitle_one' => 'Draft as of {{date}} · {{count}} line',

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Skeleton } from "antd";
 import Badge from "@/Components/Redesign/primitives/Badge";
 import Button from "@/Components/Redesign/primitives/Button";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
@@ -18,6 +17,7 @@ import FinancialFinaliseModal from "./FinancialFinaliseModal";
 import FinancialHistoryRail from "./FinancialHistoryRail";
 import FinancialLineGroups from "./FinancialLineGroups";
 import FinancialStatCards from "./FinancialStatCards";
+import { TabDeferredSkeleton } from "@/Pages/Deals/Redesign/components/workspace/overview/overviewShared";
 
 interface FinancialsTabProps {
     financials: LeadFinancials;
@@ -43,8 +43,9 @@ export default function FinancialsTab({ financials, files }: FinancialsTabProps)
 
     const { data } = financials;
 
+    // The first load is a background request: show the same skeleton as the other tabs.
     if (financials.loading || (data === null && !financials.loadFailed)) {
-        return <Skeleton active paragraph={{ rows: 8 }} />;
+        return <TabDeferredSkeleton />;
     }
 
     if (data === null) {
@@ -67,17 +68,19 @@ export default function FinancialsTab({ financials, files }: FinancialsTabProps)
         history.find((assessment) => assessment.id !== current?.id) ??
         null;
 
-    const openDrawer = async () => {
-        if (!draft) {
-            const ok = await financials.startDraft();
-            if (!ok) return;
-        }
+    // The sheet opens at once; a new draft is created behind it and fills the sheet in.
+    const openDrawer = () => {
         setDrawerOpen(true);
+        if (!draft) {
+            void financials.startDraft().then((ok) => {
+                if (!ok) setDrawerOpen(false);
+            });
+        }
     };
 
     const startButton = (label: string) =>
         canEdit ? (
-            <Button variant="primary" icon={<Icon name="plus" size={14} />} onClick={() => void openDrawer()} loading={financials.pending === "start"}>
+            <Button variant="primary" icon={<Icon name="plus" size={14} />} onClick={openDrawer}>
                 {label}
             </Button>
         ) : null;
@@ -111,6 +114,12 @@ export default function FinancialsTab({ financials, files }: FinancialsTabProps)
                 </div>
                 {current && !draft && startButton(t("pages.leads.financials.update"))}
             </div>
+
+            {!drawerOpen && financials.failure?.message && (
+                <div role="alert" style={{ padding: "10px 14px", borderRadius: 10, background: T.RED_SOFT, border: `1px solid ${T.RED_MID}`, color: T.RED, fontSize: 13 }}>
+                    {financials.failure.message}
+                </div>
+            )}
 
             {draft && (
                 <section style={{ ...CARD, overflow: "hidden", borderColor: T.BLUE_MID }}>
@@ -183,24 +192,48 @@ export default function FinancialsTab({ financials, files }: FinancialsTabProps)
                             updating={financials.pending === "start"}
                             onCompare={() => setCompareOpen(true)}
                             onVerify={() => void financials.verify(current.id)}
-                            onUpdate={() => void openDrawer()}
+                            onUpdate={openDrawer}
                         />
                     </div>
                 </div>
             ) : (
                 !draft && (
-                    <div style={{ maxWidth: 720 }}>
-                        <EmptyState
-                            icon="wallet"
-                            title={t("pages.leads.financials.empty.title")}
-                            description={t("pages.leads.financials.empty.description")}
-                            action={canEdit ? { label: t("pages.leads.financials.empty.start"), onClick: () => void openDrawer(), loading: financials.pending === "start" } : undefined}
-                        />
-                    </div>
+                    <EmptyState
+                        icon="wallet"
+                        title={t("pages.leads.financials.empty.title")}
+                        description={t("pages.leads.financials.empty.description")}
+                        action={canEdit ? { label: t("pages.leads.financials.empty.start"), onClick: openDrawer } : undefined}
+                        footer={
+                            <ol
+                                className="mx-auto"
+                                style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, listStyle: "none", margin: "8px 0 0", padding: 0, textAlign: "left" }}
+                            >
+                                {(["collect", "review", "finalise"] as const).map((step, index) => (
+                                    <li key={step} className="flex items-start" style={{ gap: 10, padding: 12, background: T.WHITE, border: `1px solid ${T.BORDER}`, borderRadius: 10 }}>
+                                        <span
+                                            aria-hidden="true"
+                                            className="flex shrink-0 items-center justify-center"
+                                            style={{ width: 24, height: 24, borderRadius: 999, background: T.NAVY, color: T.WHITE, fontSize: 12, fontWeight: 600 }}
+                                        >
+                                            {index + 1}
+                                        </span>
+                                        <span style={{ minWidth: 0 }}>
+                                            <span style={{ display: "block", fontSize: 13, fontWeight: 600, color: T.TEXT }}>
+                                                {t(`pages.leads.financials.empty.steps.${step}.title`)}
+                                            </span>
+                                            <span style={{ display: "block", fontSize: 12, color: T.TEXT_MUTED }}>
+                                                {t(`pages.leads.financials.empty.steps.${step}.hint`)}
+                                            </span>
+                                        </span>
+                                    </li>
+                                ))}
+                            </ol>
+                        }
+                    />
                 )
             )}
 
-            {draft && (
+            {(draft || drawerOpen) && canEdit && (
                 <FinancialCollectDrawer
                     open={drawerOpen}
                     financials={financials}

@@ -602,6 +602,11 @@ return [
                 'title' => 'Henüz finansal değerlendirme yok',
                 'description' => 'Gelir, birikim, finansman kaynakları ve yükümlülükleri kaydedin. Her güncelleme tarihli bir kayda dönüşür; böylece tablonun zaman içinde nasıl değiştiğini görebilirsiniz.',
                 'start' => 'Değerlendirmeyi başlat',
+                'steps' => [
+                    'collect' => ['title' => 'Topla', 'hint' => 'Gelir, varlık, finansman ve yükümlülükleri kalem kalem ekleyin.'],
+                    'review' => ['title' => 'İncele', 'hint' => 'Hiçbir şey sayılmadan önce toplamları ve döviz kurlarını kontrol edin.'],
+                    'finalise' => ['title' => 'Kesinleştir', 'hint' => 'Tarihli bir kayıt olarak dondurun. Doğrulama ayrı bir adımdır.'],
+                ],
             ],
             'drawer' => [
                 'title_new' => 'Yeni finansal değerlendirme',
@@ -623,6 +628,16 @@ return [
                 'review' => 'İncele ve kesinleştir',
                 'needs_finaliser' => 'Bunu doldurup kaydedebilirsiniz. Kesinleştirme yetkisi olan biri inceleyip kesinleştirir.',
                 'no_provider' => 'Kripto kur sağlayıcısı için API anahtarı tanımlı değil; kripto kalemler henüz çevrilemiyor. Bir yöneticiden eklemesini isteyin.',
+                'step_details' => 'Bu değerlendirme hakkında',
+                'step_details_hint' => 'Rakamların nereden geldiği ve hangi tarih için geçerli olduğu.',
+                'step_lines' => 'Kalemler',
+                'step_lines_hint' => 'Her gelir, varlık, finansman kaynağı veya yükümlülük için bir kalem ekleyin. Geçerli olmayanları atlayın.',
+                'step_review' => 'İncele',
+                'step_review_hint' => 'Taslağı şimdiye kadar kontrol edin. Kesinleştirene kadar hiçbir şey sayılmaz.',
+                'add_a_line' => 'Kalem ekle:',
+                'starting' => 'Taslağınız başlatılıyor…',
+                'totals_title' => 'Şimdiye kadarki taslak',
+                'totals_pending' => 'Toplamlar taslak kaydedildikçe güncellenir.',
             ],
             'editor' => [
                 'amount_for' => '{{type}} tutarı',
@@ -641,6 +656,9 @@ return [
                 'proof_hint' => 'Belgeleri Dosyalar sekmesinden yükleyin, sonra burada seçin.',
                 'note' => 'Not',
                 'remove' => 'Kalemi kaldır',
+                'details' => 'Ayrıntılar',
+                'remove_for' => '{{type}} kalemini kaldır',
+                'amount_placeholder' => '0',
             ],
             'finalise' => [
                 'subtitle_one' => '{{date}} tarihli taslak · {{count}} kalem',

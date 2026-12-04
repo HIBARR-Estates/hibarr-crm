@@ -748,3 +748,47 @@
         min-height: 44px;
     }
 }
+
+/* Lead financial assessment sheet (Pages/Leads/Redesign/components/financials).
+   One grid for the column header and every line so amounts, frequencies and
+   certainties line up across rows; the sheet is a size container so it stacks
+   by its own width (a drawer is narrower than the viewport), not the window's. */
+.dr-fin-sheet {
+    container-type: inline-size;
+    overflow-wrap: normal;
+}
+
+.dr-fin-grid {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) 244px 112px 132px 72px;
+    column-gap: 12px;
+    align-items: center;
+}
+
+.dr-fin-grid-head {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--dr-text-muted);
+}
+
+.dr-fin-nowrap {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@container (max-width: 800px) {
+    .dr-fin-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px;
+        row-gap: 8px;
+    }
+
+    .dr-fin-grid > .dr-fin-cell-type,
+    .dr-fin-grid > .dr-fin-cell-amount {
+        grid-column: 1 / -1;
+    }
+
+    .dr-fin-grid-head {
+        display: none;
+    }
+}

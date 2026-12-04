@@ -309,3 +309,23 @@ Delivered behind `crm.lead-financial-assessments`; with the flag off every filte
 **Decided since**: Q4 (a custom-field migration never finalises; drafts only) and access (carried over from the lead permissions). **Not built**: proof upload inside the collect drawer, line reordering and the "manage kinds and types" shortcut, an optional "allow in AI summaries" setting, a retry job for failed erasure, and the deferred deal link and gRPC.
 
 **Follow-up fixes**: the Blade automation editor's `triggerHelp` object had an unescaped apostrophe in the `meeting_attended` text (a JavaScript syntax error that disabled that page's script); it is escaped and the whole script block now passes `node --check`.
+
+## 18. Financials tab UI rework (plan)
+
+Problems reported on the first build: the empty tab does not fill the tab area, the assessment sheet packs lines, sources and fields together, every edit waits on a server round trip, amounts are plain text boxes, and the loading state is an antd skeleton that looks nothing like the other tabs.
+
+**Findings from the audit**
+- Empty state is wrapped in `maxWidth: 720` (`FinancialsTab.tsx`); every other tab's `EmptyState` fills the tab.
+- Loading is antd `<Skeleton>`; the Notes/Tasks/Meetings tabs use `TabDeferredSkeleton` (`animate-pulse`, `bg-dr-skeleton`).
+- `openDrawer` awaits `startDraft` before the drawer opens, `addLine` awaits a POST (with `amount: 0`) before the row exists, and every response replaces the whole state, so typing next to a pending save is overwritten.
+- A line is a wrapping flex row (name, amount box, two selects, ⋯) plus a second flex row of certainty/badges; nothing lines up between rows.
+- Deals already has a money field (`DealMoneyInput` + `adapters/moneyInput`) but it lives under `Pages/Deals`, so nothing else can use it.
+
+**Plan**
+1. *Tab states.* Loading uses the shared `TabDeferredSkeleton` (called from `LeadViewRedesign` like the other tabs). The empty state fills the full width and carries a three-step preview (Collect → Review → Finalise) with the Start assessment button.
+2. *Shared `MoneyInput`.* New `Components/Redesign/primitives/MoneyInput.tsx` (thousand separators, decimal/comma handling, paste parsing, optional attached currency picker); the adapter moves to `Components/Redesign/adapters/`; `DealMoneyInput` becomes a thin wrapper.
+3. *Local-first drafts.* `useLeadFinancials` keeps the last server payload plus a local overlay (pending line patches, temporary added lines, removed ids, draft-field patches). The view is payload + overlay, so edits, additions and removals show instantly. Saves are debounced per line and still run one after another; a temporary line's id is resolved when its POST returns; the overlay entry is dropped only when no newer edit exists. `flush()` waits for everything before finalise or closing. A refused save shows the reason and resyncs from the server. Starting a draft opens the sheet at once with a skeleton body.
+4. *The sheet, in three numbered steps.* (1) About this assessment: source, as-of date, reporting currency, each with its own label. (2) Lines: one card per kind with a subtotal and an "Add line" action; an empty kind shows its types as quick-add chips. (3) Review: running totals from the draft preview and the Review and finalise button. Lines use one fixed grid (Type · Amount with currency · Frequency · Certainty · actions) with a column header per card, no wrapping, tabular numbers; below the sheet breakpoint the grid stacks into two aligned rows. Extra details (available from, contributor, proof, note) stay behind "More".
+5. *Verification.* tsc (only the 9 known errors), browser screenshots of empty, loading, sheet empty/filled and narrow widths, harness tests, What's New copy and its test if labels change.
+
+**As built (§18).** Shared `MoneyInput` (`Components/Redesign/primitives`) with `DealMoneyInput` as a thin wrapper; `adapters/financialDraft.ts` (overlay) + `useLeadFinancials` (local-first queue, `flush()`, `saving`); sheet split into `FinancialCollectDrawer` (three numbered steps), `FinancialKindCard` and `FinancialLineRow` (shared `.dr-fin-grid` in `redesign.css`, container-query stacking below 800px). Checked in the sandbox with a 2.5 s artificial server delay: the sheet opens in ~80 ms, a new line appears focused in ~80 ms, typed amounts show immediately, and an edit session sends one GET, one draft POST and one PUT per edited line (no refetches).
