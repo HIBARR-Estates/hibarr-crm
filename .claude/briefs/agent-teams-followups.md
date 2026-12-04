@@ -75,17 +75,18 @@ the server really lets them — grants never lower a role, D1). Two different co
 
 ---
 
-## 2. Decisions needed (my recommendation first)
+## 2. Decisions (settled)
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| D20 | What does **Team** show? | Records owned/assigned to **any team member including me** (so Team ⊇ Mine). Hidden when not in a team or the entity level is `hidden`. Pill label `Team leads · {team name}`. |
-| D21 | Do RM'd leads count as **Mine**? | Yes (RM = owner-equivalent), with an "RM" chip on the row. |
-| D22 | **All** pill | Only when the role scope is `all` (or admin). For meetings this needs a decision: today even `view_lead_follow_up = all` doesn't list everyone's meetings — **recommend** making `all` list everything (behaviour change, behind `crm.agent-teams`) or hiding "All meetings" for now. |
-| D23 | Default pill | Keep today's behaviour by default = the widest scope the user already gets (`all` for `all` roles, else `mine`+grants as now), remember last choice per user/page in `localStorage`. No surprise reduction of what people see. |
-| D24 | Meetings **Manage** | Edit / reschedule / summary / attendance on a teammate's meeting. **Delete** stays creator (+ role `all`) — same as leads (`Owner` ability = no grants). |
-| D25 | Tasks **Manage** | Edit / status / comment on tasks assigned to a teammate. Delete stays role-based. Bulk actions stay `all`-only. |
-| D26 | Calls | `calls_level ≥ view`: team members/leads get a **Team calls** page (+ recordings playable for teammates' calls at `view`; no other write exists). Non-managers get the Calls menu only when they have a team with calls ≥ view. |
+| # | Decision |
+| --- | --- |
+| D20 | **Team** = records of *other* team members only — **never my own** (Mine and Team are disjoint; "everything I can see" = Mine + Team + RM leads). Shown only when the user is in a team and the entity level ≥ view (a team lead always). Pill label `Team leads · {team name}`. |
+| D21 | Leads where I am a relationship manager count as **Mine** (RM chip on the row). |
+| D22 | **All** shown only when the role scope is `all` (or admin) — and the meetings list must follow the **same role-scope rules as every other entity** (see Phase 1.2): today it ignores `view_lead_follow_up` entirely, which is the inconsistency being fixed. |
+| D23 | **Default pill = Mine** on leads, meetings and tasks. The last pill chosen is **remembered per user and page** and restored on return (cookie, so the server renders the right scope on first paint — same pattern as `hibarr_meetings_per_page_hint`). Precedence: explicit `?scope=` > applied saved view > remembered pill > Mine. A remembered scope that is no longer available (left the team, role changed) falls back to Mine. Deals and calls get the same pills and persistence but keep today's default (widest scope the user already has) — not requested, change if you want Mine there too. |
+| D24 | Meetings **Manage**: edit / reschedule / summary / attendance on a teammate's meeting. **Delete** stays creator (+ role `all`). |
+| D25 | Tasks **Manage**: edit / status / comment on tasks assigned to a teammate. Delete stays role-based. Bulk actions stay `all`-only. |
+| D26 | Calls: `calls_level ≥ view` gives a **Team calls** page (+ recordings of teammates' calls playable); non-managers get the Calls menu only when their team has calls ≥ view. |
+| D27 | **Bulk update can assign relationship managers** (leads list workbench): add / remove / replace. See Phase 1.6. |
 
 ---
 
@@ -103,10 +104,22 @@ Order matters: **0 → 1 → 2 → 3 → 4 → 5**. Each phase is shippable on i
 
 ### Phase 1 — Server: make every list and write honour the grants
 1. **Tasks:** replace `scopeVisibleToUser` in `filteredTasksQuery()` / `agentIndex` / counts with a new `TaskVisibilityService::scopeListable($q, $user)` = `added_by|created_by|assignee` **OR** `TaskAccess::applyOwned(View)` (only when role ∈ added/owned/both and flag on). Same for `TaskFilterCountsService` so pill counts match.
-2. **Meetings:** `FollowUpAccess::allows(DealFollowUp, User, Ability)` (creator, participant, teammate-created/participating at the viewer's level) and a `FollowUpAccess::editableByIds()`; wire into `authorizeSummaryWrite`, update/reschedule/attendance/status endpoints (grep `edit_lead_follow_up` in `MeetingsController`, `DealController`, `LeadContactController`) — keep delete creator-only (D24).
+2. **Meetings:** make the list follow the role scope like deals/leads/tasks (D22). Replace `scopeAccessibleToUser()` with a role-aware version:
+   - `none` → nothing (already aborts); `all` (or admin) → every meeting of the company;
+   - `added` → creator **or participant** (today's floor, so nobody loses a meeting they see now);
+   - `owned` / `both` → floor **plus** teammates' meetings (`FollowUpAccess::addedByIds` at the viewer's level) — grants widen only for these roles, exactly as for deals.
+   Then `FollowUpAccess::allows(DealFollowUp, User, Ability)` (creator, participant, teammate-created/participating at the viewer's level) wired into `authorizeSummaryWrite` and the update/reschedule/attendance/status endpoints (grep `edit_lead_follow_up` in `MeetingsController`, `DealController`, `LeadContactController`); delete stays creator-only (D24). **Behaviour change** for roles with `view_lead_follow_up = all` (they now see all meetings) — call out in What's New; verify against the real role matrix before shipping.
 3. **Tasks writes:** grep every `hasPermission(` / `hasOwnedPermission(` / `hasBothPermission(` / `checkAccess(…'edit_tasks'` call missing an `Ability` argument and add it (D25).
 4. **Calls:** `CallAccess::canViewTeamCalls($user)` (calls_level ≥ view or team lead) and `teamCallUserIds($user)`; `TelephonyCallLogController` accepts `scope=team` (filters `user_id IN team`), recordings: `canPlayRecording` also true for a teammate's call at `view` (D26).
 5. Deals/leads: no query change; verify `DealAccess::allows` honours `view` vs `manage` for show vs edit gates (it does), add a regression test per role scope (`all/added/owned/both/none`) × level (`hidden/view/manage`).
+
+6. **Bulk relationship-manager assignment (D27)** — leads list "Bulk update" workbench (`Features/Leads/BulkActions/bulkUpdateConfig.ts`, `LeadContactController::applyQuickAction` → `applyBulkUpdateFields`):
+   - **UI:** new field `relationship_managers`, section "Assignment", control `checklist` (multi-select of employees, same list as Lead owner), only when `featureFlags['crm.lead-relationship-managers']`. The workbench has no notion of *mode*, so extend `BulkUpdateFieldDef` with an optional `modes: {value,label}[]` + default (rendered as a small `Segmented` above the checklist): **Add** (default) / **Remove** / **Replace all**. `toPayload` → `{ relationship_manager_ids: number[], relationship_manager_mode: 'add'|'remove'|'replace' }`. `confirmNote` per mode: *Add* "They get the same access as the lead owner and are notified once."; *Remove* "They lose access to these leads unless they have it another way."; *Replace* "All current relationship managers on these leads are removed first." (use `{{name}}`-style placeholders only if rendered by i18next).
+   - **Server:** new `case 'relationship_managers'` in `applyBulkUpdateFields`. **Never a query-builder write** — loop `LeadRelationshipManagerService::assign()/remove()` per lead so each row is audited, the owner is skipped, inactive/cross-company users are refused and timeline events are written. Per lead, authorise with the same gate as the single-lead endpoint (`LeadRelationshipManagerController::authorizeManage`: admin, lead owner or `manage_lead_relationship_managers`) on top of the `edit_lead` filter in `resolveBulkLeadIds`; leads that fail are counted as skipped with reason. Validate every id up front (same checks as `rejectedCandidates`) so a bad id never leaves a half-applied bulk.
+   - **Notifications:** one digest per RM per bulk run ("added to N leads"), not N separate notifications — add `LeadRelationshipManagerAssigned` bulk variant / `notifyBulk()` on the service; `assign()` gains a `notify: false` parameter for the loop.
+   - **Summary:** `successWithData` already returns `summary.skipped[]`; add reasons *"you can't manage relationship managers on these"*, *"already the owner"*, *"already a relationship manager"* (add) / *"wasn't a relationship manager"* (remove).
+   - **Deals/tasks bulk:** not included — RMs belong to the lead (a deal's RMs are its lead's).
+   - **Tests:** extend the leads bulk-update tests: add / remove / replace, owner skipped, no manage permission skipped, flag off ⇒ field rejected, audit rows written, one digest notification.
 
 ### Phase 2 — Per-record access object, used by the UI (fixes problem 1 and the "no edit for RM/Manage" opposite bug)
 1. Backend `RecordAccessPresenter::for(Entity, Model, User): array` →
@@ -122,17 +135,17 @@ Order matters: **0 → 1 → 2 → 3 → 4 → 5**. Each phase is shippable on i
 
 ### Phase 3 — Scope pills (My / Team · name / All) on leads, tasks, meetings, calls (problem 2)
 1. Backend `App\Services\Visibility\RecordScope` (enum `mine|team|all`) + `RecordScopeOptions::for(User, Entity): list<{key,label_key,team_name?,available,count?}>`:
-   `mine` always; `team` iff in a team and entity level ≥ view (or team lead) — carries `team_name`; `all` iff role scope `all`/admin (D22).
-   `RecordScopeOptions::apply(Builder, Entity, scope, User)` per entity (leads: `lead_owner IN me+RM` / `IN team ids` ; tasks: assignee; meetings: creator/participant; deals: agent/participant; calls: `user_id`). Unavailable/unknown scope ⇒ falls back to the default, never widens.
+   `mine` always (leads: owner **or RM**); `team` iff in a team and entity level ≥ view (or team lead) — carries `team_name`, applies to **teammates only, never my own** (D20); `all` iff role scope `all`/admin (D22).
+   `RecordScopeOptions::apply(Builder, Entity, scope, User)` per entity (leads: `lead_owner = me OR RM` / `lead_owner IN teammate ids` ; tasks: assignee; meetings: creator/participant; deals: agent/participant; calls: `user_id`). Unavailable/unknown scope ⇒ falls back to the default, never widens.
 2. Shared prop `recordScopes` (lazy) with the options per entity so every page renders the same pills; counts via the existing facet/count services (`LeadFilterFacetsService`, `TaskFilterCountsService`, meetings tab counts, call summary).
-3. Frontend: `Components/Redesign/primitives/RecordScopePills.tsx` (wraps `Segmented`, label `Team leads · Sales Berlin`, count badge, hidden when only one option) + `Hooks/useRecordScope.ts` (`?scope=` via `history.replaceState`, per-page remembered default — follows the existing client-side navigation rule).
+3. Frontend: `Components/Redesign/primitives/RecordScopePills.tsx` (wraps `Segmented`, label `Team leads · Sales Berlin`, count badge, hidden when only one option) + `Hooks/useRecordScope.ts` (`?scope=` via `history.replaceState`; selection written to a `hibarr_scope_{page}` cookie on change — D23 — and read server-side on the next visit so the first response is already scoped; no client-side refetch flicker).
 4. Wire per page:
    - **Leads** `Pages/Leads/Index.tsx` + `LeadService::FILTER_KEYS` (`scope`) — next to the saved-view bar; included in `ActiveFilters`/saved views.
    - **Tasks** `TasksFilterBar` — add `team` pill to `QuickFilterKey` after "Assigned to me" (`Team tasks · {name}`), `applyTasksQuickFilter('team')`, `QuickFilterCounts.team`.
    - **Meetings** `MeetingsHeader` — scope pills in addition to the Upcoming/Past/All time tabs (`MeetingVisibilityService::scopeForScope`).
    - **Calls** `Pages/Calls/Index.tsx` — scope pills; page opens for team calls viewers (sidebar `canViewCalls` + server gate updated, D26).
    - **Deals** (not requested but same pattern, cheap): `Mine / Team / All` on the deals list and board.
-5. Saved views store `scope` inside their filter payload (no schema change); a saved `team` scope for a user who left the team falls back to `mine`.
+5. Saved views store `scope` inside their filter payload (no schema change) and win over the remembered pill when applied; a saved/remembered `team` or `all` for a user who no longer has it falls back to `mine`. **Default changes** (D23): tasks' default quick pill moves from "All tasks" to "Assigned to me"; leads and meetings default to Mine — note it in What's New.
 
 ### Phase 4 — Show the team name wherever access is explained
 - Extend the shared `accessVia` into `access.via/team` and render one `AccessViaBadge` (shared Redesign primitive): *"Shared by team Sales Berlin · View only"*, *"You're a relationship manager"*.
@@ -152,6 +165,7 @@ Order matters: **0 → 1 → 2 → 3 → 4 → 5**. Each phase is shippable on i
 
 ### Risks
 - Changing `filteredTasksQuery` widens the task list/bulk "select all" for team members — intended, but bulk actions are `all`-only so no new write power.
-- Phase 3 `All meetings` for role `all` is a behaviour change (D22) — gate on the flag, call out in What's New.
+- Meetings list becoming role-aware (D22) lets `view_lead_follow_up = all` roles see every meeting, and the Mine default (D23) narrows what `all` users see first on leads/tasks/meetings — both call-outs for What's New; the remembered-pill cookie softens the second.
+- Bulk RM assignment loops per lead (audit + timeline per row): cap the bulk size to the existing bulk limit and run in the request only up to that cap.
 - Per-row access in lists must stay query-free (performance guard: add the query-count test from T17).
 - Role-vs-grant confusion is the single most likely "it doesn't work" report; Phase 0 hints are not optional.
