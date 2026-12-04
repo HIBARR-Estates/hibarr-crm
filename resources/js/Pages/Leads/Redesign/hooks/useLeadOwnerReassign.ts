@@ -13,7 +13,7 @@ interface LeadAgentRecord {
     };
 }
 
-async function resolveUserIdFromAgent(agent: AgentOption): Promise<number> {
+export async function resolveUserIdFromAgent(agent: AgentOption): Promise<number> {
     const response = await axios.get<FormDataResponse<LeadAgentRecord>>(
         "/account/api/form-data/lead-agents",
         {

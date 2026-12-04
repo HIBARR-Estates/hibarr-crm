@@ -104,18 +104,18 @@ export default function useDealPayment(dealId: number) {
                 );
                 if (response.data?.status === "success" && response.data.data) {
                     upsertPaymentRequest(response.data.data);
-                    message.success(td("Payment request created.", { source: "en" }));
+                    message.success(t("pages.deals.view.payment.created_toast"));
                     return { ok: true, data: response.data.data };
                 }
                 const failMessage =
                     (response.data as { message?: string } | undefined)?.message
-                    ?? "Unable to create payment request.";
+                    ?? t("pages.deals.view.payment.create_failed");
                 message.error(failMessage);
                 return { ok: false, message: failMessage };
             } catch (error: unknown) {
                 const failMessage = apiErrorMessage(
                     error,
-                    "Unable to create payment request.",
+                    t("pages.deals.view.payment.create_failed"),
                 );
                 message.error(failMessage);
                 return { ok: false, message: failMessage };
@@ -123,7 +123,7 @@ export default function useDealPayment(dealId: number) {
                 setCreating(false);
             }
         },
-        [dealId, message, upsertPaymentRequest],
+        [dealId, message, t, upsertPaymentRequest],
     );
 
     const confirmTransfer = useCallback(async (): Promise<DealPaymentActionResult> => {
@@ -136,26 +136,30 @@ export default function useDealPayment(dealId: number) {
                 const confirmed = response.data.data;
                 const cash = confirmed.gateway === "cash" || confirmed.ol_payment_type === "cash";
                 upsertPaymentRequest(confirmed);
-                message.success(cash ? "Cash payment confirmed." : "Bank transfer confirmed.");
+                message.success(
+                    cash
+                        ? t("pages.payment_requests.confirmed_cash_toast")
+                        : t("pages.payment_requests.confirmed_toast"),
+                );
                 void refreshDeal();
                 return { ok: true, data: confirmed };
             }
             const failMessage =
                 (response.data as { message?: string } | undefined)?.message
-                ?? "Unable to confirm bank transfer.";
+                ?? t("pages.deals.view.payment.confirm_failed");
             message.error(failMessage);
             return { ok: false, message: failMessage };
         } catch (error: unknown) {
             const failMessage = apiErrorMessage(
                 error,
-                "Unable to confirm bank transfer.",
+                t("pages.deals.view.payment.confirm_failed"),
             );
             message.error(failMessage);
             return { ok: false, message: failMessage };
         } finally {
             setConfirming(false);
         }
-    }, [dealId, message, refreshDeal, upsertPaymentRequest]);
+    }, [dealId, message, refreshDeal, t, upsertPaymentRequest]);
 
     const cancelRequest = useCallback(async (): Promise<DealPaymentActionResult> => {
         setCancelling(true);

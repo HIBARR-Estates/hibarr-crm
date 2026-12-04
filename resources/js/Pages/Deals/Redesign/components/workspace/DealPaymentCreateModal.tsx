@@ -223,7 +223,7 @@ export default function DealPaymentCreateModal({ deal, open, onClose }: DealPaym
     return (
         <DealModal
             open={open}
-            title={td("Create Payment Request")}
+            title={t("pages.deals.view.payment.create_request")}
             onClose={onClose}
         >
             <div className="space-y-3">
@@ -417,7 +417,7 @@ export default function DealPaymentCreateModal({ deal, open, onClose }: DealPaym
                 )}
                 <div className="flex justify-end gap-2 pt-2">
                     <Button variant="ghost" size="sm" onClick={onClose}>
-                        {td("Cancel")}
+                        {t("pages.deals.view.payment.cancel")}
                     </Button>
                     <Button
                         variant="primary"
@@ -425,7 +425,7 @@ export default function DealPaymentCreateModal({ deal, open, onClose }: DealPaym
                         onClick={() => void handleCreate()}
                         disabled={!canSubmit}
                     >
-                        {creating ? td("Creating...") : td("Create")}
+                        {creating ? t("pages.deals.view.payment.creating") : t("pages.deals.view.payment.create")}
                     </Button>
                 </div>
             </div>

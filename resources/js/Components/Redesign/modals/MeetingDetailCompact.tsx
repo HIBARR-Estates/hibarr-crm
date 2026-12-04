@@ -193,7 +193,7 @@ export default function MeetingDetailCompact({
                 // it bigger" — 460 → 600 → 720) — enough for the record name,
                 // its stage pill and the attendee rows without wrapping.
                 maxWidth={720}
-                title={td(item.title)}
+                title={td(item.title, { source: "en" })}
                 subtitle={
                     <span className="mt-1.5 flex flex-wrap gap-1.5">
                         {(() => {

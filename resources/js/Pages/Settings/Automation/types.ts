@@ -37,7 +37,8 @@ export type ActionType =
     | "create_note"
     | "meta_conversion"
     | "wait"
-    | "assign_lead_owner";
+    | "assign_lead_owner"
+    | "assign_relationship_manager";
 
 /** Exactly the operators ConditionEvaluatorService understands. "changed"
  * evaluates true when the field changed on the same save that fired the
@@ -92,6 +93,7 @@ export interface DealAutomationAction {
     assign_pool_id?: number | null;
     assign_when_owned?: "skip" | "overwrite" | "overwrite_if_default_owner";
     assign_notify?: boolean;
+    assign_can_see_commission?: boolean;
     payload?: {
         strategy?: "specific_user" | "round_robin";
         user_id?: number | null;

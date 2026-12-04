@@ -2,33 +2,38 @@
 
 namespace App\DataTables;
 
-use App\Models\Task;
 use App\Helper\Common;
-use App\Models\Project;
-use App\Models\BaseModel;
-use Carbon\CarbonInterval;
-use App\Models\CustomField;
-use App\Models\TaskSetting;
-use App\Models\TaskboardColumn;
-use App\Models\CustomFieldGroup;
-use App\Models\ProjectMilestone;
-use Yajra\DataTables\Html\Button;
-use Yajra\DataTables\Html\Column;
-use Illuminate\Support\Facades\DB;
 use App\Helper\UserService;
 use App\Models\ClientContact;
-
+use App\Models\CustomField;
+use App\Models\CustomFieldGroup;
+use App\Models\Project;
+use App\Models\Task;
+use App\Models\TaskboardColumn;
+use App\Models\TaskSetting;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
+use Carbon\CarbonInterval;
+use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Html\Button;
+use Yajra\DataTables\Html\Column;
 
 class RecurringTasksDataTable extends BaseDataTable
 {
-
     private $editTaskPermission;
+
     private $deleteTaskPermission;
+
     private $viewTaskPermission;
+
     private $changeStatusPermission;
+
     private $viewUnassignedTasksPermission;
+
     private $hasTimelogModule;
+
     private $projectView;
+
     private $editMilestonePermission;
 
     public function __construct($projectView = false)
@@ -123,7 +128,6 @@ class RecurringTasksDataTable extends BaseDataTable
                     }
                 }
 
-
                 $action .= '</div>
                     </div>
                 </div>';
@@ -190,6 +194,7 @@ class RecurringTasksDataTable extends BaseDataTable
         $datatables->addColumn('estimateTime', function ($row) {
 
             $time = $row->estimate_hours * 60 + $row->estimate_minutes;
+
             return CarbonInterval::formatHuman($time);
         });
 
@@ -222,6 +227,7 @@ class RecurringTasksDataTable extends BaseDataTable
             } else {
                 $loggedTime = '<span>' . $timeLog . '</span>';
             }
+
             return $loggedTime;
         });
 
@@ -272,7 +278,6 @@ class RecurringTasksDataTable extends BaseDataTable
                 $priority = '';
             }
 
-
             if (!is_null($row->project_id) && !is_null($row->id)) {
                 $name .= '<h5 class="f-13 text-darkest-grey mb-0">' . $row->heading . '&nbsp; ' . $priority . '</h5><div class="text-muted f-11">' . $row->project_name . '</div>';
             } else if (!is_null($row->id)) {
@@ -289,6 +294,7 @@ class RecurringTasksDataTable extends BaseDataTable
 
         $datatables->addColumn('priority', function ($row) {
             $priority = $row->priority;
+
             return $priority ? __('modules.tasks.' . strtolower($priority)) : '--';
         });
 
@@ -298,6 +304,7 @@ class RecurringTasksDataTable extends BaseDataTable
             foreach ($row->labels as $label) {
                 $labels[] = $label->label_name;
             }
+
             return $labels ? implode(', ', $labels) : '--';
         });
 
@@ -392,6 +399,7 @@ class RecurringTasksDataTable extends BaseDataTable
                         break;
                     }
                 }
+
                 return $selectedMilestone;
             }
         });
@@ -413,7 +421,6 @@ class RecurringTasksDataTable extends BaseDataTable
     }
 
     /**
-     * @param Task $model
      * @return mixed
      */
     public function query(Task $model)
@@ -544,7 +551,7 @@ class RecurringTasksDataTable extends BaseDataTable
             if ($this->viewTaskPermission == 'owned' && $this->projectView == false) {
                 $model->where(
                     function ($q) use ($request, $userId) {
-                        $q->where('task_users.user_id', '=', $userId);
+                        TaskAccess::applyOwned($q, user(), Ability::View);
                         $q->orWhere('mention_users.user_id', $userId);
 
                         if ($this->viewUnassignedTasksPermission == 'all' && !in_array('client', user_roles()) && $request->assignedTo == 'all') {
@@ -580,7 +587,7 @@ class RecurringTasksDataTable extends BaseDataTable
 
                 $model->where(
                     function ($q) use ($request, $userId) {
-                        $q->where('task_users.user_id', '=', $userId);
+                        TaskAccess::applyOwned($q, user(), Ability::View);
                         $q->orWhere('tasks.added_by', '=', $userId)
                             ->orWhere('mention_users.user_id', $userId);
 
@@ -706,7 +713,7 @@ class RecurringTasksDataTable extends BaseDataTable
                 'searchable' => false,
             ],
             __('app.id') => ['data' => 'id', 'name' => 'id', 'title' => __('app.id'), 'visible' => false],
-            __('modules.taskCode') => ['data' => 'short_code', 'name' => 'task_short_code', 'title' => __('modules.taskCode')]
+            __('modules.taskCode') => ['data' => 'short_code', 'name' => 'task_short_code', 'title' => __('modules.taskCode')],
         ];
 
         if (in_array('timelogs', user_modules())) {
@@ -781,10 +788,10 @@ class RecurringTasksDataTable extends BaseDataTable
                 ->printable(false)
                 ->orderable(false)
                 ->searchable(false)
-                ->addClass('text-right pr-20')
+                ->addClass('text-right pr-20'),
         ];
 
-        return array_merge($data, CustomFieldGroup::customFieldsDataMerge(new Task()), $action);
+        return array_merge($data, CustomFieldGroup::customFieldsDataMerge(new Task), $action);
     }
 
     private function timer($row)

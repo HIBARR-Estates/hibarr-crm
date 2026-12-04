@@ -12,6 +12,7 @@ const ACTION_TYPE_ICON: Record<ActionType, string> = {
     meta_conversion: "target",
     wait: "clock",
     assign_lead_owner: "user",
+    assign_relationship_manager: "users",
 };
 
 export function actionTypeIcon(actionType: ActionType): string {
@@ -39,6 +40,8 @@ export function actionTypeSubtitle(actionType: ActionType): string {
             return "Pauses the flow before continuing";
         case "assign_lead_owner":
             return "Hands the lead to a user, or to the next person in a pool";
+        case "assign_relationship_manager":
+            return "Adds a relationship manager with the same access as the owner";
         default:
             return "";
     }
@@ -54,6 +57,7 @@ const ACTION_TYPE_LABEL: Record<ActionType, string> = {
     meta_conversion: "Meta conversion",
     wait: "Wait",
     assign_lead_owner: "Assign lead owner",
+    assign_relationship_manager: "Add relationship manager",
 };
 
 /** English source string — wrap with td() at the render site. */

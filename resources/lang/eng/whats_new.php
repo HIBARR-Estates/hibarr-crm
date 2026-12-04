@@ -1,0 +1,277 @@
+<?php
+
+/*
+| What's New — user-facing copy. Entry copy lives under entries.<slug>; the
+| slug matches feature_announcements.slug (written by a migration). Add the
+| same keys to de, tr and ru, and bump I18N_DICT_VERSION in resources/js/lib/i18n.ts.
+| Guide steps are entries.<slug>.guide.1 … guide.N where N = guide_steps.
+*/
+
+return [
+    'menu' => [
+        'label' => "What's New",
+        'new_badge' => 'New',
+        'unseen_count' => '{{count}} new',
+    ],
+
+    'page' => [
+        'title' => "What's New",
+        'subtitle' => 'New features and improvements in the CRM, how to use them, and a guided tour for each.',
+        'new_for_you' => 'New for you',
+        'new_for_you_hint' => 'Open a feature to read how it works. Once opened, it no longer counts as new.',
+        'earlier' => 'Earlier',
+        'guided_tours' => 'Guided tours',
+        'guided_tours_hint' => 'Every walkthrough in the CRM. Start one to be shown around that page.',
+        'filter_label' => 'Filter by area',
+        'all_categories' => 'All',
+        'search_placeholder' => 'Search features',
+        'search_label' => 'Search features',
+        'empty_new' => "You're all caught up. Nothing new since your last visit.",
+        'empty_all' => 'Nothing has been announced yet.',
+        'no_results' => 'No features match your search.',
+        'no_tours' => 'No guided tours are available for your account yet.',
+        'kind_new' => 'New',
+        'kind_improved' => 'Improved',
+        'unread' => 'Not opened yet',
+        'has_tour' => 'Guided tour',
+        'completed' => 'Completed',
+        'start' => 'Start',
+        'replay' => 'Replay',
+        'start_tour' => 'Start guided tour',
+        'go_to_feature' => 'Go to feature',
+        'close' => 'Close',
+        'how_to_use' => 'How to use it',
+        'published_on' => 'Released {{date}}',
+        'view_details' => 'View details',
+        'starting_tour' => 'Opening the tour…',
+        'replay_guide' => 'Replay guide',
+        'show_more' => 'Show more ({{count}} more)',
+    ],
+
+    'categories' => [
+        'general' => 'General',
+        'dashboard' => 'Dashboard',
+        'leads' => 'Leads',
+        'deals' => 'Deals',
+        'tasks' => 'Tasks',
+        'meetings' => 'Meetings',
+        'calls' => 'Calls',
+        'properties' => 'Properties',
+        'projects' => 'Projects',
+        'partners' => 'Partners',
+        'reports' => 'Reports',
+        'settings' => 'Settings',
+        'agent-workspace' => 'Agent workspace',
+    ],
+
+    'errors' => [
+        'not_found' => 'This feature is not available to you.',
+        'no_tour_target' => 'There is nothing to run this tour on yet. Open a record of this type first.',
+        'tour_failed' => 'The tour could not be opened. Please try again.',
+    ],
+
+    // The What's New page's own walkthrough (tourId whats-new-v1).
+    'tour' => [
+        'next' => 'Next',
+        'back' => 'Back',
+        'done' => 'Done',
+        'skip' => 'Skip',
+        'steps' => [
+            'header' => [
+                'title' => 'Everything new in one place',
+                'body' => 'Each time we add or improve something in the CRM, it is announced here with a short guide.',
+            ],
+            'filters' => [
+                'title' => 'Find a feature',
+                'body' => 'Filter by area of the CRM, or search by name.',
+            ],
+            'new_for_you' => [
+                'title' => "What you haven't seen yet",
+                'body' => "Features released recently that you haven't opened. Open one to read how it works and start its tour. The number on the sidebar counts these.",
+            ],
+            'earlier' => [
+                'title' => 'Everything released before',
+                'body' => 'Older features, grouped by month. Open any of them again whenever you need the guide.',
+            ],
+            'guided_tours' => [
+                'title' => 'Every guided tour',
+                'body' => 'All the walkthroughs in the CRM. Start one and you are taken to its page with the tour running.',
+            ],
+            'closing' => [
+                'title' => "You're ready",
+                'body' => "Come back via What's New at the bottom of the sidebar. Replay this guide anytime from Replay guide in the header.",
+            ],
+        ],
+    ],
+
+    // Guided tours listed on the page, keyed by tourId (tour-registry.json).
+    'tours' => [
+        'whats-new-v1' => [
+            'title' => "What's New",
+            'description' => 'How this page works: new features, older ones, and the tours.',
+        ],
+        'personal-dashboard-v1' => [
+            'title' => 'Your dashboard',
+            'description' => 'Your day at a glance: the numbers, your task queue, pipelines and agenda.',
+        ],
+        'team-dashboard-v1' => [
+            'title' => 'Team dashboard',
+            'description' => 'Network totals, the network map, commission trends and recent commissions.',
+        ],
+        'leads-list-v1' => [
+            'title' => 'Leads list',
+            'description' => 'Counts, quick filters, search, import and bulk actions on the leads list.',
+        ],
+        'lead-redesign-v1' => [
+            'title' => 'Lead page',
+            'description' => "A lead's status, next best action, AI summary, tabs and quick actions. Opens your most recent lead.",
+        ],
+        'deals-list-v1' => [
+            'title' => 'Deals list',
+            'description' => 'Table and board views, pipelines, filters and bulk actions on the deals list.',
+        ],
+        'deal-redesign-v1' => [
+            'title' => 'Deal page',
+            'description' => "A deal's value, pipeline stages and requirements, AI summary and tabs. Opens your most recent deal.",
+        ],
+        'tasks-list-v1' => [
+            'title' => 'Tasks',
+            'description' => 'List and board views, quick filters, grouping and bulk actions for tasks.',
+        ],
+        'preferences-v1' => [
+            'title' => 'Preferences',
+            'description' => 'Your timezone, in-app alerts and which notifications you get.',
+        ],
+        'reminder-preferences-v1' => [
+            'title' => 'Reminder preferences',
+            'description' => 'When you are reminded before meetings, and how to reset to the defaults.',
+        ],
+    ],
+
+    'entries' => [
+        'whats-new' => [
+            'title' => "Introducing What's New",
+            'summary' => 'One place to see what has been added to the CRM, how to use it, and a guided tour for each feature.',
+            'body' => 'Whenever a feature is added or improved, it appears here with a short explanation and the steps to use it. Features you have not opened yet are counted on the sidebar, and menu items that are new carry a New badge for a while.',
+            'guide' => [
+                '1' => "Click What's New at the bottom of the sidebar. The number shows how many features you haven't opened yet.",
+                '2' => 'Open a feature to read what it does and how to use it.',
+                '3' => 'Click Start guided tour to be taken to the feature with a walkthrough.',
+                '4' => 'Use the Guided tours section to replay any walkthrough in the CRM.',
+            ],
+        ],
+        'personal-dashboard' => [
+            'title' => 'Your personal dashboard',
+            'summary' => 'A landing page built around your day: what needs you, your deals, meetings and commission.',
+            'body' => 'The dashboard shows what needs you today, your leads, deals, meetings and commission as four numbers, your open tasks by due date, your open deals by pipeline, and your agenda.',
+            'guide' => [
+                '1' => 'Open Dashboard from the sidebar.',
+                '2' => 'A red chip on a number means something needs a look. Click it to jump straight there.',
+                '3' => 'Complete or reschedule a task right from its row in Needs your attention.',
+            ],
+        ],
+        'team-dashboard' => [
+            'title' => 'Team dashboard',
+            'summary' => 'See how your network is doing: totals, a map of everyone below you, and commission trends.',
+            'body' => 'The Team view of the dashboard shows headline counts for your whole network, a map you can pan and zoom to compare people, commission paid month by month, and the latest commission legs.',
+            'guide' => [
+                '1' => 'Open Dashboard and switch to the Team view.',
+                '2' => 'Click a person on the network map to compare their own figures with their network.',
+                '3' => 'Hover the (i) on a card to see how each number is counted.',
+            ],
+        ],
+        'lead-page-redesign' => [
+            'title' => 'The new lead page',
+            'summary' => 'Status, next best action, AI summary and every part of the lead on one page.',
+            'body' => "The lead page keeps the lead's status and owner at the top, suggests the next best action for its status, summarises the lead with AI, and puts notes, tasks, meetings, files and deals one tab away.",
+            'guide' => [
+                '1' => 'Open any lead from the leads list.',
+                '2' => 'Change the status from the dropdown next to the name, and follow the banner for the next step.',
+                '3' => 'Use the tabs for notes, tasks, meetings and files, and the ⋮ menu for more actions.',
+            ],
+        ],
+        'leads-list-guide' => [
+            'title' => 'Leads list guide',
+            'summary' => 'A walkthrough of the leads list: counts, quick filters, search, import and bulk actions.',
+            'body' => 'The leads list shows totals and overdue next actions under the title, a quick filter for what is due this week, a plain-language line of the active filters, and bulk updates once you select rows.',
+            'guide' => [
+                '1' => 'Open Leads from the sidebar.',
+                '2' => 'Use the chips and Filters to narrow the list; the line under the filters says what you are looking at.',
+                '3' => 'Select rows with the checkboxes to update several leads at once.',
+            ],
+        ],
+        'deal-page-redesign' => [
+            'title' => 'The new deal page',
+            'summary' => 'Deal value, pipeline stages and their requirements, AI summary and tabs on one page.',
+            'body' => 'The deal page keeps the name, value and stage pinned at the top, lets you move the deal by clicking a stage, shows what each stage requires, and puts the whole deal one tab away.',
+            'guide' => [
+                '1' => 'Open any deal from the deals list.',
+                '2' => 'Click a stage in the pipeline to move the deal. Stages with an info icon list what they require.',
+                '3' => 'Click the value to see its breakdown, and use the ⋮ menu to add a note, task or meeting.',
+            ],
+        ],
+        'deals-list-guide' => [
+            'title' => 'Deals list guide',
+            'summary' => 'A walkthrough of the deals list: table and board, pipelines, filters and bulk actions.',
+            'body' => 'Switch between a table for scanning and bulk actions and a board where you drag deals between stages. Pin a pipeline, add filters, and read the active filters in plain language.',
+            'guide' => [
+                '1' => 'Open Deals from the sidebar and pick a pipeline.',
+                '2' => 'Switch between Table and Board with the toggle; drag a card on the board to move the deal.',
+                '3' => 'Select rows in the table to update several deals at once.',
+            ],
+        ],
+        'tasks-workspace' => [
+            'title' => 'The tasks workspace',
+            'summary' => 'List and board views, live quick filters, grouping and bulk actions for your tasks.',
+            'body' => 'Tasks shows your open, overdue and due-today counts, quick filters with live counts, grouping by due date or category, and a board where you drag tasks between statuses.',
+            'guide' => [
+                '1' => 'Open Tasks from the sidebar.',
+                '2' => 'Use the quick filters (Assigned to me, Due today, Overdue…) and Group by to organise the list.',
+                '3' => 'Switch to Board to drag tasks between statuses, or select rows in List for bulk updates.',
+            ],
+        ],
+        'preferences-guide' => [
+            'title' => 'Preferences guide',
+            'summary' => 'Set your timezone, your in-app alerts and which notifications you receive.',
+            'body' => 'Preferences holds your timezone (every time in the CRM follows it), how in-app alerts appear, and which notifications you get by email, in-app and push.',
+            'guide' => [
+                '1' => 'Open your account menu at the bottom of the sidebar and choose Preferences.',
+                '2' => 'Pick your timezone, or keep it in sync with your browser.',
+                '3' => 'Turn off any notification type you do not want.',
+            ],
+        ],
+        'reminder-preferences-guide' => [
+            'title' => 'Reminder preferences guide',
+            'summary' => 'Choose how long before a meeting you are reminded.',
+            'body' => 'Set one or more reminder times before your meetings, turn reminders off, or go back to the defaults of 1 hour, 30, 15 and 5 minutes.',
+            'guide' => [
+                '1' => 'Open your account menu and choose Reminder preferences.',
+                '2' => 'Add, change or remove reminder times, then Save.',
+                '3' => 'Use Reset to defaults to go back to the standard times.',
+            ],
+        ],
+        'agent-teams' => [
+            'title' => 'Agent teams',
+            'summary' => "Group agents into teams and choose what teammates can see of each other's work.",
+            'body' => "Create teams with a team lead and members, and decide whether teammates can view or manage each other's leads, deals, tasks, calls and meetings. A team lead always sees and edits their members' records, and nobody gets more than their role already allows.",
+            'guide' => [
+                '1' => 'Open Settings and choose Agent teams.',
+                '2' => 'Click Add team, name it and, if you like, choose a team lead.',
+                '3' => 'Set what members see of each other for leads, deals, tasks, calls and meetings: Hidden, View or Manage.',
+                '4' => "Add the team's people with Add people, then click Create team. Each person can be in only one team.",
+                '5' => 'To change a team later, click Manage in its row. Use Custom access to give one person different access.',
+            ],
+        ],
+        'lead-relationship-managers' => [
+            'title' => 'Relationship managers on leads',
+            'summary' => 'Add a relationship manager to a lead so a second agent can work it alongside the owner.',
+            'body' => 'A relationship manager works a lead together with its owner and can see and edit it just as the owner can. Add or remove them from the lead page.',
+            'guide' => [
+                '1' => 'Open a lead.',
+                '2' => 'In the header, next to Relationship managers, click Add relationship manager.',
+                '3' => 'Search for an agent and pick them. They appear in the list straight away.',
+                '4' => 'To remove one, click their avatar, or reopen the dialog and click Remove next to their name.',
+            ],
+        ],
+    ],
+];

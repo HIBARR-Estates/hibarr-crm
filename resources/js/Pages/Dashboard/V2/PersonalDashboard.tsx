@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Deferred, Head, router, usePage } from "@inertiajs/react";
 import dayjs from "dayjs";
 import { message } from "antd";
@@ -6,7 +6,6 @@ import DashboardLayout, { type PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import { Badge, REDESIGN_TOKENS as T } from "@/Components/Redesign";
 import ProductTour, {
-    type ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import useTranslation from "@/Hooks/useTranslation";
 import type { TaskboardColumn } from "@/Features/Dashboard/Components/TaskStatusDropdownPill";
@@ -123,7 +122,6 @@ export default function PersonalDashboard({
     const { props: pageProps } = usePage<PageProps>();
     const showProductTour =
         pageProps.featureFlags?.["crm.personal-dashboard"] === true;
-    const tourRef = useRef<ProductTourHandle>(null);
     const personalDashboardTourSteps = useMemo(
         () => buildPersonalDashboardTourSteps(),
         [],
@@ -372,7 +370,6 @@ export default function PersonalDashboard({
                 <div className="dashboard-v2">
                     {showProductTour && (
                         <ProductTour
-                            ref={tourRef}
                             tourId={PERSONAL_DASHBOARD_TOUR_ID}
                             steps={personalDashboardTourSteps}
                             labels={PERSONAL_DASHBOARD_TOUR_LABELS}
@@ -395,17 +392,6 @@ export default function PersonalDashboard({
                         }
                         actions={
                             <>
-                                {showProductTour && (
-                                    <button
-                                        type="button"
-                                        className="dr-btn dr-btn-ghost"
-                                        onClick={() =>
-                                            tourRef.current?.restart()
-                                        }
-                                    >
-                                        {t("pages.dashboard.tour.replay_menu_item")}
-                                    </button>
-                                )}
                                 {switcher.length > 1 && (
                                     <SegmentedControl
                                         label={t(

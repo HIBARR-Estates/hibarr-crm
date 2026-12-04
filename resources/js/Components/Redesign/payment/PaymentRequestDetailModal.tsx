@@ -10,7 +10,7 @@ import Icon from "@/Components/Redesign/primitives/Icon";
 import { Modal } from "@/Components/Redesign/primitives/Modal";
 import {
     paymentUiStateBadgeVariant,
-    paymentUiStateLabel,
+    paymentUiStateLabelKey,
 } from "@/Components/Redesign/adapters/dealPaymentUiState";
 import { REDESIGN_RADIUS, REDESIGN_TOKENS as T, REDESIGN_TYPE } from "@/Components/Redesign/tokens";
 import {
@@ -543,7 +543,7 @@ export default function PaymentRequestDetailModal({
                 <Badge variant={linkExpired ? "red" : paymentUiStateBadgeVariant(request.ui_state)}>
                     {linkExpired
                         ? t("pages.deals.payment_request.link_expired")
-                        : td(paymentUiStateLabel(request.ui_state), { source: "en" })}
+                        : t(paymentUiStateLabelKey(request.ui_state))}
                 </Badge>
             </div>
 

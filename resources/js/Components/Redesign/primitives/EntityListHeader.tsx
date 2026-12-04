@@ -76,15 +76,6 @@ export interface EntityListHeaderProps {
      */
     leadingActions?: ReactNode;
     /**
-     * Ghost "Replay guide" in the title-row actions cluster. Omitted entirely
-     * when undefined (not a no-op) — same rule as the deal/lead detail ⋮ menus.
-     */
-    onReplayGuide?: () => void;
-    /** Parent should pass `t("….replay_menu_item")`. Falls back to "Replay guide". */
-    replayGuideLabel?: string;
-    /** Optional `data-tour` value on the Replay button — never hardcoded per entity. */
-    replayTourTarget?: string;
-    /**
      * Second row, left side — a pipeline selector, quick filters, whatever
      * the entity needs. The row itself is only rendered when this or
      * `onOpenFilters` is provided.
@@ -131,9 +122,6 @@ export default function EntityListHeader({
     onViewChange,
     actions,
     leadingActions,
-    onReplayGuide,
-    replayGuideLabel,
-    replayTourTarget,
     toolbarLeft,
     filtersCount = 0,
     onOpenFilters,
@@ -238,18 +226,6 @@ export default function EntityListHeader({
                                     );
                                 })}
                             </div>
-                        )}
-                        {onReplayGuide !== undefined && (
-                            <button
-                                type="button"
-                                className="dr-btn dr-btn-ghost"
-                                onClick={onReplayGuide}
-                                {...(replayTourTarget
-                                    ? { "data-tour": replayTourTarget }
-                                    : {})}
-                            >
-                                {replayGuideLabel ?? td("Replay guide")}
-                            </button>
                         )}
                         {leadingActions}
                         {actions}

@@ -22,7 +22,7 @@ export interface AnalysisFieldMeta {
     updateType: AnalysisUpdateType;
     source: AnalysisFieldSource;
     /** Choices for select/radio types, so stored values render as their label. */
-    options?: Array<{ value: string; label: string }>;
+    options?: Array<{ value: string; label: string; labelKey?: string }>;
     /**
      * For FK columns: the /form-data endpoint the choices come from. Without it a
      * `select` falls back to `options`, and an FK would be a free-text box writing
@@ -32,10 +32,63 @@ export interface AnalysisFieldMeta {
 }
 
 export const GENDER_OPTIONS = [
-    { value: "male", label: "Male" },
-    { value: "female", label: "Female" },
-    { value: "other", label: "Other" },
+    { value: "male", label: "Male", labelKey: "pages.leads.info.fields.gender_male" },
+    { value: "female", label: "Female", labelKey: "pages.leads.info.fields.gender_female" },
+    { value: "other", label: "Other", labelKey: "pages.deals.view.analysis.gender_other" },
 ];
+
+type Translate = (key: string) => string;
+
+/** Lang keys for ANALYSIS_FIELD_META labels — the English `label` stays as the fallback. */
+export const ANALYSIS_FIELD_LABEL_KEYS: Record<string, string> = {
+    name: "pages.deals.info.fields.deal_name",
+    close_date: "pages.deals.info.fields.close_date",
+    value: "pages.deals.info.fields.deal_value",
+    category_id: "pages.deals.info.fields.deal_category",
+    interested_in: "pages.deals.info.fields.interested_in",
+    motivation: "pages.deals.info.fields.motivation",
+    purchase_timeline: "pages.deals.info.fields.purchase_timeline",
+    budget_range: "pages.deals.info.fields.budget_range",
+    inspection_trip_date: "pages.deals.info.fields.inspection_trip_date",
+    strategy_meeting_booked: "pages.deals.info.fields.strategy_meeting_booked",
+    downpayment_paid: "pages.deals.info.fields.downpayment_paid",
+    client_name: "pages.deals.view.analysis.full_name",
+    client_email: "pages.deals.view.analysis.email",
+    mobile: "pages.deals.info.fields.mobile",
+    cell: "pages.deals.view.analysis.cell",
+    office: "pages.leads.info.fields.office_phone",
+    company_name: "pages.deals.view.analysis.company",
+    address: "pages.deals.view.analysis.address",
+    city: "pages.deals.view.analysis.city",
+    state: "pages.deals.view.analysis.state",
+    country: "pages.deals.view.analysis.country",
+    postal_code: "pages.deals.view.analysis.postal_code",
+    gender: "pages.deals.view.analysis.gender",
+    date_of_birth: "pages.deals.view.analysis.date_of_birth",
+    age: "pages.deals.view.analysis.age",
+    nationality: "pages.deals.view.analysis.nationality",
+    occupation: "pages.deals.view.analysis.occupation",
+    languages: "pages.deals.view.analysis.languages",
+};
+
+/** Localised label for a native/hibarr/contact analysis field, or undefined when unknown. */
+export function analysisFieldLabel(itemKey: string, t?: Translate): string | undefined {
+    const meta = ANALYSIS_FIELD_META[itemKey];
+    if (!meta) return undefined;
+    const key = ANALYSIS_FIELD_LABEL_KEYS[itemKey];
+    return t && key ? t(key) : meta.label;
+}
+
+/** Swaps option labels for their lang-key translation where one is set. */
+export function localizeOptions<O extends { label: string; labelKey?: string }>(
+    options: O[] | undefined,
+    t?: Translate,
+): O[] | undefined {
+    if (!options || !t) return options;
+    return options.map((option) =>
+        option.labelKey ? { ...option, label: t(option.labelKey) } : option,
+    );
+}
 
 export const ANALYSIS_FIELD_META: Record<string, AnalysisFieldMeta> = {
     // Native deal fields

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { completeButtonState } from "./analysisProgress";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import AnalysisStepsPanel from "./AnalysisStepsPanel";
@@ -44,6 +45,7 @@ export default function AnalysisRightRail({
     onTabChange,
 }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const [uncontrolledTab, setUncontrolledTab] = useState<AnalysisRailTab>("steps");
     const tab = controlledTab ?? uncontrolledTab;
     const setTab = (next: AnalysisRailTab) => {
@@ -74,13 +76,13 @@ export default function AnalysisRightRail({
                     active={stepsActive}
                     dark={stepsActive}
                     onClick={() => setTab("steps")}
-                    label={td("Script steps", { source: "en" })}
+                    label={t("pages.deals.view.analysis.script_steps")}
                 />
                 <RailTab
                     active={!stepsActive}
                     dark={stepsActive}
                     onClick={() => setTab("answers")}
-                    label={td("Captured answers", { source: "en" })}
+                    label={t("pages.deals.view.analysis.captured_answers")}
                     badge={answeredCount > 0 ? answeredCount : undefined}
                 />
             </div>
@@ -144,7 +146,8 @@ export function AnalysisCompleteButton({
     "totalFilled" | "totalFields" | "allFilled" | "requiredMissing" | "reachedEnd" | "isCompleting" | "onComplete"
 >) {
     const { td } = useTd();
-    const { ready, label } = completeButtonState(
+    const { t } = useTranslation();
+    const { ready, labelKey, labelParams } = completeButtonState(
         requiredMissing,
         Math.max(0, totalFields - totalFilled),
         isCompleting,
@@ -170,7 +173,9 @@ export function AnalysisCompleteButton({
                       }),
             }}
         >
-            {td(ready && allFilled && !isCompleting ? "Complete Analysis ✓" : label, { source: "en" })}
+            {ready && allFilled && !isCompleting
+                ? t("pages.deals.view.analysis.complete_analysis_done")
+                : t(labelKey, labelParams)}
         </button>
     );
 }
