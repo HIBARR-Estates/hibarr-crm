@@ -109,7 +109,7 @@ export default function ContactSlaCell({
 
     return (
         <div
-            className="flex flex-col items-start gap-1.5"
+            className="flex flex-wrap items-center gap-2"
             data-testid="lead-contact-sla"
             data-phase={view.phase}
         >

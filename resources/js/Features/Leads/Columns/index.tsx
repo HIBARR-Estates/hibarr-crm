@@ -414,7 +414,7 @@ export const LEAD_TABLE_COLUMNS = (
                     </span>
                 ),
                 key: "contact_sla",
-                width: 190,
+                width: 260,
                 onHeaderCell: () =>
                     headerCell({ color: T.NAVY }, "leads-th-contact-sla"),
                 onCell: () => bodyCell({}),
