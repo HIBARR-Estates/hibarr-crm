@@ -194,3 +194,11 @@ Unleash import file for the five new flags: generated alongside this brief (deve
 - Bulk RM assignment loops per lead (audit + timeline per row): cap the bulk size to the existing bulk limit and run in the request only up to that cap.
 - Per-row access in lists must stay query-free (performance guard: add the query-count test from T17).
 - Role-vs-grant confusion is the single most likely "it doesn't work" report; Phase 0 hints are not optional.
+
+
+### Status after Phase 3 and 4 (branch `feat/agent-teams-record-access-ui`)
+
+- Phase 3 built behind `crm.record-scope-pills`: `RecordScope` (options, remembered pill in the `hibarr_scope_<page>` cookie, default Mine; calls keep today's default, managers `all`), `useRecordScope` + `RecordScopePills`, wired on leads, deals (table, board columns, stats), meetings (list, tab counts, calendar), calls and the tasks quick filters (Team pill after "Assigned to me", with count). The team name is on the Team pill.
+- Phase 4 (partial): leads list rows show "Team · name" / "Managed by me" when the viewer sees the lead only through a team or RM link (`crm.record-access-ui`).
+- Tests: `RecordScopeTest`. Nothing has been built or run.
+- Still open: What's New entry (needs the release date), row-level team chips on the deals / tasks / meetings lists, per-row `access` for the leads list row menu and edit modal, meeting modals reading `forFollowUp`.
