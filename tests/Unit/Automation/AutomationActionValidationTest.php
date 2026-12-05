@@ -105,6 +105,33 @@ class AutomationActionValidationTest extends TestCase
         }
     }
 
+    public function test_lead_categories_can_be_set_or_added_as_a_multi_value_field(): void
+    {
+        foreach (['lead_categories', 'lead_categories_add'] as $field) {
+            $this->assertArrayHasKey($field, AutomationFieldCatalog::LEAD_SETTABLE_FIELDS);
+            $this->assertArrayHasKey($field, AutomationFieldCatalog::LEAD_SETTABLE_MULTI_LOOKUPS);
+        }
+    }
+
+    public function test_parse_id_list_reads_a_comma_separated_value(): void
+    {
+        $this->assertSame([3, 7], AutomationFieldCatalog::parseIdList('3, 7,3'));
+        $this->assertSame([5], AutomationFieldCatalog::parseIdList(5));
+        $this->assertSame([2, 9], AutomationFieldCatalog::parseIdList(['2', 9]));
+        $this->assertSame([], AutomationFieldCatalog::parseIdList('a,,0,-1'));
+        $this->assertSame([], AutomationFieldCatalog::parseIdList(null));
+    }
+
+    public function test_lead_set_field_rejects_a_category_list_with_no_valid_ids(): void
+    {
+        $errors = $this->leadSetFieldErrors([
+            ['action_type' => 'set_field_value', 'field_name' => 'lead_categories_add', 'field_value' => 'abc'],
+        ]);
+
+        $this->assertArrayHasKey('actions.0.field_value', $errors);
+        $this->assertStringContainsString('Step 1', $errors['actions.0.field_value'][0]);
+    }
+
     /**
      * @param  array<int, array<string, mixed>>  $actions
      * @return array<string, array<int, string>>

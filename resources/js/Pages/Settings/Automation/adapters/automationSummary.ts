@@ -4,7 +4,9 @@ import {
     conditionFieldGroups,
     conditionValueOptions,
     fieldValueOptions,
+    LEAD_MULTI_VALUE_FIELDS,
     leadSetFieldValueOptions,
+    parseIdList,
     parseUtmField,
     utmFieldKey,
 } from "../config/builderFields";
@@ -140,7 +142,9 @@ function describeSetFieldValue(action: DealAutomationAction, catalog: Automation
     const options = action.field_name in DEAL_SETTABLE_FIELDS
         ? fieldValueOptions(action.field_name)
         : leadSetFieldValueOptions(action.field_name, catalog);
-    const valueLabel = options?.find((o) => o.value === String(value))?.label ?? value;
+    const valueLabel = LEAD_MULTI_VALUE_FIELDS.has(action.field_name)
+        ? parseIdList(value).map((id) => options?.find((o) => o.value === id)?.label ?? id).join(", ")
+        : (options?.find((o) => o.value === String(value))?.label ?? value);
 
     return [valueLabel === "" ? `Clears "${label}"` : `Sets "${label}" to "${valueLabel}"`];
 }

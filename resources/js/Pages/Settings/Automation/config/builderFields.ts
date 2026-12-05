@@ -258,6 +258,17 @@ const SALUTATION_OPTIONS = [
     { value: "frau", label: "Frau" },
 ];
 
+/** Lead set-field "fields" that hold several lookup rows; their value is a comma-separated id list
+ * ("3,7") — mirrors AutomationFieldCatalog::LEAD_SETTABLE_MULTI_LOOKUPS. */
+export const LEAD_MULTI_VALUE_FIELDS = new Set(["lead_categories", "lead_categories_add"]);
+
+export function parseIdList(value: string | null | undefined): string[] {
+    return (value ?? "")
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+}
+
 /** Dropdown options for a lead "Set field value" step's Value, or null when the
  * field is plain text. Lookup-backed fields (status, category, owner, ...) list
  * names, never ids; the stored value is still the row's id. */
@@ -267,6 +278,7 @@ export function leadSetFieldValueOptions(
 ): { value: string; label: string }[] | null {
     if (!fieldName) return null;
     if (fieldName === "salutation") return SALUTATION_OPTIONS;
+    if (LEAD_MULTI_VALUE_FIELDS.has(fieldName)) return catalogLookupOptions(catalog?.leadCategories);
     return conditionValueOptions(fieldName, catalog);
 }
 

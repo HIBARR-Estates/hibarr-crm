@@ -12,7 +12,7 @@ import { useTd } from "@/Hooks/useDynamicTranslation";
 import { Automation, ConditionLogic, DealAutomationAction, DealAutomationCondition, SubjectType, TriggerKey } from "./types";
 import { actionTypeIcon, actionTypeLabel, actionTypeSubtitle, triggerLabel, triggerExplanation, TRIGGER_SUBJECT } from "./shared";
 import { channelOptions } from "./config/entryFields";
-import { conditionFieldGroups, conditionValueOptions, DEAL_SETTABLE_FIELDS, fieldValueOptions, fieldValueType, leadSetFieldValueOptions, mergeTagGroups, operatorsForFieldType, parseUtmField, utmFieldKey, UtmTouchMode } from "./config/builderFields";
+import { conditionFieldGroups, conditionValueOptions, DEAL_SETTABLE_FIELDS, fieldValueOptions, fieldValueType, LEAD_MULTI_VALUE_FIELDS, leadSetFieldValueOptions, parseIdList, mergeTagGroups, operatorsForFieldType, parseUtmField, utmFieldKey, UtmTouchMode } from "./config/builderFields";
 import { serializeAction } from "./config/actionFields";
 import useUtmValueOptions from "./hooks/useUtmValueOptions";
 import { useAutomationWorkspace } from "./context/AutomationWorkspaceContext";
@@ -759,6 +759,18 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                             const options = subjectType === "lead"
                                                 ? leadSetFieldValueOptions(step.field_name, catalog)
                                                 : fieldValueOptions(step.field_name);
+                                            if (options && subjectType === "lead" && step.field_name && LEAD_MULTI_VALUE_FIELDS.has(step.field_name)) {
+                                                return (
+                                                    <SearchableSelect<string[]>
+                                                        mode="multiple"
+                                                        value={parseIdList(step.field_value)}
+                                                        onChange={(value) => updateAction(i, { field_value: value.length ? value.join(",") : null })}
+                                                        options={options}
+                                                        placeholder={t("app.automation.selectValue")}
+                                                        className="w-full"
+                                                    />
+                                                );
+                                            }
                                             if (options) {
                                                 return (
                                                     <SearchableSelect

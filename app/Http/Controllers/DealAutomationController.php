@@ -956,6 +956,10 @@ class DealAutomationController extends AccountBaseController
 
             if (isset($enums[$field])) {
                 $invalid = ! in_array((string) $value, $enums[$field], true);
+            } elseif (isset(AutomationFieldCatalog::LEAD_SETTABLE_MULTI_LOOKUPS[$field])) {
+                $ids = AutomationFieldCatalog::parseIdList($value);
+                $model = AutomationFieldCatalog::LEAD_SETTABLE_MULTI_LOOKUPS[$field];
+                $invalid = $ids === [] || $model::query()->whereKey($ids)->count() !== count($ids);
             } elseif (isset(AutomationFieldCatalog::LEAD_SETTABLE_LOOKUPS[$field])) {
                 $model = AutomationFieldCatalog::LEAD_SETTABLE_LOOKUPS[$field];
                 $invalid = ! is_numeric($value) || ! $model::query()->whereKey((int) $value)->exists();

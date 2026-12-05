@@ -312,7 +312,9 @@ class AutomationFieldCatalog
         // Pipeline & ownership (dropdowns)
         'lead_lifecycle_status_id' => 'Lead Status',
         'temperature' => 'Lead Temperature',
-        'category_id' => 'Lead Category',
+        'category_id' => 'Lead Primary Category',
+        'lead_categories_add' => 'Add Lead Categories',
+        'lead_categories' => 'Set Lead Categories (replaces all)',
         'source_id' => 'Lead Source',
         'lead_origin_id' => 'Lead Origin',
         'lead_owner' => 'Lead Owner',
@@ -345,6 +347,33 @@ class AutomationFieldCatalog
         'lead_owner' => User::class,
         'referred_by_agent_id' => \App\Models\LeadAgent::class,
     ];
+
+    /**
+     * Settable lead "fields" that hold several lookup rows at once. A lead has many categories (the
+     * lead_lead_category pivot); `category_id` is only the primary one. The value is a comma-separated
+     * id list ("3,7"). `lead_categories_add` keeps what the lead has and adds to it; `lead_categories`
+     * replaces the lot. Neither is a column — DealAutomationService::performSetLeadCategories() applies them.
+     */
+    public const LEAD_SETTABLE_MULTI_LOOKUPS = [
+        'lead_categories_add' => \App\Models\LeadCategory::class,
+        'lead_categories' => \App\Models\LeadCategory::class,
+    ];
+
+    /**
+     * A multi-lookup value ("3,7", or an array) as a list of distinct positive ids.
+     *
+     * @param  mixed  $value
+     * @return list<int>
+     */
+    public static function parseIdList($value): array
+    {
+        $parts = is_array($value) ? $value : explode(',', (string) $value);
+
+        return array_values(array_unique(array_filter(
+            array_map(static fn ($part) => is_numeric(trim((string) $part)) ? (int) trim((string) $part) : 0, $parts),
+            static fn (int $id) => $id > 0
+        )));
+    }
 
     /**
      * Settable lead columns backed by an enum — the only values a "Set Field
