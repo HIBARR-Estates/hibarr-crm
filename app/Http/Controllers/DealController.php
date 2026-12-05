@@ -3572,7 +3572,7 @@ class DealController extends AccountBaseController
     {
         $this->follow = DealFollowUp::findOrFail($id);
         $this->editPermission = user()->permission('edit_lead_follow_up');
-        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && $this->follow->added_by == user()->id)));
+        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($this->follow, user()))));
 
         return view('leads.followup.edit', $this->data);
     }
@@ -3598,7 +3598,7 @@ class DealController extends AccountBaseController
         $followUp = DealFollowUp::findOrFail($request->id);
         $this->editPermission = user()->permission('edit_lead_follow_up');
 
-        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && $followUp->added_by == user()->id)));
+        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))));
 
         if ($this->deal->next_follow_up != 'yes') {
             return Reply::error(__('messages.leadFollowUpRestricted'));
@@ -3794,8 +3794,8 @@ class DealController extends AccountBaseController
         // Check permissions for each follow-up
         if ($this->deletePermission == 'added') {
             $followUps = DealFollowUp::whereIn('id', $followUpIds)
-                ->where('added_by', user()->id)
-                ->get();
+                ->get()
+                ->filter(fn (DealFollowUp $f) => \App\Services\Visibility\FollowUpAccess::ownsOrManages($f, user()));
 
             if ($followUps->count() !== count($followUpIds)) {
                 abort_403(__('messages.permissionDenied'));
@@ -3837,8 +3837,8 @@ class DealController extends AccountBaseController
         // Check permissions for each follow-up
         if ($this->editPermission == 'added') {
             $followUps = DealFollowUp::whereIn('id', $followUpIds)
-                ->where('added_by', user()->id)
-                ->get();
+                ->get()
+                ->filter(fn (DealFollowUp $f) => \App\Services\Visibility\FollowUpAccess::ownsOrManages($f, user()));
 
             if ($followUps->count() !== count($followUpIds)) {
                 abort_403(__('messages.permissionDenied'));
@@ -4103,7 +4103,7 @@ class DealController extends AccountBaseController
 
         $leadFollowUp = DealFollowUp::findOrFail($request->id);
 
-        abort_403($editPermission == 'added' && $leadFollowUp->added_by != user()->id);
+        abort_403($editPermission == 'added' && ! \App\Services\Visibility\FollowUpAccess::ownsOrManages($leadFollowUp, user()));
 
         $leadFollowUp->status = $request->status;
         $leadFollowUp->save();
@@ -4351,7 +4351,7 @@ class DealController extends AccountBaseController
         // The deal's own agent gets the "link failed" alert, so they may retry the link
         // on any meeting of their deal, even one someone else booked.
         abort_403(! ($this->editPermission == 'all'
-            || ($this->editPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
             || $this->isResponsibleAgentForFollowUp($followUp, (int) user()->id)));
 
         try {

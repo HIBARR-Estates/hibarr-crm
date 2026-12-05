@@ -22,12 +22,35 @@ class MeetingVisibilityService
         return $query->visibleToUser($userId);
     }
 
+    /** Child flag of crm.agent-teams: the meetings list honours the viewer's role scope. */
+    public static function roleScopedList(): bool
+    {
+        return \App\Support\FeatureFlags::enabled('crm.meetings-role-scoped-list')
+            && app(\App\Services\Visibility\RecordVisibility::class)->teamsEnabled();
+    }
+
     /**
      * Meetings workspace / calendar access: personal visibility plus teammate
      * creators and participants (agent-teams meetings level ≥ view).
      */
     public static function scopeAccessibleToUser(Builder|Relation $query, User $user): Builder|Relation
     {
+        // crm.meetings-role-scoped-list: the list follows the view_lead_follow_up role scope like every
+        // other entity — `all` lists everything, `added` keeps the personal set (creator / participant,
+        // no team grants), `owned`/`both` get the personal set plus teammates'. Off: personal + teammates.
+        if (self::roleScopedList()) {
+            $scope = $user->permission('view_lead_follow_up');
+            if ($scope === 'all') {
+                return $query;
+            }
+            if ($scope === 'none') {
+                return $query->whereRaw('1 = 0');
+            }
+            if ($scope === 'added') {
+                return $query->where(fn ($q) => $q->visibleToUser((int) $user->id));
+            }
+        }
+
         $ids = FollowUpAccess::addedByIds($user);
 
         return $query->where(function ($q) use ($ids, $user) {

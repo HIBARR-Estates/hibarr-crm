@@ -763,7 +763,7 @@ class MeetingsController extends AccountBaseController
     {
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         // Visible on the list is the bar for writing to it, same as show().
@@ -1411,7 +1411,7 @@ class MeetingsController extends AccountBaseController
 
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         $request->validate([
@@ -1464,7 +1464,7 @@ class MeetingsController extends AccountBaseController
 
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         $request->validate([
