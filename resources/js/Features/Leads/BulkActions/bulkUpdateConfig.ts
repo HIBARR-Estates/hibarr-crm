@@ -20,6 +20,8 @@ export interface BulkUpdateOptionsInput {
         name?: string;
         user?: { id: number; name?: string } | null;
     }>;
+    /** Both relationship-manager flags are on: shows the Relationship managers field. Enforced server-side too. */
+    relationshipManagersEnabled?: boolean;
     /** Unlocks the Admin section (added by / referrer). Enforced server-side too. */
     isAdmin?: boolean;
     temperatures?: FilterOption[];
@@ -130,6 +132,49 @@ export function createLeadBulkUpdateFields(
             options: employees,
             toPayload: (value) => ({ lead_owner: numberOrNull(value) }),
         },
+        // Add / remove / replace the relationship managers of every selected lead. Only offered while
+        // both flags are on; the server refuses the field otherwise.
+        ...(props.relationshipManagersEnabled
+            ? [
+                  {
+                      key: "relationship_managers",
+                      label: "Relationship managers",
+                      section: "Assignment",
+                      control: "checklist" as const,
+                      clearable: true,
+                      options: employees,
+                      modes: [
+                          {
+                              value: "add",
+                              label: "Add",
+                              confirmNote:
+                                  "They get the same access as the lead owner and are notified once. The owner is skipped.",
+                          },
+                          {
+                              value: "remove",
+                              label: "Remove",
+                              confirmNote:
+                                  "They lose access to these leads unless they have it another way.",
+                          },
+                          {
+                              value: "replace",
+                              label: "Replace all",
+                              confirmNote:
+                                  "Every current relationship manager on these leads is removed first. Clearing the list removes them all.",
+                          },
+                      ],
+                      defaultMode: "add",
+                      isReady: (value: BulkUpdateValue, mode?: string) =>
+                          mode === "replace" || asArray(value).length > 0,
+                      toPayload: (value: BulkUpdateValue, mode?: string) => ({
+                          relationship_manager_ids: asArray(value)
+                              .map(Number)
+                              .filter(Boolean),
+                          relationship_manager_mode: mode ?? "add",
+                      }),
+                  },
+              ]
+            : []),
         {
             key: "temperature",
             label: "Temperature",

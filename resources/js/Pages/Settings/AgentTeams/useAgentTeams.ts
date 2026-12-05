@@ -17,7 +17,11 @@ export interface TeamMember extends MemberLevels {
     notify_team_events: boolean;
 }
 
+/** How a team level lands on the members' roles: roles that already see all, roles that can't be widened, roles it changes. */
+export type TeamEffectiveness = Record<TeamEntity, { already_all: number; blocked: number; applies: number }>;
+
 export interface AgentTeam extends TeamLevels {
+    effectiveness?: TeamEffectiveness;
     id: number;
     name: string;
     has_lead: boolean;

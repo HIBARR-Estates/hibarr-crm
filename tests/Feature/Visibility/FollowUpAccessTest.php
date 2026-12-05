@@ -55,6 +55,53 @@ class FollowUpAccessTest extends TestCase
         $this->assertNotContains(1, $this->accessibleIds($viewer));
     }
 
+    public function test_manage_level_lets_an_added_role_edit_a_teammates_meeting_but_view_does_not(): void
+    {
+        $this->enableFlags();
+        $this->seedTeam(leadUserId: 5, memberUserIds: [7, 8], teamLevels: ['meetings_level' => 'manage']);
+        $this->seedMeeting(id: 1, addedBy: 5);
+        $meeting = DealFollowUp::findOrFail(1);
+
+        $this->assertTrue(FollowUpAccess::ownsOrManages($meeting, $this->mockUser(7)));
+        $this->assertFalse(FollowUpAccess::allows($meeting, $this->mockUser(7), \App\Services\Visibility\Ability::Owner));
+        $this->assertFalse(FollowUpAccess::ownsOrManages($meeting, $this->mockUser(99)));
+
+        DB::table('agent_teams')->update(['meetings_level' => 'view']);
+        $this->app->forgetInstance(RecordVisibility::class);
+        $this->assertFalse(FollowUpAccess::ownsOrManages($meeting, $this->mockUser(7)));
+        $this->assertTrue(FollowUpAccess::allows($meeting, $this->mockUser(7), \App\Services\Visibility\Ability::View));
+    }
+
+    public function test_role_scoped_list_follows_the_view_follow_up_scope(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.meetings-role-scoped-list', true);
+        $this->seedTeam(leadUserId: 5, memberUserIds: [7], teamLevels: ['meetings_level' => 'view']);
+        $this->seedMeeting(id: 1, addedBy: 5); // teammate's
+        $this->seedMeeting(id: 2, addedBy: 7); // mine
+        $this->seedMeeting(id: 3, addedBy: 99); // stranger's
+
+        foreach (['all' => [1, 2, 3], 'added' => [1, 2], 'none' => []] as $scope => $expected) {
+            $viewer = $this->mockUser(7);
+            $viewer->shouldReceive('permission')->with('view_lead_follow_up')->andReturn($scope);
+
+            $this->assertEqualsCanonicalizing($expected, $this->accessibleIds($viewer), "role scope {$scope}");
+        }
+    }
+
+    public function test_role_scoped_list_flag_off_keeps_todays_set_whatever_the_role(): void
+    {
+        $this->enableFlags();
+        $this->seedTeam(leadUserId: 5, memberUserIds: [7], teamLevels: ['meetings_level' => 'view']);
+        $this->seedMeeting(id: 1, addedBy: 5);
+        $this->seedMeeting(id: 3, addedBy: 99);
+
+        $viewer = $this->mockUser(7);
+        $viewer->shouldReceive('permission')->with('view_lead_follow_up')->andReturn('all');
+
+        $this->assertSame([1], $this->accessibleIds($viewer));
+    }
+
     public function test_team_lead_sees_all_members_meetings(): void
     {
         $this->enableFlags();

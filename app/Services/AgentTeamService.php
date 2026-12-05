@@ -40,12 +40,62 @@ class AgentTeamService
         }
 
         return array_merge([
+            'effectiveness' => $this->effectiveness($members),
             'id' => (int) $team->id,
             'name' => $team->name,
             'has_lead' => $members->contains(fn ($m) => $m->role === 'lead'),
             'members_count' => $members->count(),
             'members' => $members->map(fn (AgentTeamMember $m) => $this->presentMember($m))->values()->all(),
         ], $levels);
+    }
+
+    /** Role permission that decides each entity's reach (the team level can only widen `owned`/`both`-style scopes). */
+    private const ROLE_PERMISSION = [
+        'leads' => 'view_lead',
+        'deals' => 'view_deals',
+        'tasks' => 'view_tasks',
+        'meetings' => 'view_lead_follow_up',
+        'calls' => 'manage_calls',
+    ];
+
+    /**
+     * Why a team level may do nothing for some members (grants never lift a role, D1). Per entity:
+     * `already_all` members' roles already see everything, `blocked` members' roles cannot be
+     * widened (none / added-only), `applies` members the level really changes. The settings
+     * screen shows this next to each level so "it changes nothing" is explained, not silent.
+     *
+     * @param  \Illuminate\Support\Collection<int, AgentTeamMember>  $members
+     * @return array<string, array{already_all:int, blocked:int, applies:int}>
+     */
+    public function effectiveness($members): array
+    {
+        $out = [];
+        foreach (self::ENTITIES as $entity) {
+            $out[$entity] = ['already_all' => 0, 'blocked' => 0, 'applies' => 0];
+        }
+
+        foreach ($members as $member) {
+            $user = $member->user;
+            if ($user === null) {
+                continue;
+            }
+            $isAdmin = $user->hasRole('admin');
+
+            foreach (self::ENTITIES as $entity) {
+                $scope = $isAdmin ? 'all' : (string) $user->permission(self::ROLE_PERMISSION[$entity]);
+
+                $bucket = match (true) {
+                    $scope === 'all' => 'already_all',
+                    $entity === 'calls' => 'applies',
+                    $entity === 'meetings' => in_array($scope, ['none', ''], true) ? 'blocked' : 'applies',
+                    in_array($scope, ['owned', 'both'], true) => 'applies',
+                    default => 'blocked',
+                };
+                $out[$entity][$bucket]++;
+            }
+        }
+
+        return $out;
     }
 
     public function presentMember(AgentTeamMember $member): array

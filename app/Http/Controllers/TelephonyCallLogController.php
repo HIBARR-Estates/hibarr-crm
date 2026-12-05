@@ -30,13 +30,32 @@ class TelephonyCallLogController extends AccountBaseController
     public function page(): Response
     {
         abort_unless(FeatureFlags::enabled('crm.softphone'), 404);
-        abort_403(! CallAccess::canManageCalls(user()));
+        abort_403(! CallAccess::canOpenCallsPage(user()));
+
+        // Mine / Team / All pills (crm.record-scope-pills). Call managers still open on every
+        // call and everyone else on their own, unless the viewer left the page on another pill.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            request(),
+            user(),
+            \App\Services\Visibility\Entity::Calls,
+            null,
+            CallAccess::canManageCalls(user()) ? 'all' : 'mine'
+        );
+        $viewerIds = CallAccess::resolveUserScope(user(), $recordScope['active'] ?? null);
 
         return Inertia::render('Calls/Index', [
+            'recordScope' => $recordScope,
+            // Call managers see (and filter by) every agent; a team viewer only themselves + teammates.
+            'canSeeAllCalls' => CallAccess::canManageCalls(user()),
+            'canSeeTeamCalls' => CallAccess::teamCallUserIds(user()) !== [],
             'pageTitle' => __('app.menu.calls'),
             'agents' => \App\Models\User::query()
                 ->where('company_id', (int) company()->id)
                 ->where('status', 'active')
+                ->when(! CallAccess::canManageCalls(user()), fn ($q) => $q->whereIn(
+                    'id',
+                    array_merge([(int) user()->id], CallAccess::teamCallUserIds(user()))
+                ))
                 ->orderBy('name')
                 ->get(['id', 'name'])
                 ->map(fn ($u) => ['id' => (int) $u->id, 'name' => $u->name])
@@ -45,6 +64,7 @@ class TelephonyCallLogController extends AccountBaseController
                 (int) company()->id,
                 null,
                 now()->startOfDay()->toDateTimeString(),
+                $viewerIds,
             )),
         ]);
     }
@@ -53,9 +73,17 @@ class TelephonyCallLogController extends AccountBaseController
     public function index(Request $request): JsonResponse
     {
         abort_unless(FeatureFlags::enabled('crm.softphone'), 404);
-        abort_403(! CallAccess::canManageCalls(user()));
+        abort_403(! CallAccess::canOpenCallsPage(user()));
 
         $validated = $this->validateFilters($request);
+        // Managers default to every call; everyone else (and ?scope=mine|team) is limited to their agents.
+        $userIds = CallAccess::resolveUserScope(user(), $validated['scope'] ?? null);
+        if ($userIds !== null) {
+            $validated['user_ids'] = $userIds;
+            if (! empty($validated['user_id']) && ! in_array((int) $validated['user_id'], $userIds, true)) {
+                $validated['user_ids'] = [];
+            }
+        }
 
         $paginator = $this->calls->paginate(
             user(),
@@ -112,6 +140,7 @@ class TelephonyCallLogController extends AccountBaseController
             'outcome' => 'nullable|string|in:' . implode(',', CallLogService::OUTCOMES),
             'direction' => 'nullable|string|in:inbound,outbound',
             'user_id' => 'nullable|integer|min:1',
+            'scope' => 'nullable|string|in:mine,team,all',
             'search' => 'nullable|string|max:50',
             'from' => 'nullable|date',
             'to' => 'nullable|date',

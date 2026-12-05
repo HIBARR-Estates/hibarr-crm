@@ -33,4 +33,26 @@ class LeadSetting extends BaseModel
 
         return $row;
     }
+
+    /**
+     * Persist what the lead table's contact call-to-action does per recommended method.
+     *
+     * @param  array<string, string>  $actions  method => action, already validated
+     */
+    public static function persistContactCtaActions(array $actions, int $userId): self
+    {
+        $companyId = company()->id;
+        $row = static::where('company_id', $companyId)->first();
+
+        if (! $row) {
+            $row = new static;
+            $row->company_id = $companyId;
+            $row->user_id = $userId;
+        }
+
+        $row->contact_cta_actions = json_encode($actions);
+        $row->save();
+
+        return $row;
+    }
 }

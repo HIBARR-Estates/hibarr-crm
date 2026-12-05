@@ -12,6 +12,9 @@ import ProductTour, {
 } from "@/Components/ProductTour/ProductTour";
 import BulkLeadActionSelector from "@/Features/Leads/BulkActions/BulkLeadActionSelector";
 import { LEAD_TABLE_COLUMNS } from "@/Features/Leads/Columns";
+import useCanPlaceCall from "@/Features/Leads/ContactSla/useCanPlaceCall";
+import type { ContactCtaActions } from "@/Features/Leads/ContactSla/contactCta";
+import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
 // dr-btn / dr-pill / modal-panel — the toolbar buttons and Schedule-next-step
 // modals render unstyled without this (page-scoped, like QualificationMapping).
 import "@/Components/Redesign/redesign.css";
@@ -52,6 +55,8 @@ import usePageSearchAndFilter from "@/Hooks/usePageSearchAndFilter";
 import { createLeadFilterConfig, type FinancialFilterOptions } from "@/configs/leadFilterConfig";
 import LeadFilterModal from "@/Features/Filters/EntityFilterModal";
 import ActiveFilterSentence from "@/Features/Filters/ActiveFilterSentence";
+import RecordScopePills from "@/Components/Redesign/primitives/RecordScopePills";
+import { useRecordScope, type RecordScopeProp } from "@/Hooks/useRecordScope";
 import BulkActionSummary, {
     type BulkActionSummaryData,
 } from "@/Features/BulkActions/BulkActionSummary";
@@ -101,10 +106,18 @@ export interface IndexProps extends Omit<PageProps, "filters"> {
     hotLeadsCount?: number;
     taskBoardColumns?: TaskboardColumn[];
     preferredContactTimes?: Array<{ value: string; label: string }>;
+    /** The contact clock of each row, keyed by lead id (deferred). */
+    contactSlas?: Record<number, ContactSla>;
+    /** What the button beside the clock does per recommended method. */
+    contactCtaActions?: Partial<ContactCtaActions>;
+    /** The contact-clock feature is on, so the column shows. */
+    contactSlaEnabled?: boolean;
     /** Line types / certainties for the Financial filters; absent unless the viewer may see financials. */
     financialFilterOptions?: FinancialFilterOptions;
     /** Feature on and the viewer holds view_lead_financials: shows the Available now column. */
     canViewFinancials?: boolean;
+    /** Mine / Team / All pills; null while crm.record-scope-pills is off. */
+    recordScope?: RecordScopeProp | null;
 }
 
 const EMPTY_LIFECYCLE_STATUSES: NonNullable<
@@ -126,10 +139,24 @@ const Index = ({
     hotLeadsCount,
     taskBoardColumns = EMPTY_TASK_BOARD_COLUMNS,
     preferredContactTimes = EMPTY_PREFERRED_CONTACT_TIMES,
+    contactSlas,
+    contactCtaActions,
+    contactSlaEnabled = false,
     financialFilterOptions,
     canViewFinancials = false,
+    recordScope = null,
 }: IndexProps) => {
     const { t } = useTranslation();
+    const canPlaceCall = useCanPlaceCall();
+    const scopePills = useRecordScope("leads", recordScope, {
+        only: [
+            "leads",
+            "recordScope",
+            "nextActionDueThisWeekCount",
+            "nextActionOverdueCount",
+            "hotLeadsCount",
+        ],
+    });
     const { td } = useTd();
     const { timezone: viewerTimezone } = useUserDateTime();
 
@@ -382,7 +409,12 @@ const Index = ({
 
     // Action dropdown for each row
     const getActionItems = useCallback(
-        (record: Lead): MenuProps["items"] => [
+        (record: Lead): MenuProps["items"] => {
+            // A lead the viewer sees only through a team or RM link: the server says what they may do.
+            const rowCanEdit = record.row_access?.can_edit !== false;
+            const rowCanDelete = record.row_access?.can_delete !== false;
+
+            return [
             {
                 key: "view",
                 label: (
@@ -392,6 +424,8 @@ const Index = ({
                     </Link>
                 ),
             },
+            ...(rowCanEdit
+                ? [
             {
                 key: "edit",
                 label: (
@@ -416,6 +450,8 @@ const Index = ({
                     handleAction("change_to_client", record);
                 },
             },
+                  ]
+                : []),
             ...(canMergeLeads
                 ? [
                       {
@@ -432,8 +468,10 @@ const Index = ({
                       },
                   ]
                 : []),
+            ...(rowCanDelete
+                ? [
             {
-                type: "divider",
+                type: "divider" as const,
             },
             {
                 key: "delete",
@@ -447,7 +485,10 @@ const Index = ({
                     handleAction("delete", record);
                 },
             },
-        ],
+                  ]
+                : []),
+            ];
+        },
         [handleEditLead, handleAction, t, td, canMergeLeads],
     );
 
@@ -462,12 +503,27 @@ const Index = ({
                     td,
                     onScheduleNextStep: setScheduleNextStepLead,
                     onOpenNextAction: setOpenNextAction,
+                    contactSlas: contactSlas ?? null,
+                    contactCtaActions,
+                    canPlaceCall,
+                    showContactSla: contactSlaEnabled,
                     showFinancial,
                 }),
                 ["category", "source", "temperature", "created_at"],
                 isMobileResponsive,
             ),
-        [getActionItems, t, td, isMobileResponsive, viewerTimezone, showFinancial],
+        [
+            getActionItems,
+            t,
+            td,
+            isMobileResponsive,
+            viewerTimezone,
+            showFinancial,
+            contactSlas,
+            contactCtaActions,
+            canPlaceCall,
+            contactSlaEnabled,
+        ],
     );
 
     // ── Page-level refresh ──────────────────────────────────────────
@@ -666,6 +722,12 @@ const Index = ({
                     className="max-w-screen-2xl mx-auto space-y-4 px-6 py-6"
                     style={{ fontFamily: REDESIGN_FONT_STACK }}
                 >
+                    <RecordScopePills
+                        entity="leads"
+                        scope={scopePills.scope}
+                        onChange={scopePills.change}
+                    />
+
                     {/* Bulk actions — appear once a row is selected, full-width
                         below the toolbar. "Select all matching" lives inside it. */}
                     {(selectAllMatching || selectedEntities.length > 0) && (

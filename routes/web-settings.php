@@ -113,6 +113,7 @@ Route::group(['middleware' => 'auth', 'prefix' => 'account/settings'], function 
     /* Leads settings hub — sources, statuses, first-contact SLA, and related defaults */
     Route::get('leads', [LeadSettingsHubController::class, 'page'])->name('settings-leads.index');
     Route::put('leads', [LeadSettingsHubController::class, 'update'])->name('settings-leads.update');
+    Route::put('leads/contact-actions', [LeadSettingsHubController::class, 'updateContactActions'])->name('settings-leads.contact-actions.update');
     Route::post('leads/sources/reorder', [LeadSettingsHubController::class, 'reorderSources'])->name('settings-leads.sources.reorder');
     Route::post('leads/sources', [LeadSettingsHubController::class, 'storeSource'])->name('settings-leads.sources.store');
     Route::put('leads/sources/{source}', [LeadSettingsHubController::class, 'updateSource'])->name('settings-leads.sources.update');
@@ -156,7 +157,12 @@ Route::group(['middleware' => 'auth', 'prefix' => 'account/settings'], function 
     Route::delete('agent-workspace-access/{userId}', [AgentWorkspaceAccessController::class, 'destroy'])->whereNumber('userId')->name('agent-workspace-access.destroy');
 
     /* Automation settings — email templates + trigger-based automations */
-    Route::get('automation', [AutomationSettingController::class, 'index'])->name('settings-automation.index');
+    // Every screen has its own path below this one (automations, automations/page/2, automations/12/edit,
+    // templates, meta-events, pools, run-history, ...). The server renders the same page for all of
+    // them; the React app reads the path to pick the screen — see useAutomationNavigation.ts.
+    Route::get('automation/{path?}', [AutomationSettingController::class, 'index'])
+        ->where('path', '.*')
+        ->name('settings-automation.index');
 
     Route::post('app-settings/deleteSessions', [AppSettingController::class, 'deleteSessions'])->name('app-settings.delete_sessions');
     Route::resource('app-settings', AppSettingController::class);

@@ -22,12 +22,33 @@ class MeetingVisibilityService
         return $query->visibleToUser($userId);
     }
 
+    /** Child flag of crm.agent-teams: the meetings list honours the viewer's role scope. */
+    public static function roleScopedList(): bool
+    {
+        return \App\Support\FeatureFlags::enabled('crm.meetings-role-scoped-list')
+            && app(\App\Services\Visibility\RecordVisibility::class)->teamsEnabled();
+    }
+
     /**
      * Meetings workspace / calendar access: personal visibility plus teammate
      * creators and participants (agent-teams meetings level ≥ view).
      */
     public static function scopeAccessibleToUser(Builder|Relation $query, User $user): Builder|Relation
     {
+        // crm.meetings-role-scoped-list: the list follows the view_lead_follow_up role scope like every
+        // other entity — `all` lists every meeting, `none` lists nothing, and the other scopes (`added`
+        // is the usual one; meetings have no owned/both) keep the personal set (creator / participant)
+        // plus teammates' per the team's meetings level. Off: personal + teammates for every role.
+        if (self::roleScopedList()) {
+            $scope = $user->permission('view_lead_follow_up');
+            if ($scope === 'all') {
+                return $query;
+            }
+            if ($scope === 'none') {
+                return $query->whereRaw('1 = 0');
+            }
+        }
+
         $ids = FollowUpAccess::addedByIds($user);
 
         return $query->where(function ($q) use ($ids, $user) {
@@ -51,6 +72,54 @@ class MeetingVisibilityService
                 }
             }
         });
+    }
+
+    /**
+     * The Mine / Team pill on the meetings list (crm.record-scope-pills); only narrows what
+     * scopeAccessibleToUser already allows. Mine = created by or including me. Team = created
+     * by or including a teammate, minus anything that is also mine. All = no extra filter.
+     */
+    public static function applyRecordScope(Builder|Relation $query, User $user, string $scope): Builder|Relation
+    {
+        if ($scope === \App\Services\Visibility\RecordScope::ALL) {
+            return $query;
+        }
+
+        $me = (int) $user->id;
+        if ($scope !== \App\Services\Visibility\RecordScope::TEAM) {
+            return $query->where(fn ($w) => $w->visibleToUser($me));
+        }
+
+        $mates = app(\App\Services\Visibility\RecordVisibility::class)
+            ->teammateIds($user, \App\Services\Visibility\Entity::Meetings, \App\Services\Visibility\Ability::View);
+        if ($mates === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query
+            ->where(function ($q) use ($mates) {
+                $q->whereIn('added_by', $mates);
+                if (\App\Services\Visibility\MeetingParticipantIndex::available()) {
+                    $q->orWhereExists(function ($sub) use ($mates) {
+                        $sub->selectRaw('1')
+                            ->from(\App\Services\Visibility\MeetingParticipantIndex::TABLE.' as mp')
+                            ->whereColumn('mp.follow_up_id', 'lead_follow_up.id')
+                            ->whereIn('mp.user_id', $mates);
+                    });
+                } else {
+                    foreach ($mates as $id) {
+                        $q->orWhereJsonContains('participants', $id)
+                            ->orWhereJsonContains('participants', (string) $id);
+                    }
+                }
+            })
+            ->where(fn ($w) => $w->visibleToUser($me), null, null, 'and not');
+    }
+
+    /** Whether the meetings list can offer "All meetings": the role lists everyone's and the flag makes it so. */
+    public static function seesAllMeetings(User $user): bool
+    {
+        return self::roleScopedList() && $user->permission('view_lead_follow_up') === 'all';
     }
 
     /**

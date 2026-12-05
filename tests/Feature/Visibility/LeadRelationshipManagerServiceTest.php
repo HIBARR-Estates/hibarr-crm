@@ -119,6 +119,57 @@ class LeadRelationshipManagerServiceTest extends TestCase
         $this->assertSame(0, LeadRelationshipManager::where('lead_id', 11)->count());
     }
 
+    private function actor(string $manage = 'all'): \App\Models\User
+    {
+        session(['user_roles' => ['employee']]);
+        /** @var \App\Models\User&\Mockery\MockInterface $actor */
+        $actor = Mockery::mock(\App\Models\User::class)->makePartial();
+        $actor->id = 3;
+        $actor->shouldReceive('permission')->with('manage_lead_relationship_managers')->andReturn($manage);
+
+        return $actor;
+    }
+
+    public function test_bulk_add_skips_owner_and_existing_and_sends_one_digest_per_rm(): void
+    {
+        $this->service->assign(Lead::find(11), 3, notify: false);
+        Notification::fake();
+
+        $result = $this->service->bulkApply([10, 11], [2, 3], 'add', $this->actor());
+
+        // Lead 10: owner is 1 -> 2 and 3 added. Lead 11: owner is 2 (skipped), 3 already an RM.
+        $this->assertSame(1, $result['changed']);
+        $this->assertSame(1, $result['skipped']['owner']);
+        $this->assertSame(1, $result['skipped']['already']);
+        $this->assertSame(2, LeadRelationshipManager::where('lead_id', 10)->count());
+        Notification::assertSentToTimes(\App\Models\User::find(2), LeadRelationshipManagerAssigned::class, 1);
+    }
+
+    public function test_bulk_remove_and_replace(): void
+    {
+        $this->service->assign(Lead::find(10), 2, notify: false);
+        $this->service->assign(Lead::find(10), 3, notify: false);
+
+        $remove = $this->service->bulkApply([10], [2, 5], 'remove', $this->actor());
+        $this->assertSame(1, $remove['changed']);
+        $this->assertSame([3], LeadRelationshipManager::where('lead_id', 10)->pluck('user_id')->map(fn ($i) => (int) $i)->all());
+
+        $this->service->bulkApply([10], [2], 'replace', $this->actor());
+        $this->assertSame([2], LeadRelationshipManager::where('lead_id', 10)->pluck('user_id')->map(fn ($i) => (int) $i)->all());
+
+        $this->service->bulkApply([10], [], 'replace', $this->actor());
+        $this->assertSame(0, LeadRelationshipManager::where('lead_id', 10)->count());
+    }
+
+    public function test_bulk_skips_leads_the_actor_may_not_manage(): void
+    {
+        $result = $this->service->bulkApply([10], [2], 'add', $this->actor('none'));
+
+        $this->assertSame(0, $result['changed']);
+        $this->assertSame(1, $result['skipped']['no_permission']);
+        $this->assertSame(0, LeadRelationshipManager::count());
+    }
+
     public function test_notify_managers_skips_the_excluded_user(): void
     {
         $lead = Lead::find(10);

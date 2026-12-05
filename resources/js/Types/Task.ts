@@ -1,4 +1,5 @@
 import type { IntegrationOrigin } from "./api/note";
+import type { RecordAccess } from "@/Hooks/useRecordAccess";
 
 export interface Task {
     id: number;
@@ -9,6 +10,8 @@ export interface Task {
     priority: "low" | "medium" | "high" | "highest" | "urgent";
     status: "to_do" | "in_progress" | "in_review" | "on_hold" | "done" | string;
     integration_origin?: IntegrationOrigin | null;
+    /** Server-decided edit/delete for the viewer (crm.record-access-ui); absent while it is off. */
+    access?: RecordAccess | null;
     board_column_id?: number;
     completed_on?: string;
     project?: {

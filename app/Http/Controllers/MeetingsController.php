@@ -93,6 +93,15 @@ class MeetingsController extends AccountBaseController
         $userId = user()->id;
         $now = Carbon::now('UTC');
 
+        // Mine / Team / All pills (crm.record-scope-pills): resolves the pill this page opens on
+        // and merges it into the request, so the list, the tab tallies and the calendar agree.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            $request,
+            user(),
+            \App\Services\Visibility\Entity::Meetings,
+            MeetingVisibilityService::seesAllMeetings(user())
+        );
+
         // The redesigned page replaces the two fixed Upcoming/Past sections
         // with one tab-driven list plus an optional month calendar, so it
         // needs a different prop set. Both shapes are built from the same
@@ -194,6 +203,16 @@ class MeetingsController extends AccountBaseController
             // Type, status, platform, host and attendance, with their
             // "is not" / "not recorded yet" readings.
             $meetingFilters->apply($query, $request);
+
+            $pill = \App\Services\Visibility\RecordScope::requested(
+                $request,
+                user(),
+                \App\Services\Visibility\Entity::Meetings,
+                MeetingVisibilityService::seesAllMeetings(user())
+            );
+            if ($pill !== null) {
+                MeetingVisibilityService::applyRecordScope($query, user(), $pill);
+            }
 
             return $query
                 ->when($recordType === 'deal', fn ($q) => $q->whereNotNull('deal_id'))
@@ -426,6 +445,7 @@ class MeetingsController extends AccountBaseController
             'userLeads' => $userLeads,
             'meetingTypes' => $meetingTypes,
             'permissions' => $permissions,
+            'recordScope' => $recordScope,
         ];
 
         if ($redesign) {
@@ -763,7 +783,7 @@ class MeetingsController extends AccountBaseController
     {
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         // Visible on the list is the bar for writing to it, same as show().
@@ -1411,7 +1431,7 @@ class MeetingsController extends AccountBaseController
 
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         $request->validate([
@@ -1464,7 +1484,7 @@ class MeetingsController extends AccountBaseController
 
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         $request->validate([
