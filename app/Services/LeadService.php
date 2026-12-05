@@ -1435,6 +1435,17 @@ class LeadService
                 return;
             }
 
+            // Who to contact next: the soonest running contact deadline first (a late one is the soonest
+            // of all). Leads with no running clock sort last in both directions.
+            if ($sortBy === 'contact_due') {
+                $query->orderByRaw(
+                    "(select min(lcs.due_at) from lead_contact_slas lcs where lcs.lead_id = leads.id and lcs.status = 'running') is null, "
+                    ."(select min(lcs.due_at) from lead_contact_slas lcs where lcs.lead_id = leads.id and lcs.status = 'running') {$sortDirection}"
+                );
+
+                return;
+            }
+
             // Available now (financial assessment); leads with no assessment sort last both ways.
             if ($sortBy === LeadFinancialFilters::SORT_KEY && LeadFinancialFilters::enabled()) {
                 app(LeadFinancialFilters::class)->applySort($query, $sortDirection);

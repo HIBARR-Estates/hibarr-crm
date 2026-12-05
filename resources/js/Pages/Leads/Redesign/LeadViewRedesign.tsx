@@ -335,6 +335,20 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
             }),
         [],
     );
+    // The lead table's contact button can land here with `?action=log` or `?action=email`: run it
+    // once, then take it out of the address so a refresh does not open it again. The email composer
+    // is skipped when the user has none, leaving the lead simply open.
+    useEffect(() => {
+        if (typeof window === "undefined") return;
+        const url = new URL(window.location.href);
+        const action = url.searchParams.get("action");
+        if (!action) return;
+        if (action === "log") setCreateKind("log");
+        else if (action === "email" && emailQuickActionForUi != null) openCommunication(null);
+        url.searchParams.delete("action");
+        replaceUrlKeepingHistoryState(url);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+    }, []);
     const openCreateFromEmail = (kind: EmailFollowUpKind, messageId: string) => {
         closeCommunication();
         setSourceEmailMessageId(messageId);

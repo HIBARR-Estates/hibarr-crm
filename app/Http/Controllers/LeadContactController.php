@@ -47,6 +47,7 @@ use App\Services\DealAgentAssignmentService;
 use App\Services\LeadCoreFieldsService;
 use App\Services\LeadFilterFacetsService;
 use App\Services\LeadQualificationService;
+use App\Services\LeadContactSlaService;
 use App\Services\LeadService;
 use App\Services\PermissionService;
 use App\Services\SallyMeetingInsightService;
@@ -137,6 +138,11 @@ class LeadContactController extends AccountBaseController
             'leadLifecycleStatuses' => LeadLifecycleStatus::query()
                 ->orderBy('sort_order')
                 ->get(['id', 'key', 'label', 'label_color']),
+            // The contact clock of each row, with what the button next to it does per method. The
+            // clocks are deferred (they are not needed to paint the rows); the mapping is tiny.
+            'contactSlas' => Inertia::defer(fn () => $this->contactSlasFor($leads->items()), 'contactSlas'),
+            'contactCtaActions' => \App\Support\ContactCtaActions::forCompany(),
+            'contactSlaEnabled' => LeadContactSlaService::enabled(),
             // Toolbar "Due this week" pill + the Schedule-next-step meeting
             // modal — neither blocks first paint, so both are deferred.
             'nextActionDueThisWeekCount' => Inertia::defer(
@@ -294,6 +300,21 @@ class LeadContactController extends AccountBaseController
         }
 
         return Inertia::render('AgentWorkspace/People', $props);
+    }
+
+    /**
+     * The contact clock of each lead on the page, keyed by lead id (leads without one are left out).
+     *
+     * @param  iterable<mixed>  $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function contactSlasFor(iterable $rows): array
+    {
+        $ids = collect($rows)->map(fn ($row) => (int) data_get($row, 'id'))->filter()->all();
+
+        return app(LeadContactSlaService::class)->safely(
+            fn () => app(LeadContactSlaService::class)->currentForMany($ids)
+        ) ?? [];
     }
 
     /**

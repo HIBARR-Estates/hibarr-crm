@@ -113,6 +113,7 @@ Route::group(['middleware' => 'auth', 'prefix' => 'account/settings'], function 
     /* Leads settings hub — sources, statuses, first-contact SLA, and related defaults */
     Route::get('leads', [LeadSettingsHubController::class, 'page'])->name('settings-leads.index');
     Route::put('leads', [LeadSettingsHubController::class, 'update'])->name('settings-leads.update');
+    Route::put('leads/contact-actions', [LeadSettingsHubController::class, 'updateContactActions'])->name('settings-leads.contact-actions.update');
     Route::post('leads/sources/reorder', [LeadSettingsHubController::class, 'reorderSources'])->name('settings-leads.sources.reorder');
     Route::post('leads/sources', [LeadSettingsHubController::class, 'storeSource'])->name('settings-leads.sources.store');
     Route::put('leads/sources/{source}', [LeadSettingsHubController::class, 'updateSource'])->name('settings-leads.sources.update');

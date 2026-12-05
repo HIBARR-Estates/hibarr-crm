@@ -12,6 +12,9 @@ import ProductTour, {
 } from "@/Components/ProductTour/ProductTour";
 import BulkLeadActionSelector from "@/Features/Leads/BulkActions/BulkLeadActionSelector";
 import { LEAD_TABLE_COLUMNS } from "@/Features/Leads/Columns";
+import useCanPlaceCall from "@/Features/Leads/ContactSla/useCanPlaceCall";
+import type { ContactCtaActions } from "@/Features/Leads/ContactSla/contactCta";
+import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
 // dr-btn / dr-pill / modal-panel — the toolbar buttons and Schedule-next-step
 // modals render unstyled without this (page-scoped, like QualificationMapping).
 import "@/Components/Redesign/redesign.css";
@@ -103,6 +106,12 @@ export interface IndexProps extends Omit<PageProps, "filters"> {
     hotLeadsCount?: number;
     taskBoardColumns?: TaskboardColumn[];
     preferredContactTimes?: Array<{ value: string; label: string }>;
+    /** The contact clock of each row, keyed by lead id (deferred). */
+    contactSlas?: Record<number, ContactSla>;
+    /** What the button beside the clock does per recommended method. */
+    contactCtaActions?: Partial<ContactCtaActions>;
+    /** The contact-clock feature is on, so the column shows. */
+    contactSlaEnabled?: boolean;
     /** Line types / certainties for the Financial filters; absent unless the viewer may see financials. */
     financialFilterOptions?: FinancialFilterOptions;
     /** Feature on and the viewer holds view_lead_financials: shows the Available now column. */
@@ -130,11 +139,15 @@ const Index = ({
     hotLeadsCount,
     taskBoardColumns = EMPTY_TASK_BOARD_COLUMNS,
     preferredContactTimes = EMPTY_PREFERRED_CONTACT_TIMES,
+    contactSlas,
+    contactCtaActions,
+    contactSlaEnabled = false,
     financialFilterOptions,
     canViewFinancials = false,
     recordScope = null,
 }: IndexProps) => {
     const { t } = useTranslation();
+    const canPlaceCall = useCanPlaceCall();
     const scopePills = useRecordScope("leads", recordScope, {
         only: [
             "leads",
@@ -490,12 +503,27 @@ const Index = ({
                     td,
                     onScheduleNextStep: setScheduleNextStepLead,
                     onOpenNextAction: setOpenNextAction,
+                    contactSlas: contactSlas ?? null,
+                    contactCtaActions,
+                    canPlaceCall,
+                    showContactSla: contactSlaEnabled,
                     showFinancial,
                 }),
                 ["category", "source", "temperature", "created_at"],
                 isMobileResponsive,
             ),
-        [getActionItems, t, td, isMobileResponsive, viewerTimezone, showFinancial],
+        [
+            getActionItems,
+            t,
+            td,
+            isMobileResponsive,
+            viewerTimezone,
+            showFinancial,
+            contactSlas,
+            contactCtaActions,
+            canPlaceCall,
+            contactSlaEnabled,
+        ],
     );
 
     // ── Page-level refresh ──────────────────────────────────────────
