@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import type { FilterSummaryPart } from "./filterSummary";
 import type { LeadSavedView, SaveViewPayload } from "./useLeadSavedViews";
+import { usePage } from "@inertiajs/react";
 import { useTranslation } from "@/Hooks/useTranslation";
 
 interface SaveViewPopoverProps {
@@ -25,14 +26,16 @@ export default function SaveViewPopover({
     onSave,
 }: SaveViewPopoverProps) {
     const { t } = useTranslation();
+    // Sharing with an agent team only makes sense for someone in one (the server refuses it otherwise).
+    const hasAgentTeam = (usePage().props as { hasAgentTeam?: boolean }).hasAgentTeam === true;
     const [name, setName] = useState(suggestedName);
-    const [visibility, setVisibility] = useState<"private" | "team">("team");
+    const [visibility, setVisibility] = useState<"private" | "global" | "team">("global");
     const [pinned, setPinned] = useState(true);
 
     useEffect(() => {
         if (!open) return;
         setName(existing?.name ?? suggestedName);
-        setVisibility(existing?.visibility ?? "team");
+        setVisibility(existing?.visibility ?? "global");
         setPinned(existing?.pinned ?? true);
     }, [open, suggestedName, existing]);
 
@@ -86,8 +89,8 @@ export default function SaveViewPopover({
                     </button>
                     <button
                         type="button"
-                        className={`lfm-radio${visibility === "team" ? " is-on" : ""}`}
-                        onClick={() => setVisibility("team")}
+                        className={`lfm-radio${visibility === "global" ? " is-on" : ""}`}
+                        onClick={() => setVisibility("global")}
                     >
                         <span className="lfm-radio__dot" />
                         <span>
@@ -99,6 +102,23 @@ export default function SaveViewPopover({
                             </span>
                         </span>
                     </button>
+                    {(hasAgentTeam || visibility === "team") && (
+                    <button
+                        type="button"
+                        className={`lfm-radio${visibility === "team" ? " is-on" : ""}`}
+                        onClick={() => setVisibility("team")}
+                    >
+                        <span className="lfm-radio__dot" />
+                        <span>
+                            <span className="lfm-radio__name">
+                                {t("pages.filters.share_myteam")}
+                            </span>
+                            <span className="lfm-radio__sub">
+                                {t("pages.filters.share_myteam_sub")}
+                            </span>
+                        </span>
+                    </button>
+                    )}
                 </div>
 
                 <div className="lfm-savepop__summary">

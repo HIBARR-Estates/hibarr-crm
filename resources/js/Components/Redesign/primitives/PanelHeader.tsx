@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import useTranslation from "@/Hooks/useTranslation";
 import Icon from "./Icon";
 import { REDESIGN_TOKENS as T } from "../tokens";
 
@@ -23,9 +24,11 @@ export default function PanelHeader({
     titleId,
     rightSlot,
     onClose,
-    closeAriaLabel = "Close",
+    closeAriaLabel: closeAriaLabelProp,
     tone = "plain",
 }: PanelHeaderProps) {
+    const { t } = useTranslation();
+    const closeAriaLabel = closeAriaLabelProp ?? t("pages.redesign_ui.close");
     const sunken = tone === "sunken";
 
     return (

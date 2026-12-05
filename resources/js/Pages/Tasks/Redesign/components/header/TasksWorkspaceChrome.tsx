@@ -25,9 +25,8 @@ interface TasksWorkspaceChromeProps {
     activeFilterCount: number;
     onOpenFilters: () => void;
     totalItems: number;
-    onReplayGuide?: () => void;
-    replayGuideLabel?: string;
-    replayTourTarget?: string;
+    /** The viewer's agent team: adds the Team pill. */
+    team?: { id: number; name: string } | null;
 }
 
 /** Sticky white header band — title, view toggle, quick filters, active sentence. */
@@ -49,9 +48,7 @@ export default function TasksWorkspaceChrome({
     activeFilterCount,
     onOpenFilters,
     totalItems,
-    onReplayGuide,
-    replayGuideLabel,
-    replayTourTarget,
+    team = null,
 }: TasksWorkspaceChromeProps) {
     return (
         <div
@@ -74,9 +71,6 @@ export default function TasksWorkspaceChrome({
                     headline={headline}
                     showTaskSettings={showTaskSettings}
                     onOpenTaskSettings={onOpenTaskSettings}
-                    onReplayGuide={onReplayGuide}
-                    replayGuideLabel={replayGuideLabel}
-                    replayTourTarget={replayTourTarget}
                 />
                 <TasksFilterBar
                     quickFilter={quickFilter}
@@ -87,6 +81,7 @@ export default function TasksWorkspaceChrome({
                     showGroupBy={view === "list"}
                     activeFilterCount={activeFilterCount}
                     onOpenFilters={onOpenFilters}
+                    team={team}
                 />
             </div>
 

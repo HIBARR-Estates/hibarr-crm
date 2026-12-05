@@ -298,10 +298,7 @@ export default function WorkspaceFilesTab({
                 <WorkspaceTabSectionHeader
                     title={t("pages.deals.workspace.files.other_files")}
                     count={visibleFiles.length}
-                    hint={td(
-                        "Loose attachments for this deal — download, rename, or replace from each row.",
-                        { source: "en" },
-                    )}
+                    hint={t("pages.deals.view.hint_files")}
                     className="mb-2.5"
                 />
             )}

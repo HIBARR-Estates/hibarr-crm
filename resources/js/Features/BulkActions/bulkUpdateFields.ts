@@ -31,10 +31,21 @@ export interface BulkUpdateFieldDef {
      */
     confirmNote?: string | string[];
     options: FilterOption[];
+    /**
+     * Optional "how to apply" choice (e.g. Add / Remove / Replace). The chosen mode is
+     * handed to toPayload() and its confirmNote (when set) replaces the field's own.
+     */
+    modes?: Array<{ value: string; label: string; confirmNote?: string | string[] }>;
+    defaultMode?: string;
+    /** Overrides the default "has a value or is clearable" readiness (mode-dependent fields). */
+    isReady?: (value: BulkUpdateValue, mode: string | undefined) => boolean;
     /** Search box placeholder for checklist controls (default "Search people…"). */
     searchPlaceholder?: string;
     /** Request body fragment for the drafted value. */
-    toPayload: (value: BulkUpdateValue) => Record<string, unknown>;
+    toPayload: (
+        value: BulkUpdateValue,
+        mode?: string,
+    ) => Record<string, unknown>;
 }
 
 export function asArray(value: BulkUpdateValue): Array<string | number> {

@@ -7,6 +7,7 @@ import SoftphoneDock from "@/Components/Softphone/SoftphoneDock";
 import "../redesign.css";
 import "./agent-workspace.css";
 import AgentAccountMenu from "./AgentAccountMenu";
+import AgentWhatsNewButton from "./AgentWhatsNewButton";
 import AgentDock from "./AgentDock";
 import AgentDockSearch from "./AgentDockSearch";
 import AgentSoftphonePill from "./AgentSoftphonePill";
@@ -74,6 +75,7 @@ export default function AgentWorkspaceLayout({ children }: { children: ReactNode
                     </div>
                     <div className="agent-ws__actions">
                         <AgentDockSearch variant="phone" />
+                        <AgentWhatsNewButton />
                         <div className="agent-ws__bell">
                             <AgentNotificationBell />
                         </div>

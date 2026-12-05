@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Services\Visibility\DealAccess;
+use App\Services\Visibility\Entity;
+use App\Services\Visibility\RecordScope;
 use App\Support\ExclusionFilter;
 use App\Support\LeadSearchQuery;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,6 +60,12 @@ class DealFilters
                         LeadSearchQuery::applyContactMethodMatch($cq, $search);
                     });
             });
+        }
+
+        // Mine / Team / All pill (crm.record-scope-pills): only a page that asked for one sends it.
+        if (($user = user()) !== null
+            && ($pill = RecordScope::requested($request, $user, Entity::Deals)) !== null) {
+            DealAccess::applyRecordScope($query, $user, $pill);
         }
 
         $this->applyColumn($query, $request, 'category_id', 'deals.category_id');

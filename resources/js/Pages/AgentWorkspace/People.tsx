@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useMemo, useRef, useState, type ReactNode 
 import { Head, usePage } from "@inertiajs/react";
 import type { PageProps } from "@/Components/DashboardLayout";
 import { AgentSecondRow, AgentWorkspaceLayout, useMinuteClock } from "@/Components/Redesign/agent";
+import type { FinancialFilterOptions } from "@/configs/leadFilterConfig";
 import { useFilter } from "@/contexts/FilterContext";
 import type { LeadSavedView } from "@/Features/Filters/useLeadSavedViews";
 import { useUserDateTime } from "@/Hooks/useUserDateTime";
@@ -35,6 +36,7 @@ interface PeopleProps {
     savedViews?: LeadSavedView[];
     taskBoardColumns?: TaskboardColumn[];
     preferredContactTimes?: Array<{ value: string; label: string }>;
+    financialFilterOptions?: FinancialFilterOptions;
 }
 
 function first(value: string | string[] | undefined): string {
@@ -70,6 +72,7 @@ export default function People({
     savedViews,
     taskBoardColumns,
     preferredContactTimes,
+    financialFilterOptions,
 }: PeopleProps) {
     const { timezone } = useUserDateTime();
     const nowMs = useMinuteClock();
@@ -167,6 +170,7 @@ export default function People({
                     <PeopleFilterModal
                         leadLifecycleStatuses={leadLifecycleStatuses}
                         preferredContactTimes={preferredContactTimes}
+                        financialFilterOptions={financialFilterOptions}
                         filterV2={filterV2}
                         savedViewsReady={savedViews !== undefined}
                         appliedKey={JSON.stringify(filters)}

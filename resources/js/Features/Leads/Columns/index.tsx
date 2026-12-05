@@ -21,6 +21,7 @@ import { useTd } from "@/Hooks/useDynamicTranslation";
 import ContactSlaCell from "@/Features/Leads/ContactSla/ContactSlaCell";
 import type { ContactCtaActions } from "@/Features/Leads/ContactSla/contactCta";
 import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
+import FinancialCell from "./FinancialCell";
 
 /** Soft-fill triplets — same recipe as the Next Action urgency pills. */
 const LEAD_TEMPERATURE_STYLE: Record<string, { bg: string; fg: string; bd: string }> = {
@@ -297,6 +298,8 @@ interface LeadColumnOptions {
     canPlaceCall?: boolean;
     /** Show the Time to contact column (the contact-clock feature is on). */
     showContactSla?: boolean;
+    /** Adds the sortable "Available now" column (financial assessments feature). */
+    showFinancial?: boolean;
 }
 
 export const LEAD_TABLE_COLUMNS = (
@@ -316,6 +319,7 @@ export const LEAD_TABLE_COLUMNS = (
                   contactCtaActions: undefined,
                   canPlaceCall: false,
                   showContactSla: false,
+                  showFinancial: false,
               }
             : {
                   actionItems: options.actionItems,
@@ -327,6 +331,7 @@ export const LEAD_TABLE_COLUMNS = (
                   contactCtaActions: options.contactCtaActions,
                   canPlaceCall: options.canPlaceCall ?? false,
                   showContactSla: options.showContactSla ?? false,
+                  showFinancial: options.showFinancial ?? false,
               };
 
     const {
@@ -339,6 +344,7 @@ export const LEAD_TABLE_COLUMNS = (
         contactCtaActions,
         canPlaceCall,
         showContactSla,
+        showFinancial,
     } = resolved;
 
     return [
@@ -467,6 +473,32 @@ export const LEAD_TABLE_COLUMNS = (
                 />
             ),
         },
+        ...(showFinancial
+            ? [
+                  {
+                      title: (
+                          <span className="flex items-center">
+                              {translateDynamic("Available now", { source: "en" })}
+                              <PageDataSorter
+                                  field="fa_available_now"
+                                  routeName="lead-contact.index"
+                              />
+                          </span>
+                      ),
+                      dataIndex: "financial_summary",
+                      key: "financial_summary",
+                      width: 170,
+                      onHeaderCell: () => headerCell(),
+                      onCell: () => bodyCell(),
+                      render: (_: unknown, record: Lead) => (
+                          <FinancialCell
+                              summary={record.financial_summary}
+                              td={translateDynamic}
+                          />
+                      ),
+                  },
+              ]
+            : []),
         {
             title: translateDynamic("Category", { source: "en" }),
             dataIndex: "category",
@@ -581,15 +613,37 @@ export const LEAD_TABLE_COLUMNS = (
                 if (!record.lead_owner)
                     return <span style={{ color: T.TEXT_HINT }}>—</span>;
 
+                const via =
+                    record.visible_via === "team"
+                        ? translate("pages.agent_teams.row_via_team", {
+                              team: record.visible_team ?? "",
+                          })
+                        : record.visible_via === "rm"
+                          ? translate("pages.agent_teams.row_via_rm")
+                          : null;
+
                 return (
-                    <UserIndicator
-                        data={{
-                            image_url: record.lead_owner.image_url,
-                            name: record.lead_owner.name,
-                        }}
-                        size="sm"
-                        maxNameLength={15}
-                    />
+                    <div>
+                        <UserIndicator
+                            data={{
+                                image_url: record.lead_owner.image_url,
+                                name: record.lead_owner.name,
+                            }}
+                            size="sm"
+                            maxNameLength={15}
+                        />
+                        {via && (
+                            <div
+                                style={{
+                                    fontSize: 12,
+                                    color: T.BLUE_DARK,
+                                    marginTop: 2,
+                                }}
+                            >
+                                {via}
+                            </div>
+                        )}
+                    </div>
                 );
             },
         },

@@ -26,6 +26,9 @@ export type TriggerKey =
     | "lead_updated_api"
     | "deal_created_api"
     | "deal_updated_api"
+    | "financial_assessment_finalised"
+    | "financial_assessment_verified"
+    | "financial_assessment_stale"
     | "lead_entry_received";
 
 export type ActionType =
@@ -37,7 +40,8 @@ export type ActionType =
     | "create_note"
     | "meta_conversion"
     | "wait"
-    | "assign_lead_owner";
+    | "assign_lead_owner"
+    | "assign_relationship_manager";
 
 /** Exactly the operators ConditionEvaluatorService understands. "changed"
  * evaluates true when the field changed on the same save that fired the
@@ -92,6 +96,7 @@ export interface DealAutomationAction {
     assign_pool_id?: number | null;
     assign_when_owned?: "skip" | "overwrite" | "overwrite_if_default_owner";
     assign_notify?: boolean;
+    assign_can_see_commission?: boolean;
     payload?: {
         strategy?: "specific_user" | "round_robin";
         user_id?: number | null;
@@ -106,6 +111,8 @@ export interface DealAutomationAction {
 export interface Automation {
     id: number;
     name: string;
+    /** Free-text group the automations list can filter by; null = uncategorised. */
+    category?: string | null;
     subject_type: SubjectType;
     pipeline_id: number | null;
     trigger: TriggerKey | null;
@@ -353,6 +360,12 @@ export interface AutomationCatalog {
      * them. See AutomationFieldCatalog::LEAD_MARKETING_CONDITION_ONLY_FIELDS.
      */
     leadMarketingConditionOnlyFields: string[];
+    /**
+     * Lead financial figures (`lead_financial_{name}`) with each field's value type. Condition-only —
+     * never offered as a merge tag, and blocked server-side. Empty/absent while the financial
+     * assessments flag is off.
+     */
+    leadFinancial?: { fields: Record<string, string>; types: Record<string, "number" | "date" | "boolean"> };
     relatedFields: Record<string, string>;
     leadFields: Record<string, string>;
     leadSettableFields: Record<string, string>;

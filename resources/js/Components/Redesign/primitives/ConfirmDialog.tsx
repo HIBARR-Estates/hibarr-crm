@@ -1,5 +1,6 @@
 import { KeyboardEvent, MouseEvent, ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import useTranslation from "@/Hooks/useTranslation";
 import "../redesign.css";
 import { REDESIGN_FONT_STACK, REDESIGN_TOKENS as T } from "../tokens";
 
@@ -23,14 +24,17 @@ export default function ConfirmDialog({
     open,
     title,
     message,
-    confirmLabel = "Confirm",
-    cancelLabel = "Cancel",
+    confirmLabel: confirmLabelProp,
+    cancelLabel: cancelLabelProp,
     danger,
     confirmLoading = false,
     zIndex,
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) {
+    const { t } = useTranslation();
+    const confirmLabel = confirmLabelProp ?? t("pages.redesign_ui.confirm");
+    const cancelLabel = cancelLabelProp ?? t("pages.redesign_ui.cancel");
     const dialogRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {

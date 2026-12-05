@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Scopes\ActiveScope;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\DealAccess;
+use App\Services\Visibility\FollowUpAccess;
 use App\Traits\CustomFieldsTrait;
 use App\Traits\HasCompany;
 use App\Traits\HasDynamicTranslations;
@@ -58,6 +61,8 @@ use Illuminate\Notifications\Notifiable;
  * @property-read mixed $icon
  * @property-read mixed $image_url
  * @property-read \App\Models\LeadAgent|null $leadAgent
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $dealParticipants
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\User> $dealWatchers
  * @property-read \App\Models\LeadSource|null $leadSource
  * @property-read \App\Models\LeadStatus|null $leadStatus
  * @property-read \Illuminate\Notifications\DatabaseNotificationCollection|\Illuminate\Notifications\DatabaseNotification[] $notifications
@@ -238,7 +243,11 @@ class Deal extends BaseModel
             return true;
         }
 
-        return $this->dealParticipants()->where('users.id', $userId)->exists();
+        if ($this->isDealParticipant($userId)) {
+            return true;
+        }
+
+        return DealAccess::allows($this, $userId, Ability::Manage);
     }
 
     /**
@@ -249,6 +258,37 @@ class Deal extends BaseModel
     {
         if ($this->hasTeamMemberAccess($userId)) {
             return true;
+        }
+
+        if ($this->isDealWatcher($userId)) {
+            return true;
+        }
+
+        return DealAccess::allows($this, $userId, Ability::View);
+    }
+
+    private function isDealParticipant(int $userId): bool
+    {
+        if ($this->relationLoaded('dealParticipants')) {
+            return $this->dealParticipants->contains(fn ($u) => (int) $u->id === $userId);
+        }
+
+        // In-memory fixtures (e.g. permission unit tests) have no pivot tables.
+        if (! $this->exists) {
+            return false;
+        }
+
+        return $this->dealParticipants()->where('users.id', $userId)->exists();
+    }
+
+    private function isDealWatcher(int $userId): bool
+    {
+        if ($this->relationLoaded('dealWatchers')) {
+            return $this->dealWatchers->contains(fn ($u) => (int) $u->id === $userId);
+        }
+
+        if (! $this->exists) {
+            return false;
         }
 
         return $this->dealWatchers()->where('users.id', $userId)->exists();
@@ -314,7 +354,7 @@ class Deal extends BaseModel
             }
 
             if ($viewLeadFollowUpPermission == 'added') {
-                return $this->hasMany(DealFollowUp::class)->where('added_by', user()->id);
+                return $this->hasMany(DealFollowUp::class)->whereIn('added_by', FollowUpAccess::addedByIds(user()));
             }
 
             return null;

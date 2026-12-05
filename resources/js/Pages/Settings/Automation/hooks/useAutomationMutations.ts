@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createElement, useCallback, useRef, useState } from "react";
 import axios from "axios";
-import { message } from "antd";
+import { message, notification } from "antd";
 import useTranslation from "@/Hooks/useTranslation";
 import { Automation } from "../types";
 import { useAutomationWorkspace } from "../context/AutomationWorkspaceContext";
+import { describeAutomationError } from "../adapters/automationErrors";
 
 type PendingKey = number | "new";
 
@@ -37,6 +38,39 @@ export default function useAutomationMutations() {
     const { setAutomations } = useAutomationWorkspace();
     const { add, remove, isPending } = usePendingKeys();
 
+    /**
+     * A rejected save lists every reason the server gave (each names its step and
+     * what to do) in a toast that stays up long enough to read; anything else
+     * falls back to the server's message or the generic one.
+     */
+    const notifyError = useCallback(
+        (error: unknown) => {
+            const { lines, isValidation } = describeAutomationError(error, t("messages.somethingWentWrong"));
+
+            if (!isValidation) {
+                message.error(lines[0]);
+                return;
+            }
+
+            notification.error({
+                message: t("app.automation.couldNotSave"),
+                description: createElement(
+                    "div",
+                    null,
+                    createElement("div", { style: { marginBottom: 6 } }, t("app.automation.fixToSave")),
+                    createElement(
+                        "ul",
+                        { style: { margin: 0, paddingLeft: 18 } },
+                        lines.map((line) => createElement("li", { key: line }, line)),
+                    ),
+                ),
+                duration: 12,
+                placement: "topRight",
+            });
+        },
+        [t],
+    );
+
     const createAutomation = useCallback(
         async (payload: Record<string, unknown>): Promise<Automation | null> => {
             const key: PendingKey = "new";
@@ -54,13 +88,13 @@ export default function useAutomationMutations() {
                 message.error(res.data?.message || t("messages.somethingWentWrong"));
                 return null;
             } catch (error: any) {
-                message.error(error?.response?.data?.message || t("messages.somethingWentWrong"));
+                notifyError(error);
                 return null;
             } finally {
                 remove(key);
             }
         },
-        [add, remove, setAutomations, t],
+        [add, remove, setAutomations, t, notifyError],
     );
 
     const updateAutomation = useCallback(
@@ -79,13 +113,13 @@ export default function useAutomationMutations() {
                 message.error(res.data?.message || t("messages.somethingWentWrong"));
                 return null;
             } catch (error: any) {
-                message.error(error?.response?.data?.message || t("messages.somethingWentWrong"));
+                notifyError(error);
                 return null;
             } finally {
                 remove(id);
             }
         },
-        [add, remove, setAutomations, t],
+        [add, remove, setAutomations, t, notifyError],
     );
 
     const deleteAutomation = useCallback(
@@ -103,13 +137,13 @@ export default function useAutomationMutations() {
                 message.error(res.data?.message || t("messages.somethingWentWrong"));
                 return false;
             } catch (error: any) {
-                message.error(error?.response?.data?.message || t("messages.somethingWentWrong"));
+                notifyError(error);
                 return false;
             } finally {
                 remove(id);
             }
         },
-        [add, remove, setAutomations, t],
+        [add, remove, setAutomations, t, notifyError],
     );
 
     const toggleStatus = useCallback(
@@ -130,13 +164,13 @@ export default function useAutomationMutations() {
                 message.error(res.data?.message || t("messages.somethingWentWrong"));
                 return false;
             } catch (error: any) {
-                message.error(error?.response?.data?.message || t("messages.somethingWentWrong"));
+                notifyError(error);
                 return false;
             } finally {
                 remove(id);
             }
         },
-        [add, remove, setAutomations, t],
+        [add, remove, setAutomations, t, notifyError],
     );
 
     const savingId = isPending("new") ? "new" : null;

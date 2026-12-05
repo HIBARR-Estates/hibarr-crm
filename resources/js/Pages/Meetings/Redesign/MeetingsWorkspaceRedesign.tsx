@@ -8,6 +8,8 @@ import { REDESIGN_FONT_STACK } from "@/Components/Redesign/tokens";
 import usePageSearchAndFilter from "@/Hooks/usePageSearchAndFilter";
 import { describeFilters } from "@/Features/Filters/filterSummary";
 import ActiveFilterSentence from "@/Features/Filters/ActiveFilterSentence";
+import RecordScopePills from "@/Components/Redesign/primitives/RecordScopePills";
+import { useRecordScope } from "@/Hooks/useRecordScope";
 import EntityFilterModal from "@/Features/Filters/EntityFilterModal";
 import createMeetingFilterConfig from "@/configs/meetingFilterConfig";
 import useRowSelection from "@/Hooks/useRowSelection";
@@ -155,6 +157,9 @@ export default function MeetingsWorkspaceRedesign() {
     // data to match).
     const improved = useMeetingsImprovementsFlag();
     const listProps = improved ? LIST_PROPS : LEGACY_LIST_PROPS;
+    // Mine / Team / All (crm.record-scope-pills). A full visit: the headline stats, the cards
+    // and the calendar all follow the pill, not just the list.
+    const scopePills = useRecordScope("meetings", props.recordScope);
     const {
         meetings: meetingsProp,
         tabCounts: tabCountsProp,
@@ -734,6 +739,16 @@ export default function MeetingsWorkspaceRedesign() {
                 className="mx-auto w-full max-w-screen-2xl px-6 py-6"
                 style={{ fontFamily: REDESIGN_FONT_STACK }}
             >
+                {scopePills.scope && (
+                    <div className="pb-4">
+                        <RecordScopePills
+                            entity="meetings"
+                            scope={scopePills.scope}
+                            onChange={scopePills.change}
+                        />
+                    </div>
+                )}
+
                 {view === "list" && stripVisible && (
                     <MeetingsUpcomingStrip
                         meetings={upcomingSoon}

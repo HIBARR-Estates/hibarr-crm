@@ -73,6 +73,8 @@ use App\Services\PipelineScopeResolverService;
 use App\Services\Reminders\MeetingReminderSync;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\DealAccess;
 use App\Support\CommissionTerms;
 use App\Support\FeatureFlags;
 use App\Support\UserTimezone;
@@ -123,6 +125,12 @@ class DealController extends AccountBaseController
         // Index only needs pipelines + defaultPipeline for Inertia props / board pipeline id.
         // Do not use loadDataForView() here (Deal::all(), all leads, watchers, etc.).
         $this->loadDataForInertiaIndex();
+
+        // Mine / Team / All pills (crm.record-scope-pills): resolves the pill this page opens on
+        // and merges it into the request, so the table, the board and the stats filter by it.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            $request, user(), \App\Services\Visibility\Entity::Deals
+        );
 
         // Use shared query builder for table view (paginated)
         $dealsQuery = $this->getDealsQuery($request);
@@ -194,6 +202,7 @@ class DealController extends AccountBaseController
         // S1: do not merge getDealFormData() — modals (M1) and filters (M3) fetch via API.
         return Inertia::render('Deals/Index', [
             'pageTitle' => 'Deals',
+            'recordScope' => $recordScope,
             'deals' => [
                 'data' => $dealsForIndex,
                 'current_page' => $paginatedDeals->currentPage(),
@@ -232,6 +241,8 @@ class DealController extends AccountBaseController
                 'min_value_range',
                 'max_value_range',
                 'view',
+                // Echoed so the kanban columns' own fetches carry the pill (crm.record-scope-pills).
+                \App\Services\Visibility\RecordScope::PARAM,
             ]),
         ]);
     }
@@ -302,15 +313,7 @@ class DealController extends AccountBaseController
         $dealRules = [
             'added' => 'deals.added_by',
             'owned' => function ($q, $user) {
-                $q->where(function ($query) use ($user) {
-                    $query->whereHas('leadAgent', function ($q) use ($user) {
-                        $q->where('user_id', $user->id);
-                    })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                        $q->where('users.id', $user->id);
-                    });
-                });
+                DealAccess::applyOwned($q, $user, Ability::View);
             },
         ];
         PermissionService::applyScope($dealsQuery, user(), 'view_deals', $dealRules);
@@ -371,15 +374,7 @@ class DealController extends AccountBaseController
             $dealRules = [
                 'added' => 'deals.added_by',
                 'owned' => function ($q, $user) {
-                    $q->where(function ($query) use ($user) {
-                        $query->whereHas('leadAgent', function ($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
+                    DealAccess::applyOwned($q, $user, Ability::View);
                 },
             ];
             PermissionService::applyScope($q, user(), 'view_deals', $dealRules);
@@ -407,15 +402,7 @@ class DealController extends AccountBaseController
             $dealRules = [
                 'added' => 'added_by',
                 'owned' => function ($q, $user) {
-                    $q->where(function ($query) use ($user) {
-                        $query->whereHas('leadAgent', function ($q) use ($user) {
-                            $q->where('user_id', $user->id);
-                        })->orWhereHas('dealParticipants', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        })->orWhereHas('dealWatchers', function ($q) use ($user) {
-                            $q->where('users.id', $user->id);
-                        });
-                    });
+                    DealAccess::applyOwned($q, $user, Ability::View);
                 },
             ];
             PermissionService::applyScope($totalValueQuery, user(), 'view_deals', $dealRules);
@@ -1005,6 +992,8 @@ class DealController extends AccountBaseController
             'fields' => $fields ?: ($formData['customFields'] ?? []),
             'meetingTypes' => $meetingTypes,
             'permissions' => $permissions,
+            // Server-decided edit/delete + the grant it comes through; null while crm.record-access-ui is off.
+            'access' => app(\App\Services\Visibility\RecordAccessPresenter::class)->forDeal($deal, user()),
             'pageTitle' => $deal->name,
             'dealAiSummary' => \App\Support\FeatureFlags::enabled('sales.ai-entity-summary')
                 ? app(\App\Services\EntitySummary\DealSummaryService::class)->getCached($deal)
@@ -2617,6 +2606,17 @@ class DealController extends AccountBaseController
         }
 
         if (
+            Deal::touchesAgentField($validatedData)
+            && $deal->agentWouldChange($validatedData['agent_id'] ?? null)
+            && ! \App\Services\Visibility\ReassignmentGuard::dealAgentChangeAllowed($deal, $validatedData['agent_id'] ?? null)
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => __('messages.unAuthorisedUser'),
+            ], 403);
+        }
+
+        if (
             $deal->isCommissionLocked()
             && Deal::touchesAgentField($validatedData)
             && $deal->agentWouldChange($validatedData['agent_id'] ?? null)
@@ -3583,7 +3583,7 @@ class DealController extends AccountBaseController
     {
         $this->follow = DealFollowUp::findOrFail($id);
         $this->editPermission = user()->permission('edit_lead_follow_up');
-        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && $this->follow->added_by == user()->id)));
+        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($this->follow, user()))));
 
         return view('leads.followup.edit', $this->data);
     }
@@ -3609,7 +3609,7 @@ class DealController extends AccountBaseController
         $followUp = DealFollowUp::findOrFail($request->id);
         $this->editPermission = user()->permission('edit_lead_follow_up');
 
-        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && $followUp->added_by == user()->id)));
+        abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))));
 
         if ($this->deal->next_follow_up != 'yes') {
             return Reply::error(__('messages.leadFollowUpRestricted'));
@@ -3805,8 +3805,8 @@ class DealController extends AccountBaseController
         // Check permissions for each follow-up
         if ($this->deletePermission == 'added') {
             $followUps = DealFollowUp::whereIn('id', $followUpIds)
-                ->where('added_by', user()->id)
-                ->get();
+                ->get()
+                ->filter(fn (DealFollowUp $f) => \App\Services\Visibility\FollowUpAccess::ownsOrManages($f, user()));
 
             if ($followUps->count() !== count($followUpIds)) {
                 abort_403(__('messages.permissionDenied'));
@@ -3848,8 +3848,8 @@ class DealController extends AccountBaseController
         // Check permissions for each follow-up
         if ($this->editPermission == 'added') {
             $followUps = DealFollowUp::whereIn('id', $followUpIds)
-                ->where('added_by', user()->id)
-                ->get();
+                ->get()
+                ->filter(fn (DealFollowUp $f) => \App\Services\Visibility\FollowUpAccess::ownsOrManages($f, user()));
 
             if ($followUps->count() !== count($followUpIds)) {
                 abort_403(__('messages.permissionDenied'));
@@ -4114,7 +4114,7 @@ class DealController extends AccountBaseController
 
         $leadFollowUp = DealFollowUp::findOrFail($request->id);
 
-        abort_403($editPermission == 'added' && $leadFollowUp->added_by != user()->id);
+        abort_403($editPermission == 'added' && ! \App\Services\Visibility\FollowUpAccess::ownsOrManages($leadFollowUp, user()));
 
         $leadFollowUp->status = $request->status;
         $leadFollowUp->save();
@@ -4362,7 +4362,7 @@ class DealController extends AccountBaseController
         // The deal's own agent gets the "link failed" alert, so they may retry the link
         // on any meeting of their deal, even one someone else booked.
         abort_403(! ($this->editPermission == 'all'
-            || ($this->editPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
             || $this->isResponsibleAgentForFollowUp($followUp, (int) user()->id)));
 
         try {

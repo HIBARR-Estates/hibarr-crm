@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "@inertiajs/react";
 import { mergeQueryParams } from "@/lib/inertiaQuery";
 import { useTd } from "@/Hooks/useDynamicTranslation";
@@ -6,7 +6,6 @@ import useTranslation from "@/Hooks/useTranslation";
 import useIsAdminRole from "@/Hooks/useIsAdminRole";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import UniversalSearchBox from "@/Components/UniversalSearchBox";
 import createTaskFilterConfig from "@/configs/taskFilterConfig";
@@ -15,6 +14,7 @@ import { useFilter } from "@/contexts/FilterContext";
 import useTaskStatus from "@/Hooks/useTaskStatus";
 import type { Task } from "@/Types/Task";
 import type { TasksIndexProps } from "@/Pages/Tasks/Index";
+import { rememberRecordScope } from "@/Hooks/useRecordScope";
 import type { GroupMode, QuickFilterCounts, QuickFilterKey } from "./components/TasksFilterBar";
 import TasksPagination from "./components/TasksPagination";
 import TasksBulkBar from "./components/TasksBulkBar";
@@ -132,6 +132,7 @@ export default function TasksWorkspaceRedesign({
     openMode,
     openCreate,
     featureFlags,
+    recordScope = null,
 }: TasksWorkspaceRedesignProps) {
     const { td } = useTd();
     const { t } = useTranslation();
@@ -144,7 +145,6 @@ export default function TasksWorkspaceRedesign({
     const [listTasks, setListTasks] = useState<Task[]>(tableTasks?.data ?? []);
     const [taskSettingsOpen, setTaskSettingsOpen] = useState(false);
     const { view, setView } = useTasksViewNavigation();
-    const tourRef = useRef<ProductTourHandle>(null);
     const showProductTour =
         featureFlags?.["crm.tasks-workspace-redesign"] === true &&
         featureFlags?.["crm.list-product-tours"] === true;
@@ -172,6 +172,13 @@ export default function TasksWorkspaceRedesign({
         (filters as { quick_filter?: string } | undefined)?.quick_filter ??
         "all"
     ) as QuickFilterKey;
+
+    // Mine / Team pills (crm.record-scope-pills): the page reopens on the last one used.
+    useEffect(() => {
+        if (recordScope) {
+            rememberRecordScope("tasks", recordScope.userId, quickFilter);
+        }
+    }, [recordScope, quickFilter]);
 
     const patchTasks = useCallback((updater: (prev: Task[]) => Task[]) => {
         setBoardTasks(updater);
@@ -339,6 +346,7 @@ export default function TasksWorkspaceRedesign({
     const counts: QuickFilterCounts = taskQuickCounts ?? {
         all: stats.total,
         mine: 0,
+        team: 0,
         byme: 0,
         open: Math.max(0, stats.total - stats.completed),
         today: stats.dueToday,
@@ -458,7 +466,8 @@ export default function TasksWorkspaceRedesign({
         router.get(
             route("tasks.index"),
             mergeQueryParams({
-                quick_filter: key === "all" ? "" : key,
+                // With the scope pills on, a missing param means "the remembered pill", so All is explicit.
+                quick_filter: key === "all" && !recordScope ? "" : key,
                 page: 1,
             }),
             {
@@ -574,7 +583,6 @@ export default function TasksWorkspaceRedesign({
         >
             {showProductTour && (
                 <ProductTour
-                    ref={tourRef}
                     tourId={TASKS_LIST_TOUR_ID}
                     steps={taskListTourSteps}
                     labels={TASKS_LIST_TOUR_LABELS}
@@ -602,16 +610,7 @@ export default function TasksWorkspaceRedesign({
                 activeFilterCount={activeCount}
                 onOpenFilters={openDrawer}
                 totalItems={pagedTableTasks.total}
-                onReplayGuide={
-                    showProductTour
-                        ? () => tourRef.current?.restart()
-                        : undefined
-                }
-                replayGuideLabel={
-                    showProductTour
-                        ? t("pages.tasks.tour.replay_menu_item")
-                        : undefined
-                }
+                team={recordScope?.team ?? null}
             />
 
             <div

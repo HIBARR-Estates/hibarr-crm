@@ -16,6 +16,7 @@ use App\Models\Lead;
 use App\Models\LeadNote;
 use App\Models\PipelineStage;
 use App\Models\User;
+use App\Services\FinancialAssessment\FinancialAutomationFields;
 use App\Services\Notifications\MailDeliveryRecorder;
 use App\Support\AutomationV2Feature;
 use App\Traits\RecordsCrmEvents;
@@ -483,11 +484,20 @@ class DealAutomationService
         foreach ($automation->conditions as $condition) {
             $fieldValue = $this->fieldResolver->resolve($subject, $condition->field);
 
-            $passed = $this->conditionEvaluator->evaluate(
-                $fieldValue,
-                $condition,
-                $condition->operator === 'changed' ? $this->fieldChanged($subject, $condition->field) : null
-            );
+            // A financial figure a lead has no assessment for is "unknown", not zero:
+            // without this, `available now < 5000` would match every lead never assessed
+            // (PHP reads null < 5000 as true). Only `exists` can still answer for it.
+            if ($fieldValue === null
+                && $condition->operator !== 'exists'
+                && FinancialAutomationFields::isFinancialKey((string) $condition->field)) {
+                $passed = false;
+            } else {
+                $passed = $this->conditionEvaluator->evaluate(
+                    $fieldValue,
+                    $condition,
+                    $condition->operator === 'changed' ? $this->fieldChanged($subject, $condition->field) : null
+                );
+            }
 
             if ($isAny && $passed) {
                 return true; // OR logic: one pass is enough
@@ -715,6 +725,7 @@ class DealAutomationService
                 'create_note' => $this->performCreateNote($subject, $action, $automation),
                 'meta_conversion' => $this->performMetaConversion($subject, $action, $automation),
                 'assign_lead_owner' => $this->performAssignLeadOwner($subject, $action, $automation),
+                'assign_relationship_manager' => $this->performAssignRelationshipManager($subject, $action, $automation),
                 default => Log::warning("Action type '{$actionType}' is not supported for lead automations (Lead ID: {$subject->id})."),
             };
 
@@ -847,9 +858,27 @@ class DealAutomationService
             return;
         }
 
+        // A lead's categories live in a pivot, not a column — applied through Lead::syncCategories().
+        if ($subject instanceof Lead && isset(\App\Services\AutomationFieldCatalog::LEAD_SETTABLE_MULTI_LOOKUPS[$fieldName])) {
+            $this->performSetLeadCategories($subject, $fieldName, $fieldValue, $automation);
+
+            return;
+        }
+
         $isAdjustment = $subject instanceof Deal && in_array($fieldName, self::DEAL_ADJUSTMENT_FIELDS, true);
 
         if ($isAdjustment) {
+            // saveQuietly() below skips DealObserver::updating, which is the
+            // guard that reverts value-affecting changes on a locked deal — so
+            // the lock has to be honoured here. The entry points already skip
+            // locked deals, but an earlier lock_deal action in this same run
+            // can lock the subject before this action executes.
+            if ($subject->isLocked()) {
+                $this->logAction($subject, $automation, "Skipped {$fieldName}: deal is locked", DealAutomationLog::STATUS_SKIPPED, 'field');
+
+                return;
+            }
+
             if ($subject->isCommissionLocked()) {
                 $this->logAction($subject, $automation, "Skipped {$fieldName}: commission is locked", DealAutomationLog::STATUS_SKIPPED, 'field');
 
@@ -897,6 +926,11 @@ class DealAutomationService
 
         $subject->saveQuietly(); // Bypass observer to prevent cascading
 
+        // A lead's primary category also belongs in its category list (the lead_lead_category pivot).
+        if ($fieldName === 'category_id' && $subject instanceof Lead && $subject->category_id) {
+            $subject->categories()->syncWithoutDetaching([(int) $subject->category_id]);
+        }
+
         // Quiet saves skip the observer's owner hook, so a contact clock waiting for an owner is started here.
         if ($fieldName === 'lead_owner' && $subject instanceof Lead && $subject->wasChanged('lead_owner') && $subject->lead_owner) {
             $sla = app(LeadContactSlaService::class);
@@ -917,6 +951,81 @@ class DealAutomationService
                 'automation_name' => $automation?->name,
             ],
         ]);
+    }
+
+    /**
+     * Set a lead's categories (the `lead_categories` / `lead_categories_add` set-field values: a
+     * comma-separated id list). "Add" keeps the categories the lead has and adds to them; "set"
+     * replaces them all. The primary category (`leads.category_id`) stays in step through
+     * Lead::syncCategories(); on "add" the existing primary is kept first. Categories deleted since
+     * the automation was saved are ignored, and a step whose categories are all gone is skipped.
+     */
+    protected function performSetLeadCategories(Lead $lead, string $fieldName, $fieldValue, ?DealAutomation $automation = null): void
+    {
+        $ids = \App\Models\LeadCategory::query()
+            ->whereKey(\App\Services\AutomationFieldCatalog::parseIdList($fieldValue))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($ids === []) {
+            $this->logAction($lead, $automation, "Skipped {$fieldName}: none of the chosen lead categories exist any more", DealAutomationLog::STATUS_SKIPPED, 'field');
+
+            return;
+        }
+
+        if ($fieldName === 'lead_categories_add') {
+            $current = $lead->categories()->pluck('lead_category.id')->map(fn ($id) => (int) $id)->all();
+            $primary = $lead->category_id ? [(int) $lead->category_id] : [];
+            $ids = array_values(array_unique(array_merge($primary, $current, $ids)));
+        }
+
+        $lead->syncCategories($ids);
+
+        $verb = $fieldName === 'lead_categories_add' ? 'Added lead categories' : 'Set lead categories';
+        $description = $verb.' ('.implode(', ', $ids).')';
+        Log::info("Action executed for Lead ID: {$lead->id}. {$description}");
+        $this->logAction($lead, $automation, $description, DealAutomationLog::STATUS_SUCCESS, 'field');
+
+        $this->recordCrmEvent('lead_updated', $lead, [
+            'generation_type' => 'system_generated',
+            'metadata' => [
+                'field_name' => $fieldName,
+                'field_value' => implode(',', $ids),
+                'automation_id' => $automation?->id,
+                'automation_name' => $automation?->name,
+            ],
+        ]);
+    }
+
+    /**
+     * assign_relationship_manager (lead automations): adds a named user as a relationship manager
+     * (same access as the owner), per the payload {user_id, can_see_commission}. Commission
+     * visibility defaults to off. Skipped when the user is the owner, already an RM, or invalid.
+     */
+    protected function performAssignRelationshipManager(Lead $lead, $action, ?DealAutomation $automation = null): void
+    {
+        $config = (array) ($action->payload ?? []);
+        $userId = (int) ($config['user_id'] ?? 0);
+
+        $row = $userId > 0
+            ? app(\App\Services\LeadRelationshipManagerService::class)->assign(
+                $lead,
+                $userId,
+                \App\Services\LeadRelationshipManagerService::SOURCE_AUTOMATION,
+                ! empty($config['can_see_commission']),
+                null,
+            )
+            : null;
+
+        $this->logAction(
+            $lead,
+            $automation,
+            $row ? 'Added relationship manager' : 'Relationship manager not added',
+            $row ? DealAutomationLog::STATUS_SUCCESS : DealAutomationLog::STATUS_SKIPPED,
+            'owner',
+            ['user_id' => $userId ?: null, 'can_see_commission' => ! empty($config['can_see_commission'])],
+        );
     }
 
     /**
@@ -1571,7 +1680,7 @@ class DealAutomationService
 
         $this->recordCrmEvent($slug, $subject, [
             'generation_type' => 'system_generated',
-            'status' => $success ? 'completed' : 'failed',
+            'status' => $success ? 'completed' : 'error_occurred',
             'metadata' => array_merge($metadata, [
                 'automation_id' => $automation?->id,
                 'automation_name' => $automation?->name,
@@ -1672,7 +1781,7 @@ class DealAutomationService
         // directly-POSTed variable mapping too, not just what the pickers
         // offer. See AutomationFieldCatalog::LEAD_MARKETING_CONDITION_ONLY_FIELDS.
         if (AutomationFieldCatalog::isOutboundBlockedField($fieldKey)) {
-            Log::warning('[DealAutomationService] Blocked a merge tag resolving to a restricted marketing identifier.', [
+            Log::warning('[DealAutomationService] Blocked a merge tag resolving to a condition-only field (marketing identifier or lead financial figure).', [
                 'tag' => $tag,
                 'field' => $fieldKey,
                 'subject_type' => $subject instanceof Lead ? 'lead' : 'deal',

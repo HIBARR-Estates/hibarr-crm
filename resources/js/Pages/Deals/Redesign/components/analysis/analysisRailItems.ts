@@ -1,7 +1,11 @@
 import { evaluateAllFieldsVisibility } from "@/lib/customFieldVisibility";
 import { buildFieldValueMap } from "@/lib/customFieldValueMap";
 import { buildDealVisibilityContext } from "../../adapters/dealVisibilityContext";
-import { ANALYSIS_FIELD_META } from "../../config/analysisFieldMeta";
+import {
+    ANALYSIS_FIELD_META,
+    analysisFieldLabel,
+    localizeOptions,
+} from "../../config/analysisFieldMeta";
 import { formatDisplay, parseOptions } from "./AnalysisCustomFieldRow";
 import { fieldStepKeyOf, isFieldFilled, stepKeyOf } from "./analysisProgress";
 import type { AnalysisSection } from "./types/analysisTypes";
@@ -36,6 +40,7 @@ function fieldStep(
     values: Record<string, any>,
     unlocked: ReadonlySet<string>,
     labelOverride?: string | null,
+    t?: (key: string) => string,
 ): RailStep {
     const raw = values[`field_${field.id}`];
     return {
@@ -45,7 +50,7 @@ function fieldStep(
         title: labelOverride || field.label,
         filled: isFieldFilled(raw),
         locked: !unlocked.has(stepKey),
-        value: formatDisplay(field.type, raw, parseOptions(field.values)),
+        value: formatDisplay(field.type, raw, parseOptions(field.values), t),
     };
 }
 
@@ -64,6 +69,8 @@ export function buildRailGroups(
     values: Record<string, any>,
     deal: any,
     unlocked: ReadonlySet<string>,
+    /** Translator for built-in labels and Yes/No; English when omitted. */
+    t?: (key: string) => string,
 ): RailSectionGroup[] {
     const byId = new Map<number, any>();
     for (const f of fields) byId.set(Number(f.id), f);
@@ -98,7 +105,7 @@ export function buildRailGroups(
             for (const f of sectionFields) {
                 if (isHidden(f)) continue;
                 steps.push(
-                    fieldStep(f, fieldStepKeyOf(Number(f.id)), section.id, values, unlocked),
+                    fieldStep(f, fieldStepKeyOf(Number(f.id)), section.id, values, unlocked, null, t),
                 );
             }
         }
@@ -128,7 +135,7 @@ export function buildRailGroups(
                 const field = byId.get(Number(s.item_key));
                 if (!field || isHidden(field)) continue;
                 steps.push(
-                    fieldStep(field, stepKey, section.id, values, unlocked, s.label_override),
+                    fieldStep(field, stepKey, section.id, values, unlocked, s.label_override, t),
                 );
                 continue;
             }
@@ -145,7 +152,7 @@ export function buildRailGroups(
                 stepKey,
                 key: `${section.id}_${stepKey}`,
                 sectionId: section.id,
-                title: s.label_override || meta?.label || s.item_key,
+                title: s.label_override || analysisFieldLabel(s.item_key, t) || s.item_key,
                 filled: isFieldFilled(raw),
                 locked: !unlocked.has(stepKey),
                 // FK columns store an id — read the label off the deal's loaded
@@ -155,7 +162,7 @@ export function buildRailGroups(
                 value: s.item_key === "category_id"
                     ? String(deal?.category?.category_name ?? "")
                     : meta
-                      ? formatDisplay(meta.fieldType, raw, meta.options ?? [])
+                      ? formatDisplay(meta.fieldType, raw, localizeOptions(meta.options, t) ?? [], t)
                       : String(raw ?? ""),
             });
         }

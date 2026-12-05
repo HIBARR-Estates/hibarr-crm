@@ -950,6 +950,15 @@ return [
             'action' => 'View deal',
         ],
     ],
+    'leadRelationshipManager' => [
+        'subject' => 'Relationship manager',
+        'assigned' => 'You were added as a relationship manager on :name.',
+        'bulkAssigned' => 'You were added as a relationship manager on :count leads.',
+        'inboundActivity' => 'New message on :name.',
+        'slaBreached' => 'The time limit to contact :name has passed.',
+        'teamLeadAssigned' => 'A lead was assigned to one of your team members: :name.',
+        'ownerChanged' => 'The owner of :name changed.',
+    ],
     'leadMerged' => [
         'subject' => 'Lead merged into another record',
         'text' => ':duplicate was merged into :kept by :mergedBy. Its notes, tasks, deals, meetings, calls and files are now on that lead.',

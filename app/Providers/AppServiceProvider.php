@@ -53,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         // resolves pipeline scope from four call sites). Scoped so its per-request
         // memos are shared, while still being rebuilt per request/test/queue job.
         $this->app->scoped(\App\Services\PipelineScopeResolverService::class);
+        $this->app->scoped(\App\Services\Visibility\RecordVisibility::class);
 
         $this->app->bind(
             \App\Contracts\AiSummaryInterface::class,
@@ -82,7 +83,9 @@ class AppServiceProvider extends ServiceProvider
 
         Cashier::useCustomerModel(Company::class);
 
-        if (config('app.redirect_https')) {
+        // Behind Coolify the request arrives as HTTP. An https APP_URL still has
+        // to win, or Ziggy emits http:// links and the browser blocks them.
+        if (config('app.redirect_https') || str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }
 

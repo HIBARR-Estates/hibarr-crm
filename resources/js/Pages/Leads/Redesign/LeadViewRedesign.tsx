@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { router, usePage } from "@inertiajs/react";
 import PageLayout from "@/Components/PageLayout";
-import ProductTour, { ProductTourHandle } from "@/Components/ProductTour/ProductTour";
+import ProductTour from "@/Components/ProductTour/ProductTour";
 import { ConfirmDialog } from "@/Components/Redesign";
 import type { PageProps } from "@/Components/DashboardLayout";
 import { useTd } from "@/Hooks/useDynamicTranslation";
@@ -23,6 +23,7 @@ import {
 } from "./config/leadTourSteps";
 import { resolveLifecycle } from "./adapters/lifecycleAdapter";
 import { canEditLead } from "./adapters/leadEditAccess";
+import useRecordAccess from "@/Hooks/useRecordAccess";
 import { getDossierFieldValue } from "./adapters/dossierAdapter";
 import {
     formatMoneyAmount,
@@ -77,6 +78,7 @@ import FilesTab from "./components/workspace/tabs/FilesTab";
 import MarketingTab from "./components/workspace/tabs/MarketingTab";
 import ExposesTab from "./components/workspace/tabs/ExposesTab";
 import QualificationTab from "./components/workspace/tabs/QualificationTab";
+import FinancialsTab from "./components/financials/FinancialsTab";
 import type { DealFollowup } from "@/Types/api/deal-followup";
 import type { Task } from "@/Types/api/tasks";
 import LeadMissionModals from "./components/qualification/LeadMissionModals";
@@ -104,6 +106,10 @@ export default function LeadViewRedesign(props: LeadRedesignProps) {
             sallyInsightsEnabled={
                 featureFlags?.["crm.sally-insights-tab"] === true
             }
+            financialsEnabled={
+                featureFlags?.["crm.lead-financial-assessments"] === true &&
+                (props.financialAccess ?? pageProps.financialAccess)?.view === true
+            }
         >
             <LeadViewRedesignInner {...props} />
         </LeadWorkspaceProvider>
@@ -118,6 +124,19 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     /** Pin quick actions above the workspace when the dossier rail stacks (HIB-1404). */
     const quickActionsInMainColumn = isMobileResponsive && !isDesktopViewport;
     const page = usePage<PageProps>();
+    // Server-decided access to THIS lead (crm.record-access-ui): a View-level team member gets
+    // no edit/delete/owner controls, a Manage-level one or a relationship manager gets edit.
+    // Without it the role scope string decides, as before.
+    const access = useRecordAccess();
+    const editScope = access
+        ? access.can_edit ? "all" : "none"
+        : props.editLeadPermission;
+    const deleteScope = access
+        ? access.can_delete ? "all" : "none"
+        : props.deleteLeadPermission;
+    const canMoveOwner = access
+        ? access.can_transfer === true
+        : props.editLeadPermission !== "none";
     const featureFlags = props.featureFlags ?? page.props.featureFlags;
     const showAiSummary = featureFlags?.["crm.lead-ai-summary"] === true;
     // Fail closed: the strip repeats the tabs and dossier, so it stays hidden unless the flag is on.
@@ -165,6 +184,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         sallyInsightsSettled,
         sallyInsightsError,
         refetchSallyInsights,
+        financials,
     } = useLeadWorkspace();
     const callPhones = leadCallPhones(lead);
     // Unlike the other gated tabs, Sally visibility depends on an async client
@@ -195,7 +215,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         (leadFollowUpsLoading && leadFollowUps.length === 0);
 
     const nav = useLeadViewNavigation(props.customFieldCategories);
-    const tourRef = useRef<ProductTourHandle>(null);
 
     useEffect(() => {
         if (!showQualification && nav.tab === "qualification") {
@@ -210,7 +229,10 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         if (!showCalls && nav.tab === "calls") {
             nav.setTab("overview");
         }
-    }, [nav.setTab, nav.tab, showQualification, showExposes, showSally, showCalls]);
+        if (!financials.enabled && nav.tab === "financials") {
+            nav.setTab("overview");
+        }
+    }, [nav.setTab, nav.tab, showQualification, showExposes, showSally, showCalls, financials.enabled]);
 
     const leadTourSteps = useMemo(
         () => buildLeadTourSteps(nav.setTab),
@@ -598,7 +620,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                         customFieldCategories={props.customFieldCategories}
                         activeSection={nav.infoSection}
                         onSectionChange={nav.setInfoSection}
-                        editLeadPermission={props.editLeadPermission}
+                        editLeadPermission={editScope}
                     />
                 );
             case "itinerary":
@@ -635,7 +657,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                 return (
                     <FilesTab
                         fields={props.fields}
-                        editLeadPermission={props.editLeadPermission}
+                        editLeadPermission={editScope}
                     />
                 );
             case "marketing":
@@ -650,6 +672,10 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                         }
                         onCountChange={setExposesCount}
                     />
+                ) : null;
+            case "financials":
+                return financials.enabled ? (
+                    <FinancialsTab financials={financials} files={files} />
                 ) : null;
             case "qualification":
                 return showQualification ? (
@@ -716,7 +742,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
             >
                 {showProductTour && (
                     <ProductTour
-                        ref={tourRef}
                         tourId={LEAD_TOUR_ID}
                         steps={leadTourSteps}
                         labels={LEAD_TOUR_LABELS}
@@ -735,16 +760,16 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                         }
                         qualificationAnswered={qualificationProgress.answered}
                         qualificationTotal={qualificationProgress.total}
-                        canDelete={props.deleteLeadPermission !== "none"}
+                        canDelete={deleteScope !== "none"}
                         canFindDuplicates={duplicates.canMerge}
-                        canEditOwner={props.editLeadPermission !== "none"}
+                        canEditOwner={canMoveOwner}
                         canEdit={canEditLead(
-                            props.editLeadPermission,
+                            editScope,
                             lead,
                             page.props.auth?.user?.id,
                         )}
                         canUploadPhoto={canEditLead(
-                            props.editLeadPermission,
+                            editScope,
                             lead,
                             page.props.auth?.user?.id,
                         )}
@@ -752,11 +777,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                         onStatusChange={(key) => void changeStatus(key)}
                         statusSaving={statusSaving}
                         onMoreAction={handleMoreAction}
-                        onReplayGuide={
-                            showProductTour
-                                ? () => tourRef.current?.restart()
-                                : undefined
-                        }
                         bannerBusy={
                             qualification.isStartingFlow ||
                             qualification.resumingId != null
@@ -867,6 +887,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                                 showExposes={showExposes}
                                 showCalls={showCalls}
                                 showSally={showSally}
+                                showFinancials={financials.enabled}
                             >
                                 {renderTabBody()}
                             </WorkspaceCard>
@@ -892,7 +913,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                             <LeadDossier
                                 lead={lead}
                                 canEdit={canEditLead(
-                                    props.editLeadPermission,
+                                    editScope,
                                     lead,
                                     page.props.auth?.user?.id,
                                 )}

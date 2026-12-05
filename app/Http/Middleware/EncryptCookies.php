@@ -24,5 +24,11 @@ class EncryptCookies extends Middleware
         // only prepares the month grid for the calendar, so it has to know
         // which one this browser lands on before the first response.
         'hibarr_meetings_view',
+        // The Mine / Team / All pill each list last had, written by the browser (RecordScope).
+        'hibarr_scope_leads',
+        'hibarr_scope_deals',
+        'hibarr_scope_tasks',
+        'hibarr_scope_meetings',
+        'hibarr_scope_calls',
     ];
 }

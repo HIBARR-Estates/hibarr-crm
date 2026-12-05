@@ -556,9 +556,11 @@ class DealContactApiController extends Controller
                     $this->applyLeadFields($contact, $request);
                     $this->applyReferralAgentToLead($contact, $request);
                     $this->saveContact($contact, $request, $notify);
+                    $this->flushAssessmentFields($contact);
                     $this->applyLeadCategories($contact, $request);
                     $this->applyLeadCustomFields($contact, $request);
                     $contactId = $contact->id;
+                    $this->logSkippedLeadFields($contactId);
                     $shouldFireLeadTrigger = true;
                 } else {
                     // Existing contact: fill what is empty, never overwrite (see fillExistingContactBasics)
@@ -585,8 +587,10 @@ class DealContactApiController extends Controller
                     if ($updated) {
                         $this->saveContact($existingContact, $request, $notify);
                     }
+                    $this->flushAssessmentFields($existingContact);
                     $customFieldsChanged = $this->applyLeadCustomFields($existingContact, $request);
                     $contactId = $existingContact->id;
+                    $this->logSkippedLeadFields($contactId);
                     // A custom-field-only change (no core field touched) still
                     // counts as an update — otherwise lead_updated_api would
                     // never fire for it at all. Marketing-only writes do not.
@@ -989,6 +993,14 @@ class DealContactApiController extends Controller
     private array $skippedLeadFields = [];
 
     /**
+     * Financial assessment writes from `lead_fields`, held until the lead is saved (a new contact has no
+     * id when the fields are applied) and then stored in its draft by {@see flushAssessmentFields()}.
+     *
+     * @var array<string, array{type_key: string, value: float, mode: string, companions: array<string, mixed>}>
+     */
+    private array $pendingAssessmentFields = [];
+
+    /**
      * Write `lead_fields` (native lead columns chosen in the backoffice) onto the lead, validated
      * against the live LeadFieldCatalog. Anything the catalog no longer offers, or a value of the
      * wrong type, is skipped and logged rather than failing the contact request.
@@ -998,6 +1010,7 @@ class DealContactApiController extends Controller
     private function applyLeadFields(Lead $lead, Request $request): bool
     {
         $this->skippedLeadFields = [];
+        $this->pendingAssessmentFields = [];
         $input = $request->input('lead_fields');
         if (! is_array($input) || $input === []) {
             return false;
@@ -1005,14 +1018,45 @@ class DealContactApiController extends Controller
 
         $result = app(LeadFieldWriter::class)->apply($lead, $input);
         $this->skippedLeadFields = $result['skipped'];
-        if ($result['skipped'] !== []) {
-            Log::warning('DealContactApi: lead_fields skipped', [
-                'lead_id' => $lead->id,
-                'skipped' => $result['skipped'],
-            ]);
-        }
+        $this->pendingAssessmentFields = $result['assessment'];
 
         return $result['changed'];
+    }
+
+    /**
+     * Store the held `assessment.*` writes in the saved lead's open draft and report what could not
+     * be written alongside the other skipped `lead_fields`. Never fails the contact request.
+     */
+    private function flushAssessmentFields(Lead $lead): void
+    {
+        if ($this->pendingAssessmentFields === []) {
+            return;
+        }
+
+        $skipped = app(LeadFieldWriter::class)->applyAssessment($lead, $this->pendingAssessmentFields);
+        $this->pendingAssessmentFields = [];
+
+        if ($skipped !== []) {
+            $this->skippedLeadFields = array_merge($this->skippedLeadFields, $skipped);
+            Log::warning('DealContactApi: assessment fields skipped', ['lead_id' => $lead->id, 'skipped' => $skipped]);
+        }
+    }
+
+    /**
+     * Log what applyLeadFields() skipped. Called once the lead is saved: for a
+     * newly created contact applyLeadFields() runs before the insert, so the
+     * lead has no id yet and a warning logged there couldn't be correlated.
+     */
+    private function logSkippedLeadFields(int|string|null $leadId): void
+    {
+        if ($this->skippedLeadFields === []) {
+            return;
+        }
+
+        Log::warning('DealContactApi: lead_fields skipped', [
+            'lead_id' => $leadId,
+            'skipped' => $this->skippedLeadFields,
+        ]);
     }
 
     /**

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface FileInputProps {
@@ -9,7 +9,7 @@ interface FileInputProps {
 }
 
 export default function FileInput({ value, disabled, onFileSelect }: FileInputProps) {
-    const { td } = useTd();
+    const { t } = useTranslation();
     const inputRef = useRef<HTMLInputElement>(null);
     const [dragging, setDragging] = useState(false);
 
@@ -46,8 +46,8 @@ export default function FileInput({ value, disabled, onFileSelect }: FileInputPr
                 <svg className="w-5 h-5 text-dr-text-hint" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                <span className="text-sm text-dr-text-muted font-medium">{displayName ? td("Replace file", { source: "en" }) : td("Upload file", { source: "en" })}</span>
-                <span className="text-xs text-dr-text-hint">{td("or drag and drop", { source: "en" })}</span>
+                <span className="text-sm text-dr-text-muted font-medium">{displayName ? t("pages.deals.view.analysis.replace_file") : t("pages.deals.view.analysis.upload_file_lower")}</span>
+                <span className="text-xs text-dr-text-hint">{t("pages.deals.view.analysis.drag_drop")}</span>
             </div>
             <input
                 ref={inputRef}

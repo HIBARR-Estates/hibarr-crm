@@ -723,6 +723,13 @@ return [
     'action' => 'İşlem',
     'addNewLeadSource' => 'Yeni potansiyel müşteri kaynağı ekle',
     'automation' => [
+        'couldNotSave' => 'Otomasyon kaydedilemedi',
+        'fixToSave' => 'Aşağıdakileri düzeltin, sonra tekrar kaydedin:',
+        'category' => 'Kategori',
+        'categoryPlaceholder' => 'örn. Meta, Karşılama, Takipler',
+        'categoryHint' => 'Listeyi filtreleyebilmek için otomasyonları gruplayın. Boş bırakırsanız kategori olmaz.',
+        'allCategories' => 'Tüm kategoriler',
+        'uncategorised' => 'Kategorisiz',
         'active' => 'Aktif',
         'addCondition' => 'Koşul ekle',
         'addMapping' => 'Eşleme ekle',

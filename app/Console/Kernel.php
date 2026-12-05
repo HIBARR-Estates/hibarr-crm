@@ -12,6 +12,7 @@ use App\Console\Commands\AutoCreateRecurringTasks;
 use App\Console\Commands\AutoStopTimer;
 use App\Console\Commands\BirthdayReminderCommand;
 use App\Console\Commands\CarryForwardLeaves;
+use App\Console\Commands\CheckTimeAlignmentCommand;
 use App\Console\Commands\ClearLogs;
 use App\Console\Commands\ClearNullSessions;
 use App\Console\Commands\CreateEmployeeLeaveQuotaHistory;
@@ -24,6 +25,7 @@ use App\Console\Commands\InActiveEmployee;
 use App\Console\Commands\LeavesQuotaRenew;
 use App\Console\Commands\MigrateFilesToExternalStorage;
 use App\Console\Commands\ProcessAutomationDateTriggers;
+use App\Console\Commands\ProcessFinancialStaleAssessments;
 use App\Console\Commands\ProcessAutomationPendingRuns;
 use App\Console\Commands\RecalculateLeavesQuotas;
 use App\Console\Commands\RecoverProjectFacilities;
@@ -99,7 +101,9 @@ class Kernel extends ConsoleKernel
         TestNotificationsCommand::class,
         SendMlmApproachingNotifications::class,
         ProcessAutomationDateTriggers::class,
+        ProcessFinancialStaleAssessments::class,
         ProcessAutomationPendingRuns::class,
+        CheckTimeAlignmentCommand::class,
     ];
 
     /**
@@ -149,6 +153,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('send-approaching-deal-close-date-notifications')->dailyAt('08:00');
         $schedule->command('send-mlm-approaching-notifications')->dailyAt('08:15');
         $schedule->command('deal-automations:process-date-triggers')->dailyAt('08:30')->withoutOverlapping();
+        $schedule->command('financial-assessments:process-stale')->dailyAt('08:45')->withoutOverlapping();
         $schedule->command('deal-automations:process-pending-runs')->everyMinute()->withoutOverlapping();
         $schedule->command('reminders:prepare')->everyFifteenMinutes();
         $schedule->command('reminders:send-due')->everyMinute();
@@ -192,6 +197,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('clear-null-session')->hourly();
         $schedule->command('create-database-backup')->hourly();
         $schedule->command('delete-database-backup')->hourly();
+        $schedule->command('time:check-alignment')->hourly()->withoutOverlapping();
         $schedule->command('add-missing-permissions')->everyThirtyMinutes();
         $schedule->command('escalate-availability-requests')->everyThirtyMinutes();
 

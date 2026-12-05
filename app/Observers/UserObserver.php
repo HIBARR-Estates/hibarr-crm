@@ -24,6 +24,14 @@ class UserObserver
         session()->forget('user');
     }
 
+    /** A deactivated user leaves their agent team (never blocked, even as the last lead). */
+    public function updated(User $user)
+    {
+        if ($user->wasChanged('status') && $user->status === 'deactive') {
+            \App\Models\AgentTeamMember::query()->where('user_id', $user->id)->get()->each->delete();
+        }
+    }
+
     public function created(User $user)
     {
         if (!isRunningInConsoleOrSeeding()) {

@@ -42,6 +42,8 @@ use App\Services\TaskFilterCountsService;
 use App\Services\TaskFilters;
 use App\Services\TaskService;
 use App\Services\TaskVisibilityService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use App\Support\TaskPresenter;
 use App\Support\TaskWallClock;
 use App\Support\UserTimezone;
@@ -118,7 +120,7 @@ class TaskController extends AccountBaseController
         }
 
         if ($viewPermission !== 'all') {
-            TaskVisibilityService::scopeVisibleToUser($tasksQuery, user()->id);
+            TaskVisibilityService::scopeListable($tasksQuery, user());
         }
 
         if (request()->filled('search')) {
@@ -194,6 +196,12 @@ class TaskController extends AccountBaseController
 
         abort_403(! in_array($viewPermission, ['all', 'added', 'owned', 'both']));
 
+        // Mine / Team / All pills (crm.record-scope-pills): the pill is the quick filter, so
+        // resolve the one this page opens on before anything reads `quick_filter`.
+        $recordScope = \App\Support\FeatureFlags::enabled('crm.tasks-workspace-redesign')
+            ? \App\Services\Visibility\RecordScope::forTasksPage(request(), user())
+            : null;
+
         // Quick filter applied separately below, after quickFilterCounts()
         // has had a chance to count each option against the un-narrowed set.
         $tasksQuery = $this->filteredTasksQuery(applyQuickFilter: false)
@@ -233,6 +241,7 @@ class TaskController extends AccountBaseController
             $taskQuickCounts = $this->taskFilterCounts->quickFilterCounts(
                 clone $tasksQuery,
                 user()->id,
+                $recordScope === null ? [] : $this->teammateTaskIds(),
             );
             $this->applyTasksQuickFilter($tasksQuery, (string) request('quick_filter', 'all'));
         }
@@ -328,6 +337,7 @@ class TaskController extends AccountBaseController
             'tableTasks' => $tableTasks,
             'kanbanTasks' => $kanbanTasks,
             'filters' => $filters,
+            'recordScope' => $recordScope,
             'permissions' => $permissions,
             'stats' => $stats,
             // Same wall-clock convention as due_date/start_date (Task::wallClockString)
@@ -1096,6 +1106,7 @@ class TaskController extends AccountBaseController
                 || ($this->changeStatusPermission == 'owned' && in_array(user()->id, $taskUsers))
                 || ($this->changeStatusPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
                 || ($task->project && $task->project->project_admin == user()->id)
+                || $this->grantsTaskManage($task, $this->changeStatusPermission)
             )
         );
 
@@ -1155,6 +1166,7 @@ class TaskController extends AccountBaseController
                 || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
                 || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
                 || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
+                || $this->grantsTaskManage($task, $editTaskPermission)
                 ) && (
                     $editMilestonePermission == 'all'
                     || ($editMilestonePermission == 'added' && $task->added_by == user()->id)
@@ -1319,6 +1331,7 @@ class TaskController extends AccountBaseController
                 || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
                 || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
                 || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
+                || $this->grantsTaskManage($task, $editTaskPermission)
             )
         );
 
@@ -1752,6 +1765,7 @@ class TaskController extends AccountBaseController
                 || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $this->task->added_by == user()->id))
                 || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $this->task->project && ($this->task->project->client_id == user()->id)))
                 || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($this->task->project && ($this->task->project->client_id == user()->id)) || $this->task->added_by == user()->id))
+                || $this->grantsTaskManage($this->task, $editTaskPermission)
             )
         );
 
@@ -1861,6 +1875,17 @@ class TaskController extends AccountBaseController
     }
 
     /**
+     * Team / relationship-manager grant for editing a task: applies only to roles scoped to
+     * `owned` or `both` (grants never lift a role, D1) and only at the Manage level. Empty
+     * without the agent-teams / RM flags, so it changes nothing while they are off.
+     */
+    private function grantsTaskManage(Task $task, ?string $editTaskPermission): bool
+    {
+        return in_array($editTaskPermission, ['owned', 'both'], true)
+            && TaskAccess::allows($task, user(), Ability::Manage);
+    }
+
+    /**
      * Whether the current user may edit this task.
      *
      * Extracted so update() and reschedule() cannot drift apart — a narrower
@@ -1868,16 +1893,7 @@ class TaskController extends AccountBaseController
      */
     private function canEditTask(Task $task): bool
     {
-        $taskUsers = $task->users->pluck('id')->toArray();
-        $editTaskPermission = user()->permission('edit_tasks');
-
-        return $editTaskPermission == 'all'
-            || ($editTaskPermission == 'owned' && in_array(user()->id, $taskUsers))
-            || ($editTaskPermission == 'added' && $task->added_by == user()->id)
-            || ($task->project && ($task->project->project_admin == user()->id))
-            || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
-            || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
-            || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id));
+        return TaskAccess::canEdit($task, user());
     }
 
     /**
@@ -1973,6 +1989,7 @@ class TaskController extends AccountBaseController
             || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
             || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
             || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
+            || $this->grantsTaskManage($task, $editTaskPermission)
         )) {
             return Reply::error(__('messages.permissionDenied'));
         }
@@ -2065,6 +2082,7 @@ class TaskController extends AccountBaseController
 
         // Sync task users
         if ($request->has('user_id')) {
+            abort_403(! \App\Services\Visibility\ReassignmentGuard::taskAssigneesAllowed($task, (array) $request->user_id));
             $task->users()->sync($request->user_id);
         }
 
@@ -2591,6 +2609,16 @@ class TaskController extends AccountBaseController
         ]);
     }
 
+    /** @return list<int> */
+    private function teammateTaskIds(): array
+    {
+        return app(\App\Services\Visibility\RecordVisibility::class)->teammateIds(
+            user(),
+            \App\Services\Visibility\Entity::Tasks,
+            \App\Services\Visibility\Ability::View
+        );
+    }
+
     /**
      * Redesigned tasks workspace quick pills (mine / open / overdue …).
      * Applied after the main filter set, before pagination.
@@ -2609,6 +2637,13 @@ class TaskController extends AccountBaseController
                 break;
             case 'byme':
                 $query->where('tasks.added_by', $userId);
+                break;
+            case 'team':
+                // Assigned to a teammate and not to me: Team never repeats my own tasks.
+                if (\App\Services\Visibility\RecordScope::enabled()) {
+                    $query->whereHas('users', fn ($q) => $q->whereIn('users.id', $this->teammateTaskIds() ?: [0]))
+                        ->whereDoesntHave('users', fn ($q) => $q->where('users.id', $userId));
+                }
                 break;
             case 'open':
                 $query->whereHas('boardColumn', fn ($q) => $q->where('slug', '!=', 'done'));

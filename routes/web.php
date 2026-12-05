@@ -66,7 +66,11 @@ use App\Http\Controllers\KnowledgeBaseFileController;
 use App\Http\Controllers\LeadBoardController;
 use App\Http\Controllers\LeadCategoryController;
 use App\Http\Controllers\LeadContactController;
+use App\Http\Controllers\LeadRelationshipManagerController;
+use App\Http\Controllers\AgentTeamController;
+use App\Http\Controllers\AccessExplainController;
 use App\Http\Controllers\LeadContactFileController;
+use App\Http\Controllers\LeadFinancialAssessmentController;
 use App\Http\Controllers\LeadContactMethodController;
 use App\Http\Controllers\LeadCustomFormController;
 use App\Http\Controllers\LeadFileController;
@@ -544,7 +548,30 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::get('lead-contact/{leadId}/files', [LeadContactFileController::class, 'index'])->name('lead-contact.files.index');
     Route::get('lead-contact/{leadId}/sally-insights', [LeadContactController::class, 'leadSallyInsights'])->name('lead-contact.sally-insights.index');
     Route::get('lead-contact/{leadId}/contact-sla', [LeadContactController::class, 'contactSla'])->name('lead-contact.contact-sla')->whereNumber('leadId');
+    Route::get('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'index'])->name('lead-contact.relationship-managers.index')->whereNumber('leadId');
+    Route::post('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'store'])->name('lead-contact.relationship-managers.store')->whereNumber('leadId');
+    Route::get('visibility/explain', [AccessExplainController::class, 'show'])->name('visibility.explain');
+    Route::get('agent-teams-settings', [AgentTeamController::class, 'page'])->name('agent-teams.page');
+    Route::get('agent-teams', [AgentTeamController::class, 'index'])->name('agent-teams.index');
+    Route::post('agent-teams', [AgentTeamController::class, 'store'])->name('agent-teams.store');
+    Route::put('agent-teams/{team}', [AgentTeamController::class, 'update'])->name('agent-teams.update')->whereNumber('team');
+    Route::delete('agent-teams/{team}', [AgentTeamController::class, 'destroy'])->name('agent-teams.destroy')->whereNumber('team');
+    Route::post('agent-teams/{team}/members', [AgentTeamController::class, 'addMember'])->name('agent-teams.members.store')->whereNumber('team');
+    Route::put('agent-teams/{team}/members/{member}', [AgentTeamController::class, 'updateMember'])->name('agent-teams.members.update')->whereNumber(['team', 'member']);
+    Route::delete('agent-teams/{team}/members/{member}', [AgentTeamController::class, 'removeMember'])->name('agent-teams.members.destroy')->whereNumber(['team', 'member']);
+    Route::delete('lead-contact/{leadId}/relationship-managers/{userId}', [LeadRelationshipManagerController::class, 'destroy'])->name('lead-contact.relationship-managers.destroy')->whereNumber(['leadId', 'userId']);
     Route::patch('sally-insights/{insight}', [LeadContactController::class, 'updateSallyInsight'])->name('sally-insights.update');
+
+    // Lead financial assessments (Financials tab; feature flag crm.lead-financial-assessments)
+    Route::get('lead-contact/{leadId}/financial', [LeadFinancialAssessmentController::class, 'show'])->whereNumber('leadId')->name('lead-contact.financial.show');
+    Route::post('lead-contact/{leadId}/financial/draft', [LeadFinancialAssessmentController::class, 'startDraft'])->whereNumber('leadId')->name('lead-contact.financial.draft.start');
+    Route::put('lead-contact/{leadId}/financial/draft', [LeadFinancialAssessmentController::class, 'updateDraft'])->whereNumber('leadId')->name('lead-contact.financial.draft.update');
+    Route::delete('lead-contact/{leadId}/financial/draft', [LeadFinancialAssessmentController::class, 'discardDraft'])->whereNumber('leadId')->name('lead-contact.financial.draft.discard');
+    Route::post('lead-contact/{leadId}/financial/draft/lines', [LeadFinancialAssessmentController::class, 'addLine'])->whereNumber('leadId')->name('lead-contact.financial.lines.store');
+    Route::put('lead-contact/{leadId}/financial/draft/lines/{line}', [LeadFinancialAssessmentController::class, 'updateLine'])->whereNumber(['leadId', 'line'])->name('lead-contact.financial.lines.update');
+    Route::delete('lead-contact/{leadId}/financial/draft/lines/{line}', [LeadFinancialAssessmentController::class, 'removeLine'])->whereNumber(['leadId', 'line'])->name('lead-contact.financial.lines.destroy');
+    Route::post('lead-contact/{leadId}/financial/draft/finalise', [LeadFinancialAssessmentController::class, 'finalise'])->whereNumber('leadId')->name('lead-contact.financial.draft.finalise');
+    Route::post('lead-contact/{leadId}/financial/assessments/{assessment}/verify', [LeadFinancialAssessmentController::class, 'verify'])->whereNumber(['leadId', 'assessment'])->name('lead-contact.financial.verify');
     Route::patch('sally-insights/{insight}/suggestions/{suggestionId}', [LeadContactController::class, 'updateSallySuggestion'])->name('sally-insights.suggestions.update');
     Route::post('sally-insights/{insight}/suggestions/{suggestionId}/log', [LeadContactController::class, 'logSallySuggestion'])->name('sally-insights.suggestions.log');
 
@@ -618,6 +645,12 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
 
     // Product tours (guided page walkthroughs) — page-agnostic, reused by any page's ProductTour instance
     Route::post('product-tours/{tourId}/seen', [\App\Http\Controllers\ProductTourController::class, 'markSeen'])->name('product-tours.seen');
+
+    // What's New — feature announcements, their guides and tour links (crm.whats-new). Open to partner accounts too.
+    Route::get('whats-new', [\App\Http\Controllers\WhatsNewController::class, 'index'])->name('whats-new.index');
+    Route::post('whats-new/{slug}/opened', [\App\Http\Controllers\WhatsNewController::class, 'opened'])->name('whats-new.opened');
+    Route::post('whats-new/{slug}/tour-started', [\App\Http\Controllers\WhatsNewController::class, 'tourStarted'])->name('whats-new.tour-started');
+    Route::get('whats-new/tours/{tourId}/target', [\App\Http\Controllers\WhatsNewController::class, 'tourTarget'])->name('whats-new.tour-target');
 
     // deal board routes
     Route::post('leadboards/get-stage-slug', [LeadBoardController::class, 'getStageSlug'])->name('leadboards.get_stage_slug');

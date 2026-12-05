@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Events\FinancialAssessmentFinalised;
+use App\Events\FinancialAssessmentVerified;
 use App\Events\AppreciationEvent;
 use App\Events\AttendanceReminderEvent;
 use App\Events\AutoFollowUpReminderEvent;
@@ -107,6 +109,8 @@ use App\Listeners\EstimateDeclinedListener;
 use App\Listeners\EstimateRequestAcceptedListener;
 use App\Listeners\EstimateRequestRejectedListener;
 use App\Listeners\EventCompletedListener;
+use App\Listeners\FinancialAssessmentAutomationListener;
+use App\Listeners\FinancialAssessmentTimelineListener;
 use App\Listeners\EventInviteListener;
 use App\Listeners\EventInviteMentionListener;
 use App\Listeners\EventReminderListener;
@@ -382,6 +386,7 @@ use App\Observers\EmployeeShiftChangeObserver;
 use App\Observers\EmployeeShiftObserver;
 use App\Observers\EmployeeShiftScheduleObserver;
 use App\Observers\EmployeeSkillObserver;
+use App\Observers\CommunicationActivityRelationshipManagerObserver;
 use App\Observers\EmployeeTeamObserver;
 use App\Observers\EstimateObserver;
 use App\Observers\EstimateRequestObserver;
@@ -511,6 +516,14 @@ class EventServiceProvider extends ServiceProvider
      * @var array
      */
     protected $listen = [
+        FinancialAssessmentFinalised::class => [
+            [FinancialAssessmentTimelineListener::class, 'handleFinalised'],
+            [FinancialAssessmentAutomationListener::class, 'handleFinalised'],
+        ],
+        FinancialAssessmentVerified::class => [
+            [FinancialAssessmentTimelineListener::class, 'handleVerified'],
+            [FinancialAssessmentAutomationListener::class, 'handleVerified'],
+        ],
         NotificationSending::class => [SuppressBypassedNotification::class],
         Login::class => [LogSuccessfulLogin::class],
         Logout::class => [CaptureKeycloakLogoutUrl::class],
@@ -737,6 +750,7 @@ class EventServiceProvider extends ServiceProvider
         CustomFieldGroup::class => [CustomFieldGroupObserver::class],
         EmployeeSkill::class => [EmployeeSkillObserver::class],
         EmployeeTeam::class => [EmployeeTeamObserver::class],
+        \App\Models\CommunicationActivity::class => [CommunicationActivityRelationshipManagerObserver::class],
         NoticeView::class => [NoticeViewObserver::class],
         PaymentGatewayCredentials::class => [PaymentGatewayCredentialsObserver::class],
         TicketTag::class => [TicketTagObserver::class],

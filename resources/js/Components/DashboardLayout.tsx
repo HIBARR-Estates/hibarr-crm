@@ -3,6 +3,7 @@ import { usePage } from "@inertiajs/react";
 import { theme } from "antd";
 import { PageProps as InertiaPageProps } from "@inertiajs/core";
 import { AuthType } from "@/Types";
+import type { WhatsNewSummary } from "@/Types/whats-new";
 import Sidebar from "./Sidebar/Sidebar";
 import SoftphoneDock from "./Softphone/SoftphoneDock";
 import { useTranslation } from "@/Hooks/useTranslation";
@@ -28,6 +29,8 @@ export interface PageProps extends InertiaPageProps {
     agentWorkspace?: { url: string | null; manageUrl: string | null } | null;
     /** Set only for members of the departments assigned to the marketing lead flow. */
     marketingLeadIntake?: boolean;
+    /** Null unless crm.whats-new is on (see HandleInertiaRequests::getWhatsNew). */
+    whatsNew?: WhatsNewSummary | null;
     // Internationalization props
     locale?: string;
     isRtl?: boolean;

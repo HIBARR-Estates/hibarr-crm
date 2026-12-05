@@ -9,7 +9,6 @@ import {
 import DashboardLayout, { PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import ProductTour, {
-    ProductTourHandle,
 } from "@/Components/ProductTour/ProductTour";
 import BulkLeadActionSelector from "@/Features/Leads/BulkActions/BulkLeadActionSelector";
 import { LEAD_TABLE_COLUMNS } from "@/Features/Leads/Columns";
@@ -53,9 +52,11 @@ import { useUserDateTime } from "@/Hooks/useUserDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import UniversalSearchBox from "@/Components/UniversalSearchBox";
 import usePageSearchAndFilter from "@/Hooks/usePageSearchAndFilter";
-import { createLeadFilterConfig } from "@/configs/leadFilterConfig";
+import { createLeadFilterConfig, type FinancialFilterOptions } from "@/configs/leadFilterConfig";
 import LeadFilterModal from "@/Features/Filters/EntityFilterModal";
 import ActiveFilterSentence from "@/Features/Filters/ActiveFilterSentence";
+import RecordScopePills from "@/Components/Redesign/primitives/RecordScopePills";
+import { useRecordScope, type RecordScopeProp } from "@/Hooks/useRecordScope";
 import BulkActionSummary, {
     type BulkActionSummaryData,
 } from "@/Features/BulkActions/BulkActionSummary";
@@ -111,6 +112,12 @@ export interface IndexProps extends Omit<PageProps, "filters"> {
     contactCtaActions?: Partial<ContactCtaActions>;
     /** The contact-clock feature is on, so the column shows. */
     contactSlaEnabled?: boolean;
+    /** Line types / certainties for the Financial filters; absent unless the viewer may see financials. */
+    financialFilterOptions?: FinancialFilterOptions;
+    /** Feature on and the viewer holds view_lead_financials: shows the Available now column. */
+    canViewFinancials?: boolean;
+    /** Mine / Team / All pills; null while crm.record-scope-pills is off. */
+    recordScope?: RecordScopeProp | null;
 }
 
 const EMPTY_LIFECYCLE_STATUSES: NonNullable<
@@ -135,9 +142,21 @@ const Index = ({
     contactSlas,
     contactCtaActions,
     contactSlaEnabled = false,
+    financialFilterOptions,
+    canViewFinancials = false,
+    recordScope = null,
 }: IndexProps) => {
     const { t } = useTranslation();
     const canPlaceCall = useCanPlaceCall();
+    const scopePills = useRecordScope("leads", recordScope, {
+        only: [
+            "leads",
+            "recordScope",
+            "nextActionDueThisWeekCount",
+            "nextActionOverdueCount",
+            "hotLeadsCount",
+        ],
+    });
     const { td } = useTd();
     const { timezone: viewerTimezone } = useUserDateTime();
 
@@ -166,13 +185,13 @@ const Index = ({
         pageProps.featureFlags?.["crm.leads-filter-v2"] === true;
     const showProductTour =
         pageProps.featureFlags?.["crm.list-product-tours"] === true;
+    const showFinancial = canViewFinancials;
     // Members of the departments picked in Lead settings get the marketing
     // lead flow; everyone else never sees the button.
     const canUseMarketingIntake = pageProps.marketingLeadIntake === true;
     const [marketingOpen, setMarketingOpen] = useState(false);
     const marketingSavedRef = useRef(0);
 
-    const tourRef = useRef<ProductTourHandle>(null);
     const leadListTourSteps = useMemo(() => buildLeadListTourSteps(), []);
 
     const {
@@ -236,10 +255,20 @@ const Index = ({
                     leadLifecycleStatuses.length > 0
                         ? leadLifecycleStatuses
                         : formData["lead-lifecycle-statuses"] || [],
+                financial: financialFilterOptions,
                 filterV2: useFilterV2,
+                relationshipManagersEnabled:
+                    pageProps.featureFlags?.["crm.lead-relationship-managers"] === true,
                 excludeFields: ["search"],
             }),
-        [formData, leadLifecycleStatuses, preferredContactTimes, useFilterV2],
+        [
+            formData,
+            leadLifecycleStatuses,
+            preferredContactTimes,
+            financialFilterOptions,
+            useFilterV2,
+            pageProps.featureFlags,
+        ],
     );
 
     // Post-action receipt: survives the toast so the operator can read it.
@@ -380,7 +409,12 @@ const Index = ({
 
     // Action dropdown for each row
     const getActionItems = useCallback(
-        (record: Lead): MenuProps["items"] => [
+        (record: Lead): MenuProps["items"] => {
+            // A lead the viewer sees only through a team or RM link: the server says what they may do.
+            const rowCanEdit = record.row_access?.can_edit !== false;
+            const rowCanDelete = record.row_access?.can_delete !== false;
+
+            return [
             {
                 key: "view",
                 label: (
@@ -390,6 +424,8 @@ const Index = ({
                     </Link>
                 ),
             },
+            ...(rowCanEdit
+                ? [
             {
                 key: "edit",
                 label: (
@@ -414,6 +450,8 @@ const Index = ({
                     handleAction("change_to_client", record);
                 },
             },
+                  ]
+                : []),
             ...(canMergeLeads
                 ? [
                       {
@@ -430,8 +468,10 @@ const Index = ({
                       },
                   ]
                 : []),
+            ...(rowCanDelete
+                ? [
             {
-                type: "divider",
+                type: "divider" as const,
             },
             {
                 key: "delete",
@@ -445,7 +485,10 @@ const Index = ({
                     handleAction("delete", record);
                 },
             },
-        ],
+                  ]
+                : []),
+            ];
+        },
         [handleEditLead, handleAction, t, td, canMergeLeads],
     );
 
@@ -464,6 +507,7 @@ const Index = ({
                     contactCtaActions,
                     canPlaceCall,
                     showContactSla: contactSlaEnabled,
+                    showFinancial,
                 }),
                 ["category", "source", "temperature", "created_at"],
                 isMobileResponsive,
@@ -474,6 +518,7 @@ const Index = ({
             td,
             isMobileResponsive,
             viewerTimezone,
+            showFinancial,
             contactSlas,
             contactCtaActions,
             canPlaceCall,
@@ -515,7 +560,6 @@ const Index = ({
             >
                 {showProductTour && (
                     <ProductTour
-                        ref={tourRef}
                         tourId={LEADS_LIST_TOUR_ID}
                         steps={leadListTourSteps}
                         labels={LEADS_LIST_TOUR_LABELS}
@@ -671,16 +715,6 @@ const Index = ({
                     filterSentenceTourTarget={
                         useFilterV2 ? "leads-list-filter-sentence" : undefined
                     }
-                    onReplayGuide={
-                        showProductTour
-                            ? () => tourRef.current?.restart()
-                            : undefined
-                    }
-                    replayGuideLabel={
-                        showProductTour
-                            ? t("pages.leads.list_tour.replay_menu_item")
-                            : undefined
-                    }
                     // maxWidth={1560}
                 />
 
@@ -688,6 +722,12 @@ const Index = ({
                     className="max-w-screen-2xl mx-auto space-y-4 px-6 py-6"
                     style={{ fontFamily: REDESIGN_FONT_STACK }}
                 >
+                    <RecordScopePills
+                        entity="leads"
+                        scope={scopePills.scope}
+                        onChange={scopePills.change}
+                    />
+
                     {/* Bulk actions — appear once a row is selected, full-width
                         below the toolbar. "Select all matching" lives inside it. */}
                     {(selectAllMatching || selectedEntities.length > 0) && (

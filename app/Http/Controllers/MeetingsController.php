@@ -93,6 +93,15 @@ class MeetingsController extends AccountBaseController
         $userId = user()->id;
         $now = Carbon::now('UTC');
 
+        // Mine / Team / All pills (crm.record-scope-pills): resolves the pill this page opens on
+        // and merges it into the request, so the list, the tab tallies and the calendar agree.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            $request,
+            user(),
+            \App\Services\Visibility\Entity::Meetings,
+            MeetingVisibilityService::seesAllMeetings(user())
+        );
+
         // The redesigned page replaces the two fixed Upcoming/Past sections
         // with one tab-driven list plus an optional month calendar, so it
         // needs a different prop set. Both shapes are built from the same
@@ -195,6 +204,16 @@ class MeetingsController extends AccountBaseController
             // "is not" / "not recorded yet" readings.
             $meetingFilters->apply($query, $request);
 
+            $pill = \App\Services\Visibility\RecordScope::requested(
+                $request,
+                user(),
+                \App\Services\Visibility\Entity::Meetings,
+                MeetingVisibilityService::seesAllMeetings(user())
+            );
+            if ($pill !== null) {
+                MeetingVisibilityService::applyRecordScope($query, user(), $pill);
+            }
+
             return $query
                 ->when($recordType === 'deal', fn ($q) => $q->whereNotNull('deal_id'))
                 ->when($recordType === 'lead', fn ($q) => $q->whereNull('deal_id')->whereNotNull('lead_id'))
@@ -275,7 +294,7 @@ class MeetingsController extends AccountBaseController
         [$pastSql, $pastBindings] = $buckets->past();
 
         $counts = ! $loadList ? null : $applyFilters(
-            MeetingVisibilityService::scopeVisibleToUser(DealFollowUp::query(), $userId)
+            MeetingVisibilityService::scopeAccessibleToUser(DealFollowUp::query(), user())
         )
             ->selectRaw(
                 'COUNT(*) as total,'
@@ -336,9 +355,9 @@ class MeetingsController extends AccountBaseController
 
             $perPage = max(3, min(60, (int) $request->get('per_page', $default)));
 
-            $listQuery = MeetingVisibilityService::scopeVisibleToUser(
+            $listQuery = MeetingVisibilityService::scopeAccessibleToUser(
                 DealFollowUp::with($eagerLoads),
-                $userId
+                user()
             )->when($nextUpIds, fn ($q) => $q->whereNotIn('id', $nextUpIds));
 
             // Upcoming reads forwards (soonest first); Past and All read
@@ -361,17 +380,17 @@ class MeetingsController extends AccountBaseController
             $upcomingPerPage = (int) $request->get('upcoming_per_page', 6);
             $pastPerPage = (int) $request->get('past_per_page', 6);
 
-            $upcomingMeetings = MeetingVisibilityService::scopeVisibleToUser(
+            $upcomingMeetings = MeetingVisibilityService::scopeAccessibleToUser(
                 DealFollowUp::with($eagerLoads),
-                $userId
+                user()
             )->where($scopeUpcoming)
                 ->orderBy('next_follow_up_date', 'asc')
                 ->paginate($upcomingPerPage, ['*'], 'upcoming_page');
 
             $pastMeetings = $applyDateWindow(
-                MeetingVisibilityService::scopeVisibleToUser(
+                MeetingVisibilityService::scopeAccessibleToUser(
                     DealFollowUp::with($eagerLoads),
-                    $userId
+                    user()
                 )->where($scopePast)
                     ->when($attendanceFilter, fn ($q) => $q->where('attendance_outcome', $attendanceFilter))
             )
@@ -426,6 +445,7 @@ class MeetingsController extends AccountBaseController
             'userLeads' => $userLeads,
             'meetingTypes' => $meetingTypes,
             'permissions' => $permissions,
+            'recordScope' => $recordScope,
         ];
 
         if ($redesign) {
@@ -441,9 +461,9 @@ class MeetingsController extends AccountBaseController
             // page has already answered the question.
             $props['hasAnyMeetings'] = $loadList
                 ? $meetings->total() > 0
-                    || MeetingVisibilityService::scopeVisibleToUser(
+                    || MeetingVisibilityService::scopeAccessibleToUser(
                         DealFollowUp::query(),
-                        $userId
+                        user()
                     )->exists()
                 : null;
 
@@ -452,7 +472,7 @@ class MeetingsController extends AccountBaseController
             // and none of it is needed to render the list.
             $props['filterPeople'] = Inertia::defer(fn () => $this->filterPeople($userId));
             $props['filterFacets'] = Inertia::defer(
-                fn () => app(MeetingFilterFacetsService::class)->facets($userId)
+                fn () => app(MeetingFilterFacetsService::class)->facets(user())
             );
             $props['savedViews'] = Inertia::defer(fn () => $this->savedViewsForUser($userId));
 
@@ -578,13 +598,13 @@ class MeetingsController extends AccountBaseController
         $windowStart = $month->copy()->startOfMonth()->subDay();
         $windowEnd = $month->copy()->endOfMonth()->addDay();
 
-        $query = MeetingVisibilityService::scopeVisibleToUser(
+        $query = MeetingVisibilityService::scopeAccessibleToUser(
             DealFollowUp::with([
                 'deal:id,name',
                 'lead:id,client_name,salutation,company_name',
                 'meetingType:id,name',
             ]),
-            $userId
+            user()
         );
 
         // The month grid shows the same filtered set as the list — switching
@@ -763,13 +783,13 @@ class MeetingsController extends AccountBaseController
     {
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         // Visible on the list is the bar for writing to it, same as show().
-        abort_403(! MeetingVisibilityService::scopeVisibleToUser(
+        abort_403(! MeetingVisibilityService::scopeAccessibleToUser(
             DealFollowUp::query()->whereKey($followUp->getKey()),
-            user()->id
+            user()
         )->exists());
     }
 
@@ -1127,10 +1147,10 @@ class MeetingsController extends AccountBaseController
      */
     private function upcomingSoonIds(int $userId, MeetingBuckets $buckets, Carbon $now, bool $improved): array
     {
-        $visible = function () use ($userId, $improved) {
-            $query = MeetingVisibilityService::scopeVisibleToUser(
+        $visible = function () use ($improved) {
+            $query = MeetingVisibilityService::scopeAccessibleToUser(
                 DealFollowUp::query(),
-                $userId
+                user()
             );
 
             // Before the improvements the cards left out only cancelled
@@ -1195,7 +1215,7 @@ class MeetingsController extends AccountBaseController
      */
     private function filterPeople(int $userId): array
     {
-        $ids = MeetingVisibilityService::scopeVisibleToUser(DealFollowUp::query(), $userId)
+        $ids = MeetingVisibilityService::scopeAccessibleToUser(DealFollowUp::query(), user())
             ->selectRaw('COALESCE(host_id, added_by) as person_id')
             ->distinct()
             ->pluck('person_id')
@@ -1224,9 +1244,9 @@ class MeetingsController extends AccountBaseController
 
         // Visibility is the list's own rule, restated for one record — a
         // meeting you can't see on the index must not be readable by id.
-        $visible = MeetingVisibilityService::scopeVisibleToUser(
+        $visible = MeetingVisibilityService::scopeAccessibleToUser(
             DealFollowUp::query()->whereKey($followUp->getKey()),
-            user()->id
+            user()
         )->exists();
 
         abort_403(! $visible);
@@ -1411,7 +1431,7 @@ class MeetingsController extends AccountBaseController
 
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         $request->validate([
@@ -1464,7 +1484,7 @@ class MeetingsController extends AccountBaseController
 
         abort_403(! (
             $this->editFollowUpPermission == 'all'
-            || ($this->editFollowUpPermission == 'added' && $followUp->added_by == user()->id)
+            || ($this->editFollowUpPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))
         ));
 
         $request->validate([

@@ -1,0 +1,80 @@
+{
+    "$comment": "Every guided tour (ProductTour tourId) and where it runs. Read by App\\Support\\WhatsNew\\TourRegistry (gating, What's New links) and by the What's New page. launch 'url': the tour runs on that page; 'record': it runs on a deal or lead page, and What's New opens the user's most recently updated one. flags: all must be on (mirror the page's own showProductTour gate). permission: must be held at any level (missing or 'none' hides it). audience: staff | partner | all. Copy: whats_new.tours.<tourId>.title / .description in resources/lang/*/whats_new.php. Add a tour here in the same change that adds it to a page (TourRegistryTest enforces this).",
+    "tours": {
+        "whats-new-v1": {
+            "launch": "url",
+            "url": "/account/whats-new",
+            "category": "general",
+            "flags": ["crm.whats-new"],
+            "audience": "all"
+        },
+        "personal-dashboard-v1": {
+            "launch": "url",
+            "url": "/account/dashboard-v2?view=personal",
+            "category": "dashboard",
+            "flags": ["crm.personal-dashboard"],
+            "audience": "staff"
+        },
+        "team-dashboard-v1": {
+            "launch": "url",
+            "url": "/account/dashboard-v2?view=team",
+            "category": "dashboard",
+            "flags": ["crm.team-dashboard"],
+            "permission": "view_team_dashboard",
+            "audience": "staff"
+        },
+        "leads-list-v1": {
+            "launch": "url",
+            "url": "/account/lead-contact",
+            "category": "leads",
+            "flags": ["crm.list-product-tours"],
+            "permission": "view_lead",
+            "audience": "staff"
+        },
+        "lead-redesign-v1": {
+            "launch": "record",
+            "record": "lead",
+            "category": "leads",
+            "flags": ["crm.lead-view-redesign", "crm.leads-product-tour"],
+            "permission": "view_lead",
+            "audience": "staff"
+        },
+        "deals-list-v1": {
+            "launch": "url",
+            "url": "/account/deals",
+            "category": "deals",
+            "flags": ["crm.list-product-tours"],
+            "permission": "view_deals",
+            "audience": "staff"
+        },
+        "deal-redesign-v1": {
+            "launch": "record",
+            "record": "deal",
+            "category": "deals",
+            "flags": ["crm.deal-view-redesign"],
+            "permission": "view_deals",
+            "audience": "staff"
+        },
+        "tasks-list-v1": {
+            "launch": "url",
+            "url": "/account/tasks",
+            "category": "tasks",
+            "flags": ["crm.tasks-workspace-redesign", "crm.list-product-tours"],
+            "audience": "staff"
+        },
+        "preferences-v1": {
+            "launch": "url",
+            "url": "/account/settings/preferences",
+            "category": "settings",
+            "flags": ["crm.list-product-tours"],
+            "audience": "all"
+        },
+        "reminder-preferences-v1": {
+            "launch": "url",
+            "url": "/account/settings/reminder-preferences/manage",
+            "category": "settings",
+            "flags": ["crm.list-product-tours"],
+            "audience": "staff"
+        }
+    }
+}

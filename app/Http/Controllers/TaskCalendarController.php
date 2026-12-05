@@ -2,21 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Helper\Common;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\TaskCategory;
 use App\Models\TaskLabelList;
 use App\Models\User;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Helper\Common;
-use App\Services\TaskVisibilityService;
 
 class TaskCalendarController extends AccountBaseController
 {
-
     public function __construct()
     {
         parent::__construct();
@@ -25,6 +25,7 @@ class TaskCalendarController extends AccountBaseController
             abort_403(!in_array('tasks', $this->user->modules));
             $this->viewTaskPermission = user()->permission('view_tasks');
             $this->viewUnassignedTasksPermission = user()->permission('view_unassigned_tasks');
+
             return $next($request);
         });
     }
@@ -123,7 +124,7 @@ class TaskCalendarController extends AccountBaseController
 
             if ($this->viewTaskPermission == 'owned') {
                 $model->where(function ($q1) use ($request) {
-                    TaskVisibilityService::scopeVisibleToUser($q1, user()->id);
+                    TaskAccess::applyOwned($q1, user(), Ability::View);
 
                     if (in_array('client', user_roles())) {
                         $q1->orWhere('projects.client_id', '=', user()->id);
@@ -144,7 +145,9 @@ class TaskCalendarController extends AccountBaseController
 
             if ($this->viewTaskPermission == 'both') {
                 $model->where(function ($q1) use ($request) {
-                    TaskVisibilityService::scopeVisibleToUser($q1, user()->id);
+                    TaskAccess::applyOwned($q1, user(), Ability::View);
+                    $q1->orWhere('tasks.added_by', '=', user()->id)
+                        ->orWhere('tasks.created_by', '=', user()->id);
 
                     if (in_array('client', user_roles())) {
                         $q1->orWhere('projects.client_id', '=', user()->id);
@@ -158,7 +161,7 @@ class TaskCalendarController extends AccountBaseController
 
             $tasks = $model->get();
 
-            $taskData = array();
+            $taskData = [];
 
             foreach ($tasks as $key => $value) {
                 $taskData[] = [
@@ -166,7 +169,7 @@ class TaskCalendarController extends AccountBaseController
                     'title' => $value->heading,
                     'start' => $value->start_date->format('Y-m-d'),
                     'end' => (!is_null($value->due_date) ? $value->due_date->format('Y-m-d') : $value->start_date->format('Y-m-d')),
-                    'color' => $value->boardColumn->label_color
+                    'color' => $value->boardColumn->label_color,
                 ];
             }
 
@@ -180,6 +183,7 @@ class TaskCalendarController extends AccountBaseController
         } else {
             $this->waitingApprovalCount = Task::where('board_column_id', $taskBoardColumn->id)->count();
         }
+
         return view('tasks.calendar', $this->data);
     }
 }

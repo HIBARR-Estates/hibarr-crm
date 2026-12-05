@@ -60,7 +60,15 @@ Every design version has **one shared library** plus **page-local components**. 
 Spotlight walkthroughs use the shared engine in `resources/js/Components/ProductTour/` (`ProductTour` + `useProductTour` + `product-tours.seen`). Do not add a second tour library.
 
 - **Detail pages (shipped):** deal redesign (`dealTourSteps.ts`, `deal-redesign-v1`) and lead redesign (`leadTourSteps.ts`, `lead-redesign-v1`, flag `crm.leads-product-tour`). Brief: `.claude/briefs/lead-product-tour.md`.
+- **Every tour** is listed in `ProductTour/tour-registry.json` and announced in What's New. `?tour=<tourId>` on a page starts its tour, even if it was seen before.
 - **List & settings (implement by phase):** tasks list (redesign), lead list, deal list, Preferences, Reminder preferences — one flag `crm.list-product-tours`. Prompt against `.claude/briefs/list-product-tours.md` (e.g. “Implement Phase 1 of `.claude/briefs/list-product-tours.md`”). Build Phases 0–5 first; Phase 6 is verification only.
+
+## What's New (user-facing feature log)
+
+Every user-visible new or changed feature ships with a What's New entry in the same change: a migration via `FeatureAnnouncements::upsert()`, copy in `resources/lang/{eng,de,tr,ru}/whats_new.php`, and its guided tour linked through `resources/js/Components/ProductTour/tour-registry.json`. **Follow `.claude/skills/whats-new-entry/SKILL.md`** (scaffold with `php artisan make:whats-new`). Ask the developer for the release date and, for a new sidebar item, when its "New" badge should end (suggest two weeks). Full rule: `AGENTS.md` → "What's New". Design: `.claude/briefs/whats-new.md`.
+
+- Server: `App\Services\WhatsNew\WhatsNewService` (visibility, per-user "new", sidebar count, nav badges), `WhatsNewController` (`/account/whats-new`), shared prop `whatsNew`. Behind `crm.whats-new`.
+- Client: `Pages/WhatsNew/`, the sidebar footer item and nav "New" pills in `Components/Sidebar/Sidebar.tsx`, `AgentWhatsNewButton` in the agent workspace header, and `Components/WhatsNew/whatsNewSummary.ts` (the live count).
 
 ## Working in `Deals/Redesign/`
 

@@ -52,7 +52,10 @@ use App\Services\LeadService;
 use App\Services\PermissionService;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
+use App\Services\Visibility\FollowUpAccess;
 use App\Support\FeatureFlags;
+use App\Services\FinancialAssessment\LeadFinancialAccess;
+use App\Services\FinancialAssessment\LeadFinancialFilters;
 use App\Support\LeadExportFields;
 use App\Support\TaskPresenter;
 use App\Traits\ImportExcel;
@@ -105,6 +108,12 @@ class LeadContactController extends AccountBaseController
 
         }
 
+        // Mine / Team / All pills (crm.record-scope-pills): resolves the pill this page opens
+        // on and merges it into the request, so the list and its counts filter by it.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            $request, user(), \App\Services\Visibility\Entity::Leads
+        );
+
         // Use LeadService for optimized data fetching
         $leads = $this->leadService->getPaginatedLeads($request, $dataTable);
 
@@ -114,6 +123,9 @@ class LeadContactController extends AccountBaseController
         $props = [
             'pageTitle' => 'Lead Contacts',
             'filters' => LeadService::filtersFromRequest($request),
+            // Shows the Available now column and the financial export columns.
+            'canViewFinancials' => LeadFinancialFilters::enabled(),
+            'recordScope' => $recordScope,
             'leads' => [
                 'data' => $leads->items(),
                 'current_page' => $leads->currentPage(),
@@ -167,6 +179,14 @@ class LeadContactController extends AccountBaseController
 
         // Filter modal chrome — only the v2 filter UI consumes these, and the
         // facet counts are several GROUP BY queries, so skip them when it is off.
+        // Line-type and certainty choices for the financial filters (the filter modal hides them without it).
+        if (LeadFinancialFilters::enabled()) {
+            $props['financialFilterOptions'] = Inertia::defer(
+                fn () => app(LeadFinancialFilters::class)->options((int) company()->id),
+                'filters'
+            );
+        }
+
         if (FeatureFlags::enabled('crm.leads-filter-v2')) {
             $props['filterFacets'] = Inertia::defer(
                 fn () => app(LeadFilterFacetsService::class)->facets()
@@ -266,6 +286,13 @@ class LeadContactController extends AccountBaseController
                 'filters'
             ),
         ];
+
+        if (LeadFinancialFilters::enabled()) {
+            $props['financialFilterOptions'] = Inertia::defer(
+                fn () => app(LeadFinancialFilters::class)->options((int) company()->id),
+                'filters'
+            );
+        }
 
         if (FeatureFlags::enabled('crm.leads-filter-v2')) {
             $props['filterFacets'] = Inertia::defer(fn () => app(LeadFilterFacetsService::class)->facets(), 'filters');
@@ -557,6 +584,8 @@ class LeadContactController extends AccountBaseController
             'taskPermissions' => $taskPermissions,
             // Legacy TasksTab reads `permissions`
             'permissions' => $taskPermissions,
+            // What the viewer may do with this lead's financial assessment (all false while the feature is off).
+            'financialAccess' => LeadFinancialAccess::forLead(user(), $leadContact),
             'meetingTypes' => $meetingTypes,
             'followUpPermissions' => $followUpPermissions,
             'qualificationPermissions' => $qualificationPermissions,
@@ -585,6 +614,26 @@ class LeadContactController extends AccountBaseController
                 fn () => $leadContact->utmTouches()->reorder('id', 'desc')->get(),
                 'marketing'
             ),
+            // Relationship managers (RMs) of this lead: same access as the owner. Empty when the feature is off.
+            'relationshipManagers' => Inertia::defer(
+                fn () => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled()
+                    ? app(\App\Services\LeadRelationshipManagerService::class)->listFor($leadContact)
+                        ->map(fn ($row) => app(\App\Services\LeadRelationshipManagerService::class)->present($row))
+                        ->values()
+                    : [],
+                'people'
+            ),
+            // 'rm' | 'team' when this viewer reaches the lead only through a new grant; drives the header badge.
+            'accessVia' => app(\App\Services\Visibility\AccessExplainer::class)->accessViaLead(user(), $leadContact),
+            // What this viewer may do with the lead (edit / delete / move owner / via which grant), server-decided.
+            // Null while crm.record-access-ui is off: the page then keeps its role-based gates.
+            'access' => app(\App\Services\Visibility\RecordAccessPresenter::class)->forLead($leadContact, user()),
+            'relationshipManagerPermissions' => [
+                'enabled' => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled(),
+                'can_manage' => in_array('admin', user_roles() ?? [], true)
+                    || ((int) $leadContact->lead_owner === (int) user()->id)
+                    || ! in_array(user()->permission('manage_lead_relationship_managers'), [false, null, 'none'], true),
+            ],
             // The contact clock the lead page's timer starts from (the page then polls the JSON route).
             'contactSla' => Inertia::defer(
                 fn () => app(\App\Services\LeadContactSlaService::class)->currentFor((int) $leadContact->id),
@@ -684,7 +733,7 @@ class LeadContactController extends AccountBaseController
                     ->orderBy('next_follow_up_date', 'desc');
 
                 if (user()->permission('view_lead_follow_up') === 'added') {
-                    $leadFollowUpsQuery->where('added_by', user()->id);
+                    $leadFollowUpsQuery->whereIn('added_by', FollowUpAccess::addedByIds(user()));
                 }
 
                 $leadFollowUps = $leadFollowUpsQuery->get();
@@ -1119,6 +1168,9 @@ class LeadContactController extends AccountBaseController
         $leadContact->client_email = $request->client_email;
         $leadContact->note = trim_editor($request->note);
         $leadContact->source_id = $request->source_id;
+        if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
+            abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user(), $request->lead_owner !== null && $request->lead_owner !== '' ? (int) $request->lead_owner : null));
+        }
         $leadContact->lead_owner = $request->lead_owner;
         if ($request->has('lead_lifecycle_status_id')) {
             $leadContact->lead_lifecycle_status_id = $request->lead_lifecycle_status_id;
@@ -1308,6 +1360,9 @@ class LeadContactController extends AccountBaseController
                 $leadContact->agent_id = $request->agent_id;
             }
             if ($request->has('lead_owner')) {
+                if ((int) $request->lead_owner !== (int) $leadContact->lead_owner) {
+                    abort_403(! \App\Services\Visibility\LeadAccess::mayTransferOwnership($leadContact, user(), $request->lead_owner !== null && $request->lead_owner !== '' ? (int) $request->lead_owner : null));
+                }
                 $leadContact->lead_owner = $request->lead_owner;
             }
             if ($request->has('added_by')) {
@@ -1780,15 +1835,17 @@ class LeadContactController extends AccountBaseController
                     return Reply::error($error);
                 }
 
+                $rmSkipped = $this->bulkRelationshipManagerSkips;
+
                 return Reply::successWithData(
-                    $this->bulkUpdateSuccessMessage($skipped + $referrerKept),
+                    $this->bulkUpdateSuccessMessage($skipped + $referrerKept + array_sum($rmSkipped)),
                     [
                         'summary' => [
                             'updated' => count($rowIds),
-                            'skipped' => [
+                            'skipped' => array_merge([
                                 ['count' => $skipped, 'reason' => 'skipped (no access)'],
                                 ['count' => $referrerKept, 'reason' => 'kept their existing referrer'],
-                            ],
+                            ], $this->bulkRelationshipManagerSkipRows($rmSkipped)),
                         ],
                     ]
                 );
@@ -1887,6 +1944,61 @@ class LeadContactController extends AccountBaseController
         return [$accessibleIds, $skipped];
     }
 
+    /** Per-reason skip counts of the last bulk relationship-manager run (reported in the summary). */
+    private array $bulkRelationshipManagerSkips = [];
+
+    /** @return list<int> */
+    private function bulkRelationshipManagerIds(Request $request): array
+    {
+        return array_values(array_unique(array_map('intval', (array) $request->input('relationship_manager_ids', []))));
+    }
+
+    /** Null when the bulk RM change may run, else the reason. Refuses outright while its flags are off. */
+    private function validateBulkRelationshipManagers(Request $request): ?string
+    {
+        if (! FeatureFlags::enabled('crm.lead-bulk-relationship-managers')
+            || ! app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled()) {
+            return __('messages.permissionDenied');
+        }
+
+        $mode = (string) $request->input('relationship_manager_mode', 'add');
+        $ids = $this->bulkRelationshipManagerIds($request);
+        if (! in_array($mode, ['add', 'remove', 'replace'], true) || ($ids === [] && $mode !== 'replace')) {
+            return __('pages.agent_teams.bulk_rm_pick');
+        }
+
+        $users = User::withoutGlobalScope(\App\Scopes\ActiveScope::class)->whereIn('id', $ids)->get()->keyBy('id');
+        foreach ($ids as $id) {
+            $user = $users->get($id);
+            if ($user === null || (int) $user->company_id !== (int) company()->id) {
+                return __('pages.agent_teams.err_not_found', ['id' => $id]);
+            }
+            if ($user->status !== 'active') {
+                return __('pages.agent_teams.err_inactive', ['name' => $user->name]);
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array<string,int> $skips */
+    private function bulkRelationshipManagerSkipRows(array $skips): array
+    {
+        $labels = [
+            'no_permission' => "you can't manage relationship managers on these",
+            'owner' => 'already the lead owner',
+            'already' => 'already a relationship manager',
+            'not_manager' => "wasn't a relationship manager",
+            'refused' => 'could not be added',
+        ];
+
+        return array_values(array_map(
+            fn ($reason, $count) => ['count' => $count, 'reason' => $labels[$reason] ?? $reason],
+            array_keys($skips),
+            $skips,
+        ));
+    }
+
     /**
      * Apply one or more bulk field updates. Returns an error message or null on success.
      *
@@ -1896,6 +2008,12 @@ class LeadContactController extends AccountBaseController
     private function applyBulkUpdateFields(Request $request, array $rowIds, array $fields): ?string
     {
         $fields = array_values(array_unique(array_map('strval', $fields)));
+
+        // Relationship managers are validated (flags, mode, people) before any write for the same reason.
+        if (in_array('relationship_managers', $fields, true)
+            && ($rmError = $this->validateBulkRelationshipManagers($request)) !== null) {
+            return $rmError;
+        }
 
         // Checked before any write so a missing origin can't leave the
         // other fields half-applied.
@@ -1969,7 +2087,25 @@ class LeadContactController extends AccountBaseController
                         }
                     }
 
+                    $notTransferable = Lead::whereIn('id', $rowIds)->get()
+                        ->reject(fn ($row) => \App\Services\Visibility\LeadAccess::mayTransferOwnership($row, user(), $leadOwner));
+                    if ($notTransferable->isNotEmpty()) {
+                        return __('messages.unAuthorisedUser');
+                    }
+
                     Lead::whereIn('id', $rowIds)->update(['lead_owner' => $leadOwner]);
+                    // Bulk update skips model events: keep the owner from also being an RM.
+                    app(\App\Services\LeadRelationshipManagerService::class)->dedupeOwnerForLeads($rowIds, $leadOwner);
+                    break;
+
+                case 'relationship_managers':
+                    $result = app(\App\Services\LeadRelationshipManagerService::class)->bulkApply(
+                        $rowIds,
+                        $this->bulkRelationshipManagerIds($request),
+                        (string) $request->input('relationship_manager_mode', 'add'),
+                        user(),
+                    );
+                    $this->bulkRelationshipManagerSkips = $result['skipped'];
                     break;
 
                 case 'temperature':
@@ -2239,6 +2375,46 @@ class LeadContactController extends AccountBaseController
                 $fieldIndexByPosition++;
             } else {
                 $columns[$idx] = null;
+            }
+        }
+
+        if ($this->hasHeading && ! empty($this->heading)) {
+            // Second pass: punctuation/case-insensitive matches and aliases ("Referred By",
+            // "Lead-Owner", "Added By (user ID)") for columns the exact pass left unmapped.
+            // A fallback never takes a field that another column already maps exactly (or that an
+            // earlier fallback took), so an explicit `lead_owner` column always beats an `Owner` alias.
+            $used = array_filter($columns, fn ($v) => $v !== null && $v !== '');
+            $used = array_flip(array_map('strval', $used));
+            $aliases = LeadImport::headerAliases();
+
+            foreach ($columns as $idx => $mapped) {
+                if ($mapped !== null || ! isset($this->heading[$idx])) {
+                    continue;
+                }
+
+                $normalized = LeadImport::normalizeHeader((string) $this->heading[$idx]);
+
+                if ($normalized === '') {
+                    continue;
+                }
+
+                foreach ($fields as $field) {
+                    $id = (string) $field['id'];
+
+                    if (isset($used[$id])) {
+                        continue;
+                    }
+
+                    $label = is_string($field['name']) ? LeadImport::normalizeHeader($field['name']) : '';
+
+                    if ($normalized === LeadImport::normalizeHeader($id)
+                        || ($label !== '' && $normalized === $label)
+                        || in_array($normalized, $aliases[$id] ?? [], true)) {
+                        $columns[$idx] = $field['id'];
+                        $used[$id] = true;
+                        break;
+                    }
+                }
             }
         }
 
