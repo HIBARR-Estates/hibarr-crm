@@ -277,5 +277,15 @@ return [
                 '6' => 'İki kayıt arasında neyin değiştiğini görmek için Değerlendirmeleri karşılaştır\'a tıklayın. Aday listesinde Filtreler\'i açıp Finans\'ı seçerek adayları karşılayabilecekleri tutara göre bulun.',
             ],
         ],
+        'automation-categories-pages-errors' => [
+            'title' => 'Otomasyon kategorileri, sayfalar ve daha net kaydetme hataları',
+            'summary' => 'Otomasyonları kategoriye göre gruplayın, listede sayfalar arasında gezin ve kaydın neden reddedildiğini tam olarak görün.',
+            'body' => 'Otomasyonların her ekranının artık kendi sayfası var, liste sayfalara bölünüyor ve Aktif ile Duraklatıldı yanında kategori filtreleri bulunuyor. Bir otomasyon kaydedilemediğinde, mesaj artık adımı ve neyin düzeltileceğini söylüyor. Potansiyel müşteri otomasyonlarındaki "Alan değeri ayarla" adımı çok daha fazla alanı güncelleyebiliyor; değerleri açılır listeden adıyla seçersiniz.',
+            'guide' => [
+                '1' => 'Ayarlar, ardından Otomasyon, ardından Otomasyonlar bölümünü açın. Listeyi filtrelemek için Aktif ve Duraklatıldı altındaki kategori düğmelerini, sayfalar arasında geçmek için alttaki sayfa düğmelerini kullanın.',
+                '2' => 'Bir otomasyonu açın ve Öncelik yanına bir Kategori yazın (veya daha önce kullandığınız birini seçin), sonra kaydedin.',
+                '3' => 'Bir potansiyel müşteri otomasyonunda Alan değeri ayarla adımı ekleyin. Potansiyel müşteri durumu, sahibi veya kategorisi gibi alanı seçin, sonra değeri açılır listeden seçin.',
+            ],
+        ],
     ],
 ];

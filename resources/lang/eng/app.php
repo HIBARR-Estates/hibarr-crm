@@ -594,6 +594,12 @@ return [
         ],
     ],
     'automation' => [
+        'couldNotSave' => 'Couldn\'t save the automation',
+        'fixToSave' => 'Fix the following, then save again:',
+        'categoryPlaceholder' => 'e.g. Meta, Onboarding, Follow-ups',
+        'categoryHint' => 'Group automations so you can filter the list by it. Leave empty for none.',
+        'allCategories' => 'All categories',
+        'uncategorised' => 'Uncategorised',
         'overview' => 'Overview',
         'overviewSubtitle' => 'How your automations are performing across leads, deals and meetings.',
         'automation' => 'Automation',

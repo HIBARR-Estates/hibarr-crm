@@ -725,6 +725,13 @@ return [
     'action' => 'Aktion',
     'addNewLeadSource' => 'Neue Lead-Quelle hinzufügen',
     'automation' => [
+        'couldNotSave' => 'Die Automatisierung konnte nicht gespeichert werden',
+        'fixToSave' => 'Beheben Sie Folgendes und speichern Sie erneut:',
+        'category' => 'Kategorie',
+        'categoryPlaceholder' => 'z. B. Meta, Onboarding, Nachfassen',
+        'categoryHint' => 'Gruppieren Sie Automatisierungen, um die Liste danach zu filtern. Leer lassen für keine.',
+        'allCategories' => 'Alle Kategorien',
+        'uncategorised' => 'Ohne Kategorie',
         'active' => 'Aktiv',
         'addCondition' => 'Bedingung hinzufügen',
         'addMapping' => 'Zuordnung hinzufügen',

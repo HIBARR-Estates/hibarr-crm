@@ -38,8 +38,10 @@ function AutomationSettingsBody({ pageTitle }: { pageTitle: string }) {
         screen,
         autoId,
         tplId,
+        page,
         goOverview,
         goAutomations,
+        goAutomationsPage,
         goBuilder,
         goDetail,
         goTemplates,
@@ -215,7 +217,13 @@ function AutomationSettingsBody({ pageTitle }: { pageTitle: string }) {
                         />
                     )}
                     {screen === "automations" && (
-                        <AutomationsList onOpenDetail={goDetail} onEdit={goBuilder} onNewAutomation={() => goBuilder(null)} />
+                        <AutomationsList
+                            page={page}
+                            onPageChange={goAutomationsPage}
+                            onOpenDetail={goDetail}
+                            onEdit={goBuilder}
+                            onNewAutomation={() => goBuilder(null)}
+                        />
                     )}
                     {screen === "builder" && (
                         awaitingAutomation ? (

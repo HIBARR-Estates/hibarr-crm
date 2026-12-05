@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Automations: saving a step list with a "Meta conversion" (or any other) step failed with no reason.** The builder keeps every field a step has ever had — a new step starts with `assign_strategy = specific_user` and no user — so the cross-field rule `assign_user_id required_if assign_strategy,specific_user` fired on steps that have nothing to do with assigning, and `Handler::invalidJson` only returned "The given data was invalid.". Actions are now reduced to the fields their type owns (`AutomationFieldCatalog::ACTION_FIELDS` / `normalizeAction()`) both in the builder (`config/actionFields.ts`) and in `DealAutomationController::validateAutomationRequest()` before validation. A stage-move step's "forward only" off is no longer saved as on (`isset()` on a JSON `false`).
+- **Automation save errors are actionable.** Every rejection names its step and what to do (`validation.automation.*`, en/de/tr/ru, `:position` = step number) and the toast lists all of them (`adapters/automationErrors.ts`, `useAutomationMutations`) instead of the generic message.
+
+### Added
+- **Automation categories**: free-text `deal_automations.category` (migration `2026_12_05_000001`), set in the builder next to Priority (existing categories are suggested) and used as a filter row under Active / Paused in the automations list.
+- **Automations table is paginated** (shared `Pagination` primitive, 15 per page by default) and **every screen has its own URL** under `/account/settings/automation` (`/automations`, `/automations/page/2`, `/automations/new`, `/automations/12`, `/automations/12/edit`, `/templates[/new|/5/edit]`, `/meta-events`, `/pools`, `/run-history`) instead of `?screen=`. Old `?screen=` links are rewritten on load. Screen changes stay client-side (`history.replaceState`).
+- **Lead "Set field value" step** offers 19 lead fields instead of 4 (status, temperature, category, source, origin, owner, referring agent, contact type, salutation, gender, age range, occupation, company, website, city, state, postal code, address, note). Enum- and lookup-backed fields are picked from dropdowns by name — no ids — and the server rejects a value that is not in the list (`DealAutomationController::validateLeadSetFieldActions()`).
+- **What's New entry** `automation-categories-pages-errors` (`2026_12_05_000002`), behind `crm.automation-v2`, three guide steps in en/de/tr/ru. `I18N_DICT_VERSION` 184.
+
 ### Changed
 - **What's New page**: the Guided tours list has a maximum height and scrolls instead of growing the panel. "New for you" shows 6 cards and "Earlier" 10 rows at a time, each with a "Show more" button; filters and search still cover every entry and reset to the first page. `I18N_DICT_VERSION` 176.
 

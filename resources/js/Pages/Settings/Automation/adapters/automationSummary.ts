@@ -4,6 +4,7 @@ import {
     conditionFieldGroups,
     conditionValueOptions,
     fieldValueOptions,
+    leadSetFieldValueOptions,
     parseUtmField,
     utmFieldKey,
 } from "../config/builderFields";
@@ -135,7 +136,11 @@ function describeSetFieldValue(action: DealAutomationAction, catalog: Automation
         ?? action.field_name;
 
     const value = action.field_value ?? "";
-    const valueLabel = fieldValueOptions(action.field_name)?.find((o) => o.value === value)?.label ?? value;
+    // A lead field backed by a lookup (status, category, owner...) stores an id — show its name.
+    const options = action.field_name in DEAL_SETTABLE_FIELDS
+        ? fieldValueOptions(action.field_name)
+        : leadSetFieldValueOptions(action.field_name, catalog);
+    const valueLabel = options?.find((o) => o.value === String(value))?.label ?? value;
 
     return [valueLabel === "" ? `Clears "${label}"` : `Sets "${label}" to "${valueLabel}"`];
 }

@@ -111,6 +111,8 @@ export interface DealAutomationAction {
 export interface Automation {
     id: number;
     name: string;
+    /** Free-text group the automations list can filter by; null = uncategorised. */
+    category?: string | null;
     subject_type: SubjectType;
     pipeline_id: number | null;
     trigger: TriggerKey | null;

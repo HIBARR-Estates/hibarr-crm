@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\CustomField;
 use App\Models\CustomFieldGroup;
+use App\Models\User;
 use App\Services\FinancialAssessment\FinancialAutomationFields;
 use Illuminate\Support\Collection;
 
@@ -301,13 +302,104 @@ class AutomationFieldCatalog
     /**
      * Lead columns a "Set Field Value" action can write to (raw column name,
      * unprefixed — the action sets $lead->{field_name} directly).
+     *
+     * Labels never mention ids: fields backed by a lookup table or an enum are
+     * picked from a dropdown in the builder (see LEAD_SETTABLE_LOOKUPS /
+     * leadSettableEnumOptions()), and the rest are plain text columns. Contact
+     * identifiers (email, phone numbers) and dates are deliberately absent.
      */
     public const LEAD_SETTABLE_FIELDS = [
+        // Pipeline & ownership (dropdowns)
+        'lead_lifecycle_status_id' => 'Lead Status',
         'temperature' => 'Lead Temperature',
-        'category_id' => 'Lead Category (ID)',
-        'lead_lifecycle_status_id' => 'Lead Status (ID)',
-        'lead_owner' => 'Lead Owner (User ID)',
+        'category_id' => 'Lead Category',
+        'source_id' => 'Lead Source',
+        'lead_origin_id' => 'Lead Origin',
+        'lead_owner' => 'Lead Owner',
+        'referred_by_agent_id' => 'Referring Agent',
+        // Profile (dropdowns)
+        'type' => 'Lead Contact Type',
+        'salutation' => 'Lead Salutation',
+        'gender' => 'Lead Gender',
+        'age_range' => 'Lead Age Range',
+        // Profile & address (free text)
+        'occupation' => 'Lead Occupation',
+        'company_name' => 'Lead Company Name',
+        'website' => 'Lead Website',
+        'city' => 'Lead City',
+        'state' => 'Lead State',
+        'postal_code' => 'Lead Postal Code',
+        'address' => 'Lead Address',
+        'note' => 'Lead Note',
     ];
+
+    /**
+     * Settable lead columns whose value is the id of a row in a lookup table,
+     * mapped to the model that must contain that id.
+     */
+    public const LEAD_SETTABLE_LOOKUPS = [
+        'lead_lifecycle_status_id' => \App\Models\LeadLifecycleStatus::class,
+        'category_id' => \App\Models\LeadCategory::class,
+        'source_id' => \App\Models\LeadSource::class,
+        'lead_origin_id' => \App\Models\LeadOrigin::class,
+        'lead_owner' => User::class,
+        'referred_by_agent_id' => \App\Models\LeadAgent::class,
+    ];
+
+    /**
+     * Settable lead columns backed by an enum — the only values a "Set Field
+     * Value" action may write to them (the model casts would throw on anything
+     * else when the automation runs).
+     *
+     * @return array<string, list<string>>
+     */
+    public static function leadSettableEnumOptions(): array
+    {
+        return [
+            'temperature' => \App\Enums\LeadTemperature::values(),
+            'type' => array_column(\App\Enums\ContactType::cases(), 'value'),
+            'salutation' => array_column(\App\Enums\Salutation::cases(), 'value'),
+            'gender' => array_column(\App\Enums\Gender::cases(), 'value'),
+            'age_range' => \App\Enums\AgeRange::values(),
+        ];
+    }
+
+    /**
+     * The only fields each action type owns. An action row carries every
+     * field the builder has ever put on it — switching a step from "Assign
+     * owner" to "Meta conversion" leaves the old step's values behind — so a
+     * request is reduced to these before it is validated or stored, and a
+     * leftover value from another step type can never fail (or change) a save.
+     *
+     * @var array<string, list<string>>
+     */
+    public const ACTION_FIELDS = [
+        'stage_transition' => ['target_stage_id', 'target_pipeline_id', 'forward_only'],
+        'set_field_value' => ['field_name', 'field_value'],
+        'lock_deal' => [],
+        'send_email' => ['email_template_id', 'recipient_types', 'recipient_user_ids', 'recipient_emails'],
+        'create_task' => ['title', 'content', 'assignee_type', 'assignee_user_id', 'assigner_type', 'assigner_user_id', 'due_date_delta_value', 'due_date_delta_unit', 'due_time'],
+        'create_note' => ['title', 'content', 'assigner_type', 'assigner_user_id'],
+        'meta_conversion' => ['meta_event_name', 'meta_event_value', 'meta_event_value_source'],
+        'wait' => ['wait_duration_value', 'wait_duration_unit'],
+        'assign_lead_owner' => ['assign_strategy', 'assign_user_id', 'assign_pool_id', 'assign_when_owned', 'assign_notify'],
+        'assign_relationship_manager' => ['assign_user_id', 'assign_can_see_commission'],
+    ];
+
+    /**
+     * Reduce one submitted action to action_type plus the fields its type owns.
+     * An unknown type keeps only action_type, so the type rule rejects it.
+     *
+     * @param  array<string, mixed>  $action
+     * @return array<string, mixed>
+     */
+    public static function normalizeAction(array $action): array
+    {
+        $type = $action['action_type'] ?? null;
+        $owned = is_string($type) ? (self::ACTION_FIELDS[$type] ?? []) : [];
+
+        return ['action_type' => $type] + array_intersect_key($action, array_flip($owned));
+    }
 
     /**
      * Where a CTA URL variable mapping links to. An email template isn't tied
