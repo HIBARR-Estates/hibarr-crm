@@ -32,9 +32,19 @@ class TelephonyCallLogController extends AccountBaseController
         abort_unless(FeatureFlags::enabled('crm.softphone'), 404);
         abort_403(! CallAccess::canOpenCallsPage(user()));
 
-        $viewerIds = CallAccess::resolveUserScope(user(), null);
+        // Mine / Team / All pills (crm.record-scope-pills). Call managers still open on every
+        // call and everyone else on their own, unless the viewer left the page on another pill.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            request(),
+            user(),
+            \App\Services\Visibility\Entity::Calls,
+            null,
+            CallAccess::canManageCalls(user()) ? 'all' : 'mine'
+        );
+        $viewerIds = CallAccess::resolveUserScope(user(), $recordScope['active'] ?? null);
 
         return Inertia::render('Calls/Index', [
+            'recordScope' => $recordScope,
             // Call managers see (and filter by) every agent; a team viewer only themselves + teammates.
             'canSeeAllCalls' => CallAccess::canManageCalls(user()),
             'canSeeTeamCalls' => CallAccess::teamCallUserIds(user()) !== [],

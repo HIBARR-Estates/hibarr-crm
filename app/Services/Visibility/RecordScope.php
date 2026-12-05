@@ -3,6 +3,7 @@
 namespace App\Services\Visibility;
 
 use App\Models\User;
+use App\Support\CallAccess;
 use App\Support\FeatureFlags;
 use Illuminate\Http\Request;
 
@@ -57,7 +58,11 @@ final class RecordScope
         $pills = [self::MINE];
         $team = null;
 
-        if ($rv->teammateIds($user, $entity, Ability::View) !== []) {
+        $mates = $entity === Entity::Calls
+            ? CallAccess::teamCallUserIds($user)
+            : $rv->teammateIds($user, $entity, Ability::View);
+
+        if ($mates !== []) {
             $pills[] = self::TEAM;
             $info = $rv->teamOf((int) $user->id);
             if ($info !== null) {
@@ -65,8 +70,10 @@ final class RecordScope
             }
         }
 
-        $seesAll ??= isset(self::VIEW_PERMISSION[$entity->value])
-            && (string) $user->permission(self::VIEW_PERMISSION[$entity->value]) === 'all';
+        $seesAll ??= $entity === Entity::Calls
+            ? CallAccess::canManageCalls($user)
+            : (isset(self::VIEW_PERMISSION[$entity->value])
+                && (string) $user->permission(self::VIEW_PERMISSION[$entity->value]) === 'all');
         if ($seesAll) {
             $pills[] = self::ALL;
         }
@@ -78,7 +85,7 @@ final class RecordScope
      * The pill a list page opens on: an explicit `record_scope` it was asked for, else the one
      * remembered in the cookie, else Mine. Null while the feature is off.
      */
-    public static function active(Request $request, User $user, Entity $entity, ?bool $seesAll = null): ?string
+    public static function active(Request $request, User $user, Entity $entity, ?bool $seesAll = null, string $default = self::MINE): ?string
     {
         if (! self::enabled()) {
             return null;
@@ -97,7 +104,7 @@ final class RecordScope
             return $pill;
         }
 
-        return self::MINE;
+        return in_array($default, $pills, true) ? $default : self::MINE;
     }
 
     /**
@@ -124,9 +131,9 @@ final class RecordScope
      *
      * @return array{active: string, pills: list<string>, team: array{id: int, name: string}|null, userId: int}|null
      */
-    public static function forPage(Request $request, User $user, Entity $entity, ?bool $seesAll = null): ?array
+    public static function forPage(Request $request, User $user, Entity $entity, ?bool $seesAll = null, string $default = self::MINE): ?array
     {
-        $active = self::active($request, $user, $entity, $seesAll);
+        $active = self::active($request, $user, $entity, $seesAll, $default);
         if ($active === null) {
             return null;
         }
