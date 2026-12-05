@@ -396,7 +396,12 @@ const Index = ({
 
     // Action dropdown for each row
     const getActionItems = useCallback(
-        (record: Lead): MenuProps["items"] => [
+        (record: Lead): MenuProps["items"] => {
+            // A lead the viewer sees only through a team or RM link: the server says what they may do.
+            const rowCanEdit = record.row_access?.can_edit !== false;
+            const rowCanDelete = record.row_access?.can_delete !== false;
+
+            return [
             {
                 key: "view",
                 label: (
@@ -406,6 +411,8 @@ const Index = ({
                     </Link>
                 ),
             },
+            ...(rowCanEdit
+                ? [
             {
                 key: "edit",
                 label: (
@@ -430,6 +437,8 @@ const Index = ({
                     handleAction("change_to_client", record);
                 },
             },
+                  ]
+                : []),
             ...(canMergeLeads
                 ? [
                       {
@@ -446,8 +455,10 @@ const Index = ({
                       },
                   ]
                 : []),
+            ...(rowCanDelete
+                ? [
             {
-                type: "divider",
+                type: "divider" as const,
             },
             {
                 key: "delete",
@@ -461,7 +472,10 @@ const Index = ({
                     handleAction("delete", record);
                 },
             },
-        ],
+                  ]
+                : []),
+            ];
+        },
         [handleEditLead, handleAction, t, td, canMergeLeads],
     );
 

@@ -410,6 +410,14 @@ class LeadService
             }
             $lead->setAttribute('visible_via', $via);
             $lead->setAttribute('visible_team', $via === 'team' ? $team : null);
+
+            // What the row menu may offer for a lead seen only through a grant. Rows the viewer
+            // owns or added keep the role-based menu (null), as before.
+            $rules = ['added' => 'added_by', 'owned' => LeadAccess::OWNER_RULE];
+            $lead->setAttribute('row_access', $via === null ? null : [
+                'can_edit' => PermissionService::checkAccess($user, 'edit_lead', $lead, $rules)['canAccess'],
+                'can_delete' => PermissionService::checkAccess($user, 'delete_lead', $lead, $rules)['canAccess'],
+            ]);
         }
     }
 
