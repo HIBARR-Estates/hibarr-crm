@@ -1,4 +1,4 @@
-import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Deal } from "@/Types/api/deals";
 import useTranslation from "@/Hooks/useTranslation";
@@ -39,6 +39,13 @@ const inputToNum = (value: string): number | null => {
     return Number.isFinite(parsed) ? parsed : null;
 };
 
+/** Re-expresses a typed amount in another currency; blanks and junk pass through. */
+const scaleInput = (value: string, factor: number): string => {
+    const parsed = inputToNum(value);
+    if (parsed === null) return value;
+    return numToInput(Math.round(parsed * factor * 100) / 100);
+};
+
 /**
  * Single place to edit everything that determines a deal's value: which figure
  * counts, the negotiated discount, any deduction, and the currency the value is
@@ -73,6 +80,17 @@ export default function DealValueEditorModal({
     const [rateLoading, setRateLoading] = useState(false);
     const [rateError, setRateError] = useState(false);
 
+    // The amounts typed above are denominated in one currency at a time. This
+    // is that currency's rate to company currency (1 for the company's own), so
+    // a currency switch can re-express them instead of just relabelling them.
+    const amountsRateRef = useRef(1);
+    // A switch whose live rate has not arrived yet; the amounts convert as soon
+    // as one does, so a failed lookup followed by "refresh" still converts.
+    const pendingConversionRef = useRef(false);
+    const rateRequestRef = useRef(0);
+    const discountTypeRef = useRef(discountType);
+    discountTypeRef.current = discountType;
+
     // Reseed on every open: the dialog stays mounted between openings, so
     // abandoned edits would otherwise survive a cancel.
     useEffect(() => {
@@ -88,6 +106,9 @@ export default function DealValueEditorModal({
         setCurrencyId(deal.currency_id ?? null);
         setRate(numToInput(breakdown?.currency.exchange_rate));
         setRateError(false);
+        amountsRateRef.current = breakdown?.currency.exchange_rate || 1;
+        pendingConversionRef.current = false;
+        rateRequestRef.current += 1;
     }, [open, breakdown, deal.currency_id]);
 
     const { data: currencyData } = useApiQuery<{ data: CurrencyOption[] }>({
@@ -134,8 +155,26 @@ export default function DealValueEditorModal({
     // from the company's — hence currency first, rate second.
     const needsRate = !isCompanyDefault && !!companyCurrency.code;
 
+    /**
+     * Re-expresses the typed amounts in the currency whose rate to company
+     * currency is `newRate`, so the company-currency total is unchanged by a
+     * currency switch. A percentage discount is currency-free and left alone.
+     */
+    const convertAmounts = useCallback((newRate: number) => {
+        const factor = amountsRateRef.current / newRate;
+        amountsRateRef.current = newRate;
+        pendingConversionRef.current = false;
+        if (!Number.isFinite(factor) || factor === 1) return;
+        setManualValue((v) => scaleInput(v, factor));
+        setDeduction((v) => scaleInput(v, factor));
+        if (discountTypeRef.current === "fixed") {
+            setDiscountValue((v) => scaleInput(v, factor));
+        }
+    }, []);
+
     const fetchLiveRate = useCallback(
         async (from: string, to: string) => {
+            const requestId = ++rateRequestRef.current;
             setRateLoading(true);
             setRateError(false);
             try {
@@ -143,25 +182,33 @@ export default function DealValueEditorModal({
                     params: { from, to },
                     headers: { Accept: "application/json" },
                 });
-                if (data?.rate) setRate(String(data.rate));
-                else setRateError(true);
+                // The currency was changed again while this was in flight.
+                if (requestId !== rateRequestRef.current) return;
+                if (data?.rate) {
+                    setRate(String(data.rate));
+                    if (pendingConversionRef.current) convertAmounts(Number(data.rate));
+                } else setRateError(true);
             } catch {
-                setRateError(true);
+                if (requestId === rateRequestRef.current) setRateError(true);
             } finally {
-                setRateLoading(false);
+                if (requestId === rateRequestRef.current) setRateLoading(false);
             }
         },
-        [],
+        [convertAmounts],
     );
 
     const handleCurrencyChange = (id: number | null) => {
         setCurrencyId(id);
         const code = currencies.find((c) => c.id === id)?.currency_code;
         if (!code || !companyCurrency.code || code === companyCurrency.code) {
+            rateRequestRef.current += 1;
+            setRateLoading(false);
             setRate("");
             setRateError(false);
+            convertAmounts(1);
             return;
         }
+        pendingConversionRef.current = true;
         void fetchLiveRate(code, companyCurrency.code);
     };
 
