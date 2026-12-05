@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import UniversalFilterDrawer from "@/Components/UniversalFilterDrawer";
-import { createLeadFilterConfig } from "@/configs/leadFilterConfig";
+import { createLeadFilterConfig, type FinancialFilterOptions } from "@/configs/leadFilterConfig";
 import { useFilter } from "@/contexts/FilterContext";
 import LeadFilterModal from "@/Features/Filters/EntityFilterModal";
 import { FormDataType, useFormDataBatch } from "@/Hooks/useFormData";
@@ -31,6 +31,7 @@ const FORM_DATA_TYPES = [
 interface PeopleFilterModalProps {
     leadLifecycleStatuses: LifecycleStatus[];
     preferredContactTimes?: Array<{ value: string; label: string }>;
+    financialFilterOptions?: FinancialFilterOptions;
     filterV2: boolean;
     /** False while the viewer's saved views are still loading. */
     savedViewsReady: boolean;
@@ -47,7 +48,7 @@ interface PeopleFilterModalProps {
  * visit of /agent/people. Loaded the first time Filters is pressed, so the
  * list never pays for the form data or the modal's code up front.
  */
-export default function PeopleFilterModal({ leadLifecycleStatuses, preferredContactTimes, filterV2, savedViewsReady, appliedKey }: PeopleFilterModalProps) {
+export default function PeopleFilterModal({ leadLifecycleStatuses, preferredContactTimes, financialFilterOptions, filterV2, savedViewsReady, appliedKey }: PeopleFilterModalProps) {
     const { data: formData, loading } = useFormDataBatch(FORM_DATA_TYPES);
     const { openDrawer } = useFilter();
 
@@ -73,6 +74,7 @@ export default function PeopleFilterModal({ leadLifecycleStatuses, preferredCont
                 utmAudiences: formData["lead-utm-audiences"] || [],
                 customFields: formData["lead-custom-fields"] || [],
                 leadLifecycleStatuses,
+                financial: financialFilterOptions,
                 filterV2,
                 excludeFields: ["search"],
             }),
@@ -80,7 +82,7 @@ export default function PeopleFilterModal({ leadLifecycleStatuses, preferredCont
             only: PEOPLE_RELOAD_KEYS,
         }),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [formData, leadLifecycleStatuses, preferredContactTimes, filterV2, appliedKey],
+        [formData, leadLifecycleStatuses, preferredContactTimes, financialFilterOptions, filterV2, appliedKey],
     );
 
     usePageSearchAndFilter({ filterConfig });
