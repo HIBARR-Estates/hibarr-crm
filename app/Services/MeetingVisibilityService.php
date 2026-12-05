@@ -113,7 +113,7 @@ class MeetingVisibilityService
                     }
                 }
             })
-            ->whereNot(fn ($w) => $w->visibleToUser($me));
+            ->where(fn ($w) => $w->visibleToUser($me), null, null, 'and not');
     }
 
     /** Whether the meetings list can offer "All meetings": the role lists everyone's and the flag makes it so. */

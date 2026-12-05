@@ -64,6 +64,8 @@ import { useTd } from "@/Hooks/useDynamicTranslation";
 import useClickToCall from "@/Hooks/useClickToCall";
 import useSoftphone, { canPlaceCrmCall } from "@/Hooks/useSoftphone";
 import { mergeQueryParams } from "@/lib/inertiaQuery";
+import RecordScopePills from "@/Components/Redesign/primitives/RecordScopePills";
+import { useRecordScope, type RecordScopeProp } from "@/Hooks/useRecordScope";
 import usePersistedPageSize from "@/Hooks/usePersistedPageSize";
 import {
     buildDealListTourSteps,
@@ -138,8 +140,11 @@ export interface IndexProps extends Omit<PageProps, "filters"> {
         outcome_status?: string;
         is_locked?: string;
         view?: string;
+        record_scope?: string;
     };
     addLeadPermission?: string;
+    /** Mine / Team / All pills; null while crm.record-scope-pills is off. */
+    recordScope?: RecordScopeProp | null;
 }
 
 const Index = ({
@@ -151,8 +156,10 @@ const Index = ({
     stats,
     filters: pageFilters,
     addLeadPermission = "all",
+    recordScope = null,
 }: IndexProps) => {
     const { t } = useTranslation();
+    const scopePills = useRecordScope("deals", recordScope);
     useUserDateTime();
 
     // Get current user and permissions for deal permission checks
@@ -740,6 +747,12 @@ const Index = ({
                     className="max-w-screen-2xl mx-auto space-y-4 px-6 py-6"
                     style={{ fontFamily: REDESIGN_FONT_STACK }}
                 >
+                    <RecordScopePills
+                        entity="deals"
+                        scope={scopePills.scope}
+                        onChange={scopePills.change}
+                    />
+
                     {/* Bulk actions — full-width bar below the toolbar, table view only. */}
                     {isTableView &&
                         (selectAllMatching || selectedEntities.length > 0) && (
@@ -845,6 +858,10 @@ const Index = ({
                                     filters={{
                                         ...filters,
                                         lead_pipeline_id: pipelineQueryValue,
+                                        // The columns fetch their own deals: they follow the pill too.
+                                        ...(scopePills.scope
+                                            ? { record_scope: scopePills.scope.active }
+                                            : {}),
                                     }}
                                 />
                             )}

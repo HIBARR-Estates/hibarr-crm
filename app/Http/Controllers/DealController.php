@@ -126,6 +126,12 @@ class DealController extends AccountBaseController
         // Do not use loadDataForView() here (Deal::all(), all leads, watchers, etc.).
         $this->loadDataForInertiaIndex();
 
+        // Mine / Team / All pills (crm.record-scope-pills): resolves the pill this page opens on
+        // and merges it into the request, so the table, the board and the stats filter by it.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            $request, user(), \App\Services\Visibility\Entity::Deals
+        );
+
         // Use shared query builder for table view (paginated)
         $dealsQuery = $this->getDealsQuery($request);
 
@@ -196,6 +202,7 @@ class DealController extends AccountBaseController
         // S1: do not merge getDealFormData() — modals (M1) and filters (M3) fetch via API.
         return Inertia::render('Deals/Index', [
             'pageTitle' => 'Deals',
+            'recordScope' => $recordScope,
             'deals' => [
                 'data' => $dealsForIndex,
                 'current_page' => $paginatedDeals->currentPage(),
@@ -234,6 +241,8 @@ class DealController extends AccountBaseController
                 'min_value_range',
                 'max_value_range',
                 'view',
+                // Echoed so the kanban columns' own fetches carry the pill (crm.record-scope-pills).
+                \App\Services\Visibility\RecordScope::PARAM,
             ]),
         ]);
     }
