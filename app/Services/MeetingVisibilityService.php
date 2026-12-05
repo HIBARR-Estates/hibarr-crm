@@ -75,6 +75,54 @@ class MeetingVisibilityService
     }
 
     /**
+     * The Mine / Team pill on the meetings list (crm.record-scope-pills); only narrows what
+     * scopeAccessibleToUser already allows. Mine = created by or including me. Team = created
+     * by or including a teammate, minus anything that is also mine. All = no extra filter.
+     */
+    public static function applyRecordScope(Builder|Relation $query, User $user, string $scope): Builder|Relation
+    {
+        if ($scope === \App\Services\Visibility\RecordScope::ALL) {
+            return $query;
+        }
+
+        $me = (int) $user->id;
+        if ($scope !== \App\Services\Visibility\RecordScope::TEAM) {
+            return $query->where(fn ($w) => $w->visibleToUser($me));
+        }
+
+        $mates = app(\App\Services\Visibility\RecordVisibility::class)
+            ->teammateIds($user, \App\Services\Visibility\Entity::Meetings, \App\Services\Visibility\Ability::View);
+        if ($mates === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query
+            ->where(function ($q) use ($mates) {
+                $q->whereIn('added_by', $mates);
+                if (\App\Services\Visibility\MeetingParticipantIndex::available()) {
+                    $q->orWhereExists(function ($sub) use ($mates) {
+                        $sub->selectRaw('1')
+                            ->from(\App\Services\Visibility\MeetingParticipantIndex::TABLE.' as mp')
+                            ->whereColumn('mp.follow_up_id', 'lead_follow_up.id')
+                            ->whereIn('mp.user_id', $mates);
+                    });
+                } else {
+                    foreach ($mates as $id) {
+                        $q->orWhereJsonContains('participants', $id)
+                            ->orWhereJsonContains('participants', (string) $id);
+                    }
+                }
+            })
+            ->whereNot(fn ($w) => $w->visibleToUser($me));
+    }
+
+    /** Whether the meetings list can offer "All meetings": the role lists everyone's and the flag makes it so. */
+    public static function seesAllMeetings(User $user): bool
+    {
+        return self::roleScopedList() && $user->permission('view_lead_follow_up') === 'all';
+    }
+
+    /**
      * Ensure the meeting creator is included in the participants list.
      *
      * @param  array<int|string>  $participants
