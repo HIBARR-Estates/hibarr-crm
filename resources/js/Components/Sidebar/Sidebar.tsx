@@ -86,7 +86,8 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCollapse }) => {
     // softphone feature is on. Mirrors the server gate on calls.index.
     const canViewCalls =
         props.featureFlags?.["crm.softphone"] === true &&
-        canManageCalls(props.auth?.user, props.auth?.permissions);
+        (canManageCalls(props.auth?.user, props.auth?.permissions) ||
+            (props as { canViewTeamCalls?: boolean }).canViewTeamCalls === true);
     const canViewPaymentRequests =
         props.featureFlags?.["packages.online-payment"] === true &&
         isPermissionAll(props.auth?.permissions?.edit_payments);

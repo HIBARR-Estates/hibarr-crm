@@ -67,6 +67,38 @@ class CallAccessGrantsTest extends TestCase
         $this->assertSame([1], $scope['deal_ids']);
     }
 
+    public function test_team_calls_level_gives_teammate_ids_only_with_the_flag_and_not_hidden(): void
+    {
+        $this->enableFlags();
+        $this->seedTeam(leadUserId: 5, memberUserIds: [7, 8], teamLevels: ['calls_level' => 'view']);
+        $member = $this->mockUser(7, 'owned');
+
+        $this->setFeatureFlag('crm.team-calls', false);
+        $this->assertSame([], \App\Support\CallAccess::teamCallUserIds($member));
+
+        $this->setFeatureFlag('crm.team-calls', true);
+        $this->assertEqualsCanonicalizing([5, 8], \App\Support\CallAccess::teamCallUserIds($member));
+
+        DB::table('agent_teams')->update(['calls_level' => 'hidden']);
+        $this->app->forgetInstance(RecordVisibility::class);
+        $this->assertSame([], \App\Support\CallAccess::teamCallUserIds($this->mockUser(7, 'owned')));
+    }
+
+    public function test_user_scope_mine_team_all(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.team-calls', true);
+        $this->seedTeam(leadUserId: 5, memberUserIds: [7], teamLevels: ['calls_level' => 'view']);
+        $member = $this->mockUser(7, 'owned');
+        $member->shouldReceive('hasRole')->andReturn(false);
+        $member->shouldReceive('permission')->with('manage_calls')->andReturn('none');
+
+        $this->assertSame([7], \App\Support\CallAccess::resolveUserScope($member, null));
+        $this->assertSame([7], \App\Support\CallAccess::resolveUserScope($member, 'all')); // not a call manager
+        $this->assertSame([5], \App\Support\CallAccess::resolveUserScope($member, 'team'));
+        $this->assertTrue(\App\Support\CallAccess::canOpenCallsPage($member));
+    }
+
     public function test_outsider_gets_no_deal_ids(): void
     {
         $this->enableFlags();
