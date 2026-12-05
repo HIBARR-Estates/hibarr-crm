@@ -561,15 +561,37 @@ export const LEAD_TABLE_COLUMNS = (
                 if (!record.lead_owner)
                     return <span style={{ color: T.TEXT_HINT }}>—</span>;
 
+                const via =
+                    record.visible_via === "team"
+                        ? translate("pages.agent_teams.row_via_team", {
+                              team: record.visible_team ?? "",
+                          })
+                        : record.visible_via === "rm"
+                          ? translate("pages.agent_teams.row_via_rm")
+                          : null;
+
                 return (
-                    <UserIndicator
-                        data={{
-                            image_url: record.lead_owner.image_url,
-                            name: record.lead_owner.name,
-                        }}
-                        size="sm"
-                        maxNameLength={15}
-                    />
+                    <div>
+                        <UserIndicator
+                            data={{
+                                image_url: record.lead_owner.image_url,
+                                name: record.lead_owner.name,
+                            }}
+                            size="sm"
+                            maxNameLength={15}
+                        />
+                        {via && (
+                            <div
+                                style={{
+                                    fontSize: 12,
+                                    color: T.BLUE_DARK,
+                                    marginTop: 2,
+                                }}
+                            >
+                                {via}
+                            </div>
+                        )}
+                    </div>
                 );
             },
         },

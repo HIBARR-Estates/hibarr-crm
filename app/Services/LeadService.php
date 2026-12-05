@@ -16,6 +16,7 @@ use App\Services\Visibility\Ability;
 use App\Services\Visibility\Entity;
 use App\Services\Visibility\FollowUpAccess;
 use App\Services\Visibility\LeadAccess;
+use App\Services\Visibility\RecordAccessPresenter;
 use App\Services\Visibility\RecordScope;
 use App\Services\Visibility\RecordVisibility;
 use App\Support\ExclusionFilter;
@@ -237,6 +238,7 @@ class LeadService
         });
 
         $this->attachNextActions($leads->getCollection());
+        $this->attachVisibleVia($leads->getCollection());
 
         return $leads;
     }
@@ -375,6 +377,42 @@ class LeadService
      * ids: nextActionAtSql() only yields a date, and the cell needs to say what
      * the action is. Predicates here must stay in step with that expression.
      */
+    /**
+     * Marks the rows the viewer sees only because of their agent team or a relationship-manager
+     * link, so the list can say why (crm.record-access-ui). Rows they own or added, and every row
+     * for a role that lists everyone's leads, get nothing.
+     */
+    private function attachVisibleVia(EloquentCollection $leads): void
+    {
+        $user = user();
+        if ($user === null || $leads->isEmpty() || ! RecordAccessPresenter::enabled()) {
+            return;
+        }
+        if ((string) $user->permission('view_lead') === 'all') {
+            return;
+        }
+
+        $me = (int) $user->id;
+        $rv = app(RecordVisibility::class);
+        $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
+        $managed = $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
+        $team = $mates === [] ? null : ($rv->teamOf($me)['name'] ?? null);
+
+        foreach ($leads as $lead) {
+            $owner = $lead->lead_owner !== null ? (int) $lead->lead_owner : null;
+            $via = null;
+            if ($owner === $me || (int) $lead->added_by === $me) {
+                $via = null;
+            } elseif (isset($managed[(int) $lead->id])) {
+                $via = 'rm';
+            } elseif ($owner !== null && in_array($owner, $mates, true)) {
+                $via = 'team';
+            }
+            $lead->setAttribute('visible_via', $via);
+            $lead->setAttribute('visible_team', $via === 'team' ? $team : null);
+        }
+    }
+
     private function attachNextActions(EloquentCollection $leads): void
     {
         $leadIds = $leads->pluck('id')->all();

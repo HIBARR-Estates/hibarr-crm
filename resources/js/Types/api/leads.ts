@@ -41,6 +41,9 @@ export interface Lead {
     contact_methods?: LeadContactMethod[];
     added_by?: User | null;
     lead_owner?: User | null;
+    /** Why the viewer sees this row beyond their role: their agent team or a relationship-manager link (crm.record-access-ui). */
+    visible_via?: "team" | "rm" | null;
+    visible_team?: string | null;
     client_id?: number | null;
     salutation?: string | null;
     salutation_value?: string | null;
