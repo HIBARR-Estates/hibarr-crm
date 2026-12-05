@@ -196,6 +196,12 @@ class TaskController extends AccountBaseController
 
         abort_403(! in_array($viewPermission, ['all', 'added', 'owned', 'both']));
 
+        // Mine / Team / All pills (crm.record-scope-pills): the pill is the quick filter, so
+        // resolve the one this page opens on before anything reads `quick_filter`.
+        $recordScope = \App\Support\FeatureFlags::enabled('crm.tasks-workspace-redesign')
+            ? \App\Services\Visibility\RecordScope::forTasksPage(request(), user())
+            : null;
+
         // Quick filter applied separately below, after quickFilterCounts()
         // has had a chance to count each option against the un-narrowed set.
         $tasksQuery = $this->filteredTasksQuery(applyQuickFilter: false)
@@ -235,6 +241,7 @@ class TaskController extends AccountBaseController
             $taskQuickCounts = $this->taskFilterCounts->quickFilterCounts(
                 clone $tasksQuery,
                 user()->id,
+                $recordScope === null ? [] : $this->teammateTaskIds(),
             );
             $this->applyTasksQuickFilter($tasksQuery, (string) request('quick_filter', 'all'));
         }
@@ -330,6 +337,7 @@ class TaskController extends AccountBaseController
             'tableTasks' => $tableTasks,
             'kanbanTasks' => $kanbanTasks,
             'filters' => $filters,
+            'recordScope' => $recordScope,
             'permissions' => $permissions,
             'stats' => $stats,
             // Same wall-clock convention as due_date/start_date (Task::wallClockString)
@@ -2601,6 +2609,16 @@ class TaskController extends AccountBaseController
         ]);
     }
 
+    /** @return list<int> */
+    private function teammateTaskIds(): array
+    {
+        return app(\App\Services\Visibility\RecordVisibility::class)->teammateIds(
+            user(),
+            \App\Services\Visibility\Entity::Tasks,
+            \App\Services\Visibility\Ability::View
+        );
+    }
+
     /**
      * Redesigned tasks workspace quick pills (mine / open / overdue …).
      * Applied after the main filter set, before pagination.
@@ -2619,6 +2637,13 @@ class TaskController extends AccountBaseController
                 break;
             case 'byme':
                 $query->where('tasks.added_by', $userId);
+                break;
+            case 'team':
+                // Assigned to a teammate and not to me: Team never repeats my own tasks.
+                if (\App\Services\Visibility\RecordScope::enabled()) {
+                    $query->whereHas('users', fn ($q) => $q->whereIn('users.id', $this->teammateTaskIds() ?: [0]))
+                        ->whereDoesntHave('users', fn ($q) => $q->where('users.id', $userId));
+                }
                 break;
             case 'open':
                 $query->whereHas('boardColumn', fn ($q) => $q->where('slug', '!=', 'done'));

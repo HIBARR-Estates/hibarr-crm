@@ -18,12 +18,12 @@ use Illuminate\Support\Facades\Schema;
 class TaskFilterCountsService
 {
     /**
-     * Quick-pill counts (all / mine / byme / open / today / overdue / mentioned)
+     * Quick-pill counts (all / mine / byme / team / open / today / overdue / mentioned)
      * against the current filter set, before the active quick_filter is applied.
      *
-     * @return array{all: int, mine: int, byme: int, open: int, today: int, overdue: int, mentioned: int}
+     * @return array{all: int, mine: int, byme: int, team: int, open: int, today: int, overdue: int, mentioned: int}
      */
-    public function quickFilterCounts(Builder $baseQuery, int $userId): array
+    public function quickFilterCounts(Builder $baseQuery, int $userId, array $teammateIds = []): array
     {
         $query = $this->prepareAggregateQuery($baseQuery);
         [$todayFrom, $todayTo] = TaskWallClock::utcTodayBounds();
@@ -67,6 +67,25 @@ class TaskFilterCountsService
                 [$now, 'done']
             );
 
+        // Team pill: assigned to a teammate and not to me (crm.record-scope-pills).
+        if ($teammateIds !== []) {
+            $marks = implode(',', array_fill(0, count($teammateIds), '?'));
+            $query->selectRaw(
+                "SUM(CASE WHEN EXISTS (
+                    SELECT 1 FROM task_users
+                    WHERE task_users.task_id = tasks.id
+                      AND task_users.user_id IN ($marks)
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM task_users
+                    WHERE task_users.task_id = tasks.id
+                      AND task_users.user_id = ?
+                ) THEN 1 ELSE 0 END) as count_team",
+                [...array_values($teammateIds), $userId]
+            );
+        } else {
+            $query->selectRaw('0 as count_team');
+        }
+
         if ($hasParticipantsTable) {
             $query->selectRaw(
                 'SUM(CASE WHEN EXISTS (
@@ -86,6 +105,7 @@ class TaskFilterCountsService
             'all' => (int) ($row->count_all ?? 0),
             'mine' => (int) ($row->count_mine ?? 0),
             'byme' => (int) ($row->count_byme ?? 0),
+            'team' => (int) ($row->count_team ?? 0),
             'open' => (int) ($row->count_open ?? 0),
             'today' => (int) ($row->count_today ?? 0),
             'overdue' => (int) ($row->count_overdue ?? 0),

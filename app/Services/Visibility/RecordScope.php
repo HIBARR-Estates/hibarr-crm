@@ -138,4 +138,43 @@ final class RecordScope
             'userId' => (int) $user->id,
         ] + self::options($user, $entity, $seesAll);
     }
+
+    /**
+     * Tasks: the pill IS the quick filter (all / mine / team / byme / open ...), so the page
+     * opens on the one asked for, else the one remembered, else "Assigned to me". Merges it
+     * into the request as `quick_filter` so the list, its counts and the bulk actions agree.
+     *
+     * @return array{active: string, pills: list<string>, team: array{id: int, name: string}|null, userId: int}|null
+     */
+    public static function forTasksPage(Request $request, User $user): ?array
+    {
+        if (! self::enabled()) {
+            return null;
+        }
+
+        $options = self::options($user, Entity::Tasks);
+        $allowed = ['all', 'mine', 'byme', 'open', 'today', 'overdue', 'mentioned'];
+        if ($options['team'] !== null) {
+            $allowed[] = self::TEAM;
+        }
+
+        $asked = $request->input('quick_filter');
+        $active = is_string($asked) && in_array($asked, $allowed, true) ? $asked : null;
+
+        if ($active === null) {
+            [$ownerId, $remembered] = array_pad(
+                explode(':', (string) $request->cookies->get(self::cookieName(Entity::Tasks), ''), 2),
+                2,
+                ''
+            );
+            if ((int) $ownerId === (int) $user->id && in_array($remembered, $allowed, true)) {
+                $active = $remembered;
+            }
+        }
+
+        $active ??= self::MINE;
+        $request->merge(['quick_filter' => $active]);
+
+        return ['active' => $active, 'userId' => (int) $user->id] + $options;
+    }
 }
