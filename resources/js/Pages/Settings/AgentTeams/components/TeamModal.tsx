@@ -181,7 +181,12 @@ export default function TeamModal({ team, users, takenUserIds, api, onClose }: P
             ) : null}
 
             <Section title={t("pages.agent_teams.defaults_heading")} help={t("pages.agent_teams.defaults_help")}>
-                <TeamLevelsEditor levels={levels} onChange={setLevel} ariaPrefix={name || t("pages.agent_teams.create_title")} />
+                <TeamLevelsEditor
+                    levels={levels}
+                    onChange={setLevel}
+                    ariaPrefix={name || t("pages.agent_teams.create_title")}
+                    effectiveness={team?.effectiveness}
+                />
             </Section>
 
             <Section

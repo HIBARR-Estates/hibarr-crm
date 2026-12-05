@@ -61,7 +61,7 @@ class CallLogService
      * One row per call: every agent's leg of the same call is folded into
      * one entry that says who it rang, who answered and how it ended.
      *
-     * @param  array{outcome?: string|null, direction?: string|null, user_id?: int|null, search?: string|null, from?: string|null, to?: string|null, has_recording?: bool|null, unlinked?: bool|null}  $filters
+     * @param  array{outcome?: string|null, direction?: string|null, user_id?: int|null, user_ids?: list<int>|null, search?: string|null, from?: string|null, to?: string|null, has_recording?: bool|null, unlinked?: bool|null}  $filters
      * @param  array{lead_ids?: list<int>, deal_ids?: list<int>}|null  $scope  null = the whole company
      */
     public function paginate(User $viewer, int $companyId, array $filters, ?array $scope, int $perPage, int $page = 1): LengthAwarePaginator
@@ -124,12 +124,21 @@ class CallLogService
      * scope (no filters).
      *
      * @param  array{lead_ids?: list<int>, deal_ids?: list<int>}|null  $scope
+     * @param  list<int>|null  $userIds  null = every agent's calls
      * @return array{total: int, connected: int, connected_seconds: int, missed: int, with_recording: int, unlinked: int, last_at: string|null}
      */
-    public function summary(int $companyId, ?array $scope, ?string $from = null): array
+    public function summary(int $companyId, ?array $scope, ?string $from = null, ?array $userIds = null): array
     {
         $types = $this->callTypes($companyId);
         $query = $this->baseQuery($companyId, $types, $scope);
+
+        if ($userIds !== null) {
+            // Calls that reached one of these agents (a viewer's own / team's calls).
+            $query->whereIn('crm_events.call_key', fn ($sub) => $sub->select('ce.call_key')->from('crm_events as ce')
+                ->where('ce.company_id', $companyId)
+                ->whereNotNull('ce.call_key')
+                ->whereIn('ce.user_id', $userIds === [] ? [0] : $userIds));
+        }
 
         if ($from !== null) {
             $query->where('crm_events.occurred_at', '>=', $from);
@@ -372,6 +381,13 @@ class CallLogService
         }
         if (! empty($filters['user_id'])) {
             $calls->havingRaw('SUM(CASE WHEN crm_events.user_id = ? THEN 1 ELSE 0 END) > 0', [(int) $filters['user_id']]);
+        }
+        if (isset($filters['user_ids']) && is_array($filters['user_ids'])) {
+            // A restricted viewer's agents (own / team): calls that reached at least one of them.
+            $ids = array_values(array_map('intval', $filters['user_ids']));
+            $calls->havingRaw(
+                'SUM(CASE WHEN crm_events.user_id IN ('.($ids === [] ? 'NULL' : implode(',', $ids)).') THEN 1 ELSE 0 END) > 0'
+            );
         }
         if (! empty($filters['has_recording'])) {
             $calls->havingRaw('SUM(CASE WHEN crm_events.metadata LIKE ? THEN 1 ELSE 0 END) > 0', ['%"recording_id"%']);

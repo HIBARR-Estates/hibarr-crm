@@ -59,7 +59,15 @@ const BulkLeadActionSelector: React.FC<Props> = ({
     const isAdmin = useIsAdminRole();
     const canExport = isAdmin;
     // Set by the Leads index: feature on and the viewer may see financial figures.
-    const { props: pageProps } = usePage<PageProps & { canViewFinancials?: boolean }>();
+    const { props: pageProps } = usePage<
+        PageProps & {
+            canViewFinancials?: boolean;
+            featureFlags?: Record<string, boolean>;
+        }
+    >();
+    const relationshipManagersEnabled =
+        pageProps.featureFlags?.["crm.lead-relationship-managers"] === true &&
+        pageProps.featureFlags?.["crm.lead-bulk-relationship-managers"] === true;
     const exportFields = useMemo(
         () =>
             pageProps.canViewFinancials === true
@@ -70,8 +78,13 @@ const BulkLeadActionSelector: React.FC<Props> = ({
 
     // Admin-only fields (added by / referrer) ride in the same workbench.
     const updateFields = useMemo(
-        () => createLeadBulkUpdateFields({ ...updateOptions, isAdmin }),
-        [updateOptions, isAdmin],
+        () =>
+            createLeadBulkUpdateFields({
+                ...updateOptions,
+                isAdmin,
+                relationshipManagersEnabled,
+            }),
+        [updateOptions, isAdmin, relationshipManagersEnabled],
     );
     const canMergeLeads = useLeadMergeAccess();
     const canMerge =

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { Deal } from "@/Types/api/deals";
 import { AppPermission, PermissionScope } from "@/Types/permission";
 import { isDealEffectivelyLocked } from "@/lib/dealOutcome";
+import type { RecordAccess } from "@/Hooks/useRecordAccess";
 
 export type DealRole =
     | "creator"
@@ -69,9 +70,16 @@ export interface DealPermissions {
 export function useDealPermissions(
     deal: Deal | null | undefined,
 ): DealPermissions {
-    const { props } = usePage<any>();
+    const { props, component } = usePage<any>();
     const currentUser = props.auth?.user;
     const permissions = props.auth?.permissions as AppPermission | undefined;
+    // Server-decided edit/delete for the deal page's own deal (crm.record-access-ui): a team
+    // Manage or relationship-manager grant enables edit, a View grant does not. Only trusted
+    // for the page's deal — on other pages `access` describes a different record.
+    const pageAccess =
+        component === "Deals/Show" && deal != null && props.deal?.id === deal.id
+            ? (props.access as RecordAccess | null | undefined) ?? null
+            : null;
 
     return useMemo(() => {
         // Default permissions (no access)
@@ -148,7 +156,7 @@ export function useDealPermissions(
 
         // Admins, creators, agents, and participants can edit — participants act with the
         // same rights as the agent. Pure watchers stay view-only.
-        const canEdit =
+        const roleCanEdit =
             !isLocked &&
             !isWatcherOnly &&
             (isAdmin || hasFullDealAccess || isCreator || isAgent || isParticipant);
@@ -157,7 +165,7 @@ export function useDealPermissions(
         // DealController::destroy (added -> creator, owned -> agent/watcher, both -> either)
         // so the delete button isn't shown to users who'll just get a 403.
         const deleteScope = permissions?.delete_deals;
-        const canDelete =
+        const roleCanDelete =
             !isLocked &&
             (isAdmin ||
                 deleteScope === "all" ||
@@ -165,8 +173,14 @@ export function useDealPermissions(
                 (deleteScope === "owned" && (isAgent || isWatcher)) ||
                 (deleteScope === "both" && (isCreator || isAgent || isWatcher)));
 
+        // The server's per-record answer wins when present (watchers still stay view-only).
+        const canEdit = pageAccess
+            ? !isLocked && !isWatcherOnly && pageAccess.can_edit
+            : roleCanEdit;
+        const canDelete = pageAccess ? !isLocked && pageAccess.can_delete : roleCanDelete;
+
         // Anyone with a role can view (including admins)
-        const canView = hasAnyRole || hasFullDealAccess || isAdmin;
+        const canView = hasAnyRole || hasFullDealAccess || isAdmin || pageAccess !== null;
 
         return {
             roles,
@@ -188,6 +202,7 @@ export function useDealPermissions(
         currentUser?.roles,
         permissions?.edit_deals,
         permissions?.delete_deals,
+        pageAccess,
     ]);
 }
 

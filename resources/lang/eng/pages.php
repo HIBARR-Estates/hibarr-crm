@@ -4421,7 +4421,44 @@ return [
         'count_other' => '{{count}} people',
         'failed' => 'Couldn\'t save that change. Try again.',
     ],
+    // Mine / Team / All pills on the record lists (crm.record-scope-pills).
+    'record_scope' => [
+        'aria' => 'Show records for',
+        'team_named' => '{{label}} · {{team}}',
+        'leads' => [
+            'mine' => 'My leads',
+            'team' => 'Team leads',
+            'all' => 'All leads',
+        ],
+        'tasks' => [
+            'mine' => 'My tasks',
+            'team' => 'Team tasks',
+            'all' => 'All tasks',
+        ],
+        'meetings' => [
+            'mine' => 'My meetings',
+            'team' => 'Team meetings',
+            'all' => 'All meetings',
+        ],
+        'calls' => [
+            'mine' => 'My calls',
+            'team' => 'Team calls',
+            'all' => 'All calls',
+        ],
+        'deals' => [
+            'mine' => 'My deals',
+            'team' => 'Team deals',
+            'all' => 'All deals',
+        ],
+    ],
+
     'agent_teams' => [
+        'row_via_team' => 'Team · {{team}}',
+        'row_via_rm' => 'Managed by me',
+        'via_team_named' => 'Via team {{team}} · {{level}}',
+        'effect_already_all' => '{{count}} of the members already see everything through their role, so this changes nothing for them.',
+        'effect_blocked' => '{{count}} of the members can\'t be widened: their role limits them to records they added, or gives no access. Change their role to let this apply.',
+        'bulk_rm_pick' => 'Pick at least one person to add or remove.',
         'add_team' => 'Add team',
         'col_team' => 'Team',
         'col_lead' => 'Team lead',

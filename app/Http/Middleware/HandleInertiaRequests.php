@@ -100,6 +100,9 @@ class HandleInertiaRequests extends Middleware
             // Whether the signed-in user is in an agent team (gates the "share with my team" option on saved views).
             'hasAgentTeam' => fn () => $request->user() !== null
                 && app(\App\Services\Visibility\RecordVisibility::class)->teamOf((int) $request->user()->id) !== null,
+            // The Calls menu for a non-manager whose team lets them see teammates' calls (crm.team-calls).
+            'canViewTeamCalls' => fn () => $request->user() !== null
+                && \App\Support\CallAccess::teamCallUserIds($request->user()) !== [],
             // Null unless the flag is on and this user is allowlisted. The flag
             // check is first so a disabled module never touches the allowlist.
             'emailMailbox' => fn () => EmailFeature::enabled() && EmailFeature::enabledFor($request->user())

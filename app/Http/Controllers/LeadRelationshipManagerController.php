@@ -86,12 +86,7 @@ class LeadRelationshipManagerController extends AccountBaseController
     /** Admin, the lead's owner, or anyone holding manage_lead_relationship_managers. */
     private function authorizeManage(Lead $lead): void
     {
-        $user = user();
-        $allowed = in_array('admin', user_roles() ?? [], true)
-            || ($lead->lead_owner !== null && (int) $lead->lead_owner === (int) $user->id)
-            || ! in_array($user->permission('manage_lead_relationship_managers'), [false, null, 'none'], true);
-
-        abort_unless($allowed, 403);
+        abort_unless($this->service->mayManage($lead, user()), 403);
     }
 
     /** @return list<array<string, mixed>> */

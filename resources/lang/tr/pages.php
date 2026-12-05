@@ -4325,7 +4325,44 @@ return [
         'count_other' => '{{count}} kişi',
         'failed' => 'Değişiklik kaydedilemedi. Tekrar deneyin.',
     ],
+    // Mine / Team / All pills on the record lists (crm.record-scope-pills).
+    'record_scope' => [
+        'aria' => 'Kayıtları göster',
+        'team_named' => '{{label}} · {{team}}',
+        'leads' => [
+            'mine' => 'Leadlerim',
+            'team' => 'Ekip leadleri',
+            'all' => 'Tüm leadler',
+        ],
+        'tasks' => [
+            'mine' => 'Görevlerim',
+            'team' => 'Ekip görevleri',
+            'all' => 'Tüm görevler',
+        ],
+        'meetings' => [
+            'mine' => 'Toplantılarım',
+            'team' => 'Ekip toplantıları',
+            'all' => 'Tüm toplantılar',
+        ],
+        'calls' => [
+            'mine' => 'Aramalarım',
+            'team' => 'Ekip aramaları',
+            'all' => 'Tüm aramalar',
+        ],
+        'deals' => [
+            'mine' => 'Anlaşmalarım',
+            'team' => 'Ekip anlaşmaları',
+            'all' => 'Tüm anlaşmalar',
+        ],
+    ],
+
     'agent_teams' => [
+        'row_via_team' => 'Ekip · {{team}}',
+        'row_via_rm' => 'Benim yönettiğim',
+        'via_team_named' => '{{team}} ekibi üzerinden · {{level}}',
+        'effect_already_all' => 'Üyelerin {{count}} kadarı rolleri sayesinde zaten her şeyi görüyor; onlar için bu bir şey değiştirmez.',
+        'effect_blocked' => 'Üyelerin {{count}} kadarı genişletilemez: rolleri onları yalnızca ekledikleri kayıtlarla sınırlıyor ya da erişim vermiyor. Bunun uygulanması için rollerini değiştirin.',
+        'bulk_rm_pick' => 'Eklemek veya kaldırmak için en az bir kişi seçin.',
         'add_team' => 'Takım ekle',
         'col_team' => 'Takım',
         'col_lead' => 'Takım lideri',

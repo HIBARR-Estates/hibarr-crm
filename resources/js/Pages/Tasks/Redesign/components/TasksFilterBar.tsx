@@ -2,15 +2,17 @@ import { FilterOutlined } from "@ant-design/icons";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import Segmented from "@/Components/Redesign/primitives/Segmented";
+import useTranslation from "@/Hooks/useTranslation";
 
 export type QuickFilterKey =
-    "all" | "mine" | "byme" | "open" | "today" | "overdue" | "mentioned";
+    "all" | "mine" | "team" | "byme" | "open" | "today" | "overdue" | "mentioned";
 
 export type GroupMode = "due" | "category" | "none";
 
 export interface QuickFilterCounts {
     all: number;
     mine: number;
+    team?: number;
     byme: number;
     open: number;
     today: number;
@@ -32,6 +34,8 @@ interface TasksFilterBarProps {
     showGroupBy: boolean;
     activeFilterCount: number;
     onOpenFilters: () => void;
+    /** The viewer's agent team: adds the Team pill (crm.record-scope-pills). */
+    team?: { id: number; name: string } | null;
 }
 
 const QUICK_FILTERS: Array<{ key: QuickFilterKey; label: string }> = [
@@ -59,9 +63,27 @@ export default function TasksFilterBar({
     showGroupBy,
     activeFilterCount,
     onOpenFilters,
+    team = null,
 }: TasksFilterBarProps) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const hasFilters = activeFilterCount > 0;
+
+    // "Team · <name>" sits right after "Assigned to me" and never repeats my own tasks.
+    const quickFilters = QUICK_FILTERS.flatMap((pill) => {
+        const base = { key: pill.key, label: td(pill.label) };
+        if (pill.key !== "mine" || !team) return [base];
+        return [
+            base,
+            {
+                key: "team" as QuickFilterKey,
+                label: t("pages.record_scope.team_named", {
+                    label: t("pages.record_scope.tasks.team"),
+                    team: team.name,
+                }),
+            },
+        ];
+    });
 
     return (
         <div>
@@ -71,9 +93,9 @@ export default function TasksFilterBar({
                         value={quickFilter}
                         ariaLabel={td("Task view")}
                         onChange={onQuickFilter}
-                        options={QUICK_FILTERS.map((pill) => ({
+                        options={quickFilters.map((pill) => ({
                             value: pill.key,
-                            label: td(pill.label),
+                            label: pill.label,
                             count: counts[pill.key],
                         }))}
                     />

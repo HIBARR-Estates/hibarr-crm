@@ -4347,7 +4347,44 @@ return [
         'count_other' => '{{count}} Personen',
         'failed' => 'Die Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.',
     ],
+    // Mine / Team / All pills on the record lists (crm.record-scope-pills).
+    'record_scope' => [
+        'aria' => 'Datensätze anzeigen für',
+        'team_named' => '{{label}} · {{team}}',
+        'leads' => [
+            'mine' => 'Meine Leads',
+            'team' => 'Team-Leads',
+            'all' => 'Alle Leads',
+        ],
+        'tasks' => [
+            'mine' => 'Meine Aufgaben',
+            'team' => 'Team-Aufgaben',
+            'all' => 'Alle Aufgaben',
+        ],
+        'meetings' => [
+            'mine' => 'Meine Meetings',
+            'team' => 'Team-Meetings',
+            'all' => 'Alle Meetings',
+        ],
+        'calls' => [
+            'mine' => 'Meine Anrufe',
+            'team' => 'Team-Anrufe',
+            'all' => 'Alle Anrufe',
+        ],
+        'deals' => [
+            'mine' => 'Meine Deals',
+            'team' => 'Team-Deals',
+            'all' => 'Alle Deals',
+        ],
+    ],
+
     'agent_teams' => [
+        'row_via_team' => 'Team · {{team}}',
+        'row_via_rm' => 'Von mir betreut',
+        'via_team_named' => 'Über Team {{team}} · {{level}}',
+        'effect_already_all' => '{{count}} der Mitglieder sehen über ihre Rolle bereits alles, für sie ändert das nichts.',
+        'effect_blocked' => '{{count}} der Mitglieder können nicht erweitert werden: Ihre Rolle beschränkt sie auf selbst angelegte Datensätze oder gibt keinen Zugriff. Ändern Sie die Rolle, damit dies greift.',
+        'bulk_rm_pick' => 'Wählen Sie mindestens eine Person zum Hinzufügen oder Entfernen.',
         'add_team' => 'Team hinzufügen',
         'col_team' => 'Team',
         'col_lead' => 'Teamleiter',

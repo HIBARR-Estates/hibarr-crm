@@ -54,16 +54,18 @@ function describePending(
     field: BulkUpdateFieldDef,
     value: DraftValue,
     td: TdFn,
+    mode?: string,
 ): string {
     if (field.control === "pills" || field.control === "checklist") {
         const ids = asArray(value);
+        const modeLabel = field.modes?.find((m) => m.value === mode)?.label;
         if (ids.length === 0) {
             return td(`Clear ${field.label.toLowerCase()}`, { source: "en" });
         }
         const labels = field.options
             .filter((option) => ids.map(String).includes(String(option.value)))
             .map((option) => option.label);
-        return `${field.label} → ${labels.join(", ") || ids.join(", ")}`;
+        return `${modeLabel ? `${modeLabel} ` : ""}${field.label} → ${labels.join(", ") || ids.join(", ")}`;
     }
 
     if (value == null || value === "") {
@@ -83,7 +85,12 @@ function fieldIsCleared(field: BulkUpdateFieldDef, value: DraftValue): boolean {
     return value == null || value === "";
 }
 
-function fieldIsReady(field: BulkUpdateFieldDef, value: DraftValue): boolean {
+function fieldIsReady(
+    field: BulkUpdateFieldDef,
+    value: DraftValue,
+    mode?: string,
+): boolean {
+    if (field.isReady) return field.isReady(value, mode);
     if (field.control === "pills" || field.control === "checklist") {
         return field.clearable || asArray(value).length > 0;
     }
@@ -124,11 +131,16 @@ export default function BulkUpdateModal({
         sections[0]?.name ?? null,
     );
     const [draft, setDraft] = useState<Record<string, DraftValue>>({});
+    // Per-field "how to apply" choice (fields with `modes`); falls back to the field's default.
+    const [modeDraft, setModeDraft] = useState<Record<string, string>>({});
+    const modeOf = (field: BulkUpdateFieldDef) =>
+        field.modes ? (modeDraft[field.key] ?? field.defaultMode ?? field.modes[0]?.value) : undefined;
     const [confirming, setConfirming] = useState(false);
 
     useEffect(() => {
         if (!open) return;
         setDraft({});
+        setModeDraft({});
         setConfirming(false);
         setActiveSection(sections[0]?.name ?? null);
     }, [open, sections]);
@@ -142,17 +154,20 @@ export default function BulkUpdateModal({
     const summaries = useMemo(
         () =>
             pendingFields
-                .filter((field) => fieldIsReady(field, draft[field.key] ?? null))
+                .filter((field) =>
+                    fieldIsReady(field, draft[field.key] ?? null, modeOf(field)),
+                )
                 .map((field) =>
-                    describePending(field, draft[field.key] ?? null, td),
+                    describePending(field, draft[field.key] ?? null, td, modeOf(field)),
                 ),
-        [pendingFields, draft, td],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [pendingFields, draft, modeDraft, td],
     );
 
     const canSubmit =
         pendingFields.length > 0 &&
         pendingFields.every((field) =>
-            fieldIsReady(field, draft[field.key] ?? null),
+            fieldIsReady(field, draft[field.key] ?? null, modeOf(field)),
         );
 
     const { mutate: bulkUpdate, status } = useApiMutate<
@@ -217,7 +232,10 @@ export default function BulkUpdateModal({
         delete payload.per_page;
 
         for (const field of pendingFields) {
-            Object.assign(payload, field.toPayload(draft[field.key] ?? null));
+            Object.assign(
+                payload,
+                field.toPayload(draft[field.key] ?? null, modeOf(field)),
+            );
         }
 
         return payload;
@@ -227,11 +245,12 @@ export default function BulkUpdateModal({
     // fields they touched, plus the fact that "all matching" reaches rows that
     // are not on screen.
     const confirmNotes = useMemo(() => {
-        const notes = pendingFields.flatMap((field) =>
-            field.confirmNote
-                ? ([] as string[]).concat(field.confirmNote)
-                : [],
-        );
+        const notes = pendingFields.flatMap((field) => {
+            const note =
+                field.modes?.find((m) => m.value === modeOf(field))
+                    ?.confirmNote ?? field.confirmNote;
+            return note ? ([] as string[]).concat(note) : [];
+        });
 
         if (target.mode === "all_matching") {
             notes.unshift(
@@ -245,7 +264,8 @@ export default function BulkUpdateModal({
         if (actionNote) notes.push(actionNote);
 
         return notes;
-    }, [pendingFields, target.mode, entityLabel, actionNote, td]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pendingFields, modeDraft, target.mode, entityLabel, actionNote, td]);
 
     const handleSubmit = () => {
         if (!buildPayload()) return;
@@ -511,6 +531,24 @@ export default function BulkUpdateModal({
                                                     ) : undefined
                                                 }
                                             >
+                                                {field.modes ? (
+                                                    <div style={{ marginBottom: 10 }}>
+                                                        <PillGroup
+                                                            options={field.modes.map((m) => ({
+                                                                value: m.value,
+                                                                label: td(m.label, { source: "en" }),
+                                                            }))}
+                                                            value={[modeOf(field) ?? ""]}
+                                                            onChange={(next) =>
+                                                                setModeDraft((prev) => ({
+                                                                    ...prev,
+                                                                    [field.key]:
+                                                                        String(takeSingle(next) ?? field.defaultMode ?? field.modes?.[0]?.value ?? ""),
+                                                                }))
+                                                            }
+                                                        />
+                                                    </div>
+                                                ) : null}
                                                 {renderControl(field)}
                                             </FieldShell>
                                         );

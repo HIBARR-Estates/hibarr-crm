@@ -157,6 +157,7 @@ return [
     'leadRelationshipManager' => [
         'subject' => 'Beziehungsmanager',
         'assigned' => 'Sie wurden als Beziehungsmanager für :name hinzugefügt.',
+        'bulkAssigned' => 'Sie wurden bei :count Leads als Beziehungsmanager hinzugefügt.',
         'inboundActivity' => 'Neue Nachricht zu :name.',
         'slaBreached' => 'Die Kontaktfrist für :name ist abgelaufen.',
         'teamLeadAssigned' => 'Ein Lead wurde einem Mitglied Ihres Teams zugewiesen: :name.',

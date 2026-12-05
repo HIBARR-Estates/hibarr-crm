@@ -97,4 +97,6 @@ export interface CallLogFilters {
     to?: string;
     has_recording?: boolean;
     unlinked?: boolean;
+    /** Mine / Team / All pill (crm.record-scope-pills); the server falls back to its own default. */
+    scope?: "mine" | "team" | "all";
 }
