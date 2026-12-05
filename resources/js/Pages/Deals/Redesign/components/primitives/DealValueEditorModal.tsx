@@ -465,6 +465,7 @@ export default function DealValueEditorModal({
                                 <Button
                                     variant="ghost"
                                     size="sm"
+                                    style={{ whiteSpace: "nowrap", flexShrink: 0 }}
                                     loading={rateLoading}
                                     onClick={() =>
                                         void fetchLiveRate(
