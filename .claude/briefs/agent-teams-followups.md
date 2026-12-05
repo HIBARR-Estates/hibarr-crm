@@ -158,6 +158,26 @@ Order matters: **0 → 1 → 2 → 3 → 4 → 5**. Each phase is shippable on i
 - What's New entry (needs a release date from the developer): "Team scopes on leads, tasks, meetings and calls" + "Team settings now show who it affects". Tour registry only if a tour is added.
 - Update `.claude/briefs/agent-teams-and-lead-rms.md` decision table (D20–D26) and `AGENTS.md` "Record visibility" (UI must consume `access`, never mirror role scopes).
 
+### Feature flags & gating (every change ships dark)
+
+Rule: **flag off ⇒ byte-for-byte today's behaviour** (queries, props, UI, defaults). New flags are *children*: each is only effective when its parent is also on, enforced in one place (`FeatureFlags::enabled($child) && FeatureFlags::enabled($parent)`), never re-derived per call site. Add each to `config/features.php` → `known_flags` in the PR that first uses it; share the same flag name with the `featureFlags` Inertia prop (frontend reads `pageProps.featureFlags[...]`).
+
+| Flag | Parent | Gates | Off means |
+| --- | --- | --- | --- |
+| `crm.agent-teams` *(exists)* | — | Phase 0 hints; Phase 1.1 tasks-list team scope, 1.3 task write abilities, 1.5 deal/lead regression fixes; Manage gates on meetings (1.2 Manage half) | no team grants anywhere (today) |
+| `crm.lead-relationship-managers` *(exists)* | — | RM access, RM chip, RM counted as Mine | no RM access |
+| `crm.record-access-ui` | `crm.agent-teams` **or** `crm.lead-relationship-managers` | Phase 2: `access` prop on lead/deal/task/meeting + UI gates (`useRecordAccess`), View-only read-only state, RM/Manage edit buttons | UI keeps today's role-mirror gates and the bare `accessVia` badge |
+| `crm.record-scope-pills` | `crm.agent-teams` | Phase 3–4: Mine/Team/All pills, persisted pill cookie, **default = Mine**, team-name badges and rows | no pills; lists keep today's default and scope |
+| `crm.meetings-role-scoped-list` | `crm.agent-teams` | D22: meetings list/calendar/summary follow `view_lead_follow_up` role scope (`all` ⇒ everything) | creator/participant (+ team View) list as today |
+| `crm.team-calls` | `crm.agent-teams` | D26: Team calls page/menu, teammate recordings, `scope=team` on the call log | Calls stay manager-only; `calls_level` stored, unused |
+| `crm.lead-bulk-relationship-managers` | `crm.lead-relationship-managers` | D27: bulk-update field + server `case 'relationship_managers'` (server **rejects** the field when off — never trust the UI flag alone) | field hidden and refused |
+
+Gating checklist per change: (1) backend branch behind the flag helper, with a **flag-off equivalence test** (same query/SQL as before — see `VisibilityMatrixTest` pattern with `SetsFeatureFlags`); (2) any new endpoint/route returns 404 when off; (3) frontend reads the flag from `featureFlags` and renders nothing / the old control; (4) the cookie from D23 is ignored when `crm.record-scope-pills` is off; (5) What's New entry only visible when its flag is on (`FeatureAnnouncements::upsert` supports a flag key — see the existing agent-teams migration for the pattern).
+
+Rollout order: `crm.agent-teams` → `crm.record-access-ui` → `crm.lead-bulk-relationship-managers` → `crm.record-scope-pills` → `crm.team-calls` → `crm.meetings-role-scoped-list` (last: it is the only one that widens what a non-team user sees). Rollback = switch the flag off; no data migration is involved (tables and cookies are inert).
+
+Unleash import file for the five new flags: generated alongside this brief (development, enabled) — see the PR description.
+
 ### Suggested PR split
 1. Phase 0 + 1 (server fixes, regression tests) — smallest, fixes "nothing changes".
 2. Phase 2 (access object + gates) — fixes edit/delete visibility.
