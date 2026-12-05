@@ -1804,15 +1804,17 @@ class LeadContactController extends AccountBaseController
                     return Reply::error($error);
                 }
 
+                $rmSkipped = $this->bulkRelationshipManagerSkips;
+
                 return Reply::successWithData(
-                    $this->bulkUpdateSuccessMessage($skipped + $referrerKept),
+                    $this->bulkUpdateSuccessMessage($skipped + $referrerKept + array_sum($rmSkipped)),
                     [
                         'summary' => [
                             'updated' => count($rowIds),
-                            'skipped' => [
+                            'skipped' => array_merge([
                                 ['count' => $skipped, 'reason' => 'skipped (no access)'],
                                 ['count' => $referrerKept, 'reason' => 'kept their existing referrer'],
-                            ],
+                            ], $this->bulkRelationshipManagerSkipRows($rmSkipped)),
                         ],
                     ]
                 );
@@ -1911,6 +1913,61 @@ class LeadContactController extends AccountBaseController
         return [$accessibleIds, $skipped];
     }
 
+    /** Per-reason skip counts of the last bulk relationship-manager run (reported in the summary). */
+    private array $bulkRelationshipManagerSkips = [];
+
+    /** @return list<int> */
+    private function bulkRelationshipManagerIds(Request $request): array
+    {
+        return array_values(array_unique(array_map('intval', (array) $request->input('relationship_manager_ids', []))));
+    }
+
+    /** Null when the bulk RM change may run, else the reason. Refuses outright while its flags are off. */
+    private function validateBulkRelationshipManagers(Request $request): ?string
+    {
+        if (! FeatureFlags::enabled('crm.lead-bulk-relationship-managers')
+            || ! app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled()) {
+            return __('messages.permissionDenied');
+        }
+
+        $mode = (string) $request->input('relationship_manager_mode', 'add');
+        $ids = $this->bulkRelationshipManagerIds($request);
+        if (! in_array($mode, ['add', 'remove', 'replace'], true) || ($ids === [] && $mode !== 'replace')) {
+            return __('pages.agent_teams.bulk_rm_pick');
+        }
+
+        $users = User::withoutGlobalScope(\App\Scopes\ActiveScope::class)->whereIn('id', $ids)->get()->keyBy('id');
+        foreach ($ids as $id) {
+            $user = $users->get($id);
+            if ($user === null || (int) $user->company_id !== (int) company()->id) {
+                return __('pages.agent_teams.err_not_found', ['id' => $id]);
+            }
+            if ($user->status !== 'active') {
+                return __('pages.agent_teams.err_inactive', ['name' => $user->name]);
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array<string,int> $skips */
+    private function bulkRelationshipManagerSkipRows(array $skips): array
+    {
+        $labels = [
+            'no_permission' => "you can't manage relationship managers on these",
+            'owner' => 'already the lead owner',
+            'already' => 'already a relationship manager',
+            'not_manager' => "wasn't a relationship manager",
+            'refused' => 'could not be added',
+        ];
+
+        return array_values(array_map(
+            fn ($reason, $count) => ['count' => $count, 'reason' => $labels[$reason] ?? $reason],
+            array_keys($skips),
+            $skips,
+        ));
+    }
+
     /**
      * Apply one or more bulk field updates. Returns an error message or null on success.
      *
@@ -1920,6 +1977,12 @@ class LeadContactController extends AccountBaseController
     private function applyBulkUpdateFields(Request $request, array $rowIds, array $fields): ?string
     {
         $fields = array_values(array_unique(array_map('strval', $fields)));
+
+        // Relationship managers are validated (flags, mode, people) before any write for the same reason.
+        if (in_array('relationship_managers', $fields, true)
+            && ($rmError = $this->validateBulkRelationshipManagers($request)) !== null) {
+            return $rmError;
+        }
 
         // Checked before any write so a missing origin can't leave the
         // other fields half-applied.
@@ -2002,6 +2065,16 @@ class LeadContactController extends AccountBaseController
                     Lead::whereIn('id', $rowIds)->update(['lead_owner' => $leadOwner]);
                     // Bulk update skips model events: keep the owner from also being an RM.
                     app(\App\Services\LeadRelationshipManagerService::class)->dedupeOwnerForLeads($rowIds, $leadOwner);
+                    break;
+
+                case 'relationship_managers':
+                    $result = app(\App\Services\LeadRelationshipManagerService::class)->bulkApply(
+                        $rowIds,
+                        $this->bulkRelationshipManagerIds($request),
+                        (string) $request->input('relationship_manager_mode', 'add'),
+                        user(),
+                    );
+                    $this->bulkRelationshipManagerSkips = $result['skipped'];
                     break;
 
                 case 'temperature':

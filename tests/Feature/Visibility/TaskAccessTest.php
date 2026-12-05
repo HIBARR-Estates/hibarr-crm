@@ -100,6 +100,46 @@ class TaskAccessTest extends TestCase
         $this->assertTrue(TaskAccess::allows($task, $teammate, Ability::Manage));
     }
 
+    public function test_list_scope_adds_teammate_tasks_only_for_owned_and_both_roles(): void
+    {
+        $this->enableFlags();
+        $this->seedTeam(leadUserId: 5, memberUserIds: [7], teamLevels: ['tasks_level' => 'view']);
+        $this->seedTask(taskId: 1, assigneeIds: [5], addedBy: 5); // teammate's
+        $this->seedTask(taskId: 2, assigneeIds: [7], addedBy: 7); // mine
+        $this->seedTask(taskId: 3, assigneeIds: [99], addedBy: 99); // stranger's
+
+        foreach (['owned' => [1, 2], 'both' => [1, 2], 'added' => [2]] as $role => $expected) {
+            $user = $this->mockUser(7);
+            $user->shouldReceive('permission')->with('view_tasks')->andReturn($role);
+
+            $query = Task::query();
+            TaskVisibilityService::scopeListable($query, $user);
+
+            $this->assertEqualsCanonicalizing(
+                $expected,
+                $query->pluck('id')->map(fn ($id) => (int) $id)->all(),
+                "role scope {$role}"
+            );
+        }
+    }
+
+    public function test_list_scope_is_the_personal_set_when_both_flags_are_off(): void
+    {
+        $this->setFeatureFlag('crm.agent-teams', false);
+        $this->setFeatureFlag('crm.lead-relationship-managers', false);
+        app()->forgetInstance(RecordVisibility::class);
+        $this->seedTask(taskId: 1, assigneeIds: [5], addedBy: 5);
+        $this->seedTask(taskId: 2, assigneeIds: [7], addedBy: 7);
+
+        $user = $this->mockUser(7);
+        $user->shouldReceive('permission')->with('view_tasks')->andReturn('owned');
+
+        $query = Task::query();
+        TaskVisibilityService::scopeListable($query, $user);
+
+        $this->assertSame([2], $query->pluck('id')->map(fn ($id) => (int) $id)->all());
+    }
+
     public function test_team_lead_sees_members_tasks(): void
     {
         $this->enableFlags();

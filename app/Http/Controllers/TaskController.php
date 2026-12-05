@@ -42,6 +42,8 @@ use App\Services\TaskFilterCountsService;
 use App\Services\TaskFilters;
 use App\Services\TaskService;
 use App\Services\TaskVisibilityService;
+use App\Services\Visibility\Ability;
+use App\Services\Visibility\TaskAccess;
 use App\Support\TaskPresenter;
 use App\Support\TaskWallClock;
 use App\Support\UserTimezone;
@@ -118,7 +120,7 @@ class TaskController extends AccountBaseController
         }
 
         if ($viewPermission !== 'all') {
-            TaskVisibilityService::scopeVisibleToUser($tasksQuery, user()->id);
+            TaskVisibilityService::scopeListable($tasksQuery, user());
         }
 
         if (request()->filled('search')) {
@@ -1096,6 +1098,7 @@ class TaskController extends AccountBaseController
                 || ($this->changeStatusPermission == 'owned' && in_array(user()->id, $taskUsers))
                 || ($this->changeStatusPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
                 || ($task->project && $task->project->project_admin == user()->id)
+                || $this->grantsTaskManage($task, $this->changeStatusPermission)
             )
         );
 
@@ -1155,6 +1158,7 @@ class TaskController extends AccountBaseController
                 || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
                 || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
                 || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
+                || $this->grantsTaskManage($task, $editTaskPermission)
                 ) && (
                     $editMilestonePermission == 'all'
                     || ($editMilestonePermission == 'added' && $task->added_by == user()->id)
@@ -1319,6 +1323,7 @@ class TaskController extends AccountBaseController
                 || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
                 || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
                 || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
+                || $this->grantsTaskManage($task, $editTaskPermission)
             )
         );
 
@@ -1752,6 +1757,7 @@ class TaskController extends AccountBaseController
                 || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $this->task->added_by == user()->id))
                 || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $this->task->project && ($this->task->project->client_id == user()->id)))
                 || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($this->task->project && ($this->task->project->client_id == user()->id)) || $this->task->added_by == user()->id))
+                || $this->grantsTaskManage($this->task, $editTaskPermission)
             )
         );
 
@@ -1866,6 +1872,17 @@ class TaskController extends AccountBaseController
      * Extracted so update() and reschedule() cannot drift apart — a narrower
      * endpoint with a laxer check is worse than no narrow endpoint.
      */
+    /**
+     * Team / relationship-manager grant for editing a task: applies only to roles scoped to
+     * `owned` or `both` (grants never lift a role, D1) and only at the Manage level. Empty
+     * without the agent-teams / RM flags, so it changes nothing while they are off.
+     */
+    private function grantsTaskManage(Task $task, ?string $editTaskPermission): bool
+    {
+        return in_array($editTaskPermission, ['owned', 'both'], true)
+            && TaskAccess::allows($task, user(), Ability::Manage);
+    }
+
     private function canEditTask(Task $task): bool
     {
         $taskUsers = $task->users->pluck('id')->toArray();
@@ -1877,7 +1894,8 @@ class TaskController extends AccountBaseController
             || ($task->project && ($task->project->project_admin == user()->id))
             || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
             || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
-            || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id));
+            || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
+            || $this->grantsTaskManage($task, $editTaskPermission);
     }
 
     /**
@@ -1973,6 +1991,7 @@ class TaskController extends AccountBaseController
             || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
             || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
             || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
+            || $this->grantsTaskManage($task, $editTaskPermission)
         )) {
             return Reply::error(__('messages.permissionDenied'));
         }

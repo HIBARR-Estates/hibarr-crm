@@ -4348,6 +4348,7 @@ return [
         'failed' => 'Die Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.',
     ],
     'agent_teams' => [
+        'bulk_rm_pick' => 'Wählen Sie mindestens eine Person zum Hinzufügen oder Entfernen.',
         'add_team' => 'Team hinzufügen',
         'col_team' => 'Team',
         'col_lead' => 'Teamleiter',

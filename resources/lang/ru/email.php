@@ -157,6 +157,7 @@ return [
     'leadRelationshipManager' => [
         'subject' => 'Менеджер по работе с клиентом',
         'assigned' => 'Вас добавили менеджером по работе с клиентом для :name.',
+        'bulkAssigned' => 'Вас добавили менеджером по работе с клиентом в лидах: :count.',
         'inboundActivity' => 'Новое сообщение по :name.',
         'slaBreached' => 'Срок связи с :name истёк.',
         'teamLeadAssigned' => 'Лид назначен участнику вашей команды: :name.',

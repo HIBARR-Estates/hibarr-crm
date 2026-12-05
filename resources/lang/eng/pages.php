@@ -4422,6 +4422,7 @@ return [
         'failed' => 'Couldn\'t save that change. Try again.',
     ],
     'agent_teams' => [
+        'bulk_rm_pick' => 'Pick at least one person to add or remove.',
         'add_team' => 'Add team',
         'col_team' => 'Team',
         'col_lead' => 'Team lead',

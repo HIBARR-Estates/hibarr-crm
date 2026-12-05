@@ -4326,6 +4326,7 @@ return [
         'failed' => 'Değişiklik kaydedilemedi. Tekrar deneyin.',
     ],
     'agent_teams' => [
+        'bulk_rm_pick' => 'Eklemek veya kaldırmak için en az bir kişi seçin.',
         'add_team' => 'Takım ekle',
         'col_team' => 'Takım',
         'col_lead' => 'Takım lideri',

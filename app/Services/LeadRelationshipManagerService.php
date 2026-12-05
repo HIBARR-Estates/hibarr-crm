@@ -42,6 +42,7 @@ class LeadRelationshipManagerService
         string $source = self::SOURCE_MANUAL,
         bool $canSeeCommission = true,
         ?int $assignedBy = null,
+        bool $notify = true,
     ): ?LeadRelationshipManager {
         if (! app(RecordVisibility::class)->rmEnabled()) {
             return null;
@@ -78,7 +79,9 @@ class LeadRelationshipManagerService
         });
 
         $this->recordTimeline('lead_relationship_manager_added', $lead, $user, $assignedBy);
-        $this->notify($user, $lead, LeadRelationshipManagerAssigned::EVENT_ASSIGNED, $assignedBy);
+        if ($notify) {
+            $this->notify($user, $lead, LeadRelationshipManagerAssigned::EVENT_ASSIGNED, $assignedBy);
+        }
 
         return $row;
     }
@@ -107,6 +110,93 @@ class LeadRelationshipManagerService
         }
 
         return $problems;
+    }
+
+    /** Admin, the lead's owner, or anyone holding manage_lead_relationship_managers. */
+    public function mayManage(Lead $lead, User $user): bool
+    {
+        return in_array('admin', user_roles() ?? [], true)
+            || ($lead->lead_owner !== null && (int) $lead->lead_owner === (int) $user->id)
+            || ! in_array($user->permission('manage_lead_relationship_managers'), [false, null, 'none'], true);
+    }
+
+    /**
+     * Bulk add / remove / replace RMs across leads (the leads list's Bulk update).
+     *
+     * Always per lead through assign()/remove(), so every change is audited and
+     * timeline-logged and every refusal (owner, inactive, other company) holds. Each
+     * added RM gets ONE digest notification, not one per lead.
+     *
+     * @param  list<int>  $leadIds
+     * @param  list<int>  $userIds
+     * @param  'add'|'remove'|'replace'  $mode
+     * @return array{changed:int, skipped:array<string,int>}
+     */
+    public function bulkApply(array $leadIds, array $userIds, string $mode, User $actor, bool $canSeeCommission = true): array
+    {
+        $skipped = ['no_permission' => 0, 'owner' => 0, 'already' => 0, 'not_manager' => 0, 'refused' => 0];
+        $changed = 0;
+        $added = []; // user id => [first lead, count]
+
+        Lead::query()->whereIn('id', $leadIds)->orderBy('id')->chunkById(200, function ($leads) use (
+            $userIds, $mode, $actor, $canSeeCommission, &$skipped, &$changed, &$added
+        ) {
+            $managers = LeadRelationshipManager::query()
+                ->whereIn('lead_id', $leads->pluck('id'))
+                ->get(['lead_id', 'user_id'])
+                ->groupBy('lead_id');
+
+            foreach ($leads as $lead) {
+                if (! $this->mayManage($lead, $actor)) {
+                    $skipped['no_permission']++;
+
+                    continue;
+                }
+
+                $current = ($managers[$lead->id] ?? collect())->pluck('user_id')->map(fn ($id) => (int) $id)->all();
+                $touched = false;
+
+                if ($mode === 'replace') {
+                    foreach (array_diff($current, $userIds) as $userId) {
+                        $touched = $this->remove($lead, $userId) || $touched;
+                    }
+                }
+
+                foreach ($userIds as $userId) {
+                    if ($mode === 'remove') {
+                        if (! in_array($userId, $current, true)) {
+                            $skipped['not_manager']++;
+                        } elseif ($this->remove($lead, $userId)) {
+                            $touched = true;
+                        }
+
+                        continue;
+                    }
+
+                    if ($lead->lead_owner !== null && (int) $lead->lead_owner === $userId) {
+                        $skipped['owner']++;
+                    } elseif (in_array($userId, $current, true)) {
+                        $skipped['already']++;
+                    } elseif ($this->assign($lead, $userId, self::SOURCE_MANUAL, $canSeeCommission, (int) $actor->id, notify: false) !== null) {
+                        $touched = true;
+                        $added[$userId] = [$added[$userId][0] ?? $lead, ($added[$userId][1] ?? 0) + 1];
+                    } else {
+                        $skipped['refused']++;
+                    }
+                }
+
+                $changed += $touched ? 1 : 0;
+            }
+        });
+
+        foreach ($added as $userId => [$firstLead, $count]) {
+            $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
+            if ($user !== null) {
+                $this->notifyDigest($user, $firstLead, $count, (int) $actor->id);
+            }
+        }
+
+        return ['changed' => $changed, 'skipped' => array_filter($skipped)];
     }
 
     public function remove(Lead $lead, int $userId): bool
@@ -230,6 +320,19 @@ class LeadRelationshipManagerService
 
         foreach ($users as $user) {
             $this->notify($user, $lead, $event, user()?->id);
+        }
+    }
+
+    private function notifyDigest(User $user, Lead $lead, int $count, int $actorId): void
+    {
+        if ($actorId === (int) $user->id) {
+            return;
+        }
+
+        try {
+            Notification::send($user, new LeadRelationshipManagerAssigned($lead, LeadRelationshipManagerAssigned::EVENT_BULK_ASSIGNED, $count));
+        } catch (\Throwable $e) {
+            Log::error('Failed to notify lead relationship manager (bulk)', ['user_id' => $user->id, 'error' => $e->getMessage()]);
         }
     }
 
