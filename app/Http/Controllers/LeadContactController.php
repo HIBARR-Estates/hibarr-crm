@@ -597,6 +597,9 @@ class LeadContactController extends AccountBaseController
             ),
             // 'rm' | 'team' when this viewer reaches the lead only through a new grant; drives the header badge.
             'accessVia' => app(\App\Services\Visibility\AccessExplainer::class)->accessViaLead(user(), $leadContact),
+            // What this viewer may do with the lead (edit / delete / move owner / via which grant), server-decided.
+            // Null while crm.record-access-ui is off: the page then keeps its role-based gates.
+            'access' => app(\App\Services\Visibility\RecordAccessPresenter::class)->forLead($leadContact, user()),
             'relationshipManagerPermissions' => [
                 'enabled' => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled(),
                 'can_manage' => in_array('admin', user_roles() ?? [], true)

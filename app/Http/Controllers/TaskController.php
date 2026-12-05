@@ -1867,12 +1867,6 @@ class TaskController extends AccountBaseController
     }
 
     /**
-     * Whether the current user may edit this task.
-     *
-     * Extracted so update() and reschedule() cannot drift apart — a narrower
-     * endpoint with a laxer check is worse than no narrow endpoint.
-     */
-    /**
      * Team / relationship-manager grant for editing a task: applies only to roles scoped to
      * `owned` or `both` (grants never lift a role, D1) and only at the Manage level. Empty
      * without the agent-teams / RM flags, so it changes nothing while they are off.
@@ -1883,19 +1877,15 @@ class TaskController extends AccountBaseController
             && TaskAccess::allows($task, user(), Ability::Manage);
     }
 
+    /**
+     * Whether the current user may edit this task.
+     *
+     * Extracted so update() and reschedule() cannot drift apart — a narrower
+     * endpoint with a laxer check is worse than no narrow endpoint.
+     */
     private function canEditTask(Task $task): bool
     {
-        $taskUsers = $task->users->pluck('id')->toArray();
-        $editTaskPermission = user()->permission('edit_tasks');
-
-        return $editTaskPermission == 'all'
-            || ($editTaskPermission == 'owned' && in_array(user()->id, $taskUsers))
-            || ($editTaskPermission == 'added' && $task->added_by == user()->id)
-            || ($task->project && ($task->project->project_admin == user()->id))
-            || ($editTaskPermission == 'both' && (in_array(user()->id, $taskUsers) || $task->added_by == user()->id))
-            || ($editTaskPermission == 'owned' && (in_array('client', user_roles()) && $task->project && ($task->project->client_id == user()->id)))
-            || ($editTaskPermission == 'both' && (in_array('client', user_roles()) && ($task->project && ($task->project->client_id == user()->id)) || $task->added_by == user()->id))
-            || $this->grantsTaskManage($task, $editTaskPermission);
+        return TaskAccess::canEdit($task, user());
     }
 
     /**

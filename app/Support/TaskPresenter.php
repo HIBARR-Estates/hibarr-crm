@@ -169,6 +169,11 @@ class TaskPresenter
             }
         }
 
+        // Server-decided edit/delete for this viewer (crm.record-access-ui); the key is absent while it is off.
+        if (\App\Services\Visibility\RecordAccessPresenter::enabled() && user() !== null) {
+            $payload['access'] = app(\App\Services\Visibility\RecordAccessPresenter::class)->forTask($task, user());
+        }
+
         return $payload;
     }
 

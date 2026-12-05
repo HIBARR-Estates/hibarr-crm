@@ -55,4 +55,36 @@ final class TaskAccess
 
         return $task->deals()->whereIn('deals.lead_id', $managed)->exists();
     }
+
+    /**
+     * Whether $user may edit $task: the role scope (all / owned / added / both, project admin,
+     * client of the project) or, for owned/both roles, a team / RM Manage grant. The single
+     * implementation of the edit gate the task endpoints and the UI both use.
+     */
+    public static function canEdit(Task $task, User $user, ?string $scope = null): bool
+    {
+        $scope ??= (string) $user->permission('edit_tasks');
+        $userId = (int) $user->id;
+
+        if ($scope === 'all') {
+            return true;
+        }
+
+        $assigneeIds = $task->relationLoaded('users')
+            ? $task->users->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : ($task->exists ? $task->users()->pluck('users.id')->map(fn ($id) => (int) $id)->all() : []);
+        $isAssignee = in_array($userId, $assigneeIds, true);
+        $isAdder = (int) $task->added_by === $userId;
+        $project = $task->project;
+        $isProjectAdmin = $project !== null && (int) $project->project_admin === $userId;
+        $isProjectClient = $project !== null
+            && in_array('client', user_roles() ?? [], true)
+            && (int) $project->client_id === $userId;
+
+        return $isProjectAdmin
+            || ($scope === 'owned' && ($isAssignee || $isProjectClient))
+            || ($scope === 'added' && $isAdder)
+            || ($scope === 'both' && ($isAssignee || $isAdder || $isProjectClient))
+            || (in_array($scope, ['owned', 'both'], true) && self::allows($task, $user, Ability::Manage));
+    }
 }

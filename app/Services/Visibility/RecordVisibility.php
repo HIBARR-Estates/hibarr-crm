@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 final class RecordVisibility
 {
-    /** @var array<int, array{team_id:int, role:string, levels:array<string,TeamVisibilityLevel>, member_ids:list<int>}|null> */
+    /** @var array<int, array{team_id:int, name:string, role:string, levels:array<string,TeamVisibilityLevel>, member_ids:list<int>}|null> */
     private array $teamMemo = [];
 
     public function teamsEnabled(): bool
@@ -25,7 +25,7 @@ final class RecordVisibility
     }
 
     /**
-     * @return array{team_id:int, role:string, levels:array<string,TeamVisibilityLevel>, member_ids:list<int>}|null
+     * @return array{team_id:int, name:string, role:string, levels:array<string,TeamVisibilityLevel>, member_ids:list<int>}|null
      */
     public function teamOf(int $userId): ?array
     {
@@ -64,6 +64,7 @@ final class RecordVisibility
 
         return $this->teamMemo[$userId] = [
             'team_id' => (int) $member->team_id,
+            'name' => (string) $team->name,
             'role' => (string) $member->role,
             'levels' => $levels,
             'member_ids' => $memberIds,

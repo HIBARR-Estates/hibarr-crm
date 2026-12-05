@@ -23,6 +23,7 @@ import {
 } from "./config/leadTourSteps";
 import { resolveLifecycle } from "./adapters/lifecycleAdapter";
 import { canEditLead } from "./adapters/leadEditAccess";
+import useRecordAccess from "@/Hooks/useRecordAccess";
 import { getDossierFieldValue } from "./adapters/dossierAdapter";
 import {
     formatMoneyAmount,
@@ -123,6 +124,19 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     /** Pin quick actions above the workspace when the dossier rail stacks (HIB-1404). */
     const quickActionsInMainColumn = isMobileResponsive && !isDesktopViewport;
     const page = usePage<PageProps>();
+    // Server-decided access to THIS lead (crm.record-access-ui): a View-level team member gets
+    // no edit/delete/owner controls, a Manage-level one or a relationship manager gets edit.
+    // Without it the role scope string decides, as before.
+    const access = useRecordAccess();
+    const editScope = access
+        ? access.can_edit ? "all" : "none"
+        : props.editLeadPermission;
+    const deleteScope = access
+        ? access.can_delete ? "all" : "none"
+        : props.deleteLeadPermission;
+    const canMoveOwner = access
+        ? access.can_transfer === true
+        : props.editLeadPermission !== "none";
     const featureFlags = props.featureFlags ?? page.props.featureFlags;
     const showAiSummary = featureFlags?.["crm.lead-ai-summary"] === true;
     // Fail closed: the strip repeats the tabs and dossier, so it stays hidden unless the flag is on.
@@ -592,7 +606,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                         customFieldCategories={props.customFieldCategories}
                         activeSection={nav.infoSection}
                         onSectionChange={nav.setInfoSection}
-                        editLeadPermission={props.editLeadPermission}
+                        editLeadPermission={editScope}
                     />
                 );
             case "itinerary":
@@ -629,7 +643,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                 return (
                     <FilesTab
                         fields={props.fields}
-                        editLeadPermission={props.editLeadPermission}
+                        editLeadPermission={editScope}
                     />
                 );
             case "marketing":
@@ -732,16 +746,16 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                         }
                         qualificationAnswered={qualificationProgress.answered}
                         qualificationTotal={qualificationProgress.total}
-                        canDelete={props.deleteLeadPermission !== "none"}
+                        canDelete={deleteScope !== "none"}
                         canFindDuplicates={duplicates.canMerge}
-                        canEditOwner={props.editLeadPermission !== "none"}
+                        canEditOwner={canMoveOwner}
                         canEdit={canEditLead(
-                            props.editLeadPermission,
+                            editScope,
                             lead,
                             page.props.auth?.user?.id,
                         )}
                         canUploadPhoto={canEditLead(
-                            props.editLeadPermission,
+                            editScope,
                             lead,
                             page.props.auth?.user?.id,
                         )}
@@ -885,7 +899,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                             <LeadDossier
                                 lead={lead}
                                 canEdit={canEditLead(
-                                    props.editLeadPermission,
+                                    editScope,
                                     lead,
                                     page.props.auth?.user?.id,
                                 )}

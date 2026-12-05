@@ -983,6 +983,8 @@ class DealController extends AccountBaseController
             'fields' => $fields ?: ($formData['customFields'] ?? []),
             'meetingTypes' => $meetingTypes,
             'permissions' => $permissions,
+            // Server-decided edit/delete + the grant it comes through; null while crm.record-access-ui is off.
+            'access' => app(\App\Services\Visibility\RecordAccessPresenter::class)->forDeal($deal, user()),
             'pageTitle' => $deal->name,
             'dealAiSummary' => \App\Support\FeatureFlags::enabled('sales.ai-entity-summary')
                 ? app(\App\Services\EntitySummary\DealSummaryService::class)->getCached($deal)

@@ -4422,6 +4422,7 @@ return [
         'failed' => 'Couldn\'t save that change. Try again.',
     ],
     'agent_teams' => [
+        'via_team_named' => 'Via team {{team}} · {{level}}',
         'effect_already_all' => '{{count}} of the members already see everything through their role, so this changes nothing for them.',
         'effect_blocked' => '{{count}} of the members can\'t be widened: their role limits them to records they added, or gives no access. Change their role to let this apply.',
         'bulk_rm_pick' => 'Pick at least one person to add or remove.',
