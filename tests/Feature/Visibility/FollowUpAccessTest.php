@@ -81,7 +81,7 @@ class FollowUpAccessTest extends TestCase
         $this->seedMeeting(id: 2, addedBy: 7); // mine
         $this->seedMeeting(id: 3, addedBy: 99); // stranger's
 
-        foreach (['all' => [1, 2, 3], 'owned' => [1, 2], 'both' => [1, 2], 'added' => [2], 'none' => []] as $scope => $expected) {
+        foreach (['all' => [1, 2, 3], 'added' => [1, 2], 'none' => []] as $scope => $expected) {
             $viewer = $this->mockUser(7);
             $viewer->shouldReceive('permission')->with('view_lead_follow_up')->andReturn($scope);
 

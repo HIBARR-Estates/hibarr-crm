@@ -90,6 +90,12 @@ the server really lets them — grants never lower a role, D1). Two different co
 
 ---
 
+## Implementation status
+
+**Branch `feat/agent-teams-record-access-server` (Phase 0 + 1, server side):** tasks list team scope (`TaskVisibilityService::scopeListable`) and task Manage grants on the inline edit/status gates; meeting Manage grants (`FollowUpAccess::ownsOrManages`) and the role-scoped list (`crm.meetings-role-scoped-list`); team calls (`crm.team-calls`: `CallAccess::teamCallUserIds/resolveUserScope`, `scope=mine|team|all` on the call log, recordings, sidebar prop `canViewTeamCalls`); bulk relationship managers (`crm.lead-bulk-relationship-managers`: field with Add/Remove/Replace modes, `LeadRelationshipManagerService::bulkApply`, one digest notification); Phase 0 role-effect hints in team settings. **Not yet built:** Phase 2 (per-record `access` prop + UI gates), Phase 3 (scope pills, cookie, default Mine), Phase 4 (team name badges), What's New, `crm.record-*` flags are registered but unused. Nothing has been run (no vendor dir / build here).
+
+---
+
 ## 3. Plan
 
 Order matters: **0 → 1 → 2 → 3 → 4 → 5**. Each phase is shippable on its own behind the existing flags.
@@ -105,10 +111,9 @@ Order matters: **0 → 1 → 2 → 3 → 4 → 5**. Each phase is shippable on i
 ### Phase 1 — Server: make every list and write honour the grants
 1. **Tasks:** replace `scopeVisibleToUser` in `filteredTasksQuery()` / `agentIndex` / counts with a new `TaskVisibilityService::scopeListable($q, $user)` = `added_by|created_by|assignee` **OR** `TaskAccess::applyOwned(View)` (only when role ∈ added/owned/both and flag on). Same for `TaskFilterCountsService` so pill counts match.
 2. **Meetings:** make the list follow the role scope like deals/leads/tasks (D22). Replace `scopeAccessibleToUser()` with a role-aware version:
-   - `none` → nothing (already aborts); `all` (or admin) → every meeting of the company;
-   - `added` → creator **or participant** (today's floor, so nobody loses a meeting they see now);
-   - `owned` / `both` → floor **plus** teammates' meetings (`FollowUpAccess::addedByIds` at the viewer's level) — grants widen only for these roles, exactly as for deals.
-   Then `FollowUpAccess::allows(DealFollowUp, User, Ability)` (creator, participant, teammate-created/participating at the viewer's level) wired into `authorizeSummaryWrite` and the update/reschedule/attendance/status endpoints (grep `edit_lead_follow_up` in `MeetingsController`, `DealController`, `LeadContactController`); delete stays creator-only (D24). **Behaviour change** for roles with `view_lead_follow_up = all` (they now see all meetings) — call out in What's New; verify against the real role matrix before shipping.
+   - `none` → nothing; `all` (or admin) → every meeting of the company;
+   - any other scope (meetings only have `all` / `added` / `none`, so `added` is the normal one) → today's set: creator **or participant**, plus teammates' meetings at the viewer's meetings level. Nobody loses a meeting they see now.
+   Then `FollowUpAccess::allows(DealFollowUp, User, Ability)` (creator, participant, teammate-created/participating at the viewer's level) wired into `authorizeSummaryWrite` and the update/reschedule/attendance/status endpoints (grep `edit_lead_follow_up` in `MeetingsController`, `DealController`, `LeadContactController`); delete stays creator-only (D24). **Behaviour change** for roles with `view_lead_follow_up = all` — and `all` is the default for new roles (`PermissionRole`) — who now see every meeting (shipped dark behind `crm.meetings-role-scoped-list`) — call out in What's New; verify against the real role matrix before shipping.
 3. **Tasks writes:** grep every `hasPermission(` / `hasOwnedPermission(` / `hasBothPermission(` / `checkAccess(…'edit_tasks'` call missing an `Ability` argument and add it (D25).
 4. **Calls:** `CallAccess::canViewTeamCalls($user)` (calls_level ≥ view or team lead) and `teamCallUserIds($user)`; `TelephonyCallLogController` accepts `scope=team` (filters `user_id IN team`), recordings: `canPlayRecording` also true for a teammate's call at `view` (D26).
 5. Deals/leads: no query change; verify `DealAccess::allows` honours `view` vs `manage` for show vs edit gates (it does), add a regression test per role scope (`all/added/owned/both/none`) × level (`hidden/view/manage`).

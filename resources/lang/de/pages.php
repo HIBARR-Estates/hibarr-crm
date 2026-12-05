@@ -4348,6 +4348,8 @@ return [
         'failed' => 'Die Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.',
     ],
     'agent_teams' => [
+        'effect_already_all' => '{{count}} der Mitglieder sehen über ihre Rolle bereits alles, für sie ändert das nichts.',
+        'effect_blocked' => '{{count}} der Mitglieder können nicht erweitert werden: Ihre Rolle beschränkt sie auf selbst angelegte Datensätze oder gibt keinen Zugriff. Ändern Sie die Rolle, damit dies greift.',
         'bulk_rm_pick' => 'Wählen Sie mindestens eine Person zum Hinzufügen oder Entfernen.',
         'add_team' => 'Team hinzufügen',
         'col_team' => 'Team',

@@ -36,8 +36,9 @@ class MeetingVisibilityService
     public static function scopeAccessibleToUser(Builder|Relation $query, User $user): Builder|Relation
     {
         // crm.meetings-role-scoped-list: the list follows the view_lead_follow_up role scope like every
-        // other entity — `all` lists everything, `added` keeps the personal set (creator / participant,
-        // no team grants), `owned`/`both` get the personal set plus teammates'. Off: personal + teammates.
+        // other entity — `all` lists every meeting, `none` lists nothing, and the other scopes (`added`
+        // is the usual one; meetings have no owned/both) keep the personal set (creator / participant)
+        // plus teammates' per the team's meetings level. Off: personal + teammates for every role.
         if (self::roleScopedList()) {
             $scope = $user->permission('view_lead_follow_up');
             if ($scope === 'all') {
@@ -45,9 +46,6 @@ class MeetingVisibilityService
             }
             if ($scope === 'none') {
                 return $query->whereRaw('1 = 0');
-            }
-            if ($scope === 'added') {
-                return $query->where(fn ($q) => $q->visibleToUser((int) $user->id));
             }
         }
 
