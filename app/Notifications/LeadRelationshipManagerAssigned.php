@@ -14,6 +14,9 @@ class LeadRelationshipManagerAssigned extends BaseNotification
 {
     public const EVENT_ASSIGNED = 'assigned';
 
+    /** One digest for a bulk assignment: "added to N leads" instead of N notices. */
+    public const EVENT_BULK_ASSIGNED = 'bulk_assigned';
+
     public const EVENT_OWNER_CHANGED = 'owner_changed';
 
     public const EVENT_INBOUND_ACTIVITY = 'inbound_activity';
@@ -30,8 +33,12 @@ class LeadRelationshipManagerAssigned extends BaseNotification
 
     public ?int $companyId = null;
 
-    public function __construct(Lead $lead, string $event = self::EVENT_ASSIGNED)
+    /** Leads covered by a bulk digest (1 otherwise). */
+    public int $count = 1;
+
+    public function __construct(Lead $lead, string $event = self::EVENT_ASSIGNED, int $count = 1)
     {
+        $this->count = $count;
         $this->leadId = (int) $lead->id;
         $this->leadName = $this->safeMailText($lead->getAttributes()['client_name'] ?? $lead->client_name ?? '', 200);
         $this->event = $event;
@@ -54,6 +61,7 @@ class LeadRelationshipManagerAssigned extends BaseNotification
     public function toArray($notifiable): array
     {
         $key = match ($this->event) {
+            self::EVENT_BULK_ASSIGNED => 'email.leadRelationshipManager.bulkAssigned',
             self::EVENT_OWNER_CHANGED => 'email.leadRelationshipManager.ownerChanged',
             self::EVENT_INBOUND_ACTIVITY => 'email.leadRelationshipManager.inboundActivity',
             self::EVENT_SLA_BREACHED => 'email.leadRelationshipManager.slaBreached',
@@ -66,7 +74,7 @@ class LeadRelationshipManagerAssigned extends BaseNotification
             'name' => $this->leadName,
             'event' => $this->event,
             'title' => __('email.leadRelationshipManager.subject'),
-            'text' => $this->safeMailText(__($key, ['name' => $this->leadName]), 240),
+            'text' => $this->safeMailText(__($key, ['name' => $this->leadName, 'count' => $this->count]), 240),
         ];
     }
 }

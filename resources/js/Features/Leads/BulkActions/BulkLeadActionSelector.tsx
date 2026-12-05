@@ -1,7 +1,9 @@
 import React, { useMemo } from "react";
 import BulkDeleteLeads from "./BulkDeleteLeads";
 import BulkExportModal from "@/Features/BulkActions/BulkExportModal";
-import { LEAD_EXPORT_FIELDS } from "./exportFieldConfig";
+import { LEAD_EXPORT_FIELDS, LEAD_EXPORT_FINANCIAL_FIELDS } from "./exportFieldConfig";
+import { usePage } from "@inertiajs/react";
+import type { PageProps } from "@/Components/DashboardLayout";
 import BulkMergeLeads from "../Merge/BulkMergeLeads";
 import BulkUpdateModal from "@/Features/BulkActions/BulkUpdateModal";
 import useLeadMergeAccess from "../Merge/useLeadMergeAccess";
@@ -56,11 +58,33 @@ const BulkLeadActionSelector: React.FC<Props> = ({
     const canDelete = hasPermission("delete_lead");
     const isAdmin = useIsAdminRole();
     const canExport = isAdmin;
+    // Set by the Leads index: feature on and the viewer may see financial figures.
+    const { props: pageProps } = usePage<
+        PageProps & {
+            canViewFinancials?: boolean;
+            featureFlags?: Record<string, boolean>;
+        }
+    >();
+    const relationshipManagersEnabled =
+        pageProps.featureFlags?.["crm.lead-relationship-managers"] === true &&
+        pageProps.featureFlags?.["crm.lead-bulk-relationship-managers"] === true;
+    const exportFields = useMemo(
+        () =>
+            pageProps.canViewFinancials === true
+                ? [...LEAD_EXPORT_FIELDS, ...LEAD_EXPORT_FINANCIAL_FIELDS]
+                : LEAD_EXPORT_FIELDS,
+        [pageProps.canViewFinancials],
+    );
 
     // Admin-only fields (added by / referrer) ride in the same workbench.
     const updateFields = useMemo(
-        () => createLeadBulkUpdateFields({ ...updateOptions, isAdmin }),
-        [updateOptions, isAdmin],
+        () =>
+            createLeadBulkUpdateFields({
+                ...updateOptions,
+                isAdmin,
+                relationshipManagersEnabled,
+            }),
+        [updateOptions, isAdmin, relationshipManagersEnabled],
     );
     const canMergeLeads = useLeadMergeAccess();
     const canMerge =
@@ -164,7 +188,7 @@ const BulkLeadActionSelector: React.FC<Props> = ({
                     target={target}
                     onClose={onClose}
                     open={action === "export"}
-                    fields={LEAD_EXPORT_FIELDS}
+                    fields={exportFields}
                     endpoint={route("lead-contact.export")}
                     entityLabel="leads"
                 />

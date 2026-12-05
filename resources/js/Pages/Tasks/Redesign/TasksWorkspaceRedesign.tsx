@@ -14,6 +14,7 @@ import { useFilter } from "@/contexts/FilterContext";
 import useTaskStatus from "@/Hooks/useTaskStatus";
 import type { Task } from "@/Types/Task";
 import type { TasksIndexProps } from "@/Pages/Tasks/Index";
+import { rememberRecordScope } from "@/Hooks/useRecordScope";
 import type { GroupMode, QuickFilterCounts, QuickFilterKey } from "./components/TasksFilterBar";
 import TasksPagination from "./components/TasksPagination";
 import TasksBulkBar from "./components/TasksBulkBar";
@@ -131,6 +132,7 @@ export default function TasksWorkspaceRedesign({
     openMode,
     openCreate,
     featureFlags,
+    recordScope = null,
 }: TasksWorkspaceRedesignProps) {
     const { td } = useTd();
     const { t } = useTranslation();
@@ -170,6 +172,13 @@ export default function TasksWorkspaceRedesign({
         (filters as { quick_filter?: string } | undefined)?.quick_filter ??
         "all"
     ) as QuickFilterKey;
+
+    // Mine / Team pills (crm.record-scope-pills): the page reopens on the last one used.
+    useEffect(() => {
+        if (recordScope) {
+            rememberRecordScope("tasks", recordScope.userId, quickFilter);
+        }
+    }, [recordScope, quickFilter]);
 
     const patchTasks = useCallback((updater: (prev: Task[]) => Task[]) => {
         setBoardTasks(updater);
@@ -337,6 +346,7 @@ export default function TasksWorkspaceRedesign({
     const counts: QuickFilterCounts = taskQuickCounts ?? {
         all: stats.total,
         mine: 0,
+        team: 0,
         byme: 0,
         open: Math.max(0, stats.total - stats.completed),
         today: stats.dueToday,
@@ -456,7 +466,8 @@ export default function TasksWorkspaceRedesign({
         router.get(
             route("tasks.index"),
             mergeQueryParams({
-                quick_filter: key === "all" ? "" : key,
+                // With the scope pills on, a missing param means "the remembered pill", so All is explicit.
+                quick_filter: key === "all" && !recordScope ? "" : key,
                 page: 1,
             }),
             {
@@ -599,6 +610,7 @@ export default function TasksWorkspaceRedesign({
                 activeFilterCount={activeCount}
                 onOpenFilters={openDrawer}
                 totalItems={pagedTableTasks.total}
+                team={recordScope?.team ?? null}
             />
 
             <div

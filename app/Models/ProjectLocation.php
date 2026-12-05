@@ -201,10 +201,14 @@ class ProjectLocation extends BaseModel
                 $infrastructure = Infrastructure::find($item['infrastructure_id']);
                 if ($infrastructure) {
                     $result[] = [
-                        'name' => $infrastructure->name,
+                        // `name` is the catalog slug; `label` is what users see.
+                        'name' => $infrastructure->label ?: $infrastructure->name,
                         'icon' => $infrastructure->icon,
                         'travelTimeInMin' => $item['travelTimeInMin'] ?? null,
-                        'image' => $item['image'] ?? null,
+                        // Per-location override first, then the catalog image.
+                        'image' => !empty($item['image'])
+                            ? $item['image']
+                            : ($infrastructure->image_url ?? null),
                     ];
                     continue;
                 }
@@ -239,7 +243,8 @@ class ProjectLocation extends BaseModel
                 $airport = Airport::find($item['airport_id']);
                 if ($airport) {
                     $result[] = [
-                        'name' => $airport->name,
+                        // `name` is the catalog slug; `label` is what users see.
+                        'name' => $airport->label ?: $airport->name,
                         'code' => $airport->code,
                         'travelTimeInMin' => $item['travelTimeInMin'] ?? null,
                         'image' => !empty($item['image'])

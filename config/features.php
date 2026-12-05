@@ -39,6 +39,8 @@ return [
         'crm.flight-itinerary-extraction',
         'crm.deal-analysis',
         'crm.leads-filter-v2',
+        // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
+        'crm.lead-financial-assessments',
         'crm.expose-share-links',
         'crm.deal-exposes-tab',
         'crm.tasks-workspace-redesign',
@@ -59,6 +61,18 @@ return [
         'crm.team-dashboard',
         'crm.agent-teams',
         'crm.lead-relationship-managers',
+        // Agent-team / relationship-manager follow-ups (plan: .claude/briefs/agent-teams-followups.md). Each is a
+        // child of the flag named and is off-by-default behaviour-identical to before it.
+        // Server-driven per-record access (can edit / delete / via team) drives the lead, deal, task and meeting UI.
+        'crm.record-access-ui',
+        // Mine / Team / All scope pills on the entity lists, the remembered pill and the Mine default.
+        'crm.record-scope-pills',
+        // Meetings list follows the view_lead_follow_up role scope (all = every meeting).
+        'crm.meetings-role-scoped-list',
+        // Team calls page and teammates' recordings, driven by the team calls level.
+        'crm.team-calls',
+        // Bulk-update field to add / remove / replace relationship managers on selected leads.
+        'crm.lead-bulk-relationship-managers',
         // Company-wide dashboard (?view=leadership) and its switcher tab (HIB-1330); cleanup HIB-1952.
         'crm.company-dashboard',
         'crm.partner-flag-routing',

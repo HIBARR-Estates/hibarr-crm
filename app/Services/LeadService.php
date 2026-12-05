@@ -11,9 +11,14 @@ use App\Models\PipelineStage;
 use App\Models\Task;
 use App\Models\TaskboardColumn;
 use App\Models\User;
+use App\Services\FinancialAssessment\LeadFinancialFilters;
 use App\Services\Visibility\Ability;
+use App\Services\Visibility\Entity;
 use App\Services\Visibility\FollowUpAccess;
 use App\Services\Visibility\LeadAccess;
+use App\Services\Visibility\RecordAccessPresenter;
+use App\Services\Visibility\RecordScope;
+use App\Services\Visibility\RecordVisibility;
 use App\Support\ExclusionFilter;
 use App\Support\LeadSearchQuery;
 use App\Support\TaskWallClock;
@@ -39,6 +44,7 @@ class LeadService
         'lead_origin',
         'category_id',
         'lead_owner_id',
+        'relationship_manager_id',
         'added_by_id',
         'referred_by_agent_id',
         'lifecycle_status_id',
@@ -65,6 +71,18 @@ class LeadService
         'utm_audience',
         'next_action',
         'contact_status',
+        // Financial assessment filters (LeadFinancialFilters; ignored while the feature flag is off).
+        'fa_has',
+        'fa_verified',
+        'fa_age_days_max',
+        'fa_type',
+        'fa_certainty',
+        'min_fa_available_now',
+        'max_fa_available_now',
+        'min_fa_income_monthly',
+        'max_fa_income_monthly',
+        'min_fa_disposable_monthly',
+        'max_fa_disposable_monthly',
     ];
 
     /**
@@ -90,9 +108,12 @@ class LeadService
      */
     private const MODE_FILTER_MODES = [
         'lead_owner_id' => ['not_in', 'empty', 'any'],
+        'relationship_manager_id' => ['not_in', 'empty', 'any'],
         'referred_by_agent_id' => ['not_in', 'empty', 'any'],
         'added_by_id' => ['not_in'],
         'contact_score' => ['empty'],
+        // "Has no line of these types" — a lead with no assessment has none, so it matches too.
+        'fa_type' => ['not_in'],
     ];
 
     /**
@@ -112,6 +133,7 @@ class LeadService
         'lead_origin',
         'category_id',
         'lead_owner_id',
+        'relationship_manager_id',
         'added_by_id',
         'referred_by_agent_id',
         'lifecycle_status_id',
@@ -132,6 +154,7 @@ class LeadService
         // answers take `not_in` (answer is not X) and `empty` (no answer yet).
         'contact_score',
         'qualification_answer_values',
+        'fa_type',
     ];
 
     /** Option-valued custom field types that can appear in the Leads filter modal. */
@@ -181,6 +204,11 @@ class LeadService
                 'leads.languages', 'leads.date_of_birth', 'leads.age', 'leads.age_range', 'leads.nationality', 'leads.occupation',
             ]);
 
+        // The figures the optional "Available now" column shows (one indexed row per lead).
+        if (LeadFinancialFilters::enabled()) {
+            $query->with('financialSummary:lead_id,currency,available_now,available_now_overridden,verified,as_of_date,refresh_due_on');
+        }
+
         // Next action date as a select expression so the column can be sorted
         // and filtered server-side; the display payload is attached per page
         // below by attachNextActions().
@@ -210,6 +238,7 @@ class LeadService
         });
 
         $this->attachNextActions($leads->getCollection());
+        $this->attachVisibleVia($leads->getCollection());
 
         return $leads;
     }
@@ -348,6 +377,50 @@ class LeadService
      * ids: nextActionAtSql() only yields a date, and the cell needs to say what
      * the action is. Predicates here must stay in step with that expression.
      */
+    /**
+     * Marks the rows the viewer sees only because of their agent team or a relationship-manager
+     * link, so the list can say why (crm.record-access-ui). Rows they own or added, and every row
+     * for a role that lists everyone's leads, get nothing.
+     */
+    private function attachVisibleVia(EloquentCollection $leads): void
+    {
+        $user = user();
+        if ($user === null || $leads->isEmpty() || ! RecordAccessPresenter::enabled()) {
+            return;
+        }
+        if ((string) $user->permission('view_lead') === 'all') {
+            return;
+        }
+
+        $me = (int) $user->id;
+        $rv = app(RecordVisibility::class);
+        $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
+        $managed = $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
+        $team = $mates === [] ? null : ($rv->teamOf($me)['name'] ?? null);
+
+        foreach ($leads as $lead) {
+            $owner = $lead->lead_owner !== null ? (int) $lead->lead_owner : null;
+            $via = null;
+            if ($owner === $me || (int) $lead->added_by === $me) {
+                $via = null;
+            } elseif (isset($managed[(int) $lead->id])) {
+                $via = 'rm';
+            } elseif ($owner !== null && in_array($owner, $mates, true)) {
+                $via = 'team';
+            }
+            $lead->setAttribute('visible_via', $via);
+            $lead->setAttribute('visible_team', $via === 'team' ? $team : null);
+
+            // What the row menu may offer for a lead seen only through a grant. Rows the viewer
+            // owns or added keep the role-based menu (null), as before.
+            $rules = ['added' => 'added_by', 'owned' => LeadAccess::OWNER_RULE];
+            $lead->setAttribute('row_access', $via === null ? null : [
+                'can_edit' => PermissionService::checkAccess($user, 'edit_lead', $lead, $rules)['canAccess'],
+                'can_delete' => PermissionService::checkAccess($user, 'delete_lead', $lead, $rules)['canAccess'],
+            ]);
+        }
+    }
+
     private function attachNextActions(EloquentCollection $leads): void
     {
         $leadIds = $leads->pluck('id')->all();
@@ -667,6 +740,46 @@ class LeadService
      * leads (added_by, created_at, mobile, gender, company_id, ...), so an
      * unqualified predicate fails as ambiguous once a joined sort is active.
      */
+    /**
+     * The Mine / Team / All pill (crm.record-scope-pills). Only narrows the role scope applied
+     * before it. Mine = leads I own, plus leads I added when my role lists those, plus leads I
+     * manage as relationship manager. Team = leads owned by a teammate, minus any that are also
+     * mine through the RM link. All = no extra filter.
+     */
+    private function applyRecordScope(Builder $query, Request $request): void
+    {
+        $user = user();
+        $scope = $user ? RecordScope::requested($request, $user, Entity::Leads) : null;
+        if ($scope === null || $scope === RecordScope::ALL) {
+            return;
+        }
+
+        $me = (int) $user->id;
+        $rv = app(RecordVisibility::class);
+        $managed = $rv->rmEnabled() ? $rv->managedLeadIds($me) : null;
+
+        if ($scope === RecordScope::TEAM) {
+            $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
+            $query->whereIn('leads.lead_owner', $mates === [] ? [0] : $mates);
+            if ($managed !== null) {
+                $query->whereNotIn('leads.id', $managed);
+            }
+
+            return;
+        }
+
+        $addedToo = in_array((string) $user->permission('view_lead'), ['added', 'both'], true);
+        $query->where(function ($w) use ($me, $addedToo, $managed) {
+            $w->where('leads.lead_owner', $me);
+            if ($addedToo) {
+                $w->orWhere('leads.added_by', $me);
+            }
+            if ($managed !== null) {
+                $w->orWhereIn('leads.id', $managed);
+            }
+        });
+    }
+
     private function applyFilters(Builder $query, Request $request): void
     {
         $search = $this->normalizeSearch($request->get('search'));
@@ -682,10 +795,13 @@ class LeadService
             };
         }
 
+        $this->applyRecordScope($query, $request);
+
         $this->applyColumnFilter($query, $this->listFilter($request, 'lead_source'), 'leads.source_id');
         $this->applyColumnFilter($query, $this->listFilter($request, 'lead_origin'), 'leads.lead_origin_id');
         $this->applyCategoryFilter($query, $this->listFilter($request, 'category_id'));
         $this->applyColumnFilter($query, $this->listFilter($request, 'lead_owner_id'), 'leads.lead_owner');
+        $this->applyRelationshipManagerFilter($query, $this->listFilter($request, 'relationship_manager_id'));
         $this->applyColumnFilter($query, $this->listFilter($request, 'added_by_id'), 'leads.added_by');
         $this->applyColumnFilter($query, $this->listFilter($request, 'referred_by_agent_id'), 'leads.referred_by_agent_id');
 
@@ -721,6 +837,7 @@ class LeadService
         $this->applyMarketingFilters($query, $request);
         $this->applyQualificationFilter($query, $request);
         $this->applyCustomFieldFilters($query, $request);
+        app(LeadFinancialFilters::class)->apply($query, $request);
     }
 
     /**
@@ -752,6 +869,22 @@ class LeadService
     private function applyColumnFilter(Builder $query, ?array $filter, string $column, bool $isText = false): void
     {
         ExclusionFilter::column($query, $filter, $column, $isText);
+    }
+
+    /**
+     * Relationship managers (RMs) are many-to-many (`lead_relationship_managers`), so this uses the
+     * relation form of the shared filter: is one of / not in / empty / any. It does nothing while the
+     * RM feature is off: the table is unused then, and "empty" would match every lead.
+     *
+     * @param  array{0: string, 1: array<int, string>}|null  $filter
+     */
+    private function applyRelationshipManagerFilter(Builder $query, ?array $filter): void
+    {
+        if ($filter === null || ! app(RecordVisibility::class)->rmEnabled()) {
+            return;
+        }
+
+        ExclusionFilter::relation($query, $filter, 'relationshipManagers', 'users.id');
     }
 
     /**
@@ -998,10 +1131,26 @@ class LeadService
                 continue;
             }
 
+            // Financial filters carry a fixed word or a number; anything else would filter nothing.
+            if (is_string($key) && ! self::isValidFinancialFilterValue($key, $value)) {
+                continue;
+            }
+
             $cleaned[$key] = $value;
         }
 
         return $cleaned;
+    }
+
+    private static function isValidFinancialFilterValue(string $key, mixed $value): bool
+    {
+        return match (true) {
+            $key === 'fa_has' => is_string($value) && in_array($value, LeadFinancialFilters::HAS, true),
+            $key === 'fa_verified' => in_array((string) $value, ['1', '0'], true),
+            $key === 'fa_age_days_max' => is_numeric($value) && (int) $value >= 0,
+            (bool) preg_match('/^(min|max)_fa_/', $key) => is_numeric($value),
+            default => true,
+        };
     }
 
     /**
@@ -1282,6 +1431,24 @@ class LeadService
             // empty cell is never the most urgent row on the page.
             if ($sortBy === 'next_action') {
                 $query->orderByRaw("next_action_at is null, next_action_at {$sortDirection}");
+
+                return;
+            }
+
+            // Who to contact next: the soonest running contact deadline first (a late one is the soonest
+            // of all). Leads with no running clock sort last in both directions.
+            if ($sortBy === 'contact_due') {
+                $query->orderByRaw(
+                    "(select min(lcs.due_at) from lead_contact_slas lcs where lcs.lead_id = leads.id and lcs.status = 'running') is null, "
+                    ."(select min(lcs.due_at) from lead_contact_slas lcs where lcs.lead_id = leads.id and lcs.status = 'running') {$sortDirection}"
+                );
+
+                return;
+            }
+
+            // Available now (financial assessment); leads with no assessment sort last both ways.
+            if ($sortBy === LeadFinancialFilters::SORT_KEY && LeadFinancialFilters::enabled()) {
+                app(LeadFinancialFilters::class)->applySort($query, $sortDirection);
 
                 return;
             }

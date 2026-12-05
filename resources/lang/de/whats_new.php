@@ -264,5 +264,28 @@ return [
                 '4' => 'Zum Entfernen klicken Sie auf den Avatar oder öffnen den Dialog erneut und klicken neben dem Namen auf Entfernen.',
             ],
         ],
+        'lead-financial-assessments' => [
+            'title' => 'Finanzbewertungen',
+            'summary' => 'Erfassen Sie die Finanzen eines Leads, halten Sie sie aktuell und filtern Sie Ihre Leads danach.',
+            'body' => 'Der neue Reiter Finanzen bei einem Lead enthält datierte Momentaufnahmen von Einkommen, Ersparnissen und Verpflichtungen. Jede Aktualisierung wird als neue Momentaufnahme gespeichert, sodass Sie immer sehen, was sich geändert hat, und in der Lead-Liste finden Sie Leads danach, was sie sich leisten können.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead und wählen Sie den Reiter Finanzen.',
+                '2' => 'Klicken Sie auf Bewertung starten (oder Bewertung aktualisieren, sobald es eine gibt) und fügen Sie Einkommen, Ersparnisse, Finanzierungsquellen oder Verpflichtungen mit Position hinzufügen hinzu.',
+                '3' => 'Legen Sie bei jeder Position Betrag, Währung und Sicherheit fest (Bestätigt, Wahrscheinlich oder Unsicher). Alles wird laufend gespeichert; mit Speichern und schließen machen Sie später weiter.',
+                '4' => 'Klicken Sie auf Prüfen und abschließen, um die Summen zu kontrollieren und die Zahlen festzuhalten. Ein Entwurf zählt erst, wenn Sie das getan haben.',
+                '5' => 'Um festzuhalten, dass Sie den Nachweis geprüft haben, klicken Sie bei der aktuellen Bewertung auf Als geprüft markieren.',
+                '6' => 'Mit Bewertungen vergleichen sehen Sie, was sich zwischen zwei Momentaufnahmen geändert hat. In der Lead-Liste öffnen Sie Filter und wählen Finanzen, um Leads danach zu finden, was sie sich leisten können.',
+            ],
+        ],
+        'automation-categories-pages-errors' => [
+            'title' => 'Automatisierungs-Kategorien, Seiten und klarere Speicherfehler',
+            'summary' => 'Gruppieren Sie Automatisierungen nach Kategorie, blättern Sie durch die Liste und sehen Sie genau, warum das Speichern abgelehnt wurde.',
+            'body' => 'Jeder Bereich der Automatisierungen hat jetzt eine eigene Seite, die Liste lässt sich seitenweise durchblättern, und neben Aktiv und Pausiert gibt es Kategoriefilter. Lässt sich eine Automatisierung nicht speichern, nennt die Meldung jetzt den Schritt und was zu korrigieren ist. Bei Leads kann der Schritt „Feldwert setzen“ deutlich mehr Felder ändern – die Werte wählen Sie per Dropdown nach Namen aus.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Automatisierung, dann Automatisierungen. Mit den Kategorie-Schaltflächen unter Aktiv und Pausiert filtern Sie die Liste, mit den Seitenschaltflächen unten blättern Sie.',
+                '2' => 'Öffnen Sie eine Automatisierung und geben Sie neben Priorität eine Kategorie ein (oder wählen Sie eine bereits verwendete). Speichern Sie dann.',
+                '3' => 'Fügen Sie bei einer Lead-Automatisierung einen Schritt „Feldwert setzen“ hinzu. Wählen Sie das Feld, z. B. Lead-Status, Lead-Eigentümer oder Lead-Kategorie, und dann den Wert aus dem Dropdown.',
+            ],
+        ],
     ],
 ];

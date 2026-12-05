@@ -68,6 +68,8 @@ export function canDeleteTask(
     permissions: TaskPermissionSet | undefined,
     userId: number,
 ): boolean {
+    // The server's per-task answer (crm.record-access-ui) wins when present.
+    if (task.access) return task.access.can_delete;
     return hasTaskScopePermission(task, permissions?.delete_tasks, userId);
 }
 
@@ -81,6 +83,9 @@ export function canEditTask(
     permissions: TaskPermissionSet | undefined,
     userId: number,
 ): boolean {
+    // The server's per-task answer (crm.record-access-ui) wins when present: it knows about
+    // team Manage grants and relationship managers, which the role scope string cannot.
+    if (task.access) return task.access.can_edit;
     return hasTaskScopePermission(task, permissions?.edit_tasks, userId);
 }
 

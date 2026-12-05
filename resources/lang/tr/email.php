@@ -157,6 +157,7 @@ return [
     'leadRelationshipManager' => [
         'subject' => 'İlişki yöneticisi',
         'assigned' => ':name için ilişki yöneticisi olarak eklendiniz.',
+        'bulkAssigned' => ':count lead için ilişki yöneticisi olarak eklendiniz.',
         'inboundActivity' => ':name için yeni mesaj.',
         'slaBreached' => ':name ile iletişim süresi doldu.',
         'teamLeadAssigned' => 'Ekip üyelerinizden birine bir lead atandı: :name.',

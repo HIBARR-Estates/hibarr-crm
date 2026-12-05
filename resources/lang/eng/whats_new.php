@@ -273,5 +273,28 @@ return [
                 '4' => 'To remove one, click their avatar, or reopen the dialog and click Remove next to their name.',
             ],
         ],
+        'lead-financial-assessments' => [
+            'title' => 'Financial assessments',
+            'summary' => 'Record a lead\'s finances, keep them up to date, and filter your leads by them.',
+            'body' => 'The new Financials tab on a lead holds dated snapshots of their income, savings and commitments. Each update is saved as a new snapshot, so you can always see what changed, and you can find leads by what they can afford in the Leads list.',
+            'guide' => [
+                '1' => 'Open a lead and choose the Financials tab.',
+                '2' => 'Click Start assessment (or Update assessment once there is one) and add each income, saving, funding source or commitment with Add line.',
+                '3' => 'Set the amount, currency and how sure you are (Confirmed, Likely or Uncertain) on each line. Everything saves as you go; use Save and close to come back later.',
+                '4' => 'Click Review and finalise to check the totals and freeze the figures. A draft is not counted until you do this.',
+                '5' => 'To record that you have checked the proof, click Mark as verified on the current assessment.',
+                '6' => 'Click Compare assessments to see what changed between two snapshots. In the Leads list, open Filters and choose Financial to find leads by what they can afford.',
+            ],
+        ],
+        'automation-categories-pages-errors' => [
+            'title' => 'Automation categories, pages and clearer save errors',
+            'summary' => 'Group automations by category, page through the list, and see exactly why a save was rejected.',
+            'body' => 'The automations list now has its own page for every screen, a page selector, and category filters next to Active and Paused. When an automation can\'t be saved, you now get a message naming the step and what to fix. Lead "Set field value" steps can update many more lead fields, picked from dropdowns by name.',
+            'guide' => [
+                '1' => 'Open Settings, then Automation, then Automations. Use the category buttons under Active and Paused to filter the list, and the page buttons at the bottom to move between pages.',
+                '2' => 'Open an automation and type a Category (or pick one you\'ve used before) next to Priority, then save.',
+                '3' => 'On a lead automation, add a Set field value step. Choose the field, such as Lead Status, Lead Owner or Lead Category, then choose the value from the dropdown.',
+            ],
+        ],
     ],
 ];

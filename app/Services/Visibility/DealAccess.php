@@ -48,4 +48,46 @@ final class DealAccess
 
         return $deal->lead_id !== null && $rv->isRelationshipManager($userId, (int) $deal->lead_id);
     }
+
+    /**
+     * The Mine / Team pill on the deals list (crm.record-scope-pills); only narrows what the role
+     * scope already allows. Mine = deals where I am the agent, a participant or a watcher, or
+     * that belong to a lead I manage as relationship manager. Team = deals whose agent or a
+     * participant is a teammate, minus anything that is also mine. All = no extra filter.
+     */
+    public static function applyRecordScope(Builder $q, User $user, string $scope): void
+    {
+        if ($scope === RecordScope::ALL) {
+            return;
+        }
+
+        $me = (int) $user->id;
+        $rv = app(RecordVisibility::class);
+        $mine = function ($w) use ($me, $rv) {
+            $w->whereHas('leadAgent', fn ($a) => $a->where('user_id', $me))
+                ->orWhereHas('dealParticipants', fn ($p) => $p->where('users.id', $me))
+                ->orWhereHas('dealWatchers', fn ($x) => $x->where('users.id', $me));
+            if ($rv->rmEnabled()) {
+                $w->orWhereIn('deals.lead_id', $rv->managedLeadIds($me));
+            }
+        };
+
+        if ($scope !== RecordScope::TEAM) {
+            $q->where($mine);
+
+            return;
+        }
+
+        $mates = $rv->teammateIds($user, Entity::Deals, Ability::View);
+        if ($mates === []) {
+            $q->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $q->where(function ($w) use ($mates) {
+            $w->whereHas('leadAgent', fn ($a) => $a->whereIn('user_id', $mates))
+                ->orWhereHas('dealParticipants', fn ($p) => $p->whereIn('users.id', $mates));
+        })->where($mine, null, null, 'and not');
+    }
 }

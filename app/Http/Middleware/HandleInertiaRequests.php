@@ -26,20 +26,14 @@ class HandleInertiaRequests extends Middleware
     protected array $rtlLocales = [];
 
     /**
-     * The root template that's loaded on the first page visit.
+     * Mix layout unless APP_BUNDLER=vite (the Docker image sets that).
      */
-    //  protected $rootView = 'layouts.inertia_vite';
-    protected $rootView = 'layouts.inertia_alt';
-
-    /**
-     * Get the root view based on the bundler configuration.
-     */
-    // public function rootView(Request $request): string
-    // {
-    //     return env('APP_BUNDLER') === 'vite'
-    //         ? 'layouts.inertia_vite'
-    //         : 'layouts.inertia_alt';
-    // }
+    public function rootView(Request $request): string
+    {
+        return config('app.bundler') === 'vite'
+            ? 'layouts.inertia_vite'
+            : 'layouts.inertia_alt';
+    }
 
     /**
      * Determines the current asset version.
@@ -106,6 +100,9 @@ class HandleInertiaRequests extends Middleware
             // Whether the signed-in user is in an agent team (gates the "share with my team" option on saved views).
             'hasAgentTeam' => fn () => $request->user() !== null
                 && app(\App\Services\Visibility\RecordVisibility::class)->teamOf((int) $request->user()->id) !== null,
+            // The Calls menu for a non-manager whose team lets them see teammates' calls (crm.team-calls).
+            'canViewTeamCalls' => fn () => $request->user() !== null
+                && \App\Support\CallAccess::teamCallUserIds($request->user()) !== [],
             // Null unless the flag is on and this user is allowlisted. The flag
             // check is first so a disabled module never touches the allowlist.
             'emailMailbox' => fn () => EmailFeature::enabled() && EmailFeature::enabledFor($request->user())

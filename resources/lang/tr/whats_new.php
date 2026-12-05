@@ -264,5 +264,28 @@ return [
                 '4' => "Birini kaldırmak için avatarına tıklayın veya pencereyi yeniden açıp adının yanındaki Kaldır'a tıklayın.",
             ],
         ],
+        'lead-financial-assessments' => [
+            'title' => 'Finansal değerlendirmeler',
+            'summary' => 'Bir müşteri adayının finansal durumunu kaydedin, güncel tutun ve adaylarınızı buna göre filtreleyin.',
+            'body' => 'Bir adayın yeni Finans sekmesi, gelir, birikim ve yükümlülüklerinin tarihli kayıtlarını tutar. Her güncelleme yeni bir kayıt olarak saklanır; böylece nelerin değiştiğini her zaman görebilir, aday listesinde adayları karşılayabilecekleri tutara göre bulabilirsiniz.',
+            'guide' => [
+                '1' => 'Bir aday açın ve Finans sekmesini seçin.',
+                '2' => 'Değerlendirmeyi başlat\'a tıklayın (varsa Değerlendirmeyi güncelle) ve her gelir, birikim, finansman kaynağı veya yükümlülüğü Kalem ekle ile ekleyin.',
+                '3' => 'Her kalem için tutarı, para birimini ve ne kadar emin olduğunuzu (Onaylı, Olası veya Belirsiz) belirleyin. Her şey siz çalışırken kaydedilir; sonra devam etmek için Kaydet ve kapat\'ı kullanın.',
+                '4' => 'Toplamları kontrol etmek ve rakamları sabitlemek için İncele ve kesinleştir\'e tıklayın. Bunu yapana kadar taslak hesaba katılmaz.',
+                '5' => 'Belgeyi kontrol ettiğinizi kaydetmek için güncel değerlendirmede Doğrulandı olarak işaretle\'ye tıklayın.',
+                '6' => 'İki kayıt arasında neyin değiştiğini görmek için Değerlendirmeleri karşılaştır\'a tıklayın. Aday listesinde Filtreler\'i açıp Finans\'ı seçerek adayları karşılayabilecekleri tutara göre bulun.',
+            ],
+        ],
+        'automation-categories-pages-errors' => [
+            'title' => 'Otomasyon kategorileri, sayfalar ve daha net kaydetme hataları',
+            'summary' => 'Otomasyonları kategoriye göre gruplayın, listede sayfalar arasında gezin ve kaydın neden reddedildiğini tam olarak görün.',
+            'body' => 'Otomasyonların her ekranının artık kendi sayfası var, liste sayfalara bölünüyor ve Aktif ile Duraklatıldı yanında kategori filtreleri bulunuyor. Bir otomasyon kaydedilemediğinde, mesaj artık adımı ve neyin düzeltileceğini söylüyor. Potansiyel müşteri otomasyonlarındaki "Alan değeri ayarla" adımı çok daha fazla alanı güncelleyebiliyor; değerleri açılır listeden adıyla seçersiniz.',
+            'guide' => [
+                '1' => 'Ayarlar, ardından Otomasyon, ardından Otomasyonlar bölümünü açın. Listeyi filtrelemek için Aktif ve Duraklatıldı altındaki kategori düğmelerini, sayfalar arasında geçmek için alttaki sayfa düğmelerini kullanın.',
+                '2' => 'Bir otomasyonu açın ve Öncelik yanına bir Kategori yazın (veya daha önce kullandığınız birini seçin), sonra kaydedin.',
+                '3' => 'Bir potansiyel müşteri otomasyonunda Alan değeri ayarla adımı ekleyin. Potansiyel müşteri durumu, sahibi veya kategorisi gibi alanı seçin, sonra değeri açılır listeden seçin.',
+            ],
+        ],
     ],
 ];

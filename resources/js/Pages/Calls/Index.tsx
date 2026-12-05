@@ -16,12 +16,16 @@ import useTranslation from "@/Hooks/useTranslation";
 import { canMakeSoftphoneCalls } from "@/Hooks/useSoftphone";
 import Icon from "@/Components/Redesign/primitives/Icon";
 import { Link, usePage } from "@inertiajs/react";
+import RecordScopePills from "@/Components/Redesign/primitives/RecordScopePills";
+import { useRecordScope, type RecordScopeProp } from "@/Hooks/useRecordScope";
 
 interface CallsPageProps extends PageProps {
     pageTitle: string;
     agents: Array<{ id: number; name: string }>;
     /** Deferred: today's totals for the tiles. */
     summary?: CallLogSummary;
+    /** Mine / Team / All pills; null while crm.record-scope-pills is off. */
+    recordScope?: RecordScopeProp | null;
 }
 
 /**
@@ -32,6 +36,9 @@ interface CallsPageProps extends PageProps {
 export default function CallsIndex({ agents, summary }: CallsPageProps) {
     const { t } = useTranslation();
     const { props } = usePage<CallsPageProps>();
+    // A full visit on change: the tiles and the agent list follow the pill too.
+    const scopePills = useRecordScope("calls", props.recordScope);
+    const scopeActive = scopePills.scope?.active;
     const canOpenBridgeSettings = canMakeSoftphoneCalls(props.auth?.user, props.auth?.permissions);
     const [search, setSearch] = useState("");
     const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -60,8 +67,9 @@ export default function CallsIndex({ agents, summary }: CallsPageProps) {
             to,
             has_recording: recordedOnly,
             unlinked: unlinkedOnly,
+            scope: scopeActive,
         }),
-        [debouncedSearch, direction, outcome, agent, from, to, recordedOnly, unlinkedOnly],
+        [debouncedSearch, direction, outcome, agent, from, to, recordedOnly, unlinkedOnly, scopeActive],
     );
 
     useEffect(() => setPage(1), [filters]);
@@ -132,6 +140,12 @@ export default function CallsIndex({ agents, summary }: CallsPageProps) {
                     fontFamily: REDESIGN_FONT_STACK,
                 }}
             >
+                <RecordScopePills
+                    entity="calls"
+                    scope={scopePills.scope}
+                    onChange={scopePills.change}
+                />
+
                 {tiles.length > 0 && <CallSummaryTiles tiles={tiles} />}
 
                 <section

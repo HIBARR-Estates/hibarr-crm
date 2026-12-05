@@ -36,7 +36,9 @@ class ExposePresentationBuilder
     public function toClientDto(): ExposeClientDto
     {
         $data = $this->config->data;
-        $resolved = $this->resolvePresentation($data);
+        // API consumers get only the airports configured in CRM, never padded
+        // placeholders — the 3-slot padding exists for the PDF layout only.
+        $resolved = $this->resolvePresentation($data, padAirports: false);
 
         $agent = $this->normalizePerson($data['agent'] ?? []);
         $client = [
@@ -100,7 +102,7 @@ class ExposePresentationBuilder
     public function toPdfProps(): array
     {
         $data = $this->config->data;
-        $resolved = $this->resolvePresentation($data);
+        $resolved = $this->resolvePresentation($data, padAirports: true);
 
         return array_merge($data, [
             'facility_items' => $resolved['facility_items'],
@@ -168,7 +170,7 @@ class ExposePresentationBuilder
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function resolvePresentation(array $data): array
+    private function resolvePresentation(array $data, bool $padAirports): array
     {
         $assets = $this->normalizeAssets($data['assets'] ?? []);
         $heroImages = array_values($assets['hero']);
@@ -209,7 +211,8 @@ class ExposePresentationBuilder
             $locationInfrastructure,
             $locationAirports,
             $exteriorImages,
-            $galleryImages
+            $galleryImages,
+            $padAirports
         );
 
         return [
@@ -387,7 +390,8 @@ class ExposePresentationBuilder
         array $locationInfrastructure,
         array $locationAirports,
         array $exteriorImages,
-        array $galleryImages
+        array $galleryImages,
+        bool $padAirports
     ): array {
         $distanceList = array_values($data['distances'] ?? []);
 
@@ -436,12 +440,21 @@ class ExposePresentationBuilder
             ? array_slice($locationAirports, 0, 3)
             : array_slice($legacyAirportItems, 0, 3);
 
-        $airportSource = array_pad($airportSource, 3, []);
+        // The PDF layout always draws three airport tiles, so it pads missing
+        // slots with placeholder names and project photos. API consumers must
+        // not receive those invented rows.
+        if ($padAirports) {
+            $airportSource = array_pad($airportSource, 3, []);
+        }
 
         $airportItems = [];
         foreach ($airportSource as $index => $airportItem) {
             $airportItem = is_array($airportItem) ? $airportItem : [];
             $hasRealName = filled($airportItem['name'] ?? null);
+
+            if (!$padAirports && !$hasRealName) {
+                continue;
+            }
             $fromLocation = $locationAirports !== [] && $hasRealName;
             $fromLegacy = $locationAirports === [] && $hasRealName;
 
@@ -464,7 +477,9 @@ class ExposePresentationBuilder
                 'travel_time_in_min' => $travel,
                 'image_url' => $airportItem['image']
                     ?? $airportItem['image_url']
-                    ?? ($fallbackAirportImages[$index] ?? self::PLACEHOLDER_IMAGE),
+                    ?? ($padAirports
+                        ? ($fallbackAirportImages[$index] ?? self::PLACEHOLDER_IMAGE)
+                        : null),
                 'code' => $airportItem['code'] ?? null,
                 'source' => $source,
             ];

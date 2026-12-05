@@ -8,6 +8,7 @@ import Avatar from "@/Components/Redesign/primitives/Avatar";
 import { Modal } from "@/Components/Redesign/primitives/Modal";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
 import useTranslation from "@/Hooks/useTranslation";
+import useRecordAccess from "@/Hooks/useRecordAccess";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import useLeadRelationshipManagers, {
     type LeadRelationshipManager,
@@ -36,12 +37,20 @@ export default function LeadRelationshipManagers({ leadId, ownerUserId = null }:
     const { managers, add, remove, saving, pendingAgentId, error, enabled, canManage } =
         useLeadRelationshipManagers(leadId);
     const accessVia = (usePage().props as { accessVia?: "rm" | "team" | null }).accessVia ?? null;
+    const recordAccess = useRecordAccess();
     const [dialogOpen, setDialogOpen] = useState(false);
     const [removing, setRemoving] = useState<LeadRelationshipManager | null>(null);
 
     const viaBadge = accessVia ? (
         <Badge variant="gray">
-            {accessVia === "rm" ? t("pages.agent_teams.rm_via_rm") : t("pages.agent_teams.rm_via_team")}
+            {accessVia === "rm"
+                ? t("pages.agent_teams.rm_via_rm")
+                : recordAccess?.team
+                  ? t("pages.agent_teams.via_team_named", {
+                        team: recordAccess.team.name,
+                        level: t(`pages.agent_teams.level_${recordAccess.team.level}`),
+                    })
+                  : t("pages.agent_teams.rm_via_team")}
         </Badge>
     ) : null;
 

@@ -12,7 +12,8 @@ import { useTd } from "@/Hooks/useDynamicTranslation";
 import { Automation, ConditionLogic, DealAutomationAction, DealAutomationCondition, SubjectType, TriggerKey } from "./types";
 import { actionTypeIcon, actionTypeLabel, actionTypeSubtitle, triggerLabel, triggerExplanation, TRIGGER_SUBJECT } from "./shared";
 import { channelOptions } from "./config/entryFields";
-import { conditionFieldGroups, conditionValueOptions, DEAL_SETTABLE_FIELDS, fieldValueOptions, fieldValueType, mergeTagGroups, operatorsForFieldType, parseUtmField, utmFieldKey, UtmTouchMode } from "./config/builderFields";
+import { conditionFieldGroups, conditionValueOptions, DEAL_SETTABLE_FIELDS, fieldValueOptions, fieldValueType, LEAD_MULTI_VALUE_FIELDS, leadSetFieldValueOptions, parseIdList, mergeTagGroups, operatorsForFieldType, parseUtmField, utmFieldKey, UtmTouchMode } from "./config/builderFields";
+import { serializeAction } from "./config/actionFields";
 import useUtmValueOptions from "./hooks/useUtmValueOptions";
 import { useAutomationWorkspace } from "./context/AutomationWorkspaceContext";
 import useAutomationMutations from "./hooks/useAutomationMutations";
@@ -101,10 +102,11 @@ const fieldLabelStyle = { fontSize: 12, fontWeight: 600, color: T.TEXT_MUTED, di
 export default function AutomationBuilder({ automation, onBack }: AutomationBuilderProps) {
     const { t } = useTranslation();
     const { td } = useTd();
-    const { catalog, templates, metaEvents } = useAutomationWorkspace();
+    const { catalog, templates, metaEvents, automations } = useAutomationWorkspace();
     const { createAutomation, updateAutomation, isSaving } = useAutomationMutations();
 
     const [name, setName] = useState(automation?.name ?? t("app.automation.untitledAutomation"));
+    const [category, setCategory] = useState<string>(automation?.category ?? "");
     const [subjectType, setSubjectType] = useState<SubjectType>(automation?.subject_type ?? "deal");
     const [pipelineId, setPipelineId] = useState<number | null>(automation?.pipeline_id ?? null);
     const [trigger, setTrigger] = useState<TriggerKey | null>(automation?.trigger ?? null);
@@ -125,6 +127,11 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
     );
 
     const saveInProgress = isSaving(automation?.id ?? "new");
+
+    const existingCategories = useMemo(
+        () => Array.from(new Set(automations.map((a) => a.category).filter((c): c is string => !!c))).sort((a, b) => a.localeCompare(b)),
+        [automations],
+    );
 
     const allowedTriggers = useMemo(
         () => (Object.keys(TRIGGER_SUBJECT) as TriggerKey[]).filter((k) => {
@@ -191,6 +198,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
     async function handleSave() {
         const payload: Record<string, unknown> = {
             name,
+            category: category.trim() || null,
             subject_type: subjectType,
             pipeline_id: subjectType === "deal" ? pipelineId : null,
             trigger: trigger || null,
@@ -205,7 +213,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
             active: active ? 1 : 0,
             condition_logic: conditionLogic,
             conditions: conditions.filter((c) => c.field).map((c) => ({ field: c.field, operator: c.operator, value: c.value })),
-            actions: actions.map((a) => ({ ...a })),
+            actions: actions.map(serializeAction),
         };
 
         const saved = automation
@@ -281,6 +289,23 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                 className="dr-input"
                                 style={{ width: 70 }}
                             />
+                        </label>
+                        <label className="flex items-center gap-2" style={{ fontSize: 13, color: T.TEXT_MUTED }} title={t("app.automation.categoryHint")}>
+                            {t("app.automation.category")}
+                            <input
+                                list="automation-categories"
+                                value={category}
+                                maxLength={100}
+                                onChange={(e) => setCategory(e.target.value)}
+                                placeholder={t("app.automation.categoryPlaceholder")}
+                                className="dr-input"
+                                style={{ width: 200 }}
+                            />
+                            <datalist id="automation-categories">
+                                {existingCategories.map((c) => (
+                                    <option key={c} value={c} />
+                                ))}
+                            </datalist>
                         </label>
                     </div>
                 </div>
@@ -731,7 +756,21 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                             />
                                         )}
                                         {step.field_name !== "discount_value" && step.field_name !== "deduction_amount" && (() => {
-                                            const options = fieldValueOptions(step.field_name);
+                                            const options = subjectType === "lead"
+                                                ? leadSetFieldValueOptions(step.field_name, catalog)
+                                                : fieldValueOptions(step.field_name);
+                                            if (options && subjectType === "lead" && step.field_name && LEAD_MULTI_VALUE_FIELDS.has(step.field_name)) {
+                                                return (
+                                                    <SearchableSelect<string[]>
+                                                        mode="multiple"
+                                                        value={parseIdList(step.field_value)}
+                                                        onChange={(value) => updateAction(i, { field_value: value.length ? value.join(",") : null })}
+                                                        options={options}
+                                                        placeholder={t("app.automation.selectValue")}
+                                                        className="w-full"
+                                                    />
+                                                );
+                                            }
                                             if (options) {
                                                 return (
                                                     <SearchableSelect

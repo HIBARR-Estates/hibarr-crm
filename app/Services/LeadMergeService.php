@@ -16,6 +16,7 @@ use App\Models\LeadQualification;
 use App\Models\Taskable;
 use App\Models\User;
 use App\Notifications\LeadMerged;
+use App\Services\FinancialAssessment\FinancialAssessmentMerger;
 use App\Services\LeadMerge\LeadMergeFields;
 use App\Support\LeadMergeContext;
 use App\Scopes\ActiveScope;
@@ -191,6 +192,7 @@ class LeadMergeService
             $primary->save();
 
             $this->reassignRelatedRecords($primary, $duplicate);
+            $financialAssessments = app(FinancialAssessmentMerger::class)->merge($primary, $duplicate);
             $this->mergeCategories($primary, $duplicate);
             app(\App\Services\LeadRelationshipManagerService::class)->mergeInto($primary, $duplicate);
 
@@ -209,6 +211,8 @@ class LeadMergeService
                         array_flip(self::OWNERSHIP_FIELDS),
                     ),
                     'field_picks' => array_filter($fieldPicks, fn ($side) => $side === 'duplicate'),
+                    // Counts only: the timeline is visible to people who may not see financial figures.
+                    'financial_assessments' => $financialAssessments,
                 ],
             ]);
 

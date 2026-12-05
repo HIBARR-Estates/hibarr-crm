@@ -131,6 +131,8 @@ interface Property {
 }
 
 export interface TasksIndexProps extends PageProps {
+    /** Mine / Team pills; null while crm.record-scope-pills is off. */
+    recordScope?: import("@/Hooks/useRecordScope").RecordScopeProp | null;
     tableTasks: {
         data: Task[];
         current_page: number;

@@ -71,6 +71,8 @@ interface MeetingsSharedProps extends PageProps {
     userLeads: { id: number; name: string }[];
     meetingTypes: { id: number; name: string }[];
     permissions: Record<string, string>;
+    /** Mine / Team / All pills; null while crm.record-scope-pills is off. */
+    recordScope?: import("@/Hooks/useRecordScope").RecordScopeProp | null;
 }
 
 /** Props the legacy two-section page renders (flag off). */

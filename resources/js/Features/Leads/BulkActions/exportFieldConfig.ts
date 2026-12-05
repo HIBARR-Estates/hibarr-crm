@@ -81,3 +81,18 @@ export const LEAD_EXPORT_FIELDS: BulkExportFieldDef[] = [
         group: "Marketing",
     },
 ];
+
+/**
+ * Financial assessment columns — offered only while the feature is on.
+ * Keys must stay in sync with App\Support\LeadExportFields::FINANCIAL_COLUMNS.
+ */
+export const LEAD_EXPORT_FINANCIAL_FIELDS: BulkExportFieldDef[] = [
+    { key: "fa_available_now", label: "Available now", group: "Financial" },
+    { key: "fa_income_monthly", label: "Monthly income", group: "Financial" },
+    { key: "fa_commitments_monthly", label: "Monthly commitments", group: "Financial" },
+    { key: "fa_disposable_monthly", label: "Disposable per month", group: "Financial" },
+    { key: "fa_currency", label: "Financial currency", group: "Financial" },
+    { key: "fa_verified", label: "Financially verified", group: "Financial" },
+    { key: "fa_as_of_date", label: "Assessed as of", group: "Financial" },
+    { key: "fa_refresh_due_on", label: "Refresh due on", group: "Financial" },
+];

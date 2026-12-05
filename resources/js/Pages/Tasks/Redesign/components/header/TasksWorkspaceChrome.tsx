@@ -25,6 +25,8 @@ interface TasksWorkspaceChromeProps {
     activeFilterCount: number;
     onOpenFilters: () => void;
     totalItems: number;
+    /** The viewer's agent team: adds the Team pill. */
+    team?: { id: number; name: string } | null;
 }
 
 /** Sticky white header band — title, view toggle, quick filters, active sentence. */
@@ -46,6 +48,7 @@ export default function TasksWorkspaceChrome({
     activeFilterCount,
     onOpenFilters,
     totalItems,
+    team = null,
 }: TasksWorkspaceChromeProps) {
     return (
         <div
@@ -78,6 +81,7 @@ export default function TasksWorkspaceChrome({
                     showGroupBy={view === "list"}
                     activeFilterCount={activeFilterCount}
                     onOpenFilters={onOpenFilters}
+                    team={team}
                 />
             </div>
 

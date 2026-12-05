@@ -18,6 +18,7 @@ use App\Support\AutomationV2Feature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -75,13 +76,14 @@ class DealAutomationController extends AccountBaseController
             ? DealAutomation::SUBJECT_LEAD
             : DealAutomation::SUBJECT_DEAL;
 
-        $request->validate($this->validationRules($subjectType));
+        $this->validateAutomationRequest($request, $subjectType);
 
         DB::beginTransaction();
 
         try {
             $automation = DealAutomation::create([
                 'name' => $request->name,
+                'category' => $this->resolvedCategory($request),
                 'subject_type' => $subjectType,
                 'pipeline_id' => $subjectType === DealAutomation::SUBJECT_DEAL ? ($request->pipeline_id ?: null) : null,
                 'trigger' => $request->trigger ?: null,
@@ -137,13 +139,14 @@ class DealAutomationController extends AccountBaseController
             ? DealAutomation::SUBJECT_LEAD
             : DealAutomation::SUBJECT_DEAL;
 
-        $request->validate($this->validationRules($subjectType));
+        $this->validateAutomationRequest($request, $subjectType);
 
         DB::beginTransaction();
 
         try {
             $automation->update([
                 'name' => $request->name,
+                'category' => $this->resolvedCategory($request),
                 'subject_type' => $subjectType,
                 'pipeline_id' => $subjectType === DealAutomation::SUBJECT_DEAL ? ($request->pipeline_id ?: null) : null,
                 'trigger' => $request->trigger ?: null,
@@ -598,9 +601,17 @@ class DealAutomationController extends AccountBaseController
         $this->leadCustomFields = AutomationFieldCatalog::leadCustomFields();
         $this->hibarrFields = AutomationFieldCatalog::HIBARR_FIELDS;
         $this->leadMarketingFields = AutomationFieldCatalog::LEAD_MARKETING_FIELDS;
+        $this->leadFinancial = AutomationFieldCatalog::leadFinancial((int) company()->id);
         $this->relatedFields = AutomationFieldCatalog::RELATED_FIELDS;
         $this->leadFields = AutomationFieldCatalog::LEAD_FIELDS;
-        $this->leadSettableFields = AutomationFieldCatalog::LEAD_SETTABLE_FIELDS;
+        // The classic builder only has a free-text Value box, so it keeps the four fields it always
+        // had, labelled with the id they expect. The React builder offers the full list as dropdowns.
+        $this->leadSettableFields = [
+            'temperature' => 'Lead Temperature',
+            'category_id' => 'Lead Category (ID)',
+            'lead_lifecycle_status_id' => 'Lead Status (ID)',
+            'lead_owner' => 'Lead Owner (User ID)',
+        ];
         $this->emailTemplates = EmailTemplate::orderBy('name')->get();
         $this->assignmentTypes = AutomationFieldCatalog::ASSIGNMENT_TYPES;
         $this->recipientTypes = AutomationFieldCatalog::RECIPIENT_TYPES;
@@ -734,6 +745,9 @@ class DealAutomationController extends AccountBaseController
             DealAutomation::TRIGGER_LEAD_FOLLOWUP_CREATED,
             DealAutomation::TRIGGER_LEAD_CREATED_API,
             DealAutomation::TRIGGER_LEAD_UPDATED_API,
+            DealAutomation::TRIGGER_FINANCIAL_ASSESSMENT_FINALISED,
+            DealAutomation::TRIGGER_FINANCIAL_ASSESSMENT_VERIFIED,
+            DealAutomation::TRIGGER_FINANCIAL_ASSESSMENT_STALE,
             DealAutomation::TRIGGER_LEAD_ENTRY_RECEIVED,
         ];
 
@@ -754,6 +768,7 @@ class DealAutomationController extends AccountBaseController
 
         return [
             'name' => 'required|string|max:255',
+            'category' => 'nullable|string|max:100',
             'subject_type' => ['required', Rule::in([DealAutomation::SUBJECT_DEAL, DealAutomation::SUBJECT_LEAD])],
             'pipeline_id' => 'nullable|exists:lead_pipelines,id',
             'trigger' => ['nullable', Rule::in($this->allowedTriggersFor($subjectType))],
@@ -809,6 +824,160 @@ class DealAutomationController extends AccountBaseController
             'actions.*.assign_notify' => ['nullable', 'boolean'],
             'actions.*.assign_can_see_commission' => ['nullable', 'boolean'],
         ];
+    }
+
+    /**
+     * Validate a create/update request, answering every failure with a message that
+     * names the step and says what to do (see validation.automation in the lang files).
+     *
+     * Actions are reduced to the fields their type owns first: the builder keeps every
+     * field a step has ever had, so without this a leftover value from a previous step
+     * type (e.g. "assign owner → specific user" on a step switched to "Meta conversion")
+     * would trip a cross-field rule and reject a save for a reason the user can't see.
+     */
+    protected function validateAutomationRequest(Request $request, string $subjectType): void
+    {
+        $actions = $request->input('actions');
+
+        if (is_array($actions)) {
+            $request->merge([
+                'actions' => array_map(
+                    fn ($action) => is_array($action) ? AutomationFieldCatalog::normalizeAction($action) : $action,
+                    $actions
+                ),
+            ]);
+        }
+
+        $validator = Validator::make(
+            $request->all(),
+            $this->validationRules($subjectType),
+            $this->validationMessages(),
+            $this->validationAttributes(),
+        );
+
+        $validator->after(function ($validator) use ($request, $subjectType) {
+            if ($subjectType === DealAutomation::SUBJECT_LEAD) {
+                $this->validateLeadSetFieldActions($validator, (array) $request->input('actions', []));
+            }
+        });
+
+        $validator->validate();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function validationMessages(): array
+    {
+        $m = fn (string $key) => __("validation.automation.{$key}");
+
+        return [
+            'name.required' => $m('name_required'),
+            'priority.required' => $m('priority_required'),
+            'priority.integer' => $m('priority_required'),
+            'actions.required' => $m('actions_required'),
+            'actions.min' => $m('actions_required'),
+            'trigger_date_field.required_if' => $m('trigger_date_field_required'),
+            'trigger_date_recurrence.required_if' => $m('trigger_date_recurrence_required'),
+            'conditions.*.field.required' => $m('condition_field_required'),
+            'actions.*.action_type.required' => $m('action_type_required'),
+            'actions.*.action_type.in' => $m('action_type_invalid'),
+            'actions.*.target_stage_id.required_if' => $m('target_stage_required'),
+            'actions.*.field_name.required_if' => $m('field_name_required'),
+            'actions.*.field_value.required_if' => $m('field_value_required'),
+            'actions.*.email_template_id.required_if' => $m('email_template_required'),
+            'actions.*.recipient_types.required_if' => $m('recipients_required'),
+            'actions.*.recipient_types.min' => $m('recipients_required'),
+            'actions.*.title.required_if' => $m('task_title_required'),
+            'actions.*.content.required_if' => $m('note_content_required'),
+            'actions.*.assignee_type.required_if' => $m('task_assignee_required'),
+            'actions.*.assignee_user_id.required_if' => $m('task_assignee_user_required'),
+            'actions.*.assigner_user_id.required_if' => $m('task_assigner_user_required'),
+            'actions.*.due_date_delta_value.min' => $m('due_date_invalid'),
+            'actions.*.due_date_delta_value.integer' => $m('due_date_invalid'),
+            'actions.*.due_time.date_format' => $m('due_time_invalid'),
+            'actions.*.meta_event_name.required_if' => $m('meta_event_name_required'),
+            'actions.*.meta_event_value.numeric' => $m('meta_event_value_invalid'),
+            'actions.*.meta_event_value.min' => $m('meta_event_value_invalid'),
+            'actions.*.wait_duration_value.min' => $m('wait_invalid'),
+            'actions.*.wait_duration_value.integer' => $m('wait_invalid'),
+            'actions.*.assign_strategy.required_if' => $m('assign_strategy_required'),
+            'actions.*.assign_user_id.required_if' => $m('assign_user_required'),
+            'actions.*.assign_pool_id.required_if' => $m('assign_pool_required'),
+        ];
+    }
+
+    /**
+     * Readable names for the fields a generic rule message ("The :attribute must be…") can name.
+     *
+     * @return array<string, string>
+     */
+    protected function validationAttributes(): array
+    {
+        $attributes = __('validation.automation.attributes');
+
+        return is_array($attributes) ? $attributes : [];
+    }
+
+    /**
+     * Lead "Set field value" steps may only write the fields in LEAD_SETTABLE_FIELDS, and
+     * a dropdown-backed field only a value that exists — the model casts throw on a bad
+     * enum value, and a missing lookup row would silently orphan the lead.
+     *
+     * @param  array<int|string, mixed>  $actions
+     */
+    protected function validateLeadSetFieldActions($validator, array $actions): void
+    {
+        $enums = AutomationFieldCatalog::leadSettableEnumOptions();
+        $keys = array_keys($actions);
+
+        foreach (array_values($actions) as $i => $action) {
+            if (! is_array($action) || ($action['action_type'] ?? null) !== 'set_field_value') {
+                continue;
+            }
+
+            $field = $action['field_name'] ?? null;
+            $value = $action['field_value'] ?? null;
+
+            if (! is_string($field) || $field === '' || $value === null || $value === '') {
+                continue; // the required_if rules already report a missing field or value
+            }
+
+            $position = $i + 1;
+            $label = AutomationFieldCatalog::LEAD_SETTABLE_FIELDS[$field] ?? $field;
+
+            if (! array_key_exists($field, AutomationFieldCatalog::LEAD_SETTABLE_FIELDS)) {
+                $validator->errors()->add("actions.{$keys[$i]}.field_name", __('validation.automation.lead_field_not_settable', ['position' => $position, 'field' => $field]));
+
+                continue;
+            }
+
+            $invalid = false;
+
+            if (isset($enums[$field])) {
+                $invalid = ! in_array((string) $value, $enums[$field], true);
+            } elseif (isset(AutomationFieldCatalog::LEAD_SETTABLE_MULTI_LOOKUPS[$field])) {
+                $ids = AutomationFieldCatalog::parseIdList($value);
+                $model = AutomationFieldCatalog::LEAD_SETTABLE_MULTI_LOOKUPS[$field];
+                $invalid = $ids === [] || $model::query()->whereKey($ids)->count() !== count($ids);
+            } elseif (isset(AutomationFieldCatalog::LEAD_SETTABLE_LOOKUPS[$field])) {
+                $model = AutomationFieldCatalog::LEAD_SETTABLE_LOOKUPS[$field];
+                $invalid = ! is_numeric($value) || ! $model::query()->whereKey((int) $value)->exists();
+            } elseif (! in_array($field, ['note', 'address'], true)) {
+                $invalid = mb_strlen((string) $value) > 255;
+            }
+
+            if ($invalid) {
+                $validator->errors()->add("actions.{$keys[$i]}.field_value", __('validation.automation.lead_field_value_invalid', ['position' => $position, 'field' => __($label)]));
+            }
+        }
+    }
+
+    protected function resolvedCategory(Request $request): ?string
+    {
+        $category = trim((string) $request->input('category', ''));
+
+        return $category === '' ? null : Str::limit($category, 100, '');
     }
 
     protected function syncConditions(DealAutomation $automation, Request $request): void
@@ -890,7 +1059,9 @@ class DealAutomationController extends AccountBaseController
                 'action_type' => $actionType,
                 'target_stage_id' => $actionType === 'stage_transition' ? ($action['target_stage_id'] ?? null) : null,
                 'target_pipeline_id' => $actionType === 'stage_transition' ? ($action['target_pipeline_id'] ?? null) : null,
-                'forward_only' => $actionType === 'stage_transition' ? (isset($action['forward_only']) ? 1 : 0) : 0,
+                // The React builder sends a real boolean (false must stay off — isset() would
+                // read it as set); the classic form only submits the checkbox when ticked.
+                'forward_only' => $actionType === 'stage_transition' && filter_var($action['forward_only'] ?? false, FILTER_VALIDATE_BOOLEAN) ? 1 : 0,
                 'field_name' => $actionType === 'set_field_value' ? ($action['field_name'] ?? null) : null,
                 'field_value' => $actionType === 'set_field_value' ? ($action['field_value'] ?? null) : null,
                 'email_template_id' => $isSendEmail ? ($action['email_template_id'] ?? null) : null,

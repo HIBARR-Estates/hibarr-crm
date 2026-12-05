@@ -1,6 +1,6 @@
 /**
- * Pure helpers behind DealMoneyInput. The field keeps raw digits with at most one
- * "." (see DealMoneyInput); these turn what a person types or pastes into that.
+ * Pure helpers behind MoneyInput. The field keeps raw digits with at most one
+ * "." (see MoneyInput); these turn what a person types or pastes into that.
  */
 
 /** Digits and a single decimal point. Everything else is dropped. */
@@ -78,7 +78,7 @@ export function parsePastedAmount(text: string): string | null {
 }
 
 /**
- * A typed comma becomes the decimal point (see DealMoneyInput), so "12,50" is
+ * A typed comma becomes the decimal point (see MoneyInput), so "12,50" is
  * 12.50. Once exactly three digits follow it, though, it reads the way a pasted
  * amount does: "1,500" is 1500, the way this app writes amounts. Typing and
  * pasting the same text must mean the same amount. A dot the person typed
