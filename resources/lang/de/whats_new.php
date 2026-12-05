@@ -277,5 +277,15 @@ return [
                 '6' => 'Mit Bewertungen vergleichen sehen Sie, was sich zwischen zwei Momentaufnahmen geändert hat. In der Lead-Liste öffnen Sie Filter und wählen Finanzen, um Leads danach zu finden, was sie sich leisten können.',
             ],
         ],
+        'automation-categories-pages-errors' => [
+            'title' => 'Automatisierungs-Kategorien, Seiten und klarere Speicherfehler',
+            'summary' => 'Gruppieren Sie Automatisierungen nach Kategorie, blättern Sie durch die Liste und sehen Sie genau, warum das Speichern abgelehnt wurde.',
+            'body' => 'Jeder Bereich der Automatisierungen hat jetzt eine eigene Seite, die Liste lässt sich seitenweise durchblättern, und neben Aktiv und Pausiert gibt es Kategoriefilter. Lässt sich eine Automatisierung nicht speichern, nennt die Meldung jetzt den Schritt und was zu korrigieren ist. Bei Leads kann der Schritt „Feldwert setzen“ deutlich mehr Felder ändern – die Werte wählen Sie per Dropdown nach Namen aus.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Automatisierung, dann Automatisierungen. Mit den Kategorie-Schaltflächen unter Aktiv und Pausiert filtern Sie die Liste, mit den Seitenschaltflächen unten blättern Sie.',
+                '2' => 'Öffnen Sie eine Automatisierung und geben Sie neben Priorität eine Kategorie ein (oder wählen Sie eine bereits verwendete). Speichern Sie dann.',
+                '3' => 'Fügen Sie bei einer Lead-Automatisierung einen Schritt „Feldwert setzen“ hinzu. Wählen Sie das Feld, z. B. Lead-Status, Lead-Eigentümer oder Lead-Kategorie, und dann den Wert aus dem Dropdown.',
+            ],
+        ],
     ],
 ];

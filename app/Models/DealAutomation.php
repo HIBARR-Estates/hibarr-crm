@@ -14,6 +14,7 @@ class DealAutomation extends BaseModel
 
     protected $fillable = [
         'name',
+        'category',
         'pipeline_id',
         'subject_type',
         'trigger',

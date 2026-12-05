@@ -35,7 +35,11 @@ class AutomationSettingController extends AccountBaseController
         });
     }
 
-    public function index()
+    /**
+     * @param  string|null  $path  The screen below /automation (automations/page/2, templates/5/edit, ...).
+     *                             Not read here — the client picks the screen from the URL.
+     */
+    public function index(?string $path = null)
     {
         abort_403(! AutomationV2Feature::enabled());
 
