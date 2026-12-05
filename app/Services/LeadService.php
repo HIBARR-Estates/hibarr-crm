@@ -13,8 +13,10 @@ use App\Models\TaskboardColumn;
 use App\Models\User;
 use App\Services\FinancialAssessment\LeadFinancialFilters;
 use App\Services\Visibility\Ability;
+use App\Services\Visibility\Entity;
 use App\Services\Visibility\FollowUpAccess;
 use App\Services\Visibility\LeadAccess;
+use App\Services\Visibility\RecordScope;
 use App\Services\Visibility\RecordVisibility;
 use App\Support\ExclusionFilter;
 use App\Support\LeadSearchQuery;
@@ -692,6 +694,46 @@ class LeadService
      * leads (added_by, created_at, mobile, gender, company_id, ...), so an
      * unqualified predicate fails as ambiguous once a joined sort is active.
      */
+    /**
+     * The Mine / Team / All pill (crm.record-scope-pills). Only narrows the role scope applied
+     * before it. Mine = leads I own, plus leads I added when my role lists those, plus leads I
+     * manage as relationship manager. Team = leads owned by a teammate, minus any that are also
+     * mine through the RM link. All = no extra filter.
+     */
+    private function applyRecordScope(Builder $query, Request $request): void
+    {
+        $user = user();
+        $scope = $user ? RecordScope::requested($request, $user, Entity::Leads) : null;
+        if ($scope === null || $scope === RecordScope::ALL) {
+            return;
+        }
+
+        $me = (int) $user->id;
+        $rv = app(RecordVisibility::class);
+        $managed = $rv->rmEnabled() ? $rv->managedLeadIds($me) : null;
+
+        if ($scope === RecordScope::TEAM) {
+            $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
+            $query->whereIn('leads.lead_owner', $mates === [] ? [0] : $mates);
+            if ($managed !== null) {
+                $query->whereNotIn('leads.id', $managed);
+            }
+
+            return;
+        }
+
+        $addedToo = in_array((string) $user->permission('view_lead'), ['added', 'both'], true);
+        $query->where(function ($w) use ($me, $addedToo, $managed) {
+            $w->where('leads.lead_owner', $me);
+            if ($addedToo) {
+                $w->orWhere('leads.added_by', $me);
+            }
+            if ($managed !== null) {
+                $w->orWhereIn('leads.id', $managed);
+            }
+        });
+    }
+
     private function applyFilters(Builder $query, Request $request): void
     {
         $search = $this->normalizeSearch($request->get('search'));
@@ -706,6 +748,8 @@ class LeadService
                 default => null,
             };
         }
+
+        $this->applyRecordScope($query, $request);
 
         $this->applyColumnFilter($query, $this->listFilter($request, 'lead_source'), 'leads.source_id');
         $this->applyColumnFilter($query, $this->listFilter($request, 'lead_origin'), 'leads.lead_origin_id');

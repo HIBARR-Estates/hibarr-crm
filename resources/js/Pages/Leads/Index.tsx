@@ -52,6 +52,8 @@ import usePageSearchAndFilter from "@/Hooks/usePageSearchAndFilter";
 import { createLeadFilterConfig, type FinancialFilterOptions } from "@/configs/leadFilterConfig";
 import LeadFilterModal from "@/Features/Filters/EntityFilterModal";
 import ActiveFilterSentence from "@/Features/Filters/ActiveFilterSentence";
+import RecordScopePills from "@/Components/Redesign/primitives/RecordScopePills";
+import { useRecordScope, type RecordScopeProp } from "@/Hooks/useRecordScope";
 import BulkActionSummary, {
     type BulkActionSummaryData,
 } from "@/Features/BulkActions/BulkActionSummary";
@@ -105,6 +107,8 @@ export interface IndexProps extends Omit<PageProps, "filters"> {
     financialFilterOptions?: FinancialFilterOptions;
     /** Feature on and the viewer holds view_lead_financials: shows the Available now column. */
     canViewFinancials?: boolean;
+    /** Mine / Team / All pills; null while crm.record-scope-pills is off. */
+    recordScope?: RecordScopeProp | null;
 }
 
 const EMPTY_LIFECYCLE_STATUSES: NonNullable<
@@ -128,8 +132,18 @@ const Index = ({
     preferredContactTimes = EMPTY_PREFERRED_CONTACT_TIMES,
     financialFilterOptions,
     canViewFinancials = false,
+    recordScope = null,
 }: IndexProps) => {
     const { t } = useTranslation();
+    const scopePills = useRecordScope("leads", recordScope, {
+        only: [
+            "leads",
+            "recordScope",
+            "nextActionDueThisWeekCount",
+            "nextActionOverdueCount",
+            "hotLeadsCount",
+        ],
+    });
     const { td } = useTd();
     const { timezone: viewerTimezone } = useUserDateTime();
 
@@ -666,6 +680,12 @@ const Index = ({
                     className="max-w-screen-2xl mx-auto space-y-4 px-6 py-6"
                     style={{ fontFamily: REDESIGN_FONT_STACK }}
                 >
+                    <RecordScopePills
+                        entity="leads"
+                        scope={scopePills.scope}
+                        onChange={scopePills.change}
+                    />
+
                     {/* Bulk actions — appear once a row is selected, full-width
                         below the toolbar. "Select all matching" lives inside it. */}
                     {(selectAllMatching || selectedEntities.length > 0) && (

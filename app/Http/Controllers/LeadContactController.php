@@ -107,6 +107,12 @@ class LeadContactController extends AccountBaseController
 
         }
 
+        // Mine / Team / All pills (crm.record-scope-pills): resolves the pill this page opens
+        // on and merges it into the request, so the list and its counts filter by it.
+        $recordScope = \App\Services\Visibility\RecordScope::forPage(
+            $request, user(), \App\Services\Visibility\Entity::Leads
+        );
+
         // Use LeadService for optimized data fetching
         $leads = $this->leadService->getPaginatedLeads($request, $dataTable);
 
@@ -118,6 +124,7 @@ class LeadContactController extends AccountBaseController
             'filters' => LeadService::filtersFromRequest($request),
             // Shows the Available now column and the financial export columns.
             'canViewFinancials' => LeadFinancialFilters::enabled(),
+            'recordScope' => $recordScope,
             'leads' => [
                 'data' => $leads->items(),
                 'current_page' => $leads->currentPage(),

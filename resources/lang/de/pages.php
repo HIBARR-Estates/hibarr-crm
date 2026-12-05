@@ -4347,6 +4347,37 @@ return [
         'count_other' => '{{count}} Personen',
         'failed' => 'Die Änderung konnte nicht gespeichert werden. Bitte erneut versuchen.',
     ],
+    // Mine / Team / All pills on the record lists (crm.record-scope-pills).
+    'record_scope' => [
+        'aria' => 'Datensätze anzeigen für',
+        'team_named' => '{{label}} · {{team}}',
+        'leads' => [
+            'mine' => 'Meine Leads',
+            'team' => 'Team-Leads',
+            'all' => 'Alle Leads',
+        ],
+        'tasks' => [
+            'mine' => 'Meine Aufgaben',
+            'team' => 'Team-Aufgaben',
+            'all' => 'Alle Aufgaben',
+        ],
+        'meetings' => [
+            'mine' => 'Meine Meetings',
+            'team' => 'Team-Meetings',
+            'all' => 'Alle Meetings',
+        ],
+        'calls' => [
+            'mine' => 'Meine Anrufe',
+            'team' => 'Team-Anrufe',
+            'all' => 'Alle Anrufe',
+        ],
+        'deals' => [
+            'mine' => 'Meine Deals',
+            'team' => 'Team-Deals',
+            'all' => 'Alle Deals',
+        ],
+    ],
+
     'agent_teams' => [
         'via_team_named' => 'Über Team {{team}} · {{level}}',
         'effect_already_all' => '{{count}} der Mitglieder sehen über ihre Rolle bereits alles, für sie ändert das nichts.',
