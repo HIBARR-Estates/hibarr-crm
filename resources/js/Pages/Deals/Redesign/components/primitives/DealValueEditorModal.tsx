@@ -39,11 +39,31 @@ const inputToNum = (value: string): number | null => {
     return Number.isFinite(parsed) ? parsed : null;
 };
 
-/** Re-expresses a typed amount in another currency; blanks and junk pass through. */
-const scaleInput = (value: string, factor: number): string => {
-    const parsed = inputToNum(value);
-    if (parsed === null) return value;
-    return numToInput(Math.round(parsed * factor * 100) / 100);
+const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/** A stored amount (the deal's own currency) as the company-currency figure typed here. */
+const toCompanyInput = (stored: number | null | undefined, rate: number): string =>
+    stored === null || stored === undefined ? "" : numToInput(round2(stored * rate));
+
+/** What the editor opened with, so an untouched field is saved back byte-for-byte. */
+interface SeedSnapshot {
+    rate: number;
+    manualInput: string;
+    manualStored: number | null;
+    discountInput: string;
+    discountStored: number | null;
+    deductionInput: string;
+    deductionStored: number | null;
+}
+
+const EMPTY_SEED: SeedSnapshot = {
+    rate: 1,
+    manualInput: "",
+    manualStored: null,
+    discountInput: "",
+    discountStored: null,
+    deductionInput: "",
+    deductionStored: null,
 };
 
 /**
@@ -80,34 +100,44 @@ export default function DealValueEditorModal({
     const [rateLoading, setRateLoading] = useState(false);
     const [rateError, setRateError] = useState(false);
 
-    // The amounts typed above are denominated in one currency at a time. This
-    // is that currency's rate to company currency (1 for the company's own), so
-    // a currency switch can re-express them instead of just relabelling them.
-    const amountsRateRef = useRef(1);
-    // A switch whose live rate has not arrived yet; the amounts convert as soon
-    // as one does, so a failed lookup followed by "refresh" still converts.
-    const pendingConversionRef = useRef(false);
+    // Everything typed here is in company currency: the deal's value is fixed,
+    // and the currency below only says what the lead pays in and at what rate.
+    // The server stores the figures in the deal's own currency, so they are
+    // converted at this boundary — on the way in with the stored rate, on the
+    // way out with the one chosen here.
+    const seedRef = useRef<SeedSnapshot>(EMPTY_SEED);
     const rateRequestRef = useRef(0);
-    const discountTypeRef = useRef(discountType);
-    discountTypeRef.current = discountType;
 
     // Reseed on every open: the dialog stays mounted between openings, so
     // abandoned edits would otherwise survive a cancel.
     useEffect(() => {
         if (!open) return;
         setValueSource(breakdown?.value_source ?? "calculated");
-        setManualValue(numToInput(breakdown?.manual_value));
+        const storedRate = breakdown?.currency.exchange_rate || 1;
+        const seededType = breakdown?.discount_type ?? "percent";
+        const seed: SeedSnapshot = {
+            rate: storedRate,
+            manualInput: toCompanyInput(breakdown?.manual_value, storedRate),
+            manualStored: breakdown?.manual_value ?? null,
+            discountInput:
+                seededType === "fixed"
+                    ? toCompanyInput(breakdown?.discount_value, storedRate)
+                    : numToInput(breakdown?.discount_value),
+            discountStored: breakdown?.discount_value ?? null,
+            deductionInput: toCompanyInput(breakdown?.deduction_total, storedRate),
+            deductionStored: breakdown?.deduction_total ?? null,
+        };
+        seedRef.current = seed;
+        setManualValue(seed.manualInput);
         setHasDiscount(!!breakdown?.discount_type);
-        setDiscountType(breakdown?.discount_type ?? "percent");
-        setDiscountValue(numToInput(breakdown?.discount_value));
+        setDiscountType(seededType);
+        setDiscountValue(seed.discountInput);
         setHasDeduction(!!breakdown?.deduction_total);
-        setDeduction(numToInput(breakdown?.deduction_total));
+        setDeduction(seed.deductionInput);
         setDeductionNote(breakdown?.deduction_note ?? "");
         setCurrencyId(deal.currency_id ?? null);
         setRate(numToInput(breakdown?.currency.exchange_rate));
         setRateError(false);
-        amountsRateRef.current = breakdown?.currency.exchange_rate || 1;
-        pendingConversionRef.current = false;
         rateRequestRef.current += 1;
     }, [open, breakdown, deal.currency_id]);
 
@@ -155,47 +185,25 @@ export default function DealValueEditorModal({
     // from the company's — hence currency first, rate second.
     const needsRate = !isCompanyDefault && !!companyCurrency.code;
 
-    /**
-     * Re-expresses the typed amounts in the currency whose rate to company
-     * currency is `newRate`, so the company-currency total is unchanged by a
-     * currency switch. A percentage discount is currency-free and left alone.
-     */
-    const convertAmounts = useCallback((newRate: number) => {
-        const factor = amountsRateRef.current / newRate;
-        amountsRateRef.current = newRate;
-        pendingConversionRef.current = false;
-        if (!Number.isFinite(factor) || factor === 1) return;
-        setManualValue((v) => scaleInput(v, factor));
-        setDeduction((v) => scaleInput(v, factor));
-        if (discountTypeRef.current === "fixed") {
-            setDiscountValue((v) => scaleInput(v, factor));
+    const fetchLiveRate = useCallback(async (from: string, to: string) => {
+        const requestId = ++rateRequestRef.current;
+        setRateLoading(true);
+        setRateError(false);
+        try {
+            const { data } = await axios.get(route("exchange-rate.show"), {
+                params: { from, to },
+                headers: { Accept: "application/json" },
+            });
+            // The currency was changed again while this was in flight.
+            if (requestId !== rateRequestRef.current) return;
+            if (data?.rate) setRate(String(data.rate));
+            else setRateError(true);
+        } catch {
+            if (requestId === rateRequestRef.current) setRateError(true);
+        } finally {
+            if (requestId === rateRequestRef.current) setRateLoading(false);
         }
     }, []);
-
-    const fetchLiveRate = useCallback(
-        async (from: string, to: string) => {
-            const requestId = ++rateRequestRef.current;
-            setRateLoading(true);
-            setRateError(false);
-            try {
-                const { data } = await axios.get(route("exchange-rate.show"), {
-                    params: { from, to },
-                    headers: { Accept: "application/json" },
-                });
-                // The currency was changed again while this was in flight.
-                if (requestId !== rateRequestRef.current) return;
-                if (data?.rate) {
-                    setRate(String(data.rate));
-                    if (pendingConversionRef.current) convertAmounts(Number(data.rate));
-                } else setRateError(true);
-            } catch {
-                if (requestId === rateRequestRef.current) setRateError(true);
-            } finally {
-                if (requestId === rateRequestRef.current) setRateLoading(false);
-            }
-        },
-        [convertAmounts],
-    );
 
     const handleCurrencyChange = (id: number | null) => {
         setCurrencyId(id);
@@ -205,25 +213,32 @@ export default function DealValueEditorModal({
             setRateLoading(false);
             setRate("");
             setRateError(false);
-            convertAmounts(1);
             return;
         }
-        pendingConversionRef.current = true;
         void fetchLiveRate(code, companyCurrency.code);
     };
 
-    const effectiveRate = needsRate ? (inputToNum(rate) ?? 1) : 1;
+    // Company currency per 1 unit of the payment currency. Only usable once it
+    // is a positive number; the preview falls back to 1 while it is blank.
+    const parsedRate = needsRate ? inputToNum(rate) : 1;
+    const rateIsValid = parsedRate !== null && parsedRate > 0;
+    const effectiveRate = rateIsValid ? (parsedRate as number) : 1;
 
     // Mirrors DealValueResolver::applyAdjustments() so the figure shown is the
     // one that will be saved, with no round-trip to find out. The discount and
     // deduction come off whichever base is active, manual included.
+    //
+    // In company currency throughout. A calculated deal's products are summed
+    // server-side without conversion, so they take the chosen rate here exactly
+    // as the saved value will.
     const finalValue = useMemo(() => {
         const base =
             valueSource === "manual"
                 ? (inputToNum(manualValue) ?? 0)
                 : Math.max(
                       0,
-                      (breakdown?.gross_total ?? 0) - (breakdown?.offer_discount_total ?? 0),
+                      ((breakdown?.gross_total ?? 0) - (breakdown?.offer_discount_total ?? 0)) *
+                          effectiveRate,
                   );
 
         const raw = hasDiscount ? (inputToNum(discountValue) ?? 0) : 0;
@@ -251,17 +266,44 @@ export default function DealValueEditorModal({
         deduction,
         valueSource,
         manualValue,
+        effectiveRate,
     ]);
 
+    // What the lead pays, in the payment currency.
+    const paymentValue = finalValue / effectiveRate;
+
     const handleSave = async () => {
+        if (needsRate && !rateIsValid) {
+            setRateError(true);
+            return;
+        }
+        const seed = seedRef.current;
+        const unchangedRate = effectiveRate === seed.rate;
+        // Typed figures are company currency; the server keeps the deal's own.
+        // A field the user left alone goes back exactly as it came, so a no-op
+        // save cannot nudge a stored value by a cent through the round trip.
+        const toStored = (typed: string, seedInput: string, seedStored: number | null) =>
+            unchangedRate && typed === seedInput
+                ? seedStored
+                : (() => {
+                      const parsed = inputToNum(typed);
+                      return parsed === null ? null : round2(parsed / effectiveRate);
+                  })();
+
         const saved = await update({
             value_source: valueSource,
-            manual_value: inputToNum(manualValue) ?? 0,
+            manual_value: toStored(manualValue, seed.manualInput, seed.manualStored) ?? 0,
             currency_id: currencyId,
-            exchange_rate: needsRate ? inputToNum(rate) : null,
+            exchange_rate: needsRate ? effectiveRate : null,
             discount_type: hasDiscount ? discountType : null,
-            discount_value: hasDiscount ? inputToNum(discountValue) : null,
-            deduction_amount: hasDeduction ? inputToNum(deduction) : null,
+            discount_value: hasDiscount
+                ? discountType === "fixed"
+                    ? toStored(discountValue, seed.discountInput, seed.discountStored)
+                    : inputToNum(discountValue)
+                : null,
+            deduction_amount: hasDeduction
+                ? toStored(deduction, seed.deductionInput, seed.deductionStored)
+                : null,
             deduction_note: hasDeduction ? deductionNote.trim() || null : null,
         });
         if (saved) onClose();
@@ -334,7 +376,7 @@ export default function DealValueEditorModal({
                     <div style={{ marginTop: 10 }}>
                         <DealMoneyInput
                             value={manualValue}
-                            prefix={activeCurrency.symbol}
+                            prefix={companyCurrency.symbol}
                             ariaLabel={t("pages.deals.info.value_insight.editor.manual_value")}
                             onChange={setManualValue}
                         />
@@ -368,7 +410,7 @@ export default function DealValueEditorModal({
                         <div style={{ marginTop: 10 }}>
                             <DealMoneyInput
                                 value={discountValue}
-                                prefix={discountType === "percent" ? "%" : activeCurrency.symbol}
+                                prefix={discountType === "percent" ? "%" : companyCurrency.symbol}
                                 ariaLabel={t(
                                     "pages.deals.info.value_insight.editor.discount",
                                 )}
@@ -391,7 +433,7 @@ export default function DealValueEditorModal({
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                         <DealMoneyInput
                             value={deduction}
-                            prefix={activeCurrency.symbol}
+                            prefix={companyCurrency.symbol}
                             ariaLabel={t("pages.deals.info.value_insight.editor.deduction")}
                             onChange={setDeduction}
                         />
@@ -509,10 +551,9 @@ export default function DealValueEditorModal({
                     {t("pages.deals.info.value_insight.final")}
                 </span>
                 <span style={{ fontSize: 22, fontWeight: 700, color: T.TEXT }}>
-                    {formatMoneyAmount(
-                        needsRate ? finalValue * effectiveRate : finalValue,
-                        needsRate ? companyCurrency : activeCurrency,
-                    )}
+                    {needsRate
+                        ? formatMoneyAmount(paymentValue, activeCurrency)
+                        : formatMoneyAmount(finalValue, companyCurrency)}
                 </span>
             </div>
             {needsRate && (
@@ -524,7 +565,9 @@ export default function DealValueEditorModal({
                         marginTop: 2,
                     }}
                 >
-                    {formatMoneyAmount(finalValue, activeCurrency)}
+                    {t("pages.deals.info.value_insight.editor.fixed_at", {
+                        amount: formatMoneyAmount(finalValue, companyCurrency),
+                    })}
                 </div>
             )}
         </DealModal>

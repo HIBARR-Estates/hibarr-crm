@@ -83,7 +83,7 @@ export default function DealValueBlock({ deal, canEdit }: DealValueBlockProps) {
      *
      * Defaults to the company currency: deal values are presented in the
      * company's base currency everywhere outside the Payment Requests page.
-     * Symbol only for now — amounts are not converted.
+     * The symbol is whichever currency the caller passes; nothing here converts.
      */
     const money = (amount: number | null | undefined, currency = companyCurrency) => {
         if (amount == null) return "—";
@@ -99,6 +99,11 @@ export default function DealValueBlock({ deal, canEdit }: DealValueBlockProps) {
     const valueLocked = isDealValueLocked(deal);
     const isConverted = !!breakdown?.currency.is_converted;
     const rate = breakdown?.currency.exchange_rate ?? 1;
+    // The server's breakdown figures are in the deal's own currency, but the
+    // deal's value is fixed in company currency and the currency only says
+    // what the lead pays in. Every row below is shown in company currency.
+    const co = (amount: number | null | undefined) =>
+        amount == null ? null : Math.round(amount * rate * 100) / 100;
 
     // The headline figure is always company currency — that is the number the
     // business is actually measured in, and the only one comparable across deals.
@@ -302,19 +307,19 @@ export default function DealValueBlock({ deal, canEdit }: DealValueBlockProps) {
                                 {valueSource === "manual"
                                     ? line(
                                           t("pages.deals.info.value_insight.editor.manual_value"),
-                                          money(breakdown.base_value),
+                                          money(co(breakdown.base_value)),
                                       )
                                     : (
                                           <>
                                               {!!breakdown.products_total &&
                                                   line(
                                                       t("pages.deals.info.value_insight.properties"),
-                                                      money(breakdown.products_total),
+                                                      money(co(breakdown.products_total)),
                                                   )}
                                               {!!breakdown.packages_total &&
                                                   line(
                                                       t("pages.deals.info.value_insight.packages"),
-                                                      money(breakdown.packages_total),
+                                                      money(co(breakdown.packages_total)),
                                                   )}
                                               {/* Gross only adds information once
                                                   something is subtracted from it. */}
@@ -322,24 +327,24 @@ export default function DealValueBlock({ deal, canEdit }: DealValueBlockProps) {
                                                   !!breakdown.deduction_total) &&
                                                   line(
                                                       t("pages.deals.info.value_insight.gross"),
-                                                      money(breakdown.gross_total),
+                                                      money(co(breakdown.gross_total)),
                                                   )}
                                           </>
                                       )}
                                 {!!breakdown.discount_total &&
                                     line(
                                         t("pages.deals.info.value_insight.discount"),
-                                        `−${money(breakdown.discount_total)}`,
+                                        `−${money(co(breakdown.discount_total))}`,
                                     )}
                                 {!!breakdown.deduction_total &&
                                     line(
                                         breakdown.deduction_note ||
                                             t("pages.deals.info.value_insight.deduction"),
-                                        `−${money(breakdown.deduction_total)}`,
+                                        `−${money(co(breakdown.deduction_total))}`,
                                     )}
                                 {line(
                                     t("pages.deals.info.value_insight.final"),
-                                    money(finalValue),
+                                    money(headlineValue),
                                     true,
                                 )}
                                 {/* Only when the stored value has drifted from what
@@ -347,7 +352,7 @@ export default function DealValueBlock({ deal, canEdit }: DealValueBlockProps) {
                                 {breakdown.computed_value !== breakdown.final_value &&
                                     line(
                                         t("pages.deals.info.value_insight.calculated"),
-                                        money(breakdown.computed_value),
+                                        money(co(breakdown.computed_value)),
                                     )}
                             </>,
                         )}
@@ -362,8 +367,8 @@ export default function DealValueBlock({ deal, canEdit }: DealValueBlockProps) {
                                         `1 ${dealCurrency.code} = ${rate} ${companyCurrency.code}`,
                                     )}
                                     {line(
-                                        t("pages.deals.info.value_insight.in_company_currency"),
-                                        money(breakdown.final_value_company, companyCurrency),
+                                        t("pages.deals.info.value_insight.lead_pays"),
+                                        money(finalValue, dealCurrency),
                                         true,
                                     )}
                                 </>,

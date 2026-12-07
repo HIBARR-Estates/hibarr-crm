@@ -89,6 +89,14 @@ class DealObserver
             return;
         }
 
+        // A rate supplied with this very save was confirmed by a person (the
+        // value editor sends the one it converted the amounts with), so the
+        // currency table must not replace it: the stored value and the rate
+        // have to stay a pair, or the company-currency total drifts.
+        if ($deal->isDirty('exchange_rate') && (float) $deal->exchange_rate > 0) {
+            return;
+        }
+
         $alreadyClosed = $deal->getOriginal('outcome_status') !== null;
 
         if ($alreadyClosed && ! $deal->isDirty('currency_id')) {
