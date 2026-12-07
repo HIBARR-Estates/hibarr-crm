@@ -2094,6 +2094,7 @@ return [
                 'deduction' => 'Kesinti',
                 'exchange_rate' => 'Döviz kuru',
                 'in_company_currency' => 'Şirket para biriminde',
+                'lead_pays' => 'Potansiyel müşteri öder',
                 'editor' => [
                     'open' => 'Değeri düzenle',
                     'title' => 'Anlaşma değerini düzenle',
@@ -2108,6 +2109,7 @@ return [
                     'currency_default' => 'Şirket varsayılanı',
                     'exchange_rate' => 'Şirket para birimine kur',
                     'refresh_rate' => 'Yenile',
+                    'fixed_at' => 'Sabit tutar: :amount',
                     'rate_source' => 'Avrupa Merkez Bankası günlük referans kurundan dolduruldu. Düzenlenebilir.',
                     'rate_unavailable' => 'Canlı kur alınamadı — elle girin.',
                     'save' => 'Kaydet',
