@@ -11,6 +11,7 @@ import useTranslation from "@/Hooks/useTranslation";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { Automation, ConditionLogic, DealAutomationAction, DealAutomationCondition, SubjectType, TriggerKey } from "./types";
 import { actionTypeIcon, actionTypeLabel, actionTypeSubtitle, triggerLabel, triggerExplanation, TRIGGER_SUBJECT } from "./shared";
+import { resolveSampleTags } from "./adapters/emailPreview";
 import { channelOptions } from "./config/entryFields";
 import { conditionFieldGroups, conditionValueOptions, DEAL_SETTABLE_FIELDS, fieldValueOptions, fieldValueType, LEAD_MULTI_VALUE_FIELDS, leadSetFieldValueOptions, parseIdList, mergeTagGroups, operatorsForFieldType, parseUtmField, utmFieldKey, UtmTouchMode } from "./config/builderFields";
 import { serializeAction } from "./config/actionFields";
@@ -87,6 +88,25 @@ function newCondition(): DealAutomationCondition {
 
 function userLabel(u: { id: number; name?: string; first_name?: string; last_name?: string }): string {
     return u.name || [u.first_name, u.last_name].filter(Boolean).join(" ") || `#${u.id}`;
+}
+
+const NOVA_ALLOWED_DOMAIN = "hibarr.de";
+const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isHibarrEmail(email?: string | null): boolean {
+    if (!email) return false;
+    const cleaned = email.trim().toLowerCase();
+    if (!BASIC_EMAIL_RE.test(cleaned)) return false;
+    const at = cleaned.lastIndexOf("@");
+    return at > 0 && cleaned.slice(at + 1) === NOVA_ALLOWED_DOMAIN;
+}
+
+function invalidNovaEmailTokens(raw?: string | null): string[] {
+    if (!raw || !raw.trim()) return [];
+    return raw
+        .split(/[,;\r\n]+/)
+        .map((token) => token.trim())
+        .filter((token) => token.length > 0 && !isHibarrEmail(token));
 }
 
 function Connector() {
@@ -223,6 +243,18 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
         if (saved) onBack();
     }
 
+    const hasInvalidNovaRecipients = actions.some((a) => {
+        if (a.action_type !== "send_nova_message") return false;
+        if (invalidNovaEmailTokens(a.recipient_emails).length > 0) return true;
+        if (catalog && (a.recipient_user_ids ?? []).length > 0) {
+            return (a.recipient_user_ids ?? []).some((uid) => {
+                const u = catalog.users.find((candidate) => candidate.id === uid);
+                return u ? !isHibarrEmail(u.email) : false;
+            });
+        }
+        return false;
+    });
+
     const trigger_ = trigger; // avoid shadow lint noise below
     const triggerSub = trigger_
         ? t("app.automation.triggerHint")
@@ -313,7 +345,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                     <Button variant="ghost" onClick={onBack}>
                         {t("app.cancel")}
                     </Button>
-                    <Button variant="primary" loading={saveInProgress} onClick={handleSave} disabled={!name.trim() || actions.length === 0}>
+                    <Button variant="primary" loading={saveInProgress} onClick={handleSave} disabled={!name.trim() || actions.length === 0 || hasInvalidNovaRecipients}>
                         {t("app.automation.saveAutomation")}
                     </Button>
                 </div>
@@ -671,7 +703,21 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                 </span>
                                 <SearchableSelect
                                     value={step.action_type}
-                                    onChange={(value) => updateAction(i, { action_type: value as DealAutomationAction["action_type"] })}
+                                    onChange={(value) => {
+                                        const nextType = value as DealAutomationAction["action_type"];
+                                        const patch: Partial<DealAutomationAction> = { action_type: nextType };
+                                        if (nextType === "send_nova_message") {
+                                            const novaKeys = new Set(Object.keys(catalog?.novaRecipientTypes ?? {}));
+                                            const existing = (step.recipient_types ?? []).filter((k) =>
+                                                novaKeys.size > 0 ? novaKeys.has(k) : k !== "client",
+                                            );
+                                            patch.recipient_types =
+                                                existing.length > 0 ? existing : [subjectType === "lead" ? "lead_owner" : "deal_agent"];
+                                        } else if (nextType === "send_email" && (!step.recipient_types || step.recipient_types.length === 0)) {
+                                            patch.recipient_types = ["client"];
+                                        }
+                                        updateAction(i, patch);
+                                    }}
                                     options={allowedActionTypes.map((type) => ({ value: type, label: td(actionTypeLabel(type)) }))}
                                     className="flex-1"
                                 />
@@ -872,6 +918,191 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                     )}
                                 </div>
                             )}
+
+                            {step.action_type === "send_nova_message" && catalog && (() => {
+                                const novaRecipients = catalog.novaRecipientTypes ?? Object.fromEntries(
+                                    Object.entries(catalog.recipientTypes).filter(([k]) => k !== "client"),
+                                );
+                                const roleRecipients = Object.entries(novaRecipients).filter(
+                                    ([key, meta]) =>
+                                        key !== "specific_user" &&
+                                        key !== "custom_email" &&
+                                        (meta.subject === "any" || meta.subject === subjectType),
+                                );
+                                const hibarrUsers = catalog.users.filter((u) => isHibarrEmail(u.email));
+                                const invalidEmails = invalidNovaEmailTokens(step.recipient_emails);
+                                const invalidSelectedUsers = (step.recipient_user_ids ?? [])
+                                    .map((uid) => catalog.users.find((u) => u.id === uid))
+                                    .filter((u): u is NonNullable<typeof u> => Boolean(u) && !isHibarrEmail(u?.email));
+                                const messageLength = (step.content ?? "").length;
+                                const previewTitle = step.title ? resolveSampleTags(step.title) : "";
+                                const previewMessage = step.content ? resolveSampleTags(step.content) : "";
+
+                                const syncRecipientTypeFlag = (flag: "specific_user" | "custom_email", enabled: boolean) => {
+                                    const set = new Set(step.recipient_types ?? []);
+                                    if (enabled) set.add(flag);
+                                    else set.delete(flag);
+                                    return Array.from(set);
+                                };
+
+                                return (
+                                    <div className="flex flex-col gap-3">
+                                        <div>
+                                            <div className="flex items-center justify-between mb-1.5">
+                                                <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>
+                                                    {t("app.automation.novaTitleOptional")}
+                                                </label>
+                                                <TagPickerButton
+                                                    groups={mergeGroups}
+                                                    targetRef={getFieldRef(`nova-title-${i}`)}
+                                                    value={step.title ?? ""}
+                                                    onChange={(next) => updateAction(i, { title: next })}
+                                                />
+                                            </div>
+                                            <input
+                                                ref={(el) => {
+                                                    getFieldRef(`nova-title-${i}`).current = el;
+                                                }}
+                                                value={step.title ?? ""}
+                                                onChange={(e) => updateAction(i, { title: e.target.value })}
+                                                maxLength={255}
+                                                placeholder={t("app.automation.novaTitlePlaceholder")}
+                                                className="dr-input w-full"
+                                            />
+                                        </div>
+                                        <div>
+                                            <div className="flex items-center justify-between mb-1.5">
+                                                <label style={{ ...fieldLabelStyle, marginBottom: 0 }}>
+                                                    {t("app.automation.novaMessage")}
+                                                </label>
+                                                <div className="flex items-center gap-2">
+                                                    <span style={{ fontSize: 11, color: messageLength > 5000 ? T.RED : T.TEXT_HINT }}>
+                                                        {messageLength}/5000
+                                                    </span>
+                                                    <TagPickerButton
+                                                        groups={mergeGroups}
+                                                        targetRef={getFieldRef(`nova-content-${i}`)}
+                                                        value={step.content ?? ""}
+                                                        onChange={(next) => updateAction(i, { content: next })}
+                                                    />
+                                                </div>
+                                            </div>
+                                            <textarea
+                                                ref={(el) => {
+                                                    getFieldRef(`nova-content-${i}`).current = el;
+                                                }}
+                                                value={step.content ?? ""}
+                                                onChange={(e) => updateAction(i, { content: e.target.value })}
+                                                maxLength={5000}
+                                                rows={4}
+                                                placeholder={t("app.automation.novaMessagePlaceholder")}
+                                                className="dr-input w-full"
+                                            />
+                                        </div>
+                                        {(previewTitle.trim() || previewMessage.trim()) && (
+                                            <div
+                                                className="rounded-lg p-3"
+                                                style={{ background: T.SURFACE_2, border: `1px solid ${T.BORDER}` }}
+                                            >
+                                                <div className="flex items-center gap-1.5 mb-2" style={{ fontSize: 11, fontWeight: 700, color: T.TEXT_HINT, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                                                    <Icon name="bot" size={12} color={T.BLUE_DARK} />
+                                                    <span>{t("app.automation.novaPreview")}</span>
+                                                </div>
+                                                <div
+                                                    className="rounded-md bg-white px-3 py-2.5"
+                                                    style={{
+                                                        border: `1px solid ${T.BORDER_SOFT}`,
+                                                        borderLeft: previewTitle.trim() ? `3px solid ${T.BLUE_DARK}` : `1px solid ${T.BORDER_SOFT}`,
+                                                    }}
+                                                >
+                                                    {previewTitle.trim() && (
+                                                        <div style={{ fontSize: 13, fontWeight: 700, color: T.NAVY, marginBottom: 4 }}>
+                                                            {previewTitle}
+                                                        </div>
+                                                    )}
+                                                    <div style={{ fontSize: 12, color: T.TEXT, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
+                                                        {previewMessage || "…"}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div>
+                                            <label style={fieldLabelStyle}>{t("app.automation.sendTo")}</label>
+                                            <div className="flex flex-wrap gap-3">
+                                                {roleRecipients.map(([key, meta]) => (
+                                                    <label key={key} className="flex items-center gap-1.5" style={{ fontSize: 12, color: T.TEXT }}>
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={(step.recipient_types ?? []).includes(key)}
+                                                            onChange={(e) => {
+                                                                const set = new Set(step.recipient_types ?? []);
+                                                                if (e.target.checked) set.add(key);
+                                                                else set.delete(key);
+                                                                updateAction(i, { recipient_types: Array.from(set) });
+                                                            }}
+                                                        />
+                                                        {meta.label}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div>
+                                                <label style={fieldLabelStyle}>{t("app.automation.specificUsers")} (@hibarr.de)</label>
+                                                <Select
+                                                    mode="multiple"
+                                                    value={step.recipient_user_ids ?? []}
+                                                    onChange={(values: number[]) =>
+                                                        updateAction(i, {
+                                                            recipient_user_ids: values,
+                                                            recipient_types: syncRecipientTypeFlag("specific_user", values.length > 0),
+                                                        })
+                                                    }
+                                                    options={hibarrUsers.map((u) => ({
+                                                        value: u.id,
+                                                        label: u.email ? `${userLabel(u)} (${u.email})` : userLabel(u),
+                                                    }))}
+                                                    showSearch
+                                                    optionFilterProp="label"
+                                                    allowClear
+                                                    placeholder={t("app.automation.selectHibarrUsers")}
+                                                    className="w-full"
+                                                />
+                                                {invalidSelectedUsers.length > 0 && (
+                                                    <div className="mt-1" style={{ fontSize: 11, color: T.RED }}>
+                                                        {t("app.automation.novaInvalidUsersError")}: {invalidSelectedUsers.map((u) => userLabel(u)).join(", ")}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div>
+                                                <label style={fieldLabelStyle}>{t("app.automation.customEmails")} (@hibarr.de)</label>
+                                                <textarea
+                                                    value={step.recipient_emails ?? ""}
+                                                    onChange={(e) => {
+                                                        const nextText = e.target.value;
+                                                        updateAction(i, {
+                                                            recipient_emails: nextText,
+                                                            recipient_types: syncRecipientTypeFlag("custom_email", nextText.trim().length > 0),
+                                                        });
+                                                    }}
+                                                    placeholder="user@hibarr.de (comma or newline separated)"
+                                                    className="dr-input w-full"
+                                                    style={invalidEmails.length > 0 ? { borderColor: T.RED } : undefined}
+                                                    rows={2}
+                                                />
+                                                {invalidEmails.length > 0 && (
+                                                    <div className="mt-1" style={{ fontSize: 11, color: T.RED }}>
+                                                        {t("app.automation.novaInvalidEmailsError")}: {invalidEmails.join(", ")}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div style={{ fontSize: 11, color: T.TEXT_HINT }}>
+                                            {t("app.automation.novaDomainHint")}
+                                        </div>
+                                    </div>
+                                );
+                            })()}
 
                             {(step.action_type === "create_task" || step.action_type === "create_note") && catalog && (
                                 <div className="flex flex-col gap-3">

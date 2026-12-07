@@ -266,9 +266,9 @@ class AutomationFieldCatalog
      * "wait" pauses the sequence and resumes at the next step later — see
      * DealAutomationService::executeActions()/queueResume().
      */
-    public const DEAL_ACTION_TYPES = ['stage_transition', 'set_field_value', 'lock_deal', 'send_email', 'create_task', 'create_note', 'meta_conversion', 'wait'];
+    public const DEAL_ACTION_TYPES = ['stage_transition', 'set_field_value', 'lock_deal', 'send_email', 'send_nova_message', 'create_task', 'create_note', 'meta_conversion', 'wait'];
 
-    public const LEAD_ACTION_TYPES = ['set_field_value', 'send_email', 'create_task', 'create_note', 'meta_conversion', 'wait', 'assign_lead_owner', 'assign_relationship_manager'];
+    public const LEAD_ACTION_TYPES = ['set_field_value', 'send_email', 'send_nova_message', 'create_task', 'create_note', 'meta_conversion', 'wait', 'assign_lead_owner', 'assign_relationship_manager'];
 
     /**
      * Units a create_task action's due-date delta can be expressed in — the
@@ -463,6 +463,82 @@ class AutomationFieldCatalog
         'specific_user' => ['label' => 'Specific User(s)', 'subject' => 'any'],
         'custom_email' => ['label' => 'Custom Email Address(es)', 'subject' => 'any'],
     ];
+
+    /**
+     * Who a send_nova_message action can target — internal Zoho Cliq recipients
+     * only (external leads are not on Zoho Cliq). Every key is a subset of
+     * RECIPIENT_TYPES; lead_owner is 'any' here so deal automations can also
+     * message the linked lead's owner in addition to the deal owner (deal_agent).
+     */
+    public const NOVA_ALLOWED_EMAIL_DOMAIN = 'hibarr.de';
+
+    public const NOVA_RECIPIENT_TYPES = [
+        'deal_agent' => ['label' => 'Deal Owner (Agent)', 'subject' => 'deal'],
+        'deal_watchers' => ['label' => 'Deal Watchers', 'subject' => 'deal'],
+        'deal_participants' => ['label' => 'Deal Participants', 'subject' => 'deal'],
+        'deal_team' => ['label' => 'Deal Team (Agent + Participants)', 'subject' => 'deal'],
+        'lead_owner' => ['label' => 'Lead Owner', 'subject' => 'any'],
+        'referred_by_agent' => ['label' => 'Referring Agent', 'subject' => 'lead'],
+        'specific_user' => ['label' => 'Specific User(s)', 'subject' => 'any'],
+        'custom_email' => ['label' => 'Custom Email Address(es)', 'subject' => 'any'],
+    ];
+
+    /**
+     * Nova (Zoho Cliq bot) only delivers to @hibarr.de accounts.
+     */
+    public static function isAllowedNovaEmail(?string $email): bool
+    {
+        if ($email === null) {
+            return false;
+        }
+
+        $cleaned = strtolower(trim($email));
+        if ($cleaned === '' || filter_var($cleaned, FILTER_VALIDATE_EMAIL) === false) {
+            return false;
+        }
+
+        $at = strrpos($cleaned, '@');
+        if ($at === false) {
+            return false;
+        }
+
+        return substr($cleaned, $at + 1) === self::NOVA_ALLOWED_EMAIL_DOMAIN;
+    }
+
+    /**
+     * Split a comma/semicolon/newline-separated email list into valid @hibarr.de
+     * addresses and invalid/disallowed tokens.
+     *
+     * @return array{valid: string[], invalid: string[]}
+     */
+    public static function parseNovaEmailTokens(?string $raw): array
+    {
+        if ($raw === null || trim($raw) === '') {
+            return ['valid' => [], 'invalid' => []];
+        }
+
+        $tokens = preg_split('/[,;\r\n]+/', $raw) ?: [];
+        $valid = [];
+        $invalid = [];
+
+        foreach ($tokens as $token) {
+            $cleaned = trim($token);
+            if ($cleaned === '') {
+                continue;
+            }
+
+            if (self::isAllowedNovaEmail($cleaned)) {
+                $valid[] = strtolower($cleaned);
+            } else {
+                $invalid[] = $cleaned;
+            }
+        }
+
+        return [
+            'valid' => array_values(array_unique($valid)),
+            'invalid' => array_values(array_unique($invalid)),
+        ];
+    }
 
     public static function dealCustomFields(): Collection
     {

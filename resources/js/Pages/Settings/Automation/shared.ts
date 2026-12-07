@@ -7,6 +7,7 @@ const ACTION_TYPE_ICON: Record<ActionType, string> = {
     set_field_value: "edit",
     lock_deal: "lock",
     send_email: "mail",
+    send_nova_message: "bot",
     create_task: "check-square",
     create_note: "file-text",
     meta_conversion: "target",
@@ -30,6 +31,8 @@ export function actionTypeSubtitle(actionType: ActionType): string {
             return "Locks the deal from further edits";
         case "send_email":
             return "Sends an email from a template";
+        case "send_nova_message":
+            return "Sends a Zoho Cliq bot message via Nova";
         case "create_task":
             return "Creates a task";
         case "create_note":
@@ -52,6 +55,7 @@ const ACTION_TYPE_LABEL: Record<ActionType, string> = {
     set_field_value: "Set field value",
     lock_deal: "Lock deal",
     send_email: "Send email",
+    send_nova_message: "Send Nova message",
     create_task: "Create task",
     create_note: "Add note",
     meta_conversion: "Meta conversion",
@@ -177,6 +181,7 @@ const CHANNEL_ICON: Record<LogChannel, string> = {
     field: "edit",
     lock: "lock",
     email: "mail",
+    nova: "bot",
     task: "check-square",
     note: "file-text",
     meta: "target",
