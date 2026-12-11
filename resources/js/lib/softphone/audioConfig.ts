@@ -38,7 +38,9 @@ export const DEFAULT_AUDIO_CONFIG: AudioConfig = {
     codec_order: ["opus", "g722", "pcmu", "pcma"],
 };
 
-export const clampMicGain = (gain: number): number =>
+const AUDIO_CONFIG_TIMEOUT_MS = 2500;
+
+export const clampMicGain =(gain: number): number =>
     Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, gain));
 
 /**
@@ -53,7 +55,9 @@ export async function fetchAudioConfig(deviceId: number | null): Promise<AudioCo
     try {
         const response = await axios.get<SoftphoneAudioConfigResponse>(
             route("telephony.softphone.devices.audio-config", deviceId),
-            { headers: { "Cache-Control": "no-cache" } },
+            // Answering or dialling waits on this: a stalled request must not
+            // hold the call, so give up quickly and use the defaults.
+            { headers: { "Cache-Control": "no-cache" }, timeout: AUDIO_CONFIG_TIMEOUT_MS },
         );
         return { ...DEFAULT_AUDIO_CONFIG, ...response.data.data.settings };
     } catch (error) {
