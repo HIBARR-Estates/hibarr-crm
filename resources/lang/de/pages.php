@@ -2125,7 +2125,7 @@ return [
                     'currency_default' => 'Unternehmensstandard',
                     'exchange_rate' => 'Wechselkurs zur Unternehmenswährung',
                     'refresh_rate' => 'Aktualisieren',
-                    'fixed_at' => 'Festgelegt auf :amount',
+                    'fixed_at' => 'Festgelegt auf {{amount}}',
                     'rate_source' => 'Vorbelegt mit dem Referenzkurs der Europäischen Zentralbank. Bearbeitbar.',
                     'rate_unavailable' => 'Live-Kurs nicht verfügbar — bitte manuell eingeben.',
                     'save' => 'Speichern',

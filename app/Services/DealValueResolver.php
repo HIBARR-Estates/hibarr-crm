@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Currency;
 use App\Models\Deal;
 
 class DealValueResolver
@@ -73,15 +74,46 @@ class DealValueResolver
 
     public function getBreakdown(Deal $deal): array
     {
-        $productsTotal = (float) $deal->products()->sum('products.price');
-        $packagesTotal = (float) $deal->packages()->sum('packages.value');
+        // Products, packages and offer discounts are each priced in their own
+        // currency, so they are converted into company currency before they
+        // are added up, then expressed in the deal's own currency like every
+        // other figure here. That keeps `value × exchange_rate` equal to the
+        // company-currency total, whatever currency the deal is paid in — the
+        // payment currency never changes what the deal is worth.
+        $rate = $this->exchangeRate($deal);
+        $companyCode = $deal->company?->currency?->currency_code;
+
+        $products = $deal->products()->with('property:id,product_id,price')->get();
+        $currencyByProduct = $products->mapWithKeys(
+            fn ($product) => [$product->id => $product->property?->price_currency],
+        );
+
+        $productsCompany = $products->sum(fn ($product) => $this->toCompanyAmount(
+            (float) $product->price,
+            $currencyByProduct[$product->id] ?? null,
+            $companyCode,
+        ));
+        $packagesCompany = $deal->packages()->get(['packages.id', 'packages.value', 'packages.currency'])
+            ->sum(fn ($package) => $this->toCompanyAmount(
+                (float) $package->value,
+                $package->currency,
+                $companyCode,
+            ));
+
+        $productsTotal = $productsCompany / $rate;
+        $packagesTotal = $packagesCompany / $rate;
         $grossTotal = $productsTotal + $packagesTotal;
 
         // Offer discounts are derived from the deal's products, so they only
         // make sense against the figure those products add up to. A manual
         // value is a number someone typed with the products already in mind —
         // subtracting offers from it again would double-count them.
-        $offerDiscount = (float) $deal->offerApplications()->sum('discount_amount');
+        $offerDiscount = $deal->offerApplications()->get(['product_id', 'discount_amount'])
+            ->sum(fn ($application) => $this->toCompanyAmount(
+                (float) $application->discount_amount,
+                $currencyByProduct[$application->product_id] ?? null,
+                $companyCode,
+            )) / $rate;
         $manualValue = $deal->manual_value !== null ? round((float) $deal->manual_value, 2) : null;
         $source = $this->normalizeSource($deal->value_source);
 
@@ -100,7 +132,6 @@ class DealValueResolver
         // has not happened yet. computed_value is that recalculation, and
         // resolveAndPersist() is what reconciles the two.
         $finalValue = round((float) ($deal->value ?? 0), 2);
-        $rate = $this->exchangeRate($deal);
 
         return [
             'products_total' => round($productsTotal, 2),
@@ -188,6 +219,31 @@ class DealValueResolver
         $rate = (float) ($deal->exchange_rate ?? 0);
 
         return $rate > 0 ? $rate : 1.0;
+    }
+
+    /**
+     * An amount priced in `$currencyCode`, expressed in company currency.
+     *
+     * No currency, or the company's own, means no conversion — that is every
+     * legacy price. Live reference rates come first because the currency
+     * table's stored rates are not maintained; those are the fallback, and an
+     * unknown pair converts at 1 rather than failing the whole recalculation.
+     */
+    protected function toCompanyAmount(float $amount, ?string $currencyCode, ?string $companyCode): float
+    {
+        $code = $currencyCode ? strtoupper(trim($currencyCode)) : null;
+
+        if ($amount === 0.0 || ! $code || ! $companyCode || $code === strtoupper($companyCode)) {
+            return $amount;
+        }
+
+        $rate = app(ExchangeRateService::class)->rate($code, $companyCode);
+
+        if ($rate === null || $rate <= 0) {
+            $rate = Currency::where('currency_code', $code)->value('exchange_rate');
+        }
+
+        return $amount * (($rate !== null && (float) $rate > 0) ? (float) $rate : 1.0);
     }
 
     /**

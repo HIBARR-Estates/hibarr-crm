@@ -2133,7 +2133,7 @@ return [
                     'currency_default' => 'Company default',
                     'exchange_rate' => 'Exchange rate to company currency',
                     'refresh_rate' => 'Refresh',
-                    'fixed_at' => 'Fixed at :amount',
+                    'fixed_at' => 'Fixed at {{amount}}',
                     'rate_source' => 'Prefilled from the European Central Bank daily reference rate. Editable.',
                     'rate_unavailable' => 'Live rate unavailable — enter it manually.',
                     'save' => 'Save',

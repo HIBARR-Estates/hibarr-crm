@@ -228,9 +228,12 @@ export default function DealValueEditorModal({
     // one that will be saved, with no round-trip to find out. The discount and
     // deduction come off whichever base is active, manual included.
     //
-    // In company currency throughout. A calculated deal's products are summed
-    // server-side without conversion, so they take the chosen rate here exactly
-    // as the saved value will.
+    // In company currency throughout, and independent of the payment currency.
+    // The breakdown's products and packages are in the deal's stored currency,
+    // so the stored rate takes them back to company currency; the server
+    // re-expresses them at whatever rate is saved, which leaves this figure
+    // where it is.
+    const storedRate = breakdown?.currency.exchange_rate || 1;
     const finalValue = useMemo(() => {
         const base =
             valueSource === "manual"
@@ -238,7 +241,7 @@ export default function DealValueEditorModal({
                 : Math.max(
                       0,
                       ((breakdown?.gross_total ?? 0) - (breakdown?.offer_discount_total ?? 0)) *
-                          effectiveRate,
+                          storedRate,
                   );
 
         const raw = hasDiscount ? (inputToNum(discountValue) ?? 0) : 0;
@@ -266,7 +269,7 @@ export default function DealValueEditorModal({
         deduction,
         valueSource,
         manualValue,
-        effectiveRate,
+        storedRate,
     ]);
 
     // What the lead pays, in the payment currency.
