@@ -1540,6 +1540,13 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::delete('telephony/softphone/devices/{id}', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'destroy'])->name('telephony.softphone.devices.destroy')->whereNumber('id');
     Route::patch('telephony/softphone/devices/{id}/active', [App\Http\Controllers\TelephonySoftphoneDeviceController::class, 'setActive'])->name('telephony.softphone.devices.active')->whereNumber('id');
 
+    // Call audio: effective config for the line about to be used (agents) and
+    // the overrides themselves (call managers only).
+    Route::get('telephony/softphone/devices/{id}/audio-config', [\App\Http\Controllers\SoftphoneAudioConfigController::class, 'show'])->name('telephony.softphone.devices.audio-config')->whereNumber('id');
+    Route::get('telephony/softphone/audio-configs', [\App\Http\Controllers\SoftphoneAudioConfigController::class, 'index'])->name('telephony.softphone.audio-configs.index');
+    Route::put('telephony/softphone/audio-configs/{scope}', [\App\Http\Controllers\SoftphoneAudioConfigController::class, 'upsert'])->name('telephony.softphone.audio-configs.upsert')->where('scope', 'all|[0-9]+');
+    Route::delete('telephony/softphone/audio-configs/{lineId}', [\App\Http\Controllers\SoftphoneAudioConfigController::class, 'destroy'])->name('telephony.softphone.audio-configs.destroy')->whereNumber('lineId');
+
     // Per-line incoming call pool (admin-managed).
     Route::get('telephony/softphone/call-pool', [\App\Http\Controllers\TelephonySoftphoneCallPoolController::class, 'index'])->name('telephony.softphone.call-pool.index');
     Route::get('telephony/softphone/call-pool/eligible', [\App\Http\Controllers\TelephonySoftphoneCallPoolController::class, 'eligibleAgents'])->name('telephony.softphone.call-pool.eligible');

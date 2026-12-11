@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\FindsCallableSoftphoneDevice;
 use App\Models\SoftphoneDevice;
 use App\Services\CallBridge\LineConcurrencyManager;
 use App\Services\CallBridge\SipPlatformResolver;
-use App\Support\FeatureFlags;
 use App\Support\SipAdvancedSettings;
 use App\Support\SipProviderRegistry;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  */
 class TelephonySoftphoneDeviceController extends AccountBaseController
 {
+    use FindsCallableSoftphoneDevice;
+
     public function __construct()
     {
         parent::__construct();
@@ -329,35 +331,6 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
         return $host !== '' ? $host : null;
     }
 
-    /** A line of this company that the current user may call on. */
-    private function findCallableDevice(int $id): SoftphoneDevice
-    {
-        $this->assertSoftphoneEnabled();
-
-        $currentUser = user();
-        abort_if(
-            $currentUser === null
-            || (($currentUser->status ?? 'active') !== 'active')
-            || (($currentUser->login ?? 'enable') === 'disable'),
-            403
-        );
-
-        abort_403(
-            ! $currentUser->hasRole('admin')
-            && ! in_array($currentUser->permission('make_softphone_calls'), ['all', 'added'], true)
-        );
-
-        if (! $currentUser->hasRole('admin')) {
-            $allowedLines = \App\Models\SoftphoneCallPoolAgent::allowedDeviceIdsForUser(
-                (int) company()->id,
-                (int) $currentUser->id
-            );
-            abort_if($allowedLines !== null && ! in_array($id, $allowedLines, true), 403);
-        }
-
-        return SoftphoneDevice::findOrFail($id);
-    }
-
     public function store(Request $request): JsonResponse
     {
         $this->assertSoftphoneEnabled();
@@ -652,11 +625,6 @@ class TelephonySoftphoneDeviceController extends AccountBaseController
             'max_concurrent_calls' => LineConcurrencyManager::maxConcurrentCalls($device),
             'provider' => $device->provider,
         ];
-    }
-
-    private function assertSoftphoneEnabled(): void
-    {
-        abort_unless(FeatureFlags::enabled('crm.softphone'), 404);
     }
 
     private function assertCanManage(): void
