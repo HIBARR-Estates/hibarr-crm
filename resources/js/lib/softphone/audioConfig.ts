@@ -2,6 +2,7 @@ import axios from "axios";
 import type {
     SoftphoneAudioCodec,
     SoftphoneAudioConfigResponse,
+    SoftphoneAudioOverrides,
     SoftphoneAudioSettings,
     SoftphoneMicProfile,
 } from "@/Types/api/softphone";
@@ -60,3 +61,9 @@ export async function fetchAudioConfig(deviceId: number | null): Promise<AudioCo
         return DEFAULT_AUDIO_CONFIG;
     }
 }
+
+/** Lay override layers over the defaults, as the server does (SoftphoneAudioSettings::merge). */
+export const mergeAudioSettings = (
+    ...layers: Array<SoftphoneAudioOverrides | null | undefined>
+): AudioConfig =>
+    layers.reduce<AudioConfig>((merged, layer) => ({ ...merged, ...layer }), DEFAULT_AUDIO_CONFIG);
