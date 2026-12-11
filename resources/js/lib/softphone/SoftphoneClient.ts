@@ -19,20 +19,15 @@ import type {
     SoftphoneState,
     SoftphoneWaitingCall,
 } from "@/Types/api/softphone";
+import { DEFAULT_AUDIO_CONFIG, type AudioConfig } from "./audioConfig";
 import {
+    applyCodecOrderAndOpusFmtp,
     buildExplicitMicConstraints,
+    captureSettingsFor,
     createBoostedMicStream,
     ensureAudioSenderBitrateUncapped,
     inspectAndLogRawTrackSettings,
-    preferOpusG722AndApplyFmtp,
-    readStoredMicGain,
-    readStoredMicProfile,
-    readStoredRnnoiseEnabled,
-    storeMicGain,
-    storeMicProfile,
-    storeRnnoiseEnabled,
     type BoostedMicProcessor,
-    type MicProfileName,
 } from "./micAudioProcessor";
 import {
     PreSignedDigestStore,
@@ -229,6 +224,8 @@ class SoftphoneClient {
     private callSeq = 0;
     private state: SoftphoneState = EMPTY_STATE;
     private outboundMicProcessor: BoostedMicProcessor | null = null;
+    /** Admin-set audio for the call being placed or answered. */
+    private audioConfig: AudioConfig = DEFAULT_AUDIO_CONFIG;
     private rawSenderTrack: MediaStreamTrack | null = null;
     private micBoostTimers = new Set<number>();
     private clonedLocalTracks = new Set<MediaStreamTrack>();
@@ -601,13 +598,13 @@ class SoftphoneClient {
         const sdpModifier = (desc: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> =>
             Promise.resolve({
                 ...desc,
-                sdp: preferOpusG722AndApplyFmtp(desc.sdp ?? ""),
+                sdp: applyCodecOrderAndOpusFmtp(desc.sdp ?? "", this.audioConfig.codec_order),
             });
 
         const inviter = new Inviter(this.userAgent, targetUri, {
             sessionDescriptionHandlerOptions: {
                 constraints: {
-                    audio: buildExplicitMicConstraints(),
+                    audio: buildExplicitMicConstraints(this.audioConfig),
                     video: false,
                 },
             },
@@ -695,13 +692,13 @@ class SoftphoneClient {
             const sdpModifier = (desc: RTCSessionDescriptionInit): Promise<RTCSessionDescriptionInit> =>
                 Promise.resolve({
                     ...desc,
-                    sdp: preferOpusG722AndApplyFmtp(desc.sdp ?? ""),
+                    sdp: applyCodecOrderAndOpusFmtp(desc.sdp ?? "", this.audioConfig.codec_order),
                 });
 
             await session.accept({
                 sessionDescriptionHandlerOptions: {
                     constraints: {
-                        audio: buildExplicitMicConstraints(),
+                        audio: buildExplicitMicConstraints(this.audioConfig),
                         video: false,
                     },
                 },
@@ -876,39 +873,13 @@ class SoftphoneClient {
         this.setState({ call: { ...call, muted } });
     }
 
-    getMicGain(): number {
-        return this.outboundMicProcessor ? this.outboundMicProcessor.getGain() : readStoredMicGain();
+    /** Audio config the next call uses; set before every call from the line's admin-set config. */
+    setAudioConfig(config: AudioConfig): void {
+        this.audioConfig = config;
     }
 
-    setMicGain(gain: number): void {
-        storeMicGain(gain);
-        if (this.outboundMicProcessor) {
-            this.outboundMicProcessor.setGain(gain);
-        }
-    }
-
-    getMicProfile(): MicProfileName {
-        return this.outboundMicProcessor ? this.outboundMicProcessor.getProfile() : readStoredMicProfile();
-    }
-
-    setMicProfile(profile: MicProfileName, overrideManualGain?: number): void {
-        storeMicProfile(profile);
-        if (this.outboundMicProcessor) {
-            this.outboundMicProcessor.setProfile(profile, overrideManualGain);
-        }
-    }
-
-    getRnnoiseEnabled(): boolean {
-        return this.outboundMicProcessor
-            ? this.outboundMicProcessor.getRnnoiseEnabled()
-            : readStoredRnnoiseEnabled();
-    }
-
-    setRnnoiseEnabled(enabled: boolean): void {
-        storeRnnoiseEnabled(enabled);
-        if (this.outboundMicProcessor) {
-            this.outboundMicProcessor.setRnnoiseEnabled(enabled);
-        }
+    getAudioConfig(): AudioConfig {
+        return this.audioConfig;
     }
 
     getRawSendStream(): MediaStream | null {
@@ -1858,7 +1829,7 @@ class SoftphoneClient {
                 this.rawSenderTrack = rawTrack;
                 const rawStream = new MediaStream([rawTrack]);
 
-                const processor = createBoostedMicStream(rawStream);
+                const processor = createBoostedMicStream(rawStream, this.audioConfig);
                 if (this.session !== session) {
                     processor.dispose();
                     rawTrack.stop();
@@ -1877,7 +1848,11 @@ class SoftphoneClient {
                     rawTrack.stop();
                     return;
                 }
-                inspectAndLogRawTrackSettings(rawTrack, undefined, processor.audioContext.state);
+                inspectAndLogRawTrackSettings(
+                    rawTrack,
+                    captureSettingsFor(this.audioConfig),
+                    processor.audioContext.state,
+                );
 
                 try {
                     await sender.replaceTrack(processor.track);

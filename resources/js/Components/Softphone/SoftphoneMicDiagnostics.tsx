@@ -11,30 +11,22 @@ import {
     PhoneCall,
     Radio,
     RefreshCw,
-    Sliders,
     Square,
     Volume2,
 } from "lucide-react";
 import { softphone, type OutboundAudioDiagnostics } from "@/lib/softphone/SoftphoneClient";
 import {
+    applyCodecOrderAndOpusFmtp,
     buildExplicitMicConstraints,
+    captureSettingsFor,
     createBoostedMicStream,
     ensureAudioSenderBitrateUncapped,
     gainToDb,
     inspectAndLogRawTrackSettings,
     isBluetoothOrHandsFreeDevice,
-    MAX_MIC_GAIN,
     MIC_PROFILES,
-    MIN_MIC_GAIN,
-    preferOpusG722AndApplyFmtp,
     readStoredInputDeviceId,
-    readStoredMicGain,
-    readStoredMicProfile,
-    readStoredRnnoiseEnabled,
     storeInputDeviceId,
-    storeMicGain,
-    storeMicProfile,
-    storeRnnoiseEnabled,
     type AudioBufferVerificationReport,
     type BoostedMicProcessor,
     type LiveLevelSnapshot,
@@ -42,12 +34,14 @@ import {
     type RawTrackSettingsReport,
 } from "@/lib/softphone/micAudioProcessor";
 import {
-    AUDIO_MIME_CANDIDATES,
     formatBytes,
     formatTimer,
-    getSupportedMimeType,
+    rmsDbfsToMeterPercent,
+    startRecorder,
     toStandardAudioBlobWithMetrics,
+    type StreamRecorder,
 } from "./micDiagnosticsUtils";
+import { useAudioTestRecording } from "@/Hooks/useAudioTestRecording";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 
 interface SoftphoneMicDiagnosticsProps {
@@ -57,23 +51,6 @@ interface SoftphoneMicDiagnosticsProps {
 }
 
 type AudioPipelineMode = "webrtc_loopback" | "pstn_simulation" | "direct_mic";
-
-interface TapRecordingArtifact {
-    url: string;
-    size: number;
-    ext: string;
-    metrics: AudioBufferVerificationReport | null;
-}
-
-interface DualTapComparisonResult {
-    timestamp: number;
-    profile: MicProfileName;
-    manualGain: number;
-    rawSettings: RawTrackSettingsReport | null;
-    audioContextState: AudioContextState;
-    raw: TapRecordingArtifact;
-    processed: TapRecordingArtifact;
-}
 
 export default function SoftphoneMicDiagnostics({
     inCall,
@@ -94,15 +71,16 @@ export default function SoftphoneMicDiagnostics({
     // Test Audio Pipeline: WebRTC local loopback (default, 0-cost), PSTN telephone filter, or direct
     const [pipelineMode, setPipelineMode] = useState<AudioPipelineMode>("webrtc_loopback");
 
-    // Step 2: Explicit capture constraints (default: echoCancellation=true, noiseSuppression=false, autoGainControl=true, channelCount=1)
-    const [echoCancellation, setEchoCancellation] = useState<boolean>(true);
-    const [noiseSuppression, setNoiseSuppression] = useState<boolean>(false);
-    const [autoGainControl, setAutoGainControl] = useState<boolean>(true);
-
-    // Step 3, 4 & 6: Processing profile, RNNoise AudioWorklet toggle, & manual gain (up to 20x / +26 dB)
-    const [profile, setProfile] = useState<MicProfileName>(() => readStoredMicProfile());
-    const [micGain, setMicGain] = useState<number>(() => readStoredMicGain());
-    const [rnnoiseEnabled, setRnnoiseEnabled] = useState<boolean>(() => readStoredRnnoiseEnabled());
+    // Call audio is set by admins and fixed for every call: shown here read-only.
+    const audioConfig = softphone.getAudioConfig();
+    const {
+        mic_profile: profile,
+        mic_gain: micGain,
+        rnnoise: rnnoiseEnabled,
+        echo_cancellation: echoCancellation,
+        noise_suppression: noiseSuppression,
+        auto_gain_control: autoGainControl,
+    } = audioConfig;
 
     // Step 2: Audio Input Devices + Bluetooth/Hands-Free detection
     const [audioDevices, setAudioDevices] = useState<MediaDeviceInfo[]>([]);
@@ -130,16 +108,12 @@ export default function SoftphoneMicDiagnostics({
 
     // Recording states
     const [isRecording, setIsRecording] = useState<boolean>(false);
-    const [isRunningDualTap, setIsRunningDualTap] = useState<boolean>(false);
     const [recordDuration, setRecordDuration] = useState<number>(0);
     const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
     const [recordedBlobSize, setRecordedBlobSize] = useState<number | null>(null);
     const [recordedExt, setRecordedExt] = useState<string>("wav");
     const [recordedSummary, setRecordedSummary] = useState<string | null>(null);
     const [recordedMetrics, setRecordedMetrics] = useState<AudioBufferVerificationReport | null>(null);
-
-    // Step 1: 10s Dual-Tap result (Raw vs Processed)
-    const [dualTapResult, setDualTapResult] = useState<DualTapComparisonResult | null>(null);
 
     // Step 7: Per-profile verification reports
     const [profileReports, setProfileReports] = useState<
@@ -152,49 +126,15 @@ export default function SoftphoneMicDiagnostics({
     const pc1Ref = useRef<RTCPeerConnection | null>(null);
     const pc2Ref = useRef<RTCPeerConnection | null>(null);
     const animFrameRef = useRef<number | null>(null);
-    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-    const rawRecorderRef = useRef<MediaRecorder | null>(null);
-    const recordedChunksRef = useRef<Blob[]>([]);
-    const rawRecordedChunksRef = useRef<Blob[]>([]);
+    const recorderRef = useRef<StreamRecorder | null>(null);
     const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const autoStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const statsTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const monitorAudioElRef = useRef<HTMLAudioElement | null>(null);
     const prevUrlRef = useRef<string | null>(null);
-    const prevDualTapUrlsRef = useRef<string[]>([]);
     const autoStartedCallRef = useRef<string | null>(null);
     const testMicProcessorRef = useRef<BoostedMicProcessor | null>(null);
-
-    const handleProfileChange = (nextProfile: MicProfileName) => {
-        const cfg = MIC_PROFILES[nextProfile] ?? MIC_PROFILES.clear;
-        setProfile(nextProfile);
-        storeMicProfile(nextProfile);
-        setMicGain(cfg.defaultManualGain);
-        storeMicGain(cfg.defaultManualGain);
-        softphone.setMicProfile(nextProfile, cfg.defaultManualGain);
-        if (testMicProcessorRef.current) {
-            testMicProcessorRef.current.setProfile(nextProfile, cfg.defaultManualGain);
-        }
-    };
-
-    const handleMicGainChange = (newGain: number) => {
-        const clamped = Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, newGain));
-        setMicGain(clamped);
-        storeMicGain(clamped);
-        softphone.setMicGain(clamped);
-        if (testMicProcessorRef.current) {
-            testMicProcessorRef.current.setGain(clamped);
-        }
-    };
-
-    const handleRnnoiseToggle = (enabled: boolean) => {
-        setRnnoiseEnabled(enabled);
-        storeRnnoiseEnabled(enabled);
-        softphone.setRnnoiseEnabled(enabled);
-        if (testMicProcessorRef.current) {
-            testMicProcessorRef.current.setRnnoiseEnabled(enabled);
-        }
-    };
+    const tap = useAudioTestRecording();
 
     const handleDeviceChange = (deviceId: string) => {
         setSelectedDeviceId(deviceId);
@@ -269,9 +209,7 @@ export default function SoftphoneMicDiagnostics({
             const updateMeter = () => {
                 const snap = processor.getLiveLevelSnapshot();
                 setLiveSnapshot(snap);
-                // Scale -55 dBFS ... 0 dBFS to 0% ... 100%
-                const pct = Math.min(100, Math.max(0, ((snap.rmsDbfs + 55) / 55) * 100));
-                setAudioLevelPct(pct);
+                setAudioLevelPct(rmsDbfsToMeterPercent(snap.rmsDbfs));
 
                 const now = Date.now();
                 if (now - lastConsoleLog >= 1000) {
@@ -298,7 +236,6 @@ export default function SoftphoneMicDiagnostics({
             if (prevUrlRef.current) {
                 URL.revokeObjectURL(prevUrlRef.current);
             }
-            prevDualTapUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
             stopAudioMeter();
             if (testMicProcessorRef.current) {
                 testMicProcessorRef.current.dispose();
@@ -378,22 +315,8 @@ export default function SoftphoneMicDiagnostics({
             clearInterval(statsTimerRef.current);
             statsTimerRef.current = null;
         }
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-            try {
-                mediaRecorderRef.current.stop();
-            } catch {
-                // ignore
-            }
-        }
-        if (rawRecorderRef.current && rawRecorderRef.current.state !== "inactive") {
-            try {
-                rawRecorderRef.current.stop();
-            } catch {
-                // ignore
-            }
-        }
+        recorderRef.current?.stop();
         setIsRecording(false);
-        setIsRunningDualTap(false);
         stopAudioMeter();
 
         if (monitorAudioElRef.current) {
@@ -425,6 +348,37 @@ export default function SoftphoneMicDiagnostics({
         }
     }, [inCall, stopAudioMeter]);
 
+    // Turn a finished recording into the playback card and the per-profile report.
+    const publishRecording = useCallback(
+        async (blob: Blob, profileKey: MicProfileName, summary?: string) => {
+            const { blob: finalBlob, ext, metrics } = await toStandardAudioBlobWithMetrics(blob);
+            if (prevUrlRef.current) {
+                URL.revokeObjectURL(prevUrlRef.current);
+            }
+            const url = URL.createObjectURL(finalBlob);
+            prevUrlRef.current = url;
+            setRecordedUrl(url);
+            setRecordedBlobSize(finalBlob.size);
+            setRecordedExt(ext);
+            setRecordedMetrics(metrics);
+            if (summary) {
+                setRecordedSummary(summary);
+            }
+            if (metrics) {
+                setProfileReports((prev) => ({ ...prev, [profileKey]: metrics }));
+                console.info(`[softphone][mic-diag] Profile "${profileKey}" Verification Metrics:`, metrics);
+            }
+        },
+        [],
+    );
+
+    const startRecordingTimer = () => {
+        setRecordDuration(0);
+        recordTimerRef.current = setInterval(() => {
+            setRecordDuration((prev) => prev + 1);
+        }, 1000);
+    };
+
     // Start In-Call Mic Stream Recording (real call)
     const startCallMicRecording = useCallback(() => {
         if (isRecording) return;
@@ -441,59 +395,26 @@ export default function SoftphoneMicDiagnostics({
             startProcessorMeter(activeProc);
         }
 
-        const mimeType = getSupportedMimeType();
-        recordedChunksRef.current = [];
-        const activeProfile = softphone.getMicProfile();
+        const { mic_profile: activeProfile, mic_gain: activeGain } = softphone.getAudioConfig();
 
         try {
-            const recorder = new MediaRecorder(
-                stream,
-                mimeType ? { mimeType, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 },
-            );
-
-            recorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) {
-                    recordedChunksRef.current.push(e.data);
-                }
-            };
-
-            recorder.onstop = async () => {
-                const rawBlob = new Blob(recordedChunksRef.current, {
-                    type: recorder.mimeType || mimeType || "audio/mp4",
-                });
-                recordedChunksRef.current = [];
-                const { blob: finalBlob, ext, metrics } = await toStandardAudioBlobWithMetrics(rawBlob);
-                if (prevUrlRef.current) {
-                    URL.revokeObjectURL(prevUrlRef.current);
-                }
-                const url = URL.createObjectURL(finalBlob);
-                prevUrlRef.current = url;
-                setRecordedUrl(url);
-                setRecordedBlobSize(finalBlob.size);
-                setRecordedExt(ext);
-                setRecordedMetrics(metrics);
-                if (metrics) {
-                    setProfileReports((prev) => ({ ...prev, [activeProfile]: metrics }));
-                }
-                setRecordedSummary(
-                    `Live Call Outbound Mic · Profile: ${MIC_PROFILES[activeProfile].label} · Gain: ${softphone.getMicGain().toFixed(1)}x (${gainToDb(softphone.getMicGain())})`,
+            const recorder = startRecorder(stream);
+            recorderRef.current = recorder;
+            void recorder.blob.then(async (blob) => {
+                await publishRecording(
+                    blob,
+                    activeProfile,
+                    `Live Call Outbound Mic · Profile: ${MIC_PROFILES[activeProfile].label} · Gain: ${activeGain.toFixed(1)}x (${gainToDb(activeGain)})`,
                 );
                 stream.getTracks().forEach((t) => t.stop());
-            };
-
-            recorder.start(250);
-            mediaRecorderRef.current = recorder;
+            });
             setIsRecording(true);
-            setRecordDuration(0);
-
-            recordTimerRef.current = setInterval(() => {
-                setRecordDuration((prev) => prev + 1);
-            }, 1000);
+            startRecordingTimer();
         } catch (err) {
             console.error("[softphone] Failed to initialize outbound mic recorder:", err);
             stream.getTracks().forEach((t) => t.stop());
         }
-    }, [isRecording, startProcessorMeter]);
+    }, [isRecording, publishRecording, startProcessorMeter]);
 
     // Auto-record trigger when activeCall connects
     useEffect(() => {
@@ -509,183 +430,12 @@ export default function SoftphoneMicDiagnostics({
         }
     }, [inCall, isCallConnected, autoRecordCallMic, isRecording, activeCallId, startCallMicRecording, stopRecording]);
 
-    /**
-     * Step 1 & Step 7: Record 10 seconds simultaneously from BOTH the raw getUserMedia track
-     * and the processed track out of createBoostedMicStream (same timestamps) and save as two files.
-     */
+    /** Step 1 & Step 7: record the raw and the processed mic for 10 seconds at once. */
     const runDiagnosticTap10s = async () => {
         if (isRecording) return;
         stopAudioMeter();
-        setDualTapResult(null);
-
-        try {
-            const explicitAudio = buildExplicitMicConstraints({
-                deviceId: selectedDeviceId || undefined,
-                echoCancellation,
-                noiseSuppression,
-                autoGainControl,
-                channelCount: 1,
-            });
-
-            const rawStream = await navigator.mediaDevices.getUserMedia({
-                audio: explicitAudio,
-                video: false,
-            });
-            localStreamRef.current = rawStream;
-            void refreshAudioDevices();
-
-            const boostedProcessor = createBoostedMicStream(rawStream, micGain, profile);
-            boostedProcessor.setRnnoiseEnabled(rnnoiseEnabled);
-            if (pipelineMode === "pstn_simulation" || profile === "pstn_call") {
-                boostedProcessor.setNegotiatedCodec("audio/PCMU");
-            }
-            testMicProcessorRef.current = boostedProcessor;
-
-            // Step 3: Await ctx.resume() inside user gesture
-            const ctxState = await boostedProcessor.ensureRunning();
-
-            const rawTrack = rawStream.getAudioTracks()[0];
-            const settingsReport = rawTrack
-                ? inspectAndLogRawTrackSettings(
-                      rawTrack,
-                      {
-                          deviceId: selectedDeviceId || undefined,
-                          echoCancellation,
-                          noiseSuppression,
-                          autoGainControl,
-                          channelCount: 1,
-                      },
-                      ctxState,
-                  )
-                : null;
-            setRawTrackReport(settingsReport);
-
-            startProcessorMeter(boostedProcessor);
-
-            const mimeType = getSupportedMimeType();
-            rawRecordedChunksRef.current = [];
-            recordedChunksRef.current = [];
-
-            const rawMediaForRecorder = new MediaStream([rawTrack.clone()]);
-            const procMediaForRecorder = new MediaStream([boostedProcessor.track.clone()]);
-
-            const rawRecorder = new MediaRecorder(
-                rawMediaForRecorder,
-                mimeType ? { mimeType, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 },
-            );
-            const procRecorder = new MediaRecorder(
-                procMediaForRecorder,
-                mimeType ? { mimeType, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 },
-            );
-
-            rawRecorderRef.current = rawRecorder;
-            mediaRecorderRef.current = procRecorder;
-
-            rawRecorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) {
-                    rawRecordedChunksRef.current.push(e.data);
-                }
-            };
-            procRecorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) {
-                    recordedChunksRef.current.push(e.data);
-                }
-            };
-
-            const tapTimestamp = Date.now();
-            const activeProfileSnapshot = profile;
-            const activeGainSnapshot = micGain;
-
-            const rawDonePromise = new Promise<Blob>((resolve) => {
-                rawRecorder.onstop = () => {
-                    rawMediaForRecorder.getTracks().forEach((t) => t.stop());
-                    resolve(
-                        new Blob(rawRecordedChunksRef.current, {
-                            type: rawRecorder.mimeType || mimeType || "audio/mp4",
-                        }),
-                    );
-                };
-            });
-
-            const procDonePromise = new Promise<Blob>((resolve) => {
-                procRecorder.onstop = () => {
-                    procMediaForRecorder.getTracks().forEach((t) => t.stop());
-                    resolve(
-                        new Blob(recordedChunksRef.current, {
-                            type: procRecorder.mimeType || mimeType || "audio/mp4",
-                        }),
-                    );
-                };
-            });
-
-            // Start BOTH recorders at the exact same timestamp
-            rawRecorder.start(250);
-            procRecorder.start(250);
-
-            setIsRecording(true);
-            setIsRunningDualTap(true);
-            setRecordDuration(0);
-
-            recordTimerRef.current = setInterval(() => {
-                setRecordDuration((prev) => prev + 1);
-            }, 1000);
-
-            // Auto-stop at 10 seconds
-            autoStopTimeoutRef.current = setTimeout(() => {
-                stopRecording();
-            }, 10_000);
-
-            const [rawBlob, procBlob] = await Promise.all([rawDonePromise, procDonePromise]);
-            rawRecordedChunksRef.current = [];
-            recordedChunksRef.current = [];
-
-            const [rawConv, procConv] = await Promise.all([
-                toStandardAudioBlobWithMetrics(rawBlob),
-                toStandardAudioBlobWithMetrics(procBlob),
-            ]);
-
-            prevDualTapUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
-            const rawUrl = URL.createObjectURL(rawConv.blob);
-            const procUrl = URL.createObjectURL(procConv.blob);
-            prevDualTapUrlsRef.current = [rawUrl, procUrl];
-
-            if (procConv.metrics) {
-                setProfileReports((prev) => ({
-                    ...prev,
-                    [activeProfileSnapshot]: procConv.metrics!,
-                }));
-            }
-
-            console.info("[softphone][mic-diag] 10s Dual-Tap Verification Report:", {
-                profile: activeProfileSnapshot,
-                manualGain: activeGainSnapshot,
-                rawMetrics: rawConv.metrics,
-                processedMetrics: procConv.metrics,
-            });
-
-            setDualTapResult({
-                timestamp: tapTimestamp,
-                profile: activeProfileSnapshot,
-                manualGain: activeGainSnapshot,
-                rawSettings: settingsReport,
-                audioContextState: ctxState,
-                raw: {
-                    url: rawUrl,
-                    size: rawConv.blob.size,
-                    ext: rawConv.ext,
-                    metrics: rawConv.metrics,
-                },
-                processed: {
-                    url: procUrl,
-                    size: procConv.blob.size,
-                    ext: procConv.ext,
-                    metrics: procConv.metrics,
-                },
-            });
-        } catch (err) {
-            console.error("[softphone] 10s dual diagnostic tap failed:", err);
-            stopRecording();
-        }
+        await tap.start(audioConfig, { deviceId: selectedDeviceId || undefined });
+        void refreshAudioDevices();
     };
 
     // Start Standalone Simulated Call (0-cost WebRTC loopback or PSTN filter)
@@ -699,13 +449,7 @@ export default function SoftphoneMicDiagnostics({
 
         try {
             // Step 2: Explicit capture constraints
-            const explicitAudio = buildExplicitMicConstraints({
-                deviceId: selectedDeviceId || undefined,
-                echoCancellation,
-                noiseSuppression,
-                autoGainControl,
-                channelCount: 1,
-            });
+            const explicitAudio = buildExplicitMicConstraints(audioConfig, selectedDeviceId || undefined);
 
             const rawMicStream = await navigator.mediaDevices.getUserMedia({
                 audio: explicitAudio,
@@ -717,21 +461,14 @@ export default function SoftphoneMicDiagnostics({
             const rawMicTrack = rawMicStream.getAudioTracks()[0];
 
             // Step 3 & 4: Create profile-driven Web Audio processor & await resume inside click gesture
-            const boostedProcessor = createBoostedMicStream(rawMicStream, micGain, profile);
-            boostedProcessor.setRnnoiseEnabled(rnnoiseEnabled);
+            const boostedProcessor = createBoostedMicStream(rawMicStream, audioConfig);
             testMicProcessorRef.current = boostedProcessor;
             const ctxState = await boostedProcessor.ensureRunning();
 
             const settingsReport = rawMicTrack
                 ? inspectAndLogRawTrackSettings(
                       rawMicTrack,
-                      {
-                          deviceId: selectedDeviceId || undefined,
-                          echoCancellation,
-                          noiseSuppression,
-                          autoGainControl,
-                          channelCount: 1,
-                      },
+                      captureSettingsFor(audioConfig),
                       ctxState,
                   )
                 : null;
@@ -772,7 +509,7 @@ export default function SoftphoneMicDiagnostics({
                 const rawOffer = await pc1.createOffer();
                 const modifiedOffer: RTCSessionDescriptionInit = {
                     type: rawOffer.type,
-                    sdp: preferOpusG722AndApplyFmtp(rawOffer.sdp ?? ""),
+                    sdp: applyCodecOrderAndOpusFmtp(rawOffer.sdp ?? "", audioConfig.codec_order),
                 };
                 await pc1.setLocalDescription(modifiedOffer);
                 await pc2.setRemoteDescription(modifiedOffer);
@@ -780,7 +517,7 @@ export default function SoftphoneMicDiagnostics({
                 const rawAnswer = await pc2.createAnswer();
                 const modifiedAnswer: RTCSessionDescriptionInit = {
                     type: rawAnswer.type,
-                    sdp: preferOpusG722AndApplyFmtp(rawAnswer.sdp ?? ""),
+                    sdp: applyCodecOrderAndOpusFmtp(rawAnswer.sdp ?? "", audioConfig.codec_order),
                 };
                 await pc2.setLocalDescription(modifiedAnswer);
                 await pc1.setRemoteDescription(modifiedAnswer);
@@ -896,55 +633,11 @@ export default function SoftphoneMicDiagnostics({
             const summary = `${pipelineName} · Profile: ${MIC_PROFILES[activeProfileSnapshot].label} · RNNoise: ${rnnoiseEnabled ? "ON" : "OFF"} · Gain: ${micGain.toFixed(1)}x (${gainToDb(micGain)}) · ${micSettings?.sampleRate || 48000}Hz (AEC:${micSettings?.echoCancellation ? "ON" : "OFF"}, NS:${micSettings?.noiseSuppression ? "ON" : "OFF"}, AGC:${micSettings?.autoGainControl ? "ON" : "OFF"})`;
             setRecordedSummary(summary);
 
-            const mimeType = getSupportedMimeType();
-            recordedChunksRef.current = [];
-
-            const recorder = new MediaRecorder(
-                captureStream,
-                mimeType ? { mimeType, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 },
-            );
-
-            recorder.ondataavailable = (e) => {
-                if (e.data && e.data.size > 0) {
-                    recordedChunksRef.current.push(e.data);
-                }
-            };
-
-            recorder.onstop = async () => {
-                const rawBlob = new Blob(recordedChunksRef.current, {
-                    type: recorder.mimeType || mimeType || "audio/mp4",
-                });
-                recordedChunksRef.current = [];
-                const { blob: finalBlob, ext, metrics } = await toStandardAudioBlobWithMetrics(rawBlob);
-                if (prevUrlRef.current) {
-                    URL.revokeObjectURL(prevUrlRef.current);
-                }
-                const url = URL.createObjectURL(finalBlob);
-                prevUrlRef.current = url;
-                setRecordedUrl(url);
-                setRecordedBlobSize(finalBlob.size);
-                setRecordedExt(ext);
-                setRecordedMetrics(metrics);
-                if (metrics) {
-                    setProfileReports((prev) => ({
-                        ...prev,
-                        [activeProfileSnapshot]: metrics,
-                    }));
-                    console.info(
-                        `[softphone][mic-diag] Profile "${activeProfileSnapshot}" Verification Metrics:`,
-                        metrics,
-                    );
-                }
-            };
-
-            recorder.start(250);
-            mediaRecorderRef.current = recorder;
+            const recorder = startRecorder(captureStream);
+            recorderRef.current = recorder;
+            void recorder.blob.then((blob) => publishRecording(blob, activeProfileSnapshot));
             setIsRecording(true);
-            setRecordDuration(0);
-
-            recordTimerRef.current = setInterval(() => {
-                setRecordDuration((prev) => prev + 1);
-            }, 1000);
+            startRecordingTimer();
 
             if (autoStopSec && autoStopSec > 0) {
                 autoStopTimeoutRef.current = setTimeout(() => {
@@ -956,6 +649,19 @@ export default function SoftphoneMicDiagnostics({
             stopRecording();
         }
     };
+
+    // One recording at a time: either a simulated call / live call recording or a dual-tap take.
+    const tapActive = tap.status !== "idle";
+    const recording = isRecording || tap.isRecording;
+    const timerSeconds = tap.isRecording ? tap.elapsed : recordDuration;
+    const meter = tapActive ? tap.level : liveSnapshot;
+    const meterPercent = tapActive ? tap.levelPercent : audioLevelPct;
+    const rawReport = tap.result?.rawSettings ?? rawTrackReport;
+    const tapMetrics = tap.result?.processed.metrics;
+    const reports =
+        tap.result && tapMetrics
+            ? { ...profileReports, [tap.result.config.mic_profile]: tapMetrics }
+            : profileReports;
 
     const renderMetricsBadge = (m: AudioBufferVerificationReport) => (
         <div style={{ fontSize: 10.5, marginTop: 6, padding: "6px 8px", borderRadius: 6, background: "#f8fafc", border: "1px solid #e2e8f0" }}>
@@ -1076,155 +782,110 @@ export default function SoftphoneMicDiagnostics({
                                 {t("pages.softphone.mic_level")}
                             </span>
                             <span className="sp__mic-meter-db">
-                                {liveSnapshot && liveSnapshot.rmsDbfs > -80
-                                    ? `RMS ${liveSnapshot.rmsDbfs.toFixed(1)} dB · Peak ${liveSnapshot.peakDbfs.toFixed(1)} dB`
+                                {meter && meter.rmsDbfs > -80
+                                    ? `RMS ${meter.rmsDbfs.toFixed(1)} dB · Peak ${meter.peakDbfs.toFixed(1)} dB`
                                     : "-∞ dBFS"}
                             </span>
                         </div>
                         <div className="sp__mic-meter-bar-track">
                             <div
                                 className={`sp__mic-meter-bar-fill ${
-                                    audioLevelPct > 85
+                                    meterPercent > 85
                                         ? "sp__mic-meter-bar-fill--peak"
-                                        : audioLevelPct > 55
+                                        : meterPercent > 55
                                           ? "sp__mic-meter-bar-fill--mid"
                                           : ""
                                 }`}
-                                style={{ width: `${audioLevelPct}%` }}
+                                style={{ width: `${meterPercent}%` }}
                             />
                         </div>
-                        {liveSnapshot && (
+                        {meter && (
                             <div
                                 style={{
                                     marginTop: 5,
                                     fontSize: 10.5,
                                     fontWeight: 500,
                                     color:
-                                        liveSnapshot.hint === "too_low"
+                                        meter.hint === "too_low"
                                             ? "#dc2626"
-                                            : liveSnapshot.hint === "too_high"
+                                            : meter.hint === "too_high"
                                               ? "#d97706"
-                                              : liveSnapshot.hint === "ok"
+                                              : meter.hint === "ok"
                                                 ? "#16a34a"
                                                 : "#64748b",
                                 }}
                             >
-                                {liveSnapshot.hintMessage}
+                                {meter.hintMessage}
                             </div>
                         )}
                     </div>
 
-                    {/* Step 3, 4 & 6: Audio Profile Selector + RNNoise Worklet Toggle + Manual Gain Slider */}
+                    {/* Call audio is set by an administrator and applied to every call: read-only here. */}
                     <div className="sp__mic-gain-box">
-                        <div style={{ marginBottom: 8 }}>
-                            <label className="sp__mic-field-label" style={{ display: "block", marginBottom: 3 }}>
-                                {td("Processing Profile (HPF → RNNoise → Expander → Low-Mid → Gain → Comp 0dB → HS -4dB → LP → -3dB Limiter)", { source: "en" })}
-                            </label>
-                            <select
-                                value={profile}
-                                onChange={(e) => handleProfileChange(e.target.value as MicProfileName)}
-                                className="sp__select"
-                                style={{ width: "100%", fontSize: 11.5 }}
-                            >
-                                {(Object.keys(MIC_PROFILES) as MicProfileName[]).map((key) => (
-                                    <option key={key} value={key}>
-                                        {MIC_PROFILES[key].label}
-                                    </option>
-                                ))}
-                            </select>
-                            <div style={{ fontSize: 10.5, color: "#64748b", marginTop: 3 }}>
-                                {MIC_PROFILES[profile].description}
-                            </div>
+                        <div className="sp__mic-field-label" style={{ marginBottom: 6 }}>
+                            {t("pages.softphone.audio_set_by_admin")}
                         </div>
-
-                        {/* Step 3: RNNoise AudioWorklet Toggle */}
-                        <div style={{ marginBottom: 8, padding: "5px 7px", borderRadius: 5, background: "#f1f5f9", border: "1px solid #cbd5e1" }}>
-                            <label className="sp__mic-checkbox-row" style={{ margin: 0 }}>
-                                <input
-                                    type="checkbox"
-                                    checked={rnnoiseEnabled}
-                                    onChange={(e) => handleRnnoiseToggle(e.target.checked)}
-                                />
-                                <span style={{ fontSize: 11, fontWeight: 600 }}>
-                                    RNNoise AudioWorklet (Post-HPF Hiss &amp; Stationary Noise Denoiser)
-                                </span>
-                            </label>
-                            <div style={{ fontSize: 10, color: "#475569", marginTop: 2, paddingLeft: 18 }}>
-                                {td("LowPass:", { source: "en" })} <strong>{activeLowPassHz}</strong> {td("· HighShelf 5kHz:", { source: "en" })} <strong>{profile === "raw" ? "0 dB" : "-4 dB"}</strong> {td("· Soft Expander (2:1, 12dB):", { source: "en" })} <strong>{MIC_PROFILES[profile].expander.enabled ? "ACTIVE" : "OFF"}</strong>
+                        <div className="sp__diag-grid">
+                            <div className="sp__diag-item">
+                                <span className="sp__diag-key">{t("pages.softphone.audio_profile")}</span>
+                                <span className="sp__diag-val">{MIC_PROFILES[profile].label}</span>
                             </div>
-                        </div>
-
-                        <div className="sp__mic-gain-header">
-                            <span className="sp__mic-gain-label">
-                                <Sliders size={12} style={{ display: "inline", marginRight: 4, verticalAlign: "-1px" }} />
-                                {t("pages.softphone.mic_gain_boost")}
-                            </span>
-                            <div className="sp__mic-gain-value-group">
-                                <span className="sp__mic-gain-badge">
+                            <div className="sp__diag-item">
+                                <span className="sp__diag-key">{t("pages.softphone.mic_gain_boost")}</span>
+                                <span className="sp__diag-val">
                                     {micGain.toFixed(1)}x ({gainToDb(micGain)})
                                 </span>
-                                {Math.abs(micGain - MIC_PROFILES[profile].defaultManualGain) > 0.05 && (
-                                    <button
-                                        type="button"
-                                        className="sp__mic-gain-reset"
-                                        onClick={() => handleMicGainChange(MIC_PROFILES[profile].defaultManualGain)}
-                                    >
-                                        {t("pages.softphone.reset_gain")}
-                                    </button>
-                                )}
+                            </div>
+                            <div className="sp__diag-item">
+                                <span className="sp__diag-key">{t("pages.softphone.audio_rnnoise")}</span>
+                                <span className="sp__diag-val">
+                                    {rnnoiseEnabled ? t("pages.softphone.audio_on") : t("pages.softphone.audio_off")}
+                                </span>
+                            </div>
+                            <div className="sp__diag-item">
+                                <span className="sp__diag-key">{td("LowPass:", { source: "en" })}</span>
+                                <span className="sp__diag-val">{activeLowPassHz}</span>
                             </div>
                         </div>
-                        <input
-                            type="range"
-                            min={MIN_MIC_GAIN}
-                            max={MAX_MIC_GAIN}
-                            step={0.2}
-                            value={micGain}
-                            onChange={(e) => handleMicGainChange(parseFloat(e.target.value))}
-                            className="sp__mic-gain-slider"
-                            aria-label={t("pages.softphone.mic_gain_boost")}
-                        />
-                        <div className="sp__mic-gain-bounds">
-                            <span>{td("0.5x (-6 dB)", { source: "en" })}</span>
-                            <span>{td("4.0x (+12 dB)", { source: "en" })}</span>
-                            <span>{td("20.0x (+26 dB)", { source: "en" })}</span>
+                        <div style={{ fontSize: 10.5, color: "#64748b", marginTop: 6 }}>
+                            {MIC_PROFILES[profile].description}
                         </div>
                     </div>
 
                     {/* Step 1 & 3: Live RTP & Raw Track.getSettings() + AudioContext.state Grid */}
-                    {(diagnostics || rawTrackReport || liveSnapshot) && (
+                    {(diagnostics || rawReport || meter) && (
                         <div className="sp__diag-grid">
                             <div className="sp__diag-item">
                                 <span className="sp__diag-key">{t("pages.softphone.microphone")}</span>
-                                <span className="sp__diag-val" title={rawTrackReport?.label ?? diagnostics?.trackLabel ?? ""}>
-                                    {rawTrackReport?.label || diagnostics?.trackLabel || "Mic"}
+                                <span className="sp__diag-val" title={rawReport?.label ?? diagnostics?.trackLabel ?? ""}>
+                                    {rawReport?.label || diagnostics?.trackLabel || "Mic"}
                                 </span>
                             </div>
                             <div className="sp__diag-item">
                                 <span className="sp__diag-key">{td("AudioContext", { source: "en" })}</span>
                                 <span
                                     className={`sp__diag-val ${
-                                        (liveSnapshot?.audioContextState ?? "running") === "running"
+                                        (meter?.audioContextState ?? "running") === "running"
                                             ? "sp__diag-val--ok"
                                             : "sp__diag-val--off"
                                     }`}
                                 >
-                                    {liveSnapshot?.audioContextState ?? "running"}
+                                    {meter?.audioContextState ?? "running"}
                                 </span>
                             </div>
                             <div className="sp__diag-item">
                                 <span className="sp__diag-key">{t("pages.softphone.sample_rate")}</span>
                                 <span className="sp__diag-val">
-                                    {rawTrackReport?.sampleRate ?? diagnostics?.trackSettings?.sampleRate ?? 48000} Hz ·{" "}
-                                    {rawTrackReport?.channelCount ?? diagnostics?.trackSettings?.channelCount ?? 1}ch
+                                    {rawReport?.sampleRate ?? diagnostics?.trackSettings?.sampleRate ?? 48000} Hz ·{" "}
+                                    {rawReport?.channelCount ?? diagnostics?.trackSettings?.channelCount ?? 1}ch
                                 </span>
                             </div>
                             <div className="sp__diag-item">
                                 <span className="sp__diag-key">{td("AEC / NS / AGC", { source: "en" })}</span>
                                 <span className="sp__diag-val">
-                                    {String(rawTrackReport?.echoCancellation ?? diagnostics?.trackSettings?.echoCancellation ?? echoCancellation)} /{" "}
-                                    {String(rawTrackReport?.noiseSuppression ?? diagnostics?.trackSettings?.noiseSuppression ?? noiseSuppression)} /{" "}
-                                    {String(rawTrackReport?.autoGainControl ?? diagnostics?.trackSettings?.autoGainControl ?? autoGainControl)}
+                                    {String(rawReport?.echoCancellation ?? diagnostics?.trackSettings?.echoCancellation ?? echoCancellation)} /{" "}
+                                    {String(rawReport?.noiseSuppression ?? diagnostics?.trackSettings?.noiseSuppression ?? noiseSuppression)} /{" "}
+                                    {String(rawReport?.autoGainControl ?? diagnostics?.trackSettings?.autoGainControl ?? autoGainControl)}
                                 </span>
                             </div>
                             {diagnostics?.codec && (
@@ -1257,15 +918,15 @@ export default function SoftphoneMicDiagnostics({
                             </label>
 
                             <div className="sp__mic-actions">
-                                {isRecording ? (
+                                {recording ? (
                                     <button
                                         type="button"
                                         className="sp__btn-mic-rec sp__btn-mic-rec--recording"
-                                        onClick={stopRecording}
+                                        onClick={tap.isRecording ? tap.stop : stopRecording}
                                     >
                                         <Square size={13} fill="currentColor" />
                                         <span>
-                                            {t("pages.softphone.stop_recording_mic")} ({formatTimer(recordDuration)})
+                                            {t("pages.softphone.stop_recording_mic")} ({formatTimer(timerSeconds)})
                                         </span>
                                     </button>
                                 ) : (
@@ -1289,7 +950,7 @@ export default function SoftphoneMicDiagnostics({
                                 <select
                                     value={pipelineMode}
                                     onChange={(e) => setPipelineMode(e.target.value as AudioPipelineMode)}
-                                    disabled={isRecording}
+                                    disabled={recording}
                                     className="sp__select"
                                     style={{ width: "100%", fontSize: 11.5 }}
                                 >
@@ -1322,7 +983,7 @@ export default function SoftphoneMicDiagnostics({
                                     <select
                                         value={selectedDeviceId}
                                         onChange={(e) => handleDeviceChange(e.target.value)}
-                                        disabled={isRecording}
+                                        disabled={recording}
                                         className="sp__select"
                                         style={{ width: "100%", fontSize: 11.5 }}
                                     >
@@ -1335,41 +996,13 @@ export default function SoftphoneMicDiagnostics({
                                 </div>
                             )}
 
-                            {/* Step 2: Explicit Capture Constraints */}
                             <div className="sp__mic-constraints">
                                 <label className="sp__mic-checkbox-row">
                                     <input
                                         type="checkbox"
-                                        checked={echoCancellation}
-                                        onChange={(e) => setEchoCancellation(e.target.checked)}
-                                        disabled={isRecording}
-                                    />
-                                    <span>{t("pages.softphone.echo_cancellation")} (default: ON)</span>
-                                </label>
-                                <label className="sp__mic-checkbox-row">
-                                    <input
-                                        type="checkbox"
-                                        checked={noiseSuppression}
-                                        onChange={(e) => setNoiseSuppression(e.target.checked)}
-                                        disabled={isRecording}
-                                    />
-                                    <span>{t("pages.softphone.noise_suppression")} (default: OFF — avoids gating)</span>
-                                </label>
-                                <label className="sp__mic-checkbox-row">
-                                    <input
-                                        type="checkbox"
-                                        checked={autoGainControl}
-                                        onChange={(e) => setAutoGainControl(e.target.checked)}
-                                        disabled={isRecording}
-                                    />
-                                    <span>{t("pages.softphone.auto_gain_control")} (default: ON)</span>
-                                </label>
-                                <label className="sp__mic-checkbox-row" style={{ marginTop: 4, paddingTop: 4, borderTop: "1px dashed var(--line, #e2e8f0)" }}>
-                                    <input
-                                        type="checkbox"
                                         checked={liveMonitor}
                                         onChange={(e) => setLiveMonitor(e.target.checked)}
-                                        disabled={isRecording}
+                                        disabled={recording}
                                     />
                                     <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                                         <Headphones size={11} />
@@ -1380,17 +1013,17 @@ export default function SoftphoneMicDiagnostics({
 
                             {/* Action Buttons: Simulated Call + Step 1 10s Dual-Track Diagnostic Tap */}
                             <div className="sp__mic-actions" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                                {isRecording ? (
+                                {recording ? (
                                     <button
                                         type="button"
                                         className="sp__btn-mic-rec sp__btn-mic-rec--recording"
-                                        onClick={stopRecording}
+                                        onClick={tap.isRecording ? tap.stop : stopRecording}
                                     >
                                         <Square size={13} fill="currentColor" />
                                         <span>
-                                            {isRunningDualTap
-                                                ? `Recording 10s Dual Tap (${recordDuration}/10s)… Click to stop`
-                                                : `${t("pages.softphone.stop_test_call")} (${formatTimer(recordDuration)})`}
+                                            {tap.isRecording
+                                                ? `Recording 10s Dual Tap (${timerSeconds}/10s)… Click to stop`
+                                                : `${t("pages.softphone.stop_test_call")} (${formatTimer(timerSeconds)})`}
                                         </span>
                                     </button>
                                 ) : (
@@ -1419,14 +1052,14 @@ export default function SoftphoneMicDiagnostics({
                     )}
 
                     {/* Step 1: Dual-Tap Comparison Card (Raw vs Processed) */}
-                    {dualTapResult && (
+                    {tap.result && (
                         <div className="sp__mic-playback-card" style={{ marginTop: 10, borderColor: "#6366f1" }}>
                             <div className="sp__mic-playback-header">
                                 <span className="sp__mic-playback-title">
                                     {td("Step 1: 10s Diagnostic Tap (Raw vs Processed)", { source: "en" })}
                                 </span>
                                 <span className="sp__mic-playback-meta">
-                                    Profile: {MIC_PROFILES[dualTapResult.profile].label}
+                                    Profile: {MIC_PROFILES[tap.result.config.mic_profile].label}
                                 </span>
                             </div>
 
@@ -1434,24 +1067,24 @@ export default function SoftphoneMicDiagnostics({
                             <div style={{ marginTop: 6, padding: 6, borderRadius: 6, background: "#fff", border: "1px solid #e2e8f0" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, fontWeight: 600 }}>
                                     <span>{td("1. Raw getUserMedia Track", { source: "en" })}</span>
-                                    <span>{formatBytes(dualTapResult.raw.size)}</span>
+                                    <span>{formatBytes(tap.result.raw.size)}</span>
                                 </div>
-                                {dualTapResult.raw.metrics && renderMetricsBadge(dualTapResult.raw.metrics)}
+                                {tap.result.raw.metrics && renderMetricsBadge(tap.result.raw.metrics)}
                                 <audio
                                     controls
                                     preload="metadata"
-                                    src={dualTapResult.raw.url}
+                                    src={tap.result.raw.url}
                                     className="sp__mic-audio-el"
                                     style={{ marginTop: 6 }}
                                 />
                                 <a
-                                    href={dualTapResult.raw.url}
-                                    download={`hibarr-tap-raw-${dualTapResult.timestamp}.${dualTapResult.raw.ext}`}
+                                    href={tap.result.raw.url}
+                                    download={`hibarr-tap-raw-${tap.result.timestamp}.${tap.result.raw.ext}`}
                                     className="sp__btn-download"
                                     style={{ marginTop: 4 }}
                                 >
                                     <Download size={12} />
-                                    <span>Download Raw Track (.{dualTapResult.raw.ext})</span>
+                                    <span>Download Raw Track (.{tap.result.raw.ext})</span>
                                 </a>
                             </div>
 
@@ -1459,24 +1092,24 @@ export default function SoftphoneMicDiagnostics({
                             <div style={{ marginTop: 8, padding: 6, borderRadius: 6, background: "#fff", border: "1px solid #e2e8f0" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, fontWeight: 600 }}>
                                     <span>{td("2. Processed Track (createBoostedMicStream)", { source: "en" })}</span>
-                                    <span>{formatBytes(dualTapResult.processed.size)}</span>
+                                    <span>{formatBytes(tap.result.processed.size)}</span>
                                 </div>
-                                {dualTapResult.processed.metrics && renderMetricsBadge(dualTapResult.processed.metrics)}
+                                {tap.result.processed.metrics && renderMetricsBadge(tap.result.processed.metrics)}
                                 <audio
                                     controls
                                     preload="metadata"
-                                    src={dualTapResult.processed.url}
+                                    src={tap.result.processed.url}
                                     className="sp__mic-audio-el"
                                     style={{ marginTop: 6 }}
                                 />
                                 <a
-                                    href={dualTapResult.processed.url}
-                                    download={`hibarr-tap-processed-${dualTapResult.timestamp}.${dualTapResult.processed.ext}`}
+                                    href={tap.result.processed.url}
+                                    download={`hibarr-tap-processed-${tap.result.timestamp}.${tap.result.processed.ext}`}
                                     className="sp__btn-download"
                                     style={{ marginTop: 4 }}
                                 >
                                     <Download size={12} />
-                                    <span>Download Processed Track (.{dualTapResult.processed.ext})</span>
+                                    <span>Download Processed Track (.{tap.result.processed.ext})</span>
                                 </a>
                             </div>
                         </div>
@@ -1532,7 +1165,7 @@ export default function SoftphoneMicDiagnostics({
                     )}
 
                     {/* Step 7: Profile Verification Matrix */}
-                    {Object.keys(profileReports).length > 0 && (
+                    {Object.keys(reports).length > 0 && (
                         <div style={{ marginTop: 10, padding: 8, borderRadius: 6, background: "#f8fafc", border: "1px solid #cbd5e1", fontSize: 10.5 }}>
                             <div style={{ fontWeight: 700, marginBottom: 4, display: "flex", alignItems: "center", gap: 4 }}>
                                 <CheckCircle2 size={12} color="#16a34a" />
@@ -1550,8 +1183,8 @@ export default function SoftphoneMicDiagnostics({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {(Object.keys(profileReports) as MicProfileName[]).map((pKey) => {
-                                        const r = profileReports[pKey];
+                                    {(Object.keys(reports) as MicProfileName[]).map((pKey) => {
+                                        const r = reports[pKey];
                                         if (!r) return null;
                                         return (
                                             <tr key={pKey} style={{ borderBottom: "1px solid #e2e8f0" }}>

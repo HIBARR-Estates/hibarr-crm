@@ -3,6 +3,7 @@ import axios from "axios";
 import { usePage } from "@inertiajs/react";
 import i18n from "@/lib/i18n";
 import { softphone, type OutboundAudioDiagnostics } from "@/lib/softphone/SoftphoneClient";
+import { DEFAULT_AUDIO_CONFIG, fetchAudioConfig } from "@/lib/softphone/audioConfig";
 import { SoftphoneTabLease } from "@/lib/softphone/SoftphoneTabLease";
 import type {
     SoftphoneCallContext,
@@ -510,6 +511,11 @@ async function reserveLineCapacity(deviceId: number): Promise<LineCapacity | nul
     }
 }
 
+/** Load the active line's admin-set audio for the call about to be answered. */
+async function applyLineAudioConfig(): Promise<void> {
+    softphone.setAudioConfig(await fetchAudioConfig(storeState.activeDeviceId));
+}
+
 function releaseLineCapacity(deviceId: number): void {
     void axios
         .post(route("telephony.softphone.devices.capacity.release", deviceId))
@@ -644,9 +650,14 @@ export default function useSoftphone() {
                     throw new Error(reason);
                 }
 
-                // Take one of the line's concurrent-call slots before dialling;
-                // the dock frees it when the call ends.
-                const capacity = await reserveLineCapacity(targetDeviceId);
+                // Take one of the line's concurrent-call slots before dialling
+                // (the dock frees it when the call ends), and fetch the line's
+                // admin-set audio alongside it.
+                const [capacity, audioConfig] = await Promise.all([
+                    reserveLineCapacity(targetDeviceId),
+                    fetchAudioConfig(targetDeviceId),
+                ]);
+                softphone.setAudioConfig(audioConfig);
                 if (capacity?.available === false) {
                     const reason = i18n.t("pages.softphone.line_capacity_reached", {
                         max: capacity.max_concurrent_calls,
@@ -654,6 +665,8 @@ export default function useSoftphone() {
                     softphone.reportSetupFailure(target, reason, context ?? null, "connection_failed");
                     throw new Error(reason);
                 }
+            } else {
+                softphone.setAudioConfig(DEFAULT_AUDIO_CONFIG);
             }
 
             try {
@@ -675,6 +688,7 @@ export default function useSoftphone() {
     );
     const answer = useCallback(async () => {
         if (!storeState.isActiveTab) return;
+        await applyLineAudioConfig();
         await softphone.answer();
     }, []);
     const reject = useCallback(async (outcome: "missed" | "declined" = "missed") => {
@@ -688,6 +702,7 @@ export default function useSoftphone() {
     /** End the current call and answer the one waiting behind it. */
     const answerWaiting = useCallback(async () => {
         if (!storeState.isActiveTab) return;
+        await applyLineAudioConfig();
         await softphone.answerWaiting();
     }, []);
     const dismissWaiting = useCallback(() => {
@@ -709,9 +724,6 @@ export default function useSoftphone() {
         () => softphone.getOutboundAudioDiagnostics(),
         [],
     );
-
-    const getMicGain = useCallback(() => softphone.getMicGain(), []);
-    const setMicGain = useCallback((gain: number) => softphone.setMicGain(gain), []);
 
     const activeDevice = useMemo(
         () =>
@@ -749,8 +761,6 @@ export default function useSoftphone() {
         setHold,
         getLocalSendStream,
         getOutboundAudioDiagnostics,
-        getMicGain,
-        setMicGain,
         isReady: state.registration === "registered",
     };
 }

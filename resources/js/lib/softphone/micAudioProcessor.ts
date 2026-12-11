@@ -10,16 +10,36 @@
  *          -> limiter (-3 dB threshold + -3.05 dBFS ceiling guard) -> analyser -> destination
  */
 
-const GAIN_STORAGE_KEY = "softphone.mic_gain";
-const PROFILE_STORAGE_KEY = "softphone.mic_profile";
+import {
+    AUDIO_CODECS,
+    DEFAULT_AUDIO_CONFIG,
+    clampMicGain,
+    type AudioCodec,
+    type AudioConfig,
+    type MicProfileName,
+} from "./audioConfig";
+
+export type { MicProfileName };
+
+/** Only the microphone choice is a per-browser setting; call audio is set by admins. */
 const DEVICE_STORAGE_KEY = "softphone.input_device_id";
-const RNNOISE_STORAGE_KEY = "softphone.rnnoise_enabled";
 
-export const DEFAULT_MIC_GAIN = 4.5; // +13.1 dB default manual gain (0 dB compressor makeup)
-export const MIN_MIC_GAIN = 0.5;     // -6.0 dB
-export const MAX_MIC_GAIN = 20.0;    // +26.0 dB
+/** Agents used to tune audio themselves; those browser-local values no longer apply. */
+const LEGACY_AUDIO_STORAGE_KEYS = [
+    "softphone.mic_gain",
+    "softphone.mic_profile",
+    "softphone.rnnoise_enabled",
+];
 
-export type MicProfileName = "clear" | "multi_speaker_room" | "pstn_call" | "raw";
+function clearLegacyAudioSettings(): void {
+    try {
+        LEGACY_AUDIO_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+clearLegacyAudioSettings();
 
 export interface DownwardExpanderConfig {
     enabled: boolean;
@@ -226,20 +246,27 @@ export interface ExplicitMicConstraintsOptions {
     channelCount?: number;
 }
 
+/** The capture settings an audio config asks the browser for. */
+export function captureSettingsFor(config: AudioConfig): ExplicitMicConstraintsOptions {
+    return {
+        echoCancellation: config.echo_cancellation,
+        noiseSuppression: config.noise_suppression,
+        autoGainControl: config.auto_gain_control,
+        channelCount: 1,
+    };
+}
+
 /**
- * Step 2: Explicit capture constraints (never rely on browser defaults).
- * Default: echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1.
+ * Step 2: Explicit capture constraints from the admin's audio config (never
+ * rely on browser defaults). The microphone itself is the agent's local choice.
  */
 export function buildExplicitMicConstraints(
-    options?: ExplicitMicConstraintsOptions,
+    config: AudioConfig,
+    deviceId: string = readStoredInputDeviceId(),
 ): MediaTrackConstraints {
-    const deviceId = options?.deviceId ?? readStoredInputDeviceId();
     return {
         ...(deviceId ? { deviceId: { ideal: deviceId } } : {}),
-        echoCancellation: options?.echoCancellation ?? true,
-        noiseSuppression: options?.noiseSuppression ?? false,
-        autoGainControl: options?.autoGainControl ?? true,
-        channelCount: options?.channelCount ?? 1,
+        ...captureSettingsFor(config),
     };
 }
 
@@ -262,12 +289,7 @@ export interface RawTrackSettingsReport {
 
 export function inspectAndLogRawTrackSettings(
     rawTrack: MediaStreamTrack,
-    expected: ExplicitMicConstraintsOptions = {
-        echoCancellation: true,
-        noiseSuppression: false,
-        autoGainControl: true,
-        channelCount: 1,
-    },
+    expected: ExplicitMicConstraintsOptions = captureSettingsFor(DEFAULT_AUDIO_CONFIG),
     audioContextState?: AudioContextState,
 ): RawTrackSettingsReport {
     const s = rawTrack.getSettings ? rawTrack.getSettings() : {};
@@ -352,56 +374,6 @@ export function gainToDb(gain: number): string {
     return `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB`;
 }
 
-export function readStoredMicGain(): number {
-    try {
-        const raw = window.localStorage.getItem(GAIN_STORAGE_KEY);
-        if (raw) {
-            const val = parseFloat(raw);
-            if (Number.isFinite(val)) {
-                return Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, val));
-            }
-        }
-    } catch {
-        // ignore storage errors
-    }
-    const profile = readStoredMicProfile();
-    return MIC_PROFILES[profile]?.defaultManualGain ?? DEFAULT_MIC_GAIN;
-}
-
-export function storeMicGain(gain: number): void {
-    try {
-        const clamped = Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, gain));
-        window.localStorage.setItem(GAIN_STORAGE_KEY, clamped.toFixed(2));
-    } catch {
-        // ignore storage errors
-    }
-}
-
-export function readStoredMicProfile(): MicProfileName {
-    try {
-        const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
-        if (
-            raw === "clear" ||
-            raw === "multi_speaker_room" ||
-            raw === "pstn_call" ||
-            raw === "raw"
-        ) {
-            return raw;
-        }
-    } catch {
-        // ignore storage errors
-    }
-    return "clear";
-}
-
-export function storeMicProfile(profile: MicProfileName): void {
-    try {
-        window.localStorage.setItem(PROFILE_STORAGE_KEY, profile);
-    } catch {
-        // ignore storage errors
-    }
-}
-
 export function readStoredInputDeviceId(): string {
     try {
         return window.localStorage.getItem(DEVICE_STORAGE_KEY) ?? "";
@@ -419,25 +391,6 @@ export function storeInputDeviceId(deviceId: string): void {
         }
     } catch {
         // ignore storage errors
-    }
-}
-
-export function readStoredRnnoiseEnabled(): boolean {
-    try {
-        const raw = window.localStorage.getItem(RNNOISE_STORAGE_KEY);
-        if (raw === "true") return true;
-        if (raw === "false") return false;
-    } catch {
-        // ignore
-    }
-    return true;
-}
-
-export function storeRnnoiseEnabled(enabled: boolean): void {
-    try {
-        window.localStorage.setItem(RNNOISE_STORAGE_KEY, String(enabled));
-    } catch {
-        // ignore
     }
 }
 
@@ -645,11 +598,8 @@ export interface BoostedMicProcessor {
     audioContext: AudioContext;
     analyser: AnalyserNode;
     ensureRunning(): Promise<AudioContextState>;
-    setGain(multiplier: number): void;
     getGain(): number;
-    setProfile(profile: MicProfileName, overrideManualGain?: number): void;
     getProfile(): MicProfileName;
-    setRnnoiseEnabled(enabled: boolean): void;
     getRnnoiseEnabled(): boolean;
     isRnnoiseLoaded(): boolean;
     setNegotiatedCodec(codecMimeType: string | null): void;
@@ -673,8 +623,7 @@ export interface BoostedMicProcessor {
  */
 export function createBoostedMicStream(
     rawStream: MediaStream,
-    initialGain?: number,
-    initialProfile?: MicProfileName,
+    config: AudioConfig,
 ): BoostedMicProcessor {
     const AudioCtx =
         window.AudioContext ||
@@ -683,7 +632,7 @@ export function createBoostedMicStream(
 
     let disposed = false;
     let gestureRetryAttached = false;
-    let rnnoiseEnabled = readStoredRnnoiseEnabled();
+    const rnnoiseEnabled = config.rnnoise;
     let rnnoiseLoaded = false;
     let negotiatedCodecIsG711 = false;
 
@@ -736,16 +685,8 @@ export function createBoostedMicStream(
 
     void ensureRunning();
 
-    let currentProfileName: MicProfileName = initialProfile ?? readStoredMicProfile();
-    const initialProfileCfg = MIC_PROFILES[currentProfileName] ?? MIC_PROFILES.clear;
-
-    let currentGain = Math.min(
-        MAX_MIC_GAIN,
-        Math.max(
-            MIN_MIC_GAIN,
-            initialGain ?? readStoredMicGain() ?? initialProfileCfg.defaultManualGain,
-        ),
-    );
+    let currentProfileName: MicProfileName = config.mic_profile;
+    let currentGain = clampMicGain(config.mic_gain);
 
     // Core Web Audio nodes
     const source = ctx.createMediaStreamSource(rawStream);
@@ -861,7 +802,7 @@ export function createBoostedMicStream(
         return negotiatedCodecIsG711 ? 3600 : cfg.lowPass.frequency;
     };
 
-    const applyProfileNodes = (profileName: MicProfileName, overrideManualGain?: number) => {
+    const applyProfileNodes = (profileName: MicProfileName, manualGain: number) => {
         const cfg = MIC_PROFILES[profileName] ?? MIC_PROFILES.clear;
         currentProfileName = cfg.name;
         const now = ctx.currentTime;
@@ -873,12 +814,8 @@ export function createBoostedMicStream(
         lowMidCut.gain.setValueAtTime(cfg.lowMidCut.gainDb, now);
         lowMidCut.Q.setValueAtTime(cfg.lowMidCut.Q, now);
 
-        const nextManualGain = Math.min(
-            MAX_MIC_GAIN,
-            Math.max(MIN_MIC_GAIN, overrideManualGain ?? cfg.defaultManualGain),
-        );
-        currentGain = nextManualGain;
-        manualGainNode.gain.setValueAtTime(nextManualGain, now);
+        currentGain = manualGain;
+        manualGainNode.gain.setValueAtTime(manualGain, now);
 
         compressor.threshold.setValueAtTime(cfg.compressor.thresholdDb, now);
         compressor.knee.setValueAtTime(cfg.compressor.kneeDb, now);
@@ -990,34 +927,9 @@ export function createBoostedMicStream(
 
     const boostedTrack = destination.stream.getAudioTracks()[0];
 
-    const setGain = (multiplier: number) => {
-        const clamped = Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, multiplier));
-        currentGain = clamped;
-        try {
-            manualGainNode.gain.setValueAtTime(clamped, ctx.currentTime);
-            storeMicGain(clamped);
-        } catch {
-            // ignore
-        }
-    };
-
     const getGain = () => currentGain;
 
-    const setProfile = (profile: MicProfileName, overrideManualGain?: number) => {
-        storeMicProfile(profile);
-        applyProfileNodes(profile, overrideManualGain);
-        storeMicGain(currentGain);
-    };
-
     const getProfile = () => currentProfileName;
-
-    const setRnnoiseEnabled = (enabled: boolean) => {
-        rnnoiseEnabled = enabled;
-        storeRnnoiseEnabled(enabled);
-        if (rnnoiseNode) {
-            rnnoiseNode.port.postMessage({ enabled });
-        }
-    };
 
     const getRnnoiseEnabled = () => rnnoiseEnabled;
 
@@ -1116,11 +1028,8 @@ export function createBoostedMicStream(
         audioContext: ctx,
         analyser,
         ensureRunning,
-        setGain,
         getGain,
-        setProfile,
         getProfile,
-        setRnnoiseEnabled,
         getRnnoiseEnabled,
         isRnnoiseLoaded,
         setNegotiatedCodec,
@@ -1132,19 +1041,21 @@ export function createBoostedMicStream(
 
 /**
  * Step 6: SDP / Codec modifier:
- * - Offer Opus first, then G.722, then PCMA / PCMU (and keep telephone-event).
+ * - Offer the codecs in the admin's `codecOrder`; any other codec (e.g.
+ *   telephone-event) follows in its original order.
  * - Apply Opus fmtp parameters:
  *   maxaveragebitrate=48000;stereo=0;sprop-stereo=0;useinbandfec=1;usedtx=0;cbr=0;maxplaybackrate=48000
  */
-export function preferOpusG722AndApplyFmtp(sdp: string): string {
+export function applyCodecOrderAndOpusFmtp(
+    sdp: string,
+    codecOrder: readonly AudioCodec[] = DEFAULT_AUDIO_CONFIG.codec_order,
+): string {
     if (!sdp || !sdp.includes("m=audio")) {
         return sdp;
     }
 
     const lines = sdp.split(/\r?\n/);
-    let opusPt: string | null = null;
-    const g722Pts: string[] = [];
-    const pcmaPcmuPts: string[] = [];
+    const ptsByCodec = new Map<AudioCodec, string[]>();
 
     let inAudio = false;
     for (const line of lines) {
@@ -1160,17 +1071,13 @@ export function preferOpusG722AndApplyFmtp(sdp: string): string {
 
         const match = line.match(/^a=rtpmap:(\d+)\s+([^\s/]+)/i);
         if (match) {
-            const pt = match[1];
-            const codec = match[2].toUpperCase();
-            if (codec === "OPUS" && !opusPt) {
-                opusPt = pt;
-            } else if (codec === "G722") {
-                g722Pts.push(pt);
-            } else if (codec === "PCMA" || codec === "PCMU") {
-                pcmaPcmuPts.push(pt);
+            const codec = match[2].toLowerCase() as AudioCodec;
+            if (AUDIO_CODECS.includes(codec)) {
+                ptsByCodec.set(codec, [...(ptsByCodec.get(codec) ?? []), match[1]]);
             }
         }
     }
+    const opusPt = ptsByCodec.get("opus")?.[0] ?? null;
 
     const desiredFmtpParams: Record<string, string> = {
         maxaveragebitrate: "48000",
@@ -1199,9 +1106,7 @@ export function preferOpusG722AndApplyFmtp(sdp: string): string {
                         orderedPts.push(pt);
                     }
                 };
-                if (opusPt) pushIfPresent(opusPt);
-                g722Pts.forEach(pushIfPresent);
-                pcmaPcmuPts.forEach(pushIfPresent);
+                codecOrder.forEach((codec) => ptsByCodec.get(codec)?.forEach(pushIfPresent));
                 pts.forEach(pushIfPresent);
                 outLines.push([...header, ...orderedPts].join(" "));
                 continue;

@@ -113,3 +113,43 @@ export function formatTimer(seconds: number): string {
     const secs = seconds % 60;
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
+
+/** Scale -55 dBFS ... 0 dBFS to 0% ... 100% for the level meters. */
+export function rmsDbfsToMeterPercent(rmsDbfs: number): number {
+    return Math.min(100, Math.max(0, ((rmsDbfs + 55) / 55) * 100));
+}
+
+export interface StreamRecorder {
+    /** Stop recording; `blob` resolves once the last chunk is in. */
+    stop(): void;
+    blob: Promise<Blob>;
+}
+
+/** Record a stream with the best supported container. The caller owns the stream's tracks. */
+export function startRecorder(stream: MediaStream): StreamRecorder {
+    const mimeType = getSupportedMimeType();
+    const recorder = new MediaRecorder(
+        stream,
+        mimeType ? { mimeType, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 },
+    );
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+            chunks.push(event.data);
+        }
+    };
+    const blob = new Promise<Blob>((resolve) => {
+        recorder.onstop = () =>
+            resolve(new Blob(chunks, { type: recorder.mimeType || mimeType || "audio/mp4" }));
+    });
+    recorder.start(250);
+
+    return {
+        stop: () => {
+            if (recorder.state !== "inactive") {
+                recorder.stop();
+            }
+        },
+        blob,
+    };
+}

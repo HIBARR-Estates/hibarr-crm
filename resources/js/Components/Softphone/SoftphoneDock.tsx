@@ -1456,7 +1456,7 @@ export default function SoftphoneDock({
             if (micStream) {
                 const micSource = ctx.createMediaStreamSource(micStream);
                 const micGain = ctx.createGain();
-                const gainValue = usedWebRtcSender ? 1.0 : softphone.getMicGain();
+                const gainValue = usedWebRtcSender ? 1.0 : softphone.getAudioConfig().mic_gain;
                 micGain.gain.setValueAtTime(gainValue, ctx.currentTime);
                 micSource.connect(micGain).connect(compressor);
             }
