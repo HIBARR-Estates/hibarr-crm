@@ -287,5 +287,15 @@ return [
                 '3' => 'Fügen Sie bei einer Lead-Automatisierung einen Schritt „Feldwert setzen“ hinzu. Wählen Sie das Feld, z. B. Lead-Status, Lead-Eigentümer oder Lead-Kategorie, und dann den Wert aus dem Dropdown.',
             ],
         ],
+        'call-audio-settings' => [
+            'title' => 'Audioeinstellungen für Anrufe',
+            'summary' => 'Legen Sie an einer Stelle fest, wie jeder Anruf klingt, statt dass jeder Agent selbst einstellt.',
+            'body' => 'Anrufmanager legen jetzt unter Einstellungen, Call Bridge, Audio die Mikrofonverarbeitung, die Verstärkung und die Codec-Reihenfolge für alle Leitungen oder eine einzelne Leitung fest. Das gilt für jeden Anruf, und Agenten können es im Telefon-Dock nicht mehr ändern. Die angezeigten Werte lassen sich vor dem Speichern testen.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Call Bridge und den Tab Audio.',
+                '2' => 'Wählen Sie unter Alle Leitungen ein Profil, stellen Sie Verstärkung und Schalter ein und klicken Sie auf Speichern. Für eine abweichende Leitung klicken Sie auf Leitung überschreiben und ändern nur, was abweichen soll.',
+                '3' => 'Wählen Sie unter Testaufnahme Alle Leitungen oder eine Leitung, klicken Sie auf 10 s aufnehmen und sprechen Sie. Mit Mit Einstellungen abspielen und Rohes Mikrofon abspielen vergleichen Sie. Die Aufnahme bleibt in Ihrem Browser.',
+            ],
+        ],
     ],
 ];

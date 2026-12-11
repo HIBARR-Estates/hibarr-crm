@@ -296,5 +296,15 @@ return [
                 '3' => 'On a lead automation, add a Set field value step. Choose the field, such as Lead Status, Lead Owner or Lead Category, then choose the value from the dropdown.',
             ],
         ],
+        'call-audio-settings' => [
+            'title' => 'Call audio settings',
+            'summary' => 'Set how every call sounds from one place, instead of each agent tuning their own.',
+            'body' => 'Call managers now set the microphone processing, gain and codec order for all lines or for a single line in Settings, Call Bridge, Audio. It applies to every call and agents can no longer change it in the phone dock. You can test the values on screen before saving.',
+            'guide' => [
+                '1' => 'Open Settings, then Call Bridge, then the Audio tab.',
+                '2' => 'In All lines, pick a profile, set the gain and the switches, then click Save. To treat one line differently, click Override a line and change only what should differ.',
+                '3' => 'In Test recording, choose All lines or a line, click Record 10 s and speak, then use Play with settings and Play raw mic to compare. The recording stays in your browser.',
+            ],
+        ],
     ],
 ];

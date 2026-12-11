@@ -287,5 +287,15 @@ return [
                 '3' => 'Bir potansiyel müşteri otomasyonunda Alan değeri ayarla adımı ekleyin. Potansiyel müşteri durumu, sahibi veya kategorisi gibi alanı seçin, sonra değeri açılır listeden seçin.',
             ],
         ],
+        'call-audio-settings' => [
+            'title' => 'Arama ses ayarları',
+            'summary' => 'Her aramanın nasıl duyulacağını her temsilci kendi ayarlamak yerine tek yerden belirleyin.',
+            'body' => 'Arama yöneticileri artık Ayarlar, Call Bridge, Ses bölümünde mikrofon işlemeyi, kazancı ve codec sırasını tüm hatlar veya tek bir hat için belirliyor. Bu her aramaya uygulanır ve temsilciler telefon panelinde bunu değiştiremez. Kaydetmeden önce ekrandaki değerleri test edebilirsiniz.',
+            'guide' => [
+                '1' => 'Ayarlar, ardından Call Bridge ve Ses sekmesini açın.',
+                '2' => 'Tüm hatlar bölümünde bir profil seçin, kazancı ve anahtarları ayarlayın, ardından Kaydet\'e tıklayın. Bir hattı farklı yapmak için Bir hattı özelleştir\'e tıklayın ve yalnızca farklı olacakları değiştirin.',
+                '3' => 'Test kaydı bölümünde Tüm hatlar veya bir hat seçin, 10 sn kaydet\'e tıklayıp konuşun, ardından Ayarlarla oynat ve Ham mikrofonu oynat ile karşılaştırın. Kayıt tarayıcınızda kalır.',
+            ],
+        ],
     ],
 ];
