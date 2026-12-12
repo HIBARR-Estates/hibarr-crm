@@ -18,6 +18,7 @@ use App\Models\PipelineStage;
 use App\Models\User;
 use App\Services\FinancialAssessment\FinancialAutomationFields;
 use App\Services\Notifications\MailDeliveryRecorder;
+use App\Services\Notifications\UnsClient;
 use App\Support\AutomationV2Feature;
 use App\Traits\RecordsCrmEvents;
 use Illuminate\Support\Facades\Cache;
@@ -721,6 +722,7 @@ class DealAutomationService
             match ($actionType) {
                 'set_field_value' => $this->performSetFieldValue($subject, $action, $automation),
                 'send_email' => $this->performSendEmail($subject, $action, $automation),
+                'send_nova_message' => $this->performSendNovaMessage($subject, $action, $automation),
                 'create_task' => $this->performCreateTask($subject, $action, $automation),
                 'create_note' => $this->performCreateNote($subject, $action, $automation),
                 'meta_conversion' => $this->performMetaConversion($subject, $action, $automation),
@@ -736,6 +738,7 @@ class DealAutomationService
             'set_field_value' => $this->performSetFieldValue($subject, $action, $automation),
             'lock_deal' => $this->performLockDeal($subject, $action, $automation),
             'send_email' => $this->performSendEmail($subject, $action, $automation),
+            'send_nova_message' => $this->performSendNovaMessage($subject, $action, $automation),
             'create_task' => $this->performCreateTask($subject, $action, $automation),
             'create_note' => $this->performCreateNote($subject, $action, $automation),
             'meta_conversion' => $this->performMetaConversion($subject, $action, $automation),
@@ -1256,6 +1259,161 @@ class DealAutomationService
             'sent_to' => $sent,
             'failed_for' => array_keys($failed),
         ]);
+    }
+
+    /**
+     * Perform a send_nova_message action: resolve internal Zoho Cliq recipients
+     * (deal owner/agent, lead owner, watchers, participants, deal team, specific
+     * users, custom emails — any combination), interpolate {{merge_tags}} in the
+     * optional card title and message body, and dispatch synchronously via UNS
+     * (/v1/nova/send-sync).
+     */
+    protected function performSendNovaMessage(Deal|Lead $subject, $action, ?DealAutomation $automation = null): void
+    {
+        $label = $subject instanceof Lead ? "Lead ID: {$subject->id}" : "Deal ID: {$subject->id}";
+        $resolved = $this->resolveNovaRecipients($subject, $action);
+        $recipients = $resolved['allowed'];
+        $skippedRecipients = $resolved['skipped'];
+
+        if (empty($recipients)) {
+            $reason = empty($skippedRecipients)
+                ? 'Nova message skipped: no recipients resolved'
+                : 'Nova message skipped: no @'.AutomationFieldCatalog::NOVA_ALLOWED_EMAIL_DOMAIN.' recipients resolved (skipped: '.implode(', ', $skippedRecipients).')';
+            Log::warning("SendNovaMessage action skipped for {$label}. {$reason}");
+            $this->logAction($subject, $automation, $reason, DealAutomationLog::STATUS_SKIPPED, 'nova', empty($skippedRecipients) ? null : [
+                'skipped_recipients' => $skippedRecipients,
+            ]);
+            $this->recordAutomationOutcomeEvent($subject, $automation, false, [
+                'action' => 'automation_nova_failed',
+                'comment' => $reason,
+                'skipped_recipients' => $skippedRecipients,
+            ]);
+
+            return;
+        }
+
+        $title = trim($this->renderPlainTemplateText($subject, $action->title));
+        $message = trim($this->renderPlainTemplateText($subject, $action->content));
+
+        if ($message === '') {
+            Log::warning("SendNovaMessage action skipped for {$label}. Message content is empty.");
+            $this->logAction($subject, $automation, 'Nova message skipped: message content is empty', DealAutomationLog::STATUS_SKIPPED, 'nova');
+            $this->recordAutomationOutcomeEvent($subject, $automation, false, [
+                'action' => 'automation_nova_failed',
+                'comment' => 'Automation Nova message skipped: message content is empty',
+            ]);
+
+            return;
+        }
+
+        if (mb_strlen($message) > 5000) {
+            $message = mb_substr($message, 0, 5000);
+        }
+
+        $event = $subject instanceof Lead ? 'CRM_LEAD_AUTOMATION_NOVA' : 'CRM_DEAL_AUTOMATION_NOVA';
+        $result = app(UnsClient::class)->sendNovaSync(
+            $recipients,
+            $message,
+            $title !== '' ? $title : null,
+            $event
+        );
+
+        $success = (bool) ($result['success'] ?? false);
+        $recipientSummary = implode(', ', $recipients);
+        $titlePrefix = $title !== '' ? "\"{$title}\" " : '';
+        $skippedSuffix = ! empty($skippedRecipients)
+            ? ' (skipped non-@'.AutomationFieldCatalog::NOVA_ALLOWED_EMAIL_DOMAIN.': '.implode(', ', $skippedRecipients).')'
+            : '';
+        $description = $success
+            ? "Nova message {$titlePrefix}sent to: {$recipientSummary}{$skippedSuffix}"
+            : "Nova message {$titlePrefix}failed for {$recipientSummary}: ".($result['error'] ?? 'unknown error').$skippedSuffix;
+
+        Log::info("Action executed for {$label}. {$description}");
+        $this->logAction(
+            $subject,
+            $automation,
+            $description,
+            $success ? DealAutomationLog::STATUS_SUCCESS : DealAutomationLog::STATUS_FAILED,
+            'nova',
+            [
+                'title' => $title !== '' ? $title : null,
+                'message' => $message,
+                'recipients' => $recipients,
+                'skipped_recipients' => $skippedRecipients,
+                'message_id' => $result['message_id'] ?? null,
+                'response_status' => $result['status'] ?? null,
+                'response_body' => $result['body'] ?? null,
+                'error' => $result['error'] ?? null,
+            ]
+        );
+
+        $this->recordAutomationOutcomeEvent($subject, $automation, $success, [
+            'action' => $success ? 'automation_nova_sent' : 'automation_nova_failed',
+            'comment' => $description,
+            'sent_to' => $success ? $recipients : [],
+            'failed_for' => $success ? [] : $recipients,
+            'skipped_recipients' => $skippedRecipients,
+            'message_id' => $result['message_id'] ?? null,
+        ]);
+    }
+
+    /**
+     * Resolve a send_nova_message action's recipients into allowed @hibarr.de
+     * addresses and skipped non-@hibarr.de addresses so we never attempt to send
+     * a Nova message to users without an @hibarr.de email. Defaults to the record's
+     * owner (lead_owner for leads, deal_agent for deals) when recipient_types
+     * isn't set, and ignores 'client'.
+     *
+     * @return array{allowed: string[], skipped: string[]}
+     */
+    protected function resolveNovaRecipients(Deal|Lead $subject, $action): array
+    {
+        $defaultType = $subject instanceof Lead ? 'lead_owner' : 'deal_agent';
+        $types = ! empty($action->recipient_types) ? (array) $action->recipient_types : [$defaultType];
+        $candidates = [];
+
+        foreach ($types as $type) {
+            match ($type) {
+                'deal_agent' => $subject instanceof Deal
+                    ? $this->pushEmail($candidates, $subject->loadMissing('leadAgent.user')->leadAgent?->user?->email)
+                    : null,
+                'deal_watchers' => $subject instanceof Deal
+                    ? $this->pushEmails($candidates, $subject->loadMissing('dealWatchers')->dealWatchers->pluck('email')->all())
+                    : null,
+                'deal_participants' => $subject instanceof Deal
+                    ? $this->pushEmails($candidates, $subject->loadMissing('dealParticipants')->dealParticipants->pluck('email')->all())
+                    : null,
+                'deal_team' => $subject instanceof Deal
+                    ? $this->pushEmails($candidates, $this->resolveDealTeamEmails($subject))
+                    : null,
+                'lead_owner' => $this->pushEmail($candidates, $this->resolveLeadFor($subject)?->leadOwner?->email),
+                'referred_by_agent' => $this->pushEmail($candidates, $this->resolveLeadFor($subject)?->referredByAgent?->user?->email),
+                'specific_user' => $this->pushEmails($candidates, User::whereIn('id', $action->recipient_user_ids ?? [])->pluck('email')->all()),
+                'custom_email' => $this->pushEmails($candidates, $this->parseCustomEmails($action->recipient_emails)),
+                default => null,
+            };
+        }
+
+        $allowed = [];
+        $skipped = [];
+
+        foreach ($candidates as $email) {
+            $cleaned = strtolower(trim($email));
+            if ($cleaned === '') {
+                continue;
+            }
+
+            if (AutomationFieldCatalog::isAllowedNovaEmail($cleaned)) {
+                $allowed[] = $cleaned;
+            } else {
+                $skipped[] = $cleaned;
+            }
+        }
+
+        return [
+            'allowed' => array_values(array_unique($allowed)),
+            'skipped' => array_values(array_unique($skipped)),
+        ];
     }
 
     /**

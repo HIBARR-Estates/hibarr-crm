@@ -615,6 +615,7 @@ class DealAutomationController extends AccountBaseController
         $this->emailTemplates = EmailTemplate::orderBy('name')->get();
         $this->assignmentTypes = AutomationFieldCatalog::ASSIGNMENT_TYPES;
         $this->recipientTypes = AutomationFieldCatalog::RECIPIENT_TYPES;
+        $this->novaRecipientTypes = AutomationFieldCatalog::NOVA_RECIPIENT_TYPES;
         $this->dueDateDeltaUnits = AutomationFieldCatalog::DUE_DATE_DELTA_UNITS;
         $this->dateFields = AutomationFieldCatalog::DATE_FIELDS;
         $this->dateRecurrences = AutomationFieldCatalog::DATE_RECURRENCES;
@@ -793,13 +794,64 @@ class DealAutomationController extends AccountBaseController
             'actions.*.field_name' => 'required_if:actions.*.action_type,set_field_value|nullable|string',
             'actions.*.field_value' => 'required_if:actions.*.action_type,set_field_value|nullable|string',
             'actions.*.email_template_id' => 'required_if:actions.*.action_type,send_email|nullable|exists:email_templates,id',
-            'actions.*.recipient_types' => 'required_if:actions.*.action_type,send_email|nullable|array|min:1',
-            'actions.*.recipient_types.*' => Rule::in(array_keys(AutomationFieldCatalog::RECIPIENT_TYPES)),
+            'actions.*.recipient_types' => 'required_if:actions.*.action_type,send_email,send_nova_message|nullable|array|min:1',
+            'actions.*.recipient_types.*' => [
+                Rule::in(array_keys(AutomationFieldCatalog::RECIPIENT_TYPES)),
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (preg_match('/^actions\.(\d+)\.recipient_types\./', $attribute, $matches)) {
+                        $actionType = request()->input("actions.{$matches[1]}.action_type");
+                        if ($actionType === 'send_nova_message' && ! array_key_exists((string) $value, AutomationFieldCatalog::NOVA_RECIPIENT_TYPES)) {
+                            $fail("The recipient type '{$value}' is not supported for Nova messages.");
+                        }
+                    }
+                },
+            ],
             'actions.*.recipient_user_ids' => 'nullable|array',
-            'actions.*.recipient_user_ids.*' => 'exists:users,id',
-            'actions.*.recipient_emails' => 'nullable|string|max:2000',
+            'actions.*.recipient_user_ids.*' => [
+                'exists:users,id',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (preg_match('/^actions\.(\d+)\.recipient_user_ids\./', $attribute, $matches)) {
+                        $actionType = request()->input("actions.{$matches[1]}.action_type");
+                        if ($actionType === 'send_nova_message') {
+                            $recipientUser = User::find($value);
+                            if (! AutomationFieldCatalog::isAllowedNovaEmail($recipientUser?->email)) {
+                                $label = $recipientUser?->name ?? "#{$value}";
+                                $fail("User {$label} does not have an @".AutomationFieldCatalog::NOVA_ALLOWED_EMAIL_DOMAIN.' email address and cannot receive Nova messages.');
+                            }
+                        }
+                    }
+                },
+            ],
+            'actions.*.recipient_emails' => [
+                'nullable',
+                'string',
+                'max:2000',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && trim($value) !== '' && preg_match('/^actions\.(\d+)\.recipient_emails$/', $attribute, $matches)) {
+                        $actionType = request()->input("actions.{$matches[1]}.action_type");
+                        if ($actionType === 'send_nova_message') {
+                            $parsed = AutomationFieldCatalog::parseNovaEmailTokens($value);
+                            if (! empty($parsed['invalid'])) {
+                                $fail('Nova recipients must be valid @'.AutomationFieldCatalog::NOVA_ALLOWED_EMAIL_DOMAIN.' email addresses. Invalid: '.implode(', ', $parsed['invalid']));
+                            }
+                        }
+                    }
+                },
+            ],
             'actions.*.title' => 'required_if:actions.*.action_type,create_task|nullable|string|max:255',
-            'actions.*.content' => 'required_if:actions.*.action_type,create_note|nullable|string',
+            'actions.*.content' => [
+                'required_if:actions.*.action_type,create_note,send_nova_message',
+                'nullable',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && preg_match('/^actions\.(\d+)\.content$/', $attribute, $matches)) {
+                        $actionType = request()->input("actions.{$matches[1]}.action_type");
+                        if ($actionType === 'send_nova_message' && mb_strlen($value) > 5000) {
+                            $fail('Nova message content may not exceed 5000 characters.');
+                        }
+                    }
+                },
+            ],
             'actions.*.assignee_type' => ['required_if:actions.*.action_type,create_task', 'nullable', Rule::in(array_keys(AutomationFieldCatalog::ASSIGNMENT_TYPES))],
             'actions.*.assignee_user_id' => 'required_if:actions.*.assignee_type,specific_user|nullable|exists:users,id',
             'actions.*.assigner_type' => ['nullable', Rule::in(array_keys(AutomationFieldCatalog::ASSIGNMENT_TYPES))],
@@ -1048,12 +1100,18 @@ class DealAutomationController extends AccountBaseController
 
             $isTaskOrNote = in_array($actionType, ['create_task', 'create_note']);
             $isSendEmail = $actionType === 'send_email';
+            $isSendNova = $actionType === 'send_nova_message';
+            $hasRecipients = $isSendEmail || $isSendNova;
+            $hasTitleAndContent = $isTaskOrNote || $isSendNova;
             $isCreateTask = $actionType === 'create_task';
             $isMetaConversion = $actionType === 'meta_conversion';
             $isWait = $actionType === 'wait';
             $isAssignOwner = $actionType === 'assign_lead_owner';
             $isAssignRm = $actionType === 'assign_relationship_manager';
-            $recipientTypes = $isSendEmail ? array_values((array) ($action['recipient_types'] ?? ['client'])) : null;
+            $defaultRecipient = $isSendNova
+                ? [$subjectType === DealAutomation::SUBJECT_LEAD ? 'lead_owner' : 'deal_agent']
+                : ['client'];
+            $recipientTypes = $hasRecipients ? array_values((array) ($action['recipient_types'] ?? $defaultRecipient)) : null;
 
             $automation->actions()->create([
                 'action_type' => $actionType,
@@ -1066,14 +1124,14 @@ class DealAutomationController extends AccountBaseController
                 'field_value' => $actionType === 'set_field_value' ? ($action['field_value'] ?? null) : null,
                 'email_template_id' => $isSendEmail ? ($action['email_template_id'] ?? null) : null,
                 'recipient_types' => $recipientTypes,
-                'recipient_user_ids' => $isSendEmail && in_array('specific_user', $recipientTypes ?? [])
+                'recipient_user_ids' => $hasRecipients && in_array('specific_user', $recipientTypes ?? [])
                     ? array_values(array_map('intval', (array) ($action['recipient_user_ids'] ?? [])))
                     : null,
-                'recipient_emails' => $isSendEmail && in_array('custom_email', $recipientTypes ?? [])
+                'recipient_emails' => $hasRecipients && in_array('custom_email', $recipientTypes ?? [])
                     ? ($action['recipient_emails'] ?? null)
                     : null,
-                'title' => $isTaskOrNote ? ($action['title'] ?? null) : null,
-                'content' => $isTaskOrNote ? ($action['content'] ?? null) : null,
+                'title' => $hasTitleAndContent ? ($action['title'] ?? null) : null,
+                'content' => $hasTitleAndContent ? ($action['content'] ?? null) : null,
                 'assignee_type' => $actionType === 'create_task' ? ($action['assignee_type'] ?? null) : null,
                 'assignee_user_id' => $actionType === 'create_task' && ($action['assignee_type'] ?? null) === 'specific_user' ? ($action['assignee_user_id'] ?? null) : null,
                 'assigner_type' => $isTaskOrNote ? ($action['assigner_type'] ?? null) : null,

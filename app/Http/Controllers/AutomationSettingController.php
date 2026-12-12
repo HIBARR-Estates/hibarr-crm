@@ -87,6 +87,7 @@ class AutomationSettingController extends AccountBaseController
                 'leadActionTypes' => AutomationFieldCatalog::LEAD_ACTION_TYPES,
                 'assignmentTypes' => AutomationFieldCatalog::ASSIGNMENT_TYPES,
                 'recipientTypes' => AutomationFieldCatalog::RECIPIENT_TYPES,
+                'novaRecipientTypes' => AutomationFieldCatalog::NOVA_RECIPIENT_TYPES,
                 'dueDateDeltaUnits' => AutomationFieldCatalog::DUE_DATE_DELTA_UNITS,
                 'waitDurationUnits' => AutomationFieldCatalog::WAIT_DURATION_UNITS,
                 'ctaTargets' => AutomationFieldCatalog::CTA_TARGETS,

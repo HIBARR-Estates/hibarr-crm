@@ -91,6 +91,123 @@ class UnsClient
     }
 
     /**
+     * Send a Nova (Zoho Cliq bot) message synchronously via UNS (/v1/nova/send-sync).
+     *
+     * @param  string[]  $emails
+     * @return array{success: bool, status: int|null, message_id: string|null, error: string|null, body: string|null}
+     */
+    public function sendNovaSync(
+        array $emails,
+        string $message,
+        ?string $title = null,
+        string $event = 'CRM_AUTOMATION_NOVA',
+    ): array {
+        $this->lastResult = null;
+
+        if ($this->baseUrl === '') {
+            $error = 'Notification service base URL is not configured.';
+            Log::error('UNS Nova send failed: '.$error);
+            $this->lastResult = ['error' => $error];
+
+            return [
+                'success' => false,
+                'status' => null,
+                'message_id' => null,
+                'error' => $error,
+                'body' => null,
+            ];
+        }
+
+        $request = Http::timeout($this->timeout);
+
+        if ($this->internalApiKey !== null) {
+            $request = $request->withHeaders([
+                'X-Internal-API-Key' => $this->internalApiKey,
+            ]);
+        }
+
+        $data = [
+            'emails' => array_values($emails),
+            'message' => $message,
+        ];
+
+        if ($title !== null && trim($title) !== '') {
+            $data['title'] = trim($title);
+        }
+
+        try {
+            $response = $request->post($this->baseUrl.'/v1/nova/send-sync', [
+                'event' => $event,
+                'data' => $data,
+            ]);
+        } catch (\Throwable $exception) {
+            Log::error('UNS Nova send failed: request exception.', [
+                'error' => $exception->getMessage(),
+            ]);
+            $this->lastResult = ['error' => $exception->getMessage()];
+
+            return [
+                'success' => false,
+                'status' => null,
+                'message_id' => null,
+                'error' => $exception->getMessage(),
+                'body' => null,
+            ];
+        }
+
+        $status = $response->status();
+        $body = $response->body();
+        $json = $response->json();
+        $jsonArray = is_array($json) ? $json : [];
+        $messageId = isset($jsonArray['messageId']) && is_string($jsonArray['messageId'])
+            ? $jsonArray['messageId']
+            : null;
+        $error = isset($jsonArray['error']) && is_string($jsonArray['error'])
+            ? $jsonArray['error']
+            : (isset($jsonArray['message']) && is_string($jsonArray['message']) ? $jsonArray['message'] : null);
+
+        $success = $response->successful() && (($jsonArray['success'] ?? true) !== false);
+
+        $this->lastResult = [
+            'status' => $status,
+            'body' => $body,
+            'message_id' => $messageId,
+            'error' => $success ? null : ($error ?? "HTTP {$status}"),
+        ];
+
+        if ($success) {
+            Log::info('UNS Nova message sent.', [
+                'status' => $status,
+                'event' => $event,
+                'recipients_count' => count($emails),
+                'message_id' => $messageId,
+            ]);
+
+            return [
+                'success' => true,
+                'status' => $status,
+                'message_id' => $messageId,
+                'error' => null,
+                'body' => $body,
+            ];
+        }
+
+        Log::error('UNS Nova send failed: non-success response.', [
+            'status' => $status,
+            'event' => $event,
+            'response' => $body,
+        ]);
+
+        return [
+            'success' => false,
+            'status' => $status,
+            'message_id' => null,
+            'error' => $error ?? "UNS Nova API returned HTTP {$status}",
+            'body' => $body,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function lastResult(): ?array
