@@ -91,6 +91,9 @@ function userLabel(u: { id: number; name?: string; first_name?: string; last_nam
 }
 
 const NOVA_ALLOWED_DOMAIN = "hibarr.de";
+/** Matches the server caps in DealAutomationController (title max:255, Nova content 5000). */
+const NOVA_TITLE_MAX = 255;
+const NOVA_MESSAGE_MAX = 5000;
 const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function isHibarrEmail(email?: string | null): boolean {
@@ -243,8 +246,10 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
         if (saved) onBack();
     }
 
-    const hasInvalidNovaRecipients = actions.some((a) => {
+    const hasInvalidNovaActions = actions.some((a) => {
         if (a.action_type !== "send_nova_message") return false;
+        // maxLength only stops typing; a merge-tag insert can still push a field past its cap.
+        if ((a.content ?? "").length > NOVA_MESSAGE_MAX || (a.title ?? "").length > NOVA_TITLE_MAX) return true;
         if (invalidNovaEmailTokens(a.recipient_emails).length > 0) return true;
         if (catalog && (a.recipient_user_ids ?? []).length > 0) {
             return (a.recipient_user_ids ?? []).some((uid) => {
@@ -345,7 +350,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                     <Button variant="ghost" onClick={onBack}>
                         {t("app.cancel")}
                     </Button>
-                    <Button variant="primary" loading={saveInProgress} onClick={handleSave} disabled={!name.trim() || actions.length === 0 || hasInvalidNovaRecipients}>
+                    <Button variant="primary" loading={saveInProgress} onClick={handleSave} disabled={!name.trim() || actions.length === 0 || hasInvalidNovaActions}>
                         {t("app.automation.saveAutomation")}
                     </Button>
                 </div>
@@ -713,6 +718,10 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                             );
                                             patch.recipient_types =
                                                 existing.length > 0 ? existing : [subjectType === "lead" ? "lead_owner" : "deal_agent"];
+                                            // The Nova editor always shows its user and email inputs, and delivery reads
+                                            // them only when their flag is set — so drop values whose flag was unchecked.
+                                            if (!patch.recipient_types.includes("specific_user")) patch.recipient_user_ids = [];
+                                            if (!patch.recipient_types.includes("custom_email")) patch.recipient_emails = "";
                                         } else if (nextType === "send_email" && (!step.recipient_types || step.recipient_types.length === 0)) {
                                             patch.recipient_types = ["client"];
                                         }
@@ -956,7 +965,9 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                     groups={mergeGroups}
                                                     targetRef={getFieldRef(`nova-title-${i}`)}
                                                     value={step.title ?? ""}
-                                                    onChange={(next) => updateAction(i, { title: next })}
+                                                    onChange={(next) => {
+                                                        if (next.length <= NOVA_TITLE_MAX) updateAction(i, { title: next });
+                                                    }}
                                                 />
                                             </div>
                                             <input
@@ -965,7 +976,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                 }}
                                                 value={step.title ?? ""}
                                                 onChange={(e) => updateAction(i, { title: e.target.value })}
-                                                maxLength={255}
+                                                maxLength={NOVA_TITLE_MAX}
                                                 placeholder={t("app.automation.novaTitlePlaceholder")}
                                                 className="dr-input w-full"
                                             />
@@ -976,14 +987,16 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                     {t("app.automation.novaMessage")}
                                                 </label>
                                                 <div className="flex items-center gap-2">
-                                                    <span style={{ fontSize: 11, color: messageLength > 5000 ? T.RED : T.TEXT_HINT }}>
-                                                        {messageLength}/5000
+                                                    <span style={{ fontSize: 11, color: messageLength > NOVA_MESSAGE_MAX ? T.RED : T.TEXT_HINT }}>
+                                                        {messageLength}/{NOVA_MESSAGE_MAX}
                                                     </span>
                                                     <TagPickerButton
                                                         groups={mergeGroups}
                                                         targetRef={getFieldRef(`nova-content-${i}`)}
                                                         value={step.content ?? ""}
-                                                        onChange={(next) => updateAction(i, { content: next })}
+                                                        onChange={(next) => {
+                                                            if (next.length <= NOVA_MESSAGE_MAX) updateAction(i, { content: next });
+                                                        }}
                                                     />
                                                 </div>
                                             </div>
@@ -993,7 +1006,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                 }}
                                                 value={step.content ?? ""}
                                                 onChange={(e) => updateAction(i, { content: e.target.value })}
-                                                maxLength={5000}
+                                                maxLength={NOVA_MESSAGE_MAX}
                                                 rows={4}
                                                 placeholder={t("app.automation.novaMessagePlaceholder")}
                                                 className="dr-input w-full"

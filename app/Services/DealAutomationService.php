@@ -934,6 +934,12 @@ class DealAutomationService
             $subject->categories()->syncWithoutDetaching([(int) $subject->category_id]);
         }
 
+        // A later action in this run (e.g. a Nova message to the lead owner) must resolve the new owner,
+        // not the one cached on the relation before the change.
+        if ($fieldName === 'lead_owner' && $subject instanceof Lead) {
+            $subject->unsetRelation('leadOwner');
+        }
+
         // Quiet saves skip the observer's owner hook, so a contact clock waiting for an owner is started here.
         if ($fieldName === 'lead_owner' && $subject instanceof Lead && $subject->wasChanged('lead_owner') && $subject->lead_owner) {
             $sla = app(LeadContactSlaService::class);
@@ -1852,7 +1858,8 @@ class DealAutomationService
      */
     protected function renderPlainTemplateText(Deal|Lead $subject, ?string $text, array $variableMap = []): string
     {
-        if (empty($text)) {
+        // Not empty(): the string "0" is real content and must render as such.
+        if ($text === null || $text === '') {
             return '';
         }
 
