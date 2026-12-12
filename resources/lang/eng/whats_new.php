@@ -296,6 +296,16 @@ return [
                 '3' => 'On a lead automation, add a Set field value step. Choose the field, such as Lead Status, Lead Owner or Lead Category, then choose the value from the dropdown.',
             ],
         ],
+        'automation-nova-message' => [
+            'title' => 'Send Nova messages from automations',
+            'summary' => 'Deal and lead automations can now message your team in Zoho Cliq through Nova.',
+            'body' => 'Add a Send Nova message step to any deal or lead automation to notify colleagues in Zoho Cliq when it runs. Write the message with merge tags, check it in the preview, and choose who gets it: the deal owner, lead owner, team members or specific @hibarr.de addresses. Run details show who received the message and who was skipped.',
+            'guide' => [
+                '1' => 'Open Settings, then Automation, then Automations, and open or create a deal or lead automation.',
+                '2' => 'Add a step and choose Send Nova message. Write the message, add a card title if you like, and insert merge tags with the tag picker.',
+                '3' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
+            ],
+        ],
         'call-audio-settings' => [
             'title' => 'Call audio settings',
             'summary' => 'Set how every call sounds from one place, instead of each agent tuning their own.',

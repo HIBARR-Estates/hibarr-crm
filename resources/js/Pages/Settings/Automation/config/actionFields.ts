@@ -15,6 +15,7 @@ export const ACTION_FIELDS: Record<string, (keyof DealAutomationAction)[]> = {
     set_field_value: ["field_name", "field_value"],
     lock_deal: [],
     send_email: ["email_template_id", "recipient_types", "recipient_user_ids", "recipient_emails"],
+    send_nova_message: ["title", "content", "recipient_types", "recipient_user_ids", "recipient_emails"],
     create_task: [
         "title",
         "content",
