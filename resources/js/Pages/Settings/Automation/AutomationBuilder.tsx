@@ -104,9 +104,35 @@ function codePointLength(text: string | null | undefined): number {
     return Array.from(text ?? "").length;
 }
 
-/** Cut typed or pasted text to `max` code points without splitting a character. */
-function clampCodePoints(text: string, max: number): string {
-    return codePointLength(text) <= max ? text : Array.from(text).slice(0, max).join("");
+/**
+ * Apply an edit from `prev` to `next` within `max` code points. Only the newly
+ * inserted text is trimmed to the space left, so typing or pasting into the middle
+ * of a full field never deletes the text after the cursor. An edit that doesn't
+ * grow the field (a deletion, or a value already over the limit being shortened)
+ * passes through unchanged.
+ */
+function limitInsertion(prev: string, next: string, max: number): string {
+    const before = Array.from(prev);
+    const after = Array.from(next);
+    if (after.length <= max || after.length <= before.length) return next;
+
+    let start = 0;
+    while (start < before.length && before[start] === after[start]) start++;
+    let end = 0;
+    while (
+        end < before.length - start &&
+        end < after.length - start &&
+        before[before.length - 1 - end] === after[after.length - 1 - end]
+    ) {
+        end++;
+    }
+
+    const removed = before.length - start - end;
+    const room = max - (before.length - removed);
+    if (room <= 0) return prev;
+
+    const inserted = after.slice(start, after.length - end).slice(0, room);
+    return [...after.slice(0, start), ...inserted, ...after.slice(after.length - end)].join("");
 }
 const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -989,7 +1015,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                     getFieldRef(`nova-title-${i}`).current = el;
                                                 }}
                                                 value={step.title ?? ""}
-                                                onChange={(e) => updateAction(i, { title: clampCodePoints(e.target.value, NOVA_TITLE_MAX) })}
+                                                onChange={(e) => updateAction(i, { title: limitInsertion(step.title ?? "", e.target.value, NOVA_TITLE_MAX) })}
                                                 placeholder={t("app.automation.novaTitlePlaceholder")}
                                                 className="dr-input w-full"
                                             />
@@ -1018,7 +1044,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                     getFieldRef(`nova-content-${i}`).current = el;
                                                 }}
                                                 value={step.content ?? ""}
-                                                onChange={(e) => updateAction(i, { content: clampCodePoints(e.target.value, NOVA_MESSAGE_MAX) })}
+                                                onChange={(e) => updateAction(i, { content: limitInsertion(step.content ?? "", e.target.value, NOVA_MESSAGE_MAX) })}
                                                 rows={4}
                                                 placeholder={t("app.automation.novaMessagePlaceholder")}
                                                 className="dr-input w-full"
