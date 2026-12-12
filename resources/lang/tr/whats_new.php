@@ -290,11 +290,13 @@ return [
         'automation-nova-message' => [
             'title' => 'Otomasyonlardan Nova mesajları gönderin',
             'summary' => 'Fırsat ve lead otomasyonları artık ekibinize Nova üzerinden Zoho Cliq\'te mesaj gönderebilir.',
-            'body' => 'Herhangi bir fırsat veya lead otomasyonuna Nova mesajı gönder adımı ekleyerek otomasyon çalıştığında iş arkadaşlarınızı Zoho Cliq\'te bilgilendirin. Mesajı birleştirme etiketleriyle yazın, önizlemede kontrol edin ve alıcıları seçin: fırsat sahibi, lead sahibi, ekip üyeleri veya belirli @hibarr.de adresleri. Çalıştırma ayrıntılarında mesajı kimin aldığını ve kimin atlandığını görebilirsiniz.',
+            'body' => 'Herhangi bir fırsat veya lead otomasyonuna "Send Nova message" adımı ekleyerek otomasyon çalıştığında iş arkadaşlarınızı Zoho Cliq\'te bilgilendirin. Mesajı birleştirme etiketleriyle yazın, önizlemede kontrol edin ve alıcıları seçin: fırsat sahibi, lead sahibi, ekip üyeleri veya belirli @hibarr.de adresleri. Çalıştırma ayrıntılarında mesajı kimin aldığını ve kimin atlandığını görebilirsiniz.',
             'guide' => [
                 '1' => 'Ayarlar\'ı, ardından Otomasyon\'u ve Otomasyonlar\'ı açın; bir fırsat veya lead otomasyonu açın ya da oluşturun.',
-                '2' => 'Bir adım ekleyip Nova mesajı gönder\'i seçin. Mesajı yazın, isterseniz bir kart başlığı ekleyin ve etiket seçiciyle birleştirme etiketleri ekleyin.',
-                '3' => 'Gönderilecek kişiler altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
+                '2' => 'Bir adım ekleyip "Send Nova message" seçeneğini seçin.',
+                '3' => 'Mesajı yazın. Müşteri adı gibi birleştirme alanlarını etiket seçiciyle ekleyin.',
+                '4' => 'İsterseniz bir kart başlığı ekleyin.',
+                '5' => 'Alıcı altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
             ],
         ],
         'call-audio-settings' => [

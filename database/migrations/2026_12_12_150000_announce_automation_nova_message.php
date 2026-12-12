@@ -18,8 +18,11 @@ return new class extends Migration
             'kind' => 'new',
             'feature_flag' => 'crm.automation-v2',
             'audience' => 'staff',
+            // The destination (AutomationSettingController) needs this permission at level "all";
+            // What's New can only check that it is not "none", so partial holders still see the entry.
+            'permission' => 'manage_company_setting',
             'target_url' => '/account/settings/automation/automations',
-            'guide_steps' => 3,
+            'guide_steps' => 5,
         ]);
     }
 

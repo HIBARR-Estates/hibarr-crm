@@ -94,6 +94,20 @@ const NOVA_ALLOWED_DOMAIN = "hibarr.de";
 /** Matches the server caps in DealAutomationController (title max:255, Nova content 5000). */
 const NOVA_TITLE_MAX = 255;
 const NOVA_MESSAGE_MAX = 5000;
+
+/**
+ * Length in Unicode code points — what the server's mb_strlen / max rules count.
+ * String#length and the maxLength attribute count UTF-16 units, so an emoji
+ * would count twice and block content the server accepts.
+ */
+function codePointLength(text: string | null | undefined): number {
+    return Array.from(text ?? "").length;
+}
+
+/** Cut typed or pasted text to `max` code points without splitting a character. */
+function clampCodePoints(text: string, max: number): string {
+    return codePointLength(text) <= max ? text : Array.from(text).slice(0, max).join("");
+}
 const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function isHibarrEmail(email?: string | null): boolean {
@@ -249,7 +263,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
     const hasInvalidNovaActions = actions.some((a) => {
         if (a.action_type !== "send_nova_message") return false;
         // maxLength only stops typing; a merge-tag insert can still push a field past its cap.
-        if ((a.content ?? "").length > NOVA_MESSAGE_MAX || (a.title ?? "").length > NOVA_TITLE_MAX) return true;
+        if (codePointLength(a.content) > NOVA_MESSAGE_MAX || codePointLength(a.title) > NOVA_TITLE_MAX) return true;
         if (invalidNovaEmailTokens(a.recipient_emails).length > 0) return true;
         if (catalog && (a.recipient_user_ids ?? []).length > 0) {
             return (a.recipient_user_ids ?? []).some((uid) => {
@@ -943,7 +957,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                 const invalidSelectedUsers = (step.recipient_user_ids ?? [])
                                     .map((uid) => catalog.users.find((u) => u.id === uid))
                                     .filter((u): u is NonNullable<typeof u> => Boolean(u) && !isHibarrEmail(u?.email));
-                                const messageLength = (step.content ?? "").length;
+                                const messageLength = codePointLength(step.content);
                                 const previewTitle = step.title ? resolveSampleTags(step.title) : "";
                                 const previewMessage = step.content ? resolveSampleTags(step.content) : "";
 
@@ -966,7 +980,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                     targetRef={getFieldRef(`nova-title-${i}`)}
                                                     value={step.title ?? ""}
                                                     onChange={(next) => {
-                                                        if (next.length <= NOVA_TITLE_MAX) updateAction(i, { title: next });
+                                                        if (codePointLength(next) <= NOVA_TITLE_MAX) updateAction(i, { title: next });
                                                     }}
                                                 />
                                             </div>
@@ -975,8 +989,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                     getFieldRef(`nova-title-${i}`).current = el;
                                                 }}
                                                 value={step.title ?? ""}
-                                                onChange={(e) => updateAction(i, { title: e.target.value })}
-                                                maxLength={NOVA_TITLE_MAX}
+                                                onChange={(e) => updateAction(i, { title: clampCodePoints(e.target.value, NOVA_TITLE_MAX) })}
                                                 placeholder={t("app.automation.novaTitlePlaceholder")}
                                                 className="dr-input w-full"
                                             />
@@ -995,7 +1008,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                         targetRef={getFieldRef(`nova-content-${i}`)}
                                                         value={step.content ?? ""}
                                                         onChange={(next) => {
-                                                            if (next.length <= NOVA_MESSAGE_MAX) updateAction(i, { content: next });
+                                                            if (codePointLength(next) <= NOVA_MESSAGE_MAX) updateAction(i, { content: next });
                                                         }}
                                                     />
                                                 </div>
@@ -1005,8 +1018,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                                     getFieldRef(`nova-content-${i}`).current = el;
                                                 }}
                                                 value={step.content ?? ""}
-                                                onChange={(e) => updateAction(i, { content: e.target.value })}
-                                                maxLength={NOVA_MESSAGE_MAX}
+                                                onChange={(e) => updateAction(i, { content: clampCodePoints(e.target.value, NOVA_MESSAGE_MAX) })}
                                                 rows={4}
                                                 placeholder={t("app.automation.novaMessagePlaceholder")}
                                                 className="dr-input w-full"

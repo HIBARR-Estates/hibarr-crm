@@ -290,11 +290,13 @@ return [
         'automation-nova-message' => [
             'title' => 'Nova-Nachrichten aus Automatisierungen senden',
             'summary' => 'Deal- und Lead-Automatisierungen können Ihr Team jetzt über Nova in Zoho Cliq benachrichtigen.',
-            'body' => 'Fügen Sie einer Deal- oder Lead-Automatisierung einen Schritt „Nova-Nachricht senden“ hinzu, um Kollegen in Zoho Cliq zu benachrichtigen, wenn sie ausgeführt wird. Schreiben Sie die Nachricht mit Platzhaltern, prüfen Sie sie in der Vorschau und wählen Sie die Empfänger: Deal-Inhaber, Lead-Inhaber, Teammitglieder oder bestimmte @hibarr.de-Adressen. In den Ausführungsdetails sehen Sie, wer die Nachricht erhalten hat und wer übersprungen wurde.',
+            'body' => 'Fügen Sie einer Deal- oder Lead-Automatisierung einen Schritt „Send Nova message“ hinzu, um Kollegen in Zoho Cliq zu benachrichtigen, wenn sie ausgeführt wird. Schreiben Sie die Nachricht mit Platzhaltern, prüfen Sie sie in der Vorschau und wählen Sie die Empfänger: Deal-Inhaber, Lead-Inhaber, Teammitglieder oder bestimmte @hibarr.de-Adressen. In den Ausführungsdetails sehen Sie, wer die Nachricht erhalten hat und wer übersprungen wurde.',
             'guide' => [
                 '1' => 'Öffnen Sie Einstellungen, dann Automatisierung, dann Automatisierungen, und öffnen oder erstellen Sie eine Deal- oder Lead-Automatisierung.',
-                '2' => 'Fügen Sie einen Schritt hinzu und wählen Sie „Nova-Nachricht senden“. Schreiben Sie die Nachricht, fügen Sie bei Bedarf einen Kartentitel hinzu und setzen Sie Platzhalter über die Tag-Auswahl ein.',
-                '3' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
+                '2' => 'Fügen Sie einen Schritt hinzu und wählen Sie „Send Nova message“.',
+                '3' => 'Schreiben Sie die Nachricht. Fügen Sie über die Tag-Auswahl Platzhalter wie den Kundennamen ein.',
+                '4' => 'Fügen Sie bei Bedarf einen Kartentitel hinzu.',
+                '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
             ],
         ],
         'call-audio-settings' => [

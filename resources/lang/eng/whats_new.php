@@ -302,8 +302,10 @@ return [
             'body' => 'Add a Send Nova message step to any deal or lead automation to notify colleagues in Zoho Cliq when it runs. Write the message with merge tags, check it in the preview, and choose who gets it: the deal owner, lead owner, team members or specific @hibarr.de addresses. Run details show who received the message and who was skipped.',
             'guide' => [
                 '1' => 'Open Settings, then Automation, then Automations, and open or create a deal or lead automation.',
-                '2' => 'Add a step and choose Send Nova message. Write the message, add a card title if you like, and insert merge tags with the tag picker.',
-                '3' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
+                '2' => 'Add a step and choose Send Nova message.',
+                '3' => 'Write the message. Use the tag picker to insert merge fields such as the client name.',
+                '4' => 'Optionally, add a card title.',
+                '5' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
             ],
         ],
         'call-audio-settings' => [
