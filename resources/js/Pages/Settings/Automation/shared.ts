@@ -20,7 +20,7 @@ export function actionTypeIcon(actionType: ActionType): string {
     return ACTION_TYPE_ICON[actionType] ?? "info";
 }
 
-/** Short generic description for an action row, keyed by its action_type. */
+/** English description of a step type. Render with actionTypeDescription(). */
 export function actionTypeSubtitle(actionType: ActionType): string {
     switch (actionType) {
         case "stage_transition":
@@ -48,6 +48,16 @@ export function actionTypeSubtitle(actionType: ActionType): string {
         default:
             return "";
     }
+}
+
+/**
+ * A step type's one-line description in the user's language:
+ * `app.automation.actionTypeDescriptions.*`, falling back to the English text.
+ */
+export function actionTypeDescription(t: (key: string) => string, actionType: ActionType): string {
+    const key = `app.automation.actionTypeDescriptions.${actionType}`;
+    const translated = t(key);
+    return translated && translated !== key ? translated : actionTypeSubtitle(actionType);
 }
 
 const ACTION_TYPE_LABEL: Record<ActionType, string> = {
