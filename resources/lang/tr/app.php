@@ -723,6 +723,20 @@ return [
     'action' => 'İşlem',
     'addNewLeadSource' => 'Yeni potansiyel müşteri kaynağı ekle',
     'automation' => [
+        // Automation step names, keyed by action_type (shared.ts actionTypeName()).
+        'actionTypes' => [
+            'stage_transition' => 'Aşamayı taşı',
+            'set_field_value' => 'Alan değeri ayarla',
+            'lock_deal' => 'Fırsatı kilitle',
+            'send_email' => 'E-posta gönder',
+            'send_nova_message' => 'Nova mesajı gönder',
+            'create_task' => 'Görev oluştur',
+            'create_note' => 'Not ekle',
+            'meta_conversion' => 'Meta dönüşümü',
+            'wait' => 'Bekle',
+            'assign_lead_owner' => 'Lead sahibi ata',
+            'assign_relationship_manager' => 'İlişki yöneticisi ekle',
+        ],
         'couldNotSave' => 'Otomasyon kaydedilemedi',
         'fixToSave' => 'Aşağıdakileri düzeltin, sonra tekrar kaydedin:',
         'category' => 'Kategori',

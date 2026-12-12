@@ -594,6 +594,20 @@ return [
         ],
     ],
     'automation' => [
+        // Automation step names, keyed by action_type (shared.ts actionTypeName()).
+        'actionTypes' => [
+            'stage_transition' => 'Move stage',
+            'set_field_value' => 'Set field value',
+            'lock_deal' => 'Lock deal',
+            'send_email' => 'Send email',
+            'send_nova_message' => 'Send Nova message',
+            'create_task' => 'Create task',
+            'create_note' => 'Add note',
+            'meta_conversion' => 'Meta conversion',
+            'wait' => 'Wait',
+            'assign_lead_owner' => 'Assign lead owner',
+            'assign_relationship_manager' => 'Add relationship manager',
+        ],
         'couldNotSave' => 'Couldn\'t save the automation',
         'fixToSave' => 'Fix the following, then save again:',
         'categoryPlaceholder' => 'e.g. Meta, Onboarding, Follow-ups',

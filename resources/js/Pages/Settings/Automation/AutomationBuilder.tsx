@@ -10,7 +10,7 @@ import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import useTranslation from "@/Hooks/useTranslation";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { Automation, ConditionLogic, DealAutomationAction, DealAutomationCondition, SubjectType, TriggerKey } from "./types";
-import { actionTypeIcon, actionTypeLabel, actionTypeSubtitle, triggerLabel, triggerExplanation, TRIGGER_SUBJECT } from "./shared";
+import { actionTypeIcon, actionTypeName, actionTypeSubtitle, triggerLabel, triggerExplanation, TRIGGER_SUBJECT } from "./shared";
 import { resolveSampleTags } from "./adapters/emailPreview";
 import { channelOptions } from "./config/entryFields";
 import { conditionFieldGroups, conditionValueOptions, DEAL_SETTABLE_FIELDS, fieldValueOptions, fieldValueType, LEAD_MULTI_VALUE_FIELDS, leadSetFieldValueOptions, parseIdList, mergeTagGroups, operatorsForFieldType, parseUtmField, utmFieldKey, UtmTouchMode } from "./config/builderFields";
@@ -741,7 +741,7 @@ export default function AutomationBuilder({ automation, onBack }: AutomationBuil
                                         }
                                         updateAction(i, patch);
                                     }}
-                                    options={allowedActionTypes.map((type) => ({ value: type, label: td(actionTypeLabel(type)) }))}
+                                    options={allowedActionTypes.map((type) => ({ value: type, label: actionTypeName(t, type) }))}
                                     className="flex-1"
                                 />
                                 <button

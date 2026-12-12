@@ -64,9 +64,19 @@ const ACTION_TYPE_LABEL: Record<ActionType, string> = {
     assign_relationship_manager: "Add relationship manager",
 };
 
-/** English source string — wrap with td() at the render site. */
+/** English name of a step type, for hook-free code (summaries, logs). Render with actionTypeName(). */
 export function actionTypeLabel(actionType: ActionType): string {
     return ACTION_TYPE_LABEL[actionType] ?? actionType;
+}
+
+/**
+ * A step type's name in the user's language: `app.automation.actionTypes.*` in the
+ * lang files, falling back to the English name for a type with no key yet.
+ */
+export function actionTypeName(t: (key: string) => string, actionType: ActionType): string {
+    const key = `app.automation.actionTypes.${actionType}`;
+    const translated = t(key);
+    return translated && translated !== key ? translated : actionTypeLabel(actionType);
 }
 
 const TRIGGER_LABEL: Record<TriggerKey, string> = {

@@ -725,6 +725,20 @@ return [
     'action' => 'Aktion',
     'addNewLeadSource' => 'Neue Lead-Quelle hinzufügen',
     'automation' => [
+        // Automation step names, keyed by action_type (shared.ts actionTypeName()).
+        'actionTypes' => [
+            'stage_transition' => 'Phase verschieben',
+            'set_field_value' => 'Feldwert setzen',
+            'lock_deal' => 'Deal sperren',
+            'send_email' => 'E-Mail senden',
+            'send_nova_message' => 'Nova-Nachricht senden',
+            'create_task' => 'Aufgabe erstellen',
+            'create_note' => 'Notiz hinzufügen',
+            'meta_conversion' => 'Meta-Conversion',
+            'wait' => 'Warten',
+            'assign_lead_owner' => 'Lead-Inhaber zuweisen',
+            'assign_relationship_manager' => 'Relationship Manager hinzufügen',
+        ],
         'couldNotSave' => 'Die Automatisierung konnte nicht gespeichert werden',
         'fixToSave' => 'Beheben Sie Folgendes und speichern Sie erneut:',
         'category' => 'Kategorie',

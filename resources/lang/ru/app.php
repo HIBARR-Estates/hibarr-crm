@@ -723,6 +723,20 @@ return [
     'action' => 'Действие',
     'addNewLeadSource' => 'Добавить новый источник лидов',
     'automation' => [
+        // Automation step names, keyed by action_type (shared.ts actionTypeName()).
+        'actionTypes' => [
+            'stage_transition' => 'Переместить этап',
+            'set_field_value' => 'Задать значение поля',
+            'lock_deal' => 'Заблокировать сделку',
+            'send_email' => 'Отправить письмо',
+            'send_nova_message' => 'Отправить сообщение Nova',
+            'create_task' => 'Создать задачу',
+            'create_note' => 'Добавить заметку',
+            'meta_conversion' => 'Конверсия Meta',
+            'wait' => 'Ожидание',
+            'assign_lead_owner' => 'Назначить владельца лида',
+            'assign_relationship_manager' => 'Добавить менеджера по работе с клиентами',
+        ],
         'couldNotSave' => 'Не удалось сохранить автоматизацию',
         'fixToSave' => 'Исправьте следующее и сохраните снова:',
         'category' => 'Категория',
