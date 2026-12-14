@@ -262,7 +262,7 @@ class LeadAccessTest extends TestCase
         $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40);
         $this->insertLead(2, owner: 5, addedBy: 6);
 
-        foreach (['owned', 'both'] as $scope) {
+        foreach (['added', 'owned', 'both'] as $scope) {
             $user = $this->mockUser(30, $scope);
             $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(1)), $scope);
             $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(2)), $scope);
@@ -282,7 +282,7 @@ class LeadAccessTest extends TestCase
         $this->assertFalse($this->checkAccess($this->mockUser(30, 'owned', 'delete_lead'), 'delete_lead', $lead));
     }
 
-    public function test_referral_grant_off_by_flag_and_for_added_scope(): void
+    public function test_referral_grant_off_by_flag(): void
     {
         $this->enableFlags();
         DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
@@ -291,10 +291,43 @@ class LeadAccessTest extends TestCase
 
         $this->setFeatureFlag('crm.lead-referrer-access', false);
         $this->assertFalse($this->checkView($this->mockUser(30, 'owned'), $lead));
-        $this->assertSame([], $this->listScopedIds($this->mockUser(30, 'owned')));
-
-        $this->setFeatureFlag('crm.lead-referrer-access', true);
         $this->assertFalse($this->checkView($this->mockUser(30, 'added'), $lead));
+        $this->assertSame([], $this->listScopedIds($this->mockUser(30, 'owned')));
+    }
+
+    public function test_added_scope_sees_added_and_referred_leads_only(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40); // referred by viewer
+        $this->insertLead(2, owner: 5, addedBy: 30); // added by viewer
+        $this->insertLead(3, owner: 30, addedBy: 6); // owned, but scope is added
+        $this->insertLead(4, owner: 5, addedBy: 6); // outsider
+
+        $user = $this->mockUser(30, 'added');
+
+        $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(1)));
+        $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(2)));
+        $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(3)));
+        $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(4)));
+        $this->assertEqualsCanonicalizing([1, 2], $this->addedListScopedIds($user));
+    }
+
+    /**
+     * The Leads list's added scope: LeadService::applyPermissionScope().
+     *
+     * @return list<int>
+     */
+    private function addedListScopedIds(User $user): array
+    {
+        $query = Lead::query();
+        $query->where(function ($q) use ($user) {
+            $q->where('leads.added_by', $user->id);
+            LeadAccess::orWhereReferred($q, $user);
+        });
+
+        return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     /**

@@ -717,7 +717,10 @@ class LeadService
 
         switch ($viewPermission) {
             case 'added':
-                $query->where('leads.added_by', $userId);
+                $query->where(function ($q) use ($userId) {
+                    $q->where('leads.added_by', $userId);
+                    LeadAccess::orWhereReferred($q, user());
+                });
                 break;
             case 'owned':
                 $query->where(function ($q) {

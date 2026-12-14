@@ -77,8 +77,8 @@ final class LeadAccess
     /**
      * Referrers see the leads they referred (crm.lead-referrer-access): a view-only grant,
      * for the Leads list and the lead page, to a user whose lead agent is the lead's
-     * referred_by_agent_id. Like the team and RM grants it extends an owned / both scope
-     * only; an `added` scope stays "leads I added".
+     * referred_by_agent_id. Unlike the team and RM grants it extends every scope that is
+     * not none: added, owned and both.
      */
     public static function referrerAccessEnabled(): bool
     {
