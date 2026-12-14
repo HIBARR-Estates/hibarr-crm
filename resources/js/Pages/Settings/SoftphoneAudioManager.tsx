@@ -126,12 +126,16 @@ export default function SoftphoneAudioManager() {
                         className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-4"
                         style={{ borderTop: `1px solid ${T.BORDER_SOFT}` }}
                     >
-                        <p className="m-0 flex min-w-0 flex-1 items-start gap-2 text-xs" style={{ color: T.TEXT_MUTED }}>
-                            <LockOutlined className="mt-0.5" />
-                            {allLinesDraft === null
-                                ? t("pages.call_bridge.audio.locked_note")
-                                : t("pages.call_bridge.audio.unsaved")}
-                        </p>
+                        {allLinesDraft === null ? (
+                            <p className="m-0 flex min-w-0 flex-1 items-start gap-2 text-xs" style={{ color: T.TEXT_MUTED }}>
+                                <LockOutlined className="mt-0.5" />
+                                {t("pages.call_bridge.audio.locked_note")}
+                            </p>
+                        ) : (
+                            <p className="m-0 min-w-0 flex-1 text-xs font-semibold" style={{ color: T.TEXT }}>
+                                {t("pages.call_bridge.audio.unsaved")}
+                            </p>
+                        )}
                         <div className="flex items-center gap-2">
                             {allLinesDraft !== null && (
                                 <Button variant="ghost" disabled={saving} onClick={() => setAllLinesDraft(null)}>
