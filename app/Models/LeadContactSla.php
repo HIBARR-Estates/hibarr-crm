@@ -28,6 +28,7 @@ class LeadContactSla extends BaseModel
         'after_hours' => 'array',
         'paused_at' => 'datetime',
         'paused_remaining_seconds' => 'integer',
+        'paused_total_seconds' => 'integer',
         'started_at' => 'datetime',
         'due_at' => 'datetime',
         'breached_at' => 'datetime',
