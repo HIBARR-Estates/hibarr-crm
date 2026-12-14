@@ -385,7 +385,11 @@ class LeadService
     private function attachVisibleVia(EloquentCollection $leads): void
     {
         $user = user();
-        if ($user === null || $leads->isEmpty() || ! RecordAccessPresenter::enabled()) {
+        // Team / RM labels follow crm.record-access-ui; the referral label follows
+        // crm.lead-referrer-access on its own, since that flag alone puts the rows in the list.
+        $grants = RecordAccessPresenter::enabled();
+        $referrals = LeadAccess::referrerAccessEnabled();
+        if ($user === null || $leads->isEmpty() || (! $grants && ! $referrals)) {
             return;
         }
         if ((string) $user->permission('view_lead') === 'all') {
@@ -394,10 +398,10 @@ class LeadService
 
         $me = (int) $user->id;
         $rv = app(RecordVisibility::class);
-        $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
-        $managed = $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
+        $mates = $grants ? $rv->teammateIds($user, Entity::Leads, Ability::View) : [];
+        $managed = $grants && $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
         $team = $mates === [] ? null : ($rv->teamOf($me)['name'] ?? null);
-        $myAgents = LeadAccess::referrerAccessEnabled() ? $rv->agentIdsOf($me) : [];
+        $myAgents = $referrals ? $rv->agentIdsOf($me) : [];
 
         foreach ($leads as $lead) {
             $owner = $lead->lead_owner !== null ? (int) $lead->lead_owner : null;
@@ -713,33 +717,7 @@ class LeadService
      */
     private function applyPermissionScope(Builder $query, string $viewPermission): void
     {
-        $userId = user()->id;
-
-        switch ($viewPermission) {
-            case 'added':
-                $query->where(function ($q) use ($userId) {
-                    $q->where('leads.added_by', $userId);
-                    LeadAccess::orWhereReferred($q, user());
-                });
-                break;
-            case 'owned':
-                $query->where(function ($q) {
-                    LeadAccess::applyOwned($q, user(), Ability::View);
-                    LeadAccess::orWhereReferred($q, user());
-                });
-                break;
-            case 'both':
-                $query->where(function ($q) use ($userId) {
-                    LeadAccess::applyOwned($q, user(), Ability::View);
-                    $q->orWhere('leads.added_by', $userId);
-                    LeadAccess::orWhereReferred($q, user());
-                });
-                break;
-            case 'all':
-            default:
-                // No additional filtering needed
-                break;
-        }
+        LeadAccess::applyListScope($query, user(), $viewPermission);
     }
 
     /**

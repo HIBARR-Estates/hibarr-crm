@@ -94,6 +94,30 @@ final class LeadAccess
         return in_array((int) $lead->referred_by_agent_id, app(RecordVisibility::class)->agentIdsOf((int) $user->id), true);
     }
 
+    /**
+     * The Leads list's view_lead scope, as ONE nested where group: added = leads I added,
+     * owned = applyOwned(), both = either; each plus the leads I referred. `all` (or any
+     * other value) adds nothing.
+     */
+    public static function applyListScope(Builder $query, User $user, string $scope): void
+    {
+        if (! in_array($scope, ['added', 'owned', 'both'], true)) {
+            return;
+        }
+
+        $query->where(function ($q) use ($user, $scope) {
+            if ($scope === 'added') {
+                $q->where('leads.added_by', $user->id);
+            } else {
+                self::applyOwned($q, $user, Ability::View);
+                if ($scope === 'both') {
+                    $q->orWhere('leads.added_by', $user->id);
+                }
+            }
+            self::orWhereReferred($q, $user);
+        });
+    }
+
     /** ORs "referred by me" into an open where group; a no-op while the flag is off. */
     public static function orWhereReferred(Builder|QueryBuilder $q, User $user, string $table = 'leads'): void
     {

@@ -5,7 +5,6 @@ namespace Tests\Feature\Visibility;
 use App\Models\Lead;
 use App\Models\User;
 use App\Services\PermissionService;
-use App\Services\Visibility\Ability;
 use App\Services\Visibility\LeadAccess;
 use App\Services\Visibility\RecordVisibility;
 use Illuminate\Support\Facades\DB;
@@ -266,7 +265,7 @@ class LeadAccessTest extends TestCase
             $user = $this->mockUser(30, $scope);
             $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(1)), $scope);
             $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(2)), $scope);
-            $this->assertSame([1], $this->listScopedIds($user), $scope);
+            $this->assertSame([1], $this->listScopedIds($user, $scope), $scope);
         }
     }
 
@@ -311,37 +310,36 @@ class LeadAccessTest extends TestCase
         $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(2)));
         $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(3)));
         $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(4)));
-        $this->assertEqualsCanonicalizing([1, 2], $this->addedListScopedIds($user));
+        $this->assertEqualsCanonicalizing([1, 2], $this->listScopedIds($user, 'added'));
+    }
+
+    public function test_list_scope_keeps_the_referral_inside_the_scope_group(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40, companyId: 1);
+        $this->insertLead(2, owner: 5, addedBy: 6, referredBy: 40, companyId: 2);
+        $this->insertLead(3, owner: 30, addedBy: 6, companyId: 2);
+
+        foreach (['added', 'owned', 'both'] as $scope) {
+            // A where that comes before the scope must still hold for the referred rows.
+            $query = Lead::query()->where('leads.company_id', 1);
+            LeadAccess::applyListScope($query, $this->mockUser(30, $scope), $scope);
+
+            $this->assertSame([1], $query->pluck('id')->map(fn ($id) => (int) $id)->all(), $scope);
+        }
     }
 
     /**
-     * The Leads list's added scope: LeadService::applyPermissionScope().
+     * The Leads list's scope, as LeadService::applyPermissionScope() applies it.
      *
      * @return list<int>
      */
-    private function addedListScopedIds(User $user): array
+    private function listScopedIds(User $user, string $scope = 'owned'): array
     {
         $query = Lead::query();
-        $query->where(function ($q) use ($user) {
-            $q->where('leads.added_by', $user->id);
-            LeadAccess::orWhereReferred($q, $user);
-        });
-
-        return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
-    }
-
-    /**
-     * The Leads list's owned scope: LeadService::applyPermissionScope().
-     *
-     * @return list<int>
-     */
-    private function listScopedIds(User $user): array
-    {
-        $query = Lead::query();
-        $query->where(function ($q) use ($user) {
-            LeadAccess::applyOwned($q, $user, Ability::View);
-            LeadAccess::orWhereReferred($q, $user);
-        });
+        LeadAccess::applyListScope($query, $user, $scope);
 
         return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
