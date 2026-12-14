@@ -4,6 +4,9 @@ import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
 
 type SlaMap = Record<number, ContactSla>;
 
+/** The batch endpoint answers at most this many ids per call. */
+const BATCH = 200;
+
 /**
  * The contact clock of each row on the Leads list, kept in step with the rows.
  *
@@ -36,11 +39,23 @@ export default function useLeadContactSlas(
 
         let cancelled = false;
         setPending(true);
-        axios
-            .get(route("lead-contact.contact-slas"), { params: { ids } })
-            .then((response) => {
+        const batches: number[][] = [];
+        for (let i = 0; i < ids.length; i += BATCH) {
+            batches.push(ids.slice(i, i + BATCH));
+        }
+        Promise.all(
+            batches.map((batch) =>
+                axios.get(route("lead-contact.contact-slas"), {
+                    params: { ids: batch },
+                }),
+            ),
+        )
+            .then((responses) => {
                 if (cancelled) return;
-                const fresh: SlaMap = response.data?.data ?? {};
+                const fresh: SlaMap = Object.assign(
+                    {},
+                    ...responses.map((response) => response.data?.data ?? {}),
+                );
                 setSlas((prev) => {
                     // Replace these rows' clocks: one that has stopped is left out of the reply.
                     const next: SlaMap = { ...(prev ?? {}) };

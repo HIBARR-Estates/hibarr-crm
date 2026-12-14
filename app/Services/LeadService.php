@@ -766,6 +766,12 @@ class LeadService
             if ($managed !== null) {
                 $query->whereNotIn('leads.id', $managed);
             }
+            // Leads I referred are mine (under My leads), so Team leaves them out too.
+            $myAgents = LeadAccess::referrerAccessEnabled() ? $rv->agentIdsOf($me) : [];
+            if ($myAgents !== []) {
+                $query->where(fn ($w) => $w->whereNull('leads.referred_by_agent_id')
+                    ->orWhereNotIn('leads.referred_by_agent_id', $myAgents));
+            }
 
             return;
         }
