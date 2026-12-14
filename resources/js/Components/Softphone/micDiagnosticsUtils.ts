@@ -216,7 +216,10 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
         resolveBlob = resolve;
     });
 
+    let released = false;
     const release = () => {
+        if (released) return;
+        released = true;
         source?.disconnect();
         tap?.disconnect();
         if (tap) tap.port.onmessage = null;
@@ -240,8 +243,11 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
     const ready = (async () => {
         try {
             await ctx.audioWorklet.addModule(getPcmTapWorkletUrl());
+            if (discarded) return;
+            // Not awaited: under an autoplay block resume() can stay pending,
+            // and setup (and stop/discard behind it) must not wait on it.
             if (ctx.state !== "running") {
-                await ctx.resume().catch(() => undefined);
+                void ctx.resume().catch(() => undefined);
             }
             source = ctx.createMediaStreamSource(stream);
             tap = new AudioWorkletNode(ctx, "pcm-tap-processor", {
@@ -261,14 +267,12 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
             // Pulls the tap through the graph; it writes no output, so this is silent.
             tap.connect(ctx.destination);
         } catch (err) {
+            release();
+            if (discarded) return;
             console.warn("[softphone][mic-diag] PCM tap unavailable, recording with MediaRecorder:", err);
-            void ctx.close().catch(() => undefined);
-            keepAlive.srcObject = null;
             fallback = startMediaRecorder(stream);
             void fallback.blob.then(resolveBlob);
-            if (discarded) {
-                fallback.discard();
-            } else if (stopRequested) {
+            if (stopRequested) {
                 fallback.stop();
             }
         }
@@ -291,13 +295,10 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
             discarded = true;
             stopRequested = true;
             chunks.length = 0;
-            void ready.then(() => {
-                if (tap) {
-                    release();
-                } else {
-                    fallback?.discard();
-                }
-            });
+            // Release now, even while setup is still pending; setup checks
+            // `discarded` and never starts a fallback afterwards.
+            release();
+            fallback?.discard();
         },
         blob,
     };
