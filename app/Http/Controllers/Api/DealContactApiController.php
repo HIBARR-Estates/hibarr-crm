@@ -859,7 +859,11 @@ class DealContactApiController extends Controller
             return response()->json(['status' => 'error', 'message' => __('messages.missingCompanyId')], 400);
         }
 
-        $contactId = (int) $request->input('contact_id');
+        // Validated before the cast: (int) turns [99], "1oops" and 1.9 into a valid-looking id.
+        $rawContactId = $request->input('contact_id');
+        $contactId = (is_int($rawContactId) || (is_string($rawContactId) && ctype_digit($rawContactId)))
+            ? (int) $rawContactId
+            : 0;
         $entry = $request->input('entry');
         if ($contactId <= 0 || ! is_array($entry)) {
             return response()->json([

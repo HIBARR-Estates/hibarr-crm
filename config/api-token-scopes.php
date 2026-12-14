@@ -56,6 +56,7 @@ return [
                 'api.leads.index' => 'List leads',
                 'api.deals.create' => 'Create deal',
                 'api.contacts.createOrUpdate' => 'Create or update contact',
+                'api.contacts.entry' => 'File a lead entry for an existing contact',
                 'api.qualification-actions.index' => 'List qualification action catalog',
                 'api.lead-fields.index' => 'List lead fields (field catalog)',
             ],
