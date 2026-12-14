@@ -233,6 +233,9 @@ export default function SoftphoneMicDiagnostics({
     // Cleanup all media, WebRTC peers, and timers on unmount
     useEffect(() => {
         return () => {
+            // A take still running would keep its audio context and captured audio alive.
+            recorderRef.current?.discard();
+            recorderRef.current = null;
             if (prevUrlRef.current) {
                 URL.revokeObjectURL(prevUrlRef.current);
             }

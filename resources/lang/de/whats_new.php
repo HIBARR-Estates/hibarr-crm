@@ -306,7 +306,7 @@ return [
             'guide' => [
                 '1' => 'Öffnen Sie Einstellungen, dann Call Bridge und den Tab Audio.',
                 '2' => 'Wählen Sie unter Alle Leitungen ein Profil, stellen Sie Verstärkung und Schalter ein und klicken Sie auf Speichern. Für eine abweichende Leitung klicken Sie auf Leitung überschreiben und ändern nur, was abweichen soll.',
-                '3' => 'Wählen Sie unter Testaufnahme Alle Leitungen oder eine Leitung, klicken Sie auf 10 s aufnehmen und sprechen Sie. Mit Mit Einstellungen abspielen und Rohes Mikrofon abspielen vergleichen Sie. Die Aufnahme bleibt in Ihrem Browser.',
+                '3' => 'Wählen Sie unter Testaufnahme Alle Leitungen oder eine Leitung, klicken Sie auf 10 s aufnehmen und sprechen Sie. Mit Bearbeitet abspielen und Unbearbeitetes Mikrofon abspielen vergleichen Sie. Die Aufnahme bleibt in Ihrem Browser.',
             ],
         ],
     ],

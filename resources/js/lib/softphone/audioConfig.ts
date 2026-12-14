@@ -30,7 +30,7 @@ export const AUDIO_CODECS: readonly AudioCodec[] = ["opus", "g722", "pcmu", "pcm
  */
 export const DEFAULT_AUDIO_CONFIG: AudioConfig = {
     mic_profile: "clear",
-    mic_gain: 4.5, // +13.1 dB
+    mic_gain: 1.5, // +3.5 dB: browser AGC already levels speech to about -22 dBFS
     rnnoise: true,
     echo_cancellation: true,
     noise_suppression: false,

@@ -37,7 +37,7 @@ class SoftphoneAudioSettings
 
     public const DEFAULTS = [
         'mic_profile' => 'clear',
-        'mic_gain' => 4.5,
+        'mic_gain' => 1.5,
         'rnnoise' => true,
         'echo_cancellation' => true,
         'noise_suppression' => false,

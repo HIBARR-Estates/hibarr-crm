@@ -103,7 +103,7 @@ export const MIC_PROFILES: Record<MicProfileName, MicAudioProfileConfig> = {
             "Single-speaker vocal clarity with high-frequency hiss suppression (5 kHz -4 dB shelf, 7.5 kHz LPF, 0 dB compressor makeup, -3 dB limiter).",
         hpf: { frequency: 85, Q: 0.707 },
         lowMidCut: { frequency: 300, gainDb: -2.5, Q: 1.2 },
-        defaultManualGain: 4.5,
+        defaultManualGain: 1.5,
         expander: {
             enabled: false,
             thresholdDb: -42,
@@ -138,7 +138,7 @@ export const MIC_PROFILES: Record<MicProfileName, MicAudioProfileConfig> = {
             "Keeps multiple speakers at different distances intelligible with a soft 2:1 downward expander (max 12 dB, 150 ms hold, 250 ms release) and hiss roll-off.",
         hpf: { frequency: 90, Q: 0.707 },
         lowMidCut: { frequency: 290, gainDb: -3.0, Q: 1.2 },
-        defaultManualGain: 5.0,
+        defaultManualGain: 1.7,
         expander: {
             enabled: true,
             thresholdDb: -42,
@@ -173,7 +173,7 @@ export const MIC_PROFILES: Record<MicProfileName, MicAudioProfileConfig> = {
             "Optimized for G.711 PCMU/PCMA telephone lines: 100 Hz HPF, 3600 Hz anti-aliasing low-pass (Q 0.7), 5 kHz -4 dB shelf, and -3 dB peak limiter.",
         hpf: { frequency: 100, Q: 0.707 },
         lowMidCut: { frequency: 310, gainDb: -3.0, Q: 1.3 },
-        defaultManualGain: 4.8,
+        defaultManualGain: 1.6,
         expander: {
             enabled: false,
             thresholdDb: -42,
@@ -369,6 +369,63 @@ export function dbToLinear(db: number): number {
     return Math.pow(10, db / 20);
 }
 
+/**
+ * The makeup gain a DynamicsCompressorNode adds on its own. The Web Audio spec
+ * makes every compressor boost its output by (1 / curve(1.0))^0.6, and there is
+ * no switch to turn that off. A -20 dB / 3:1 / 10 dB knee compressor adds ~+8 dB,
+ * a -3 dB / 20:1 limiter ~+1.7 dB, on top of the gain we set.
+ *
+ * This mirrors the static curve of Chromium's DynamicsCompressorKernel (Firefox
+ * and Safari share that code), so a GainNode of the inverse cancels it.
+ */
+export function nativeCompressorMakeupGain(thresholdDb: number, kneeDb: number, ratio: number): number {
+    const toDb = (x: number) => 20 * Math.log10(x);
+    const linearThreshold = dbToLinear(thresholdDb);
+    const slope = 1 / Math.max(1, ratio);
+
+    const kneeCurve = (x: number, k: number) =>
+        x < linearThreshold ? x : linearThreshold + (1 - Math.exp(-k * (x - linearThreshold))) / k;
+
+    const slopeAt = (x: number, k: number) => {
+        if (x < linearThreshold) return 1;
+        const x2 = x * 1.001;
+        return (toDb(kneeCurve(x2, k)) - toDb(kneeCurve(x, k))) / (toDb(x2) - toDb(x));
+    };
+
+    // Solve the knee's k so the curve meets the 1/ratio slope at the knee's end.
+    const kneeEndDb = thresholdDb + kneeDb;
+    const kneeEnd = dbToLinear(kneeEndDb);
+    let minK = 0.1;
+    let maxK = 10000;
+    let k = 5;
+    for (let i = 0; i < 15; i++) {
+        if (slopeAt(kneeEnd, k) < slope) {
+            maxK = k;
+        } else {
+            minK = k;
+        }
+        k = Math.sqrt(minK * maxK);
+    }
+
+    const kneeEndOutDb = toDb(kneeCurve(kneeEnd, k));
+    const fullRangeGain = 1 >= kneeEnd ? dbToLinear(kneeEndOutDb + slope * (0 - kneeEndDb)) : kneeCurve(1, k);
+    return Math.pow(1 / fullRangeGain, 0.6);
+}
+
+/** Pin a node to one channel, so no stage can grow a silent second channel. */
+function forceMono(node: AudioNode): void {
+    node.channelCount = 1;
+    node.channelCountMode = "explicit";
+    node.channelInterpretation = "speakers";
+}
+
+const MONO_WORKLET_OPTIONS: AudioWorkletNodeOptions = {
+    channelCount: 1,
+    channelCountMode: "explicit",
+    channelInterpretation: "speakers",
+    outputChannelCount: [1],
+};
+
 export function gainToDb(gain: number): string {
     const db = 20 * Math.log10(Math.max(0.001, gain));
     return `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB`;
@@ -407,11 +464,20 @@ export function storeInputDeviceId(deviceId: string): void {
  *    release 250 ms) + -3.05 dBFS hard peak ceiling guard.
  */
 const WORKLET_MODULE_SOURCE = `
+// The chain is mono, but should a node ever hand us more channels, every
+// channel carries the processed signal: a silent channel halves the level
+// once the track is mixed down to mono.
+function copyToOtherChannels(output) {
+    for (let ch = 1; ch < output.length; ch++) {
+        output[ch].set(output[0]);
+    }
+}
+
 class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
     constructor() {
         super();
         this.enabled = true;
-        this.noiseFloorPow = 1e-7;
+        this.noiseFloorPow = 0; // seeded from the first non-silent frame
         this.speechEnvPow = 1e-4;
         this.smoothGain = 1.0;
         this.lpState = 0;
@@ -436,6 +502,7 @@ class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
             for (let i = 0; i < N; i++) {
                 outCh[i] = inCh[i];
             }
+            copyToOtherChannels(output);
             return true;
         }
 
@@ -452,12 +519,30 @@ class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
         framePow /= Math.max(1, N);
         hfDiffPow /= Math.max(1, N);
 
-        // Adaptive noise floor tracker (slow upward drift, fast downward tracking)
-        if (framePow < this.noiseFloorPow * 2.5) {
-            this.noiseFloorPow = 0.96 * this.noiseFloorPow + 0.04 * Math.max(1e-9, framePow);
-        } else {
-            this.noiseFloorPow = Math.min(1e-4, this.noiseFloorPow * 1.0005);
+        // Digital silence (e.g. the zeros a track starts with) says nothing about the noise.
+        if (framePow < 1e-12) {
+            for (let i = 0; i < N; i++) {
+                outCh[i] = inCh[i] * this.smoothGain;
+            }
+            copyToOtherChannels(output);
+            return true;
         }
+
+        // Adaptive noise floor tracker: seeded from the first real frame, follows
+        // quieter frames down fast, and drifts up ~3.3 dB/s otherwise so it settles
+        // within a couple of seconds instead of the tens of seconds a tiny seed took.
+        if (this.noiseFloorPow <= 0) {
+            this.noiseFloorPow = framePow;
+        } else if (framePow < this.noiseFloorPow) {
+            this.noiseFloorPow = 0.8 * this.noiseFloorPow + 0.2 * framePow;
+        } else if (framePow < this.noiseFloorPow * 2.5) {
+            this.noiseFloorPow = 0.96 * this.noiseFloorPow + 0.04 * framePow;
+        } else {
+            this.noiseFloorPow = this.noiseFloorPow * 1.002;
+        }
+        // Cap every path, the seed included: a first frame of speech must not
+        // become a floor that holds speech attenuated.
+        this.noiseFloorPow = Math.min(1e-3, this.noiseFloorPow);
 
         // Posterior SNR and Wiener suppression gain (floor at -10 dB = 0.316 so speech is never gated to 0)
         const snr = framePow / Math.max(1e-9, this.noiseFloorPow);
@@ -473,6 +558,7 @@ class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
             const denoised = isHissDominant ? (0.65 * this.lpState + 0.35 * x) : x;
             outCh[i] = denoised * this.smoothGain;
         }
+        copyToOtherChannels(output);
 
         return true;
     }
@@ -558,6 +644,7 @@ class SoftDownwardExpanderProcessor extends AudioWorkletProcessor {
             const gainLin = Math.pow(10, this.gainDb / 20);
             outCh[i] = x * gainLin;
         }
+        copyToOtherChannels(output);
 
         return true;
     }
@@ -738,12 +825,32 @@ export function createBoostedMicStream(
 
     const destination = ctx.createMediaStreamDestination();
 
+    // Cancels the limiter's built-in makeup gain (see nativeCompressorMakeupGain).
+    const limiterTrimNode = ctx.createGain();
+
+    // The whole chain is mono: the outgoing track has exactly one channel.
+    [
+        hpf,
+        lowMidCut,
+        manualGainNode,
+        compressor,
+        makeupGainNode,
+        highShelf,
+        lowPass,
+        limiter,
+        limiterTrimNode,
+        ceilingShaper,
+        analyser,
+        destination,
+    ].forEach(forceMono);
+
     // Optional AudioWorkletNodes loaded lazily (Step 3 & Step 4)
     let rnnoiseNode: AudioWorkletNode | null = null;
     let expanderNode: AudioWorkletNode | null = null;
 
     // Initial synchronous fallback wiring before worklets load:
-    // source -> hpf -> lowMidCut -> manualGain -> compressor -> makeupGain (0dB) -> highShelf -> lowPass -> limiter -> ceilingShaper -> analyser -> destination
+    // source -> hpf -> lowMidCut -> manualGain -> compressor -> makeupGain (cancels native makeup)
+    //   -> highShelf -> lowPass -> limiter -> limiterTrim (cancels native makeup) -> ceilingShaper -> analyser -> destination
     source.connect(hpf);
     hpf.connect(lowMidCut);
     lowMidCut.connect(manualGainNode);
@@ -752,7 +859,8 @@ export function createBoostedMicStream(
     makeupGainNode.connect(highShelf);
     highShelf.connect(lowPass);
     lowPass.connect(limiter);
-    limiter.connect(ceilingShaper);
+    limiter.connect(limiterTrimNode);
+    limiterTrimNode.connect(ceilingShaper);
     ceilingShaper.connect(analyser);
     analyser.connect(destination);
 
@@ -766,8 +874,8 @@ export function createBoostedMicStream(
             await ctx.audioWorklet.addModule(moduleUrl);
             if (disposed) return;
 
-            rnnoiseNode = new AudioWorkletNode(ctx, "rnnoise-worklet-processor");
-            expanderNode = new AudioWorkletNode(ctx, "soft-downward-expander-processor");
+            rnnoiseNode = new AudioWorkletNode(ctx, "rnnoise-worklet-processor", MONO_WORKLET_OPTIONS);
+            expanderNode = new AudioWorkletNode(ctx, "soft-downward-expander-processor", MONO_WORKLET_OPTIONS);
 
             const cfg = MIC_PROFILES[currentProfileName] ?? MIC_PROFILES.clear;
             rnnoiseNode.port.postMessage({ enabled: rnnoiseEnabled });
@@ -823,8 +931,11 @@ export function createBoostedMicStream(
         compressor.attack.setValueAtTime(cfg.compressor.attackSec, now);
         compressor.release.setValueAtTime(cfg.compressor.releaseSec, now);
 
-        // Step 1: Compressor makeup gain is always 0 dB (1.0 linear)
-        makeupGainNode.gain.setValueAtTime(1.0, now);
+        // Step 1: Net compressor makeup gain is 0 dB — undo the boost the node adds itself.
+        makeupGainNode.gain.setValueAtTime(
+            1 / nativeCompressorMakeupGain(cfg.compressor.thresholdDb, cfg.compressor.kneeDb, cfg.compressor.ratio),
+            now,
+        );
 
         // Step 2: Highshelf (5000 Hz, -4 dB) and Lowpass (7500 Hz or 3600 Hz, Q 0.7)
         highShelf.frequency.setValueAtTime(cfg.highShelf.frequency, now);
@@ -840,6 +951,10 @@ export function createBoostedMicStream(
         limiter.ratio.setValueAtTime(cfg.limiter.ratio, now);
         limiter.attack.setValueAtTime(cfg.limiter.attackSec, now);
         limiter.release.setValueAtTime(cfg.limiter.releaseSec, now);
+        limiterTrimNode.gain.setValueAtTime(
+            1 / nativeCompressorMakeupGain(cfg.limiter.thresholdDb, cfg.limiter.kneeDb, cfg.limiter.ratio),
+            now,
+        );
 
         if (expanderNode) {
             expanderNode.port.postMessage(cfg.expander);
@@ -1003,6 +1118,7 @@ export function createBoostedMicStream(
             highShelf,
             lowPass,
             limiter,
+            limiterTrimNode,
             ceilingShaper,
             analyser,
         ]) {

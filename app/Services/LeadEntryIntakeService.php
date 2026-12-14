@@ -169,7 +169,7 @@ class LeadEntryIntakeService
 
         $existing = LeadEntry::withoutGlobalScopes()->where('ol_entry_uuid', $payload['uuid'])->first();
         if ($existing) {
-            return (int) $existing->company_id === $companyId ? $existing : null;
+            return $this->ownedBy($existing, $leadId, $companyId) ? $existing : null;
         }
 
         $channel = $payload['channel'];
@@ -219,12 +219,18 @@ class LeadEntryIntakeService
             // Two deliveries of one entry racing: the other request's row wins.
             $winner = LeadEntry::withoutGlobalScopes()->where('ol_entry_uuid', $payload['uuid'])->first();
             if ($winner) {
-                // Another company's entry that won the race for a reused uuid is not ours to route.
-                return (int) $winner->company_id === $companyId ? $winner : null;
+                // Another company's (or another lead's) entry that won the race for a reused uuid is not ours to route.
+                return $this->ownedBy($winner, $leadId, $companyId) ? $winner : null;
             }
 
             throw $e;
         }
+    }
+
+    /** A replay is only ours when the stored entry belongs to this same lead of this same company. */
+    private function ownedBy(LeadEntry $entry, int $leadId, int $companyId): bool
+    {
+        return (int) $entry->company_id === $companyId && (int) $entry->lead_id === $leadId;
     }
 
     /**
