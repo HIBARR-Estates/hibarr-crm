@@ -13,6 +13,7 @@ import ProductTour, {
 import BulkLeadActionSelector from "@/Features/Leads/BulkActions/BulkLeadActionSelector";
 import { LEAD_TABLE_COLUMNS } from "@/Features/Leads/Columns";
 import useCanPlaceCall from "@/Features/Leads/ContactSla/useCanPlaceCall";
+import useLeadContactSlas from "@/Features/Leads/ContactSla/useLeadContactSlas";
 import type { ContactCtaActions } from "@/Features/Leads/ContactSla/contactCta";
 import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
 // dr-btn / dr-pill / modal-panel — the toolbar buttons and Schedule-next-step
@@ -159,6 +160,12 @@ const Index = ({
     });
     const { td } = useTd();
     const { timezone: viewerTimezone } = useUserDateTime();
+    // Contact clocks follow the rows on every partial reload, not only on a full page load.
+    const rowContactSlas = useLeadContactSlas(
+        leads.data,
+        contactSlas,
+        contactSlaEnabled,
+    );
 
     // Header stats line — each piece is deferred server-side, so the line
     // only appears once every count has actually arrived; no partial or
@@ -503,7 +510,7 @@ const Index = ({
                     td,
                     onScheduleNextStep: setScheduleNextStepLead,
                     onOpenNextAction: setOpenNextAction,
-                    contactSlas: contactSlas ?? null,
+                    contactSlas: rowContactSlas,
                     contactCtaActions,
                     canPlaceCall,
                     showContactSla: contactSlaEnabled,
@@ -519,7 +526,7 @@ const Index = ({
             isMobileResponsive,
             viewerTimezone,
             showFinancial,
-            contactSlas,
+            rowContactSlas,
             contactCtaActions,
             canPlaceCall,
             contactSlaEnabled,
