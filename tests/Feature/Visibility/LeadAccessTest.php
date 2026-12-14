@@ -5,6 +5,7 @@ namespace Tests\Feature\Visibility;
 use App\Models\Lead;
 use App\Models\User;
 use App\Services\PermissionService;
+use App\Services\Visibility\LeadAccess;
 use App\Services\Visibility\RecordVisibility;
 use Illuminate\Support\Facades\DB;
 use Mockery;
@@ -252,6 +253,123 @@ class LeadAccessTest extends TestCase
         $this->assertEqualsCanonicalizing([1], $query->pluck('id')->all());
     }
 
+    public function test_referrer_can_view_referred_lead_and_it_is_in_the_list_scope(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40);
+        $this->insertLead(2, owner: 5, addedBy: 6);
+
+        foreach (['added', 'owned', 'both'] as $scope) {
+            $user = $this->mockUser(30, $scope);
+            $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(1)), $scope);
+            $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(2)), $scope);
+            $this->assertSame([1], $this->listScopedIds($user, $scope), $scope);
+        }
+    }
+
+    public function test_referrer_can_view_a_lead_loaded_without_the_referral_column(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40);
+
+        $partial = Lead::query()->select(['id', 'company_id', 'lead_owner', 'added_by'])->findOrFail(1);
+
+        $this->assertTrue($this->checkView($this->mockUser(30, 'owned'), $partial));
+    }
+
+    public function test_referral_grant_is_view_only(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40);
+        $lead = Lead::query()->findOrFail(1);
+
+        $this->assertFalse($this->checkAccess($this->mockUser(30, 'owned', 'edit_lead'), 'edit_lead', $lead));
+        $this->assertFalse($this->checkAccess($this->mockUser(30, 'owned', 'delete_lead'), 'delete_lead', $lead));
+    }
+
+    public function test_referral_grant_off_by_flag(): void
+    {
+        $this->enableFlags();
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40);
+        $lead = Lead::query()->findOrFail(1);
+
+        $this->setFeatureFlag('crm.lead-referrer-access', false);
+        $this->assertFalse($this->checkView($this->mockUser(30, 'owned'), $lead));
+        $this->assertFalse($this->checkView($this->mockUser(30, 'added'), $lead));
+        $this->assertSame([], $this->listScopedIds($this->mockUser(30, 'owned')));
+    }
+
+    public function test_added_scope_sees_added_and_referred_leads_only(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40); // referred by viewer
+        $this->insertLead(2, owner: 5, addedBy: 30); // added by viewer
+        $this->insertLead(3, owner: 30, addedBy: 6); // owned, but scope is added
+        $this->insertLead(4, owner: 5, addedBy: 6); // outsider
+
+        $user = $this->mockUser(30, 'added');
+
+        $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(1)));
+        $this->assertTrue($this->checkView($user, Lead::query()->findOrFail(2)));
+        $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(3)));
+        $this->assertFalse($this->checkView($user, Lead::query()->findOrFail(4)));
+        $this->assertEqualsCanonicalizing([1, 2], $this->listScopedIds($user, 'added'));
+    }
+
+    public function test_list_scope_keeps_the_referral_inside_the_scope_group(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40, companyId: 1);
+        $this->insertLead(2, owner: 5, addedBy: 6, referredBy: 40, companyId: 2);
+        $this->insertLead(3, owner: 30, addedBy: 6, companyId: 2);
+
+        foreach (['added', 'owned', 'both'] as $scope) {
+            // A where that comes before the scope must still hold for the referred rows.
+            $query = Lead::query()->where('leads.company_id', 1);
+            LeadAccess::applyListScope($query, $this->mockUser(30, $scope), $scope);
+
+            $this->assertSame([1], $query->pluck('id')->map(fn ($id) => (int) $id)->all(), $scope);
+        }
+    }
+
+    public function test_list_scope_lists_nothing_without_a_view_scope(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 30, addedBy: 30, referredBy: 40, companyId: 1);
+        $this->insertLead(2, owner: 5, addedBy: 6, companyId: 1);
+
+        foreach (['none', '', 'unexpected'] as $scope) {
+            $this->assertSame([], $this->listScopedIds($this->mockUser(30, $scope), $scope), $scope);
+        }
+        $this->assertEqualsCanonicalizing([1, 2], $this->listScopedIds($this->mockUser(30, 'all'), 'all'));
+    }
+
+    /**
+     * The Leads list's scope, as LeadService::applyPermissionScope() applies it.
+     *
+     * @return list<int>
+     */
+    private function listScopedIds(User $user, string $scope = 'owned'): array
+    {
+        $query = Lead::query();
+        LeadAccess::applyListScope($query, $user, $scope);
+
+        return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
     private function enableFlags(): void
     {
         $this->setFeatureFlag('crm.agent-teams', true);
@@ -299,7 +417,7 @@ class LeadAccessTest extends TestCase
         return $query->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
-    private function insertLead(int $id, int $owner, int $addedBy, int $companyId = 1): void
+    private function insertLead(int $id, int $owner, int $addedBy, int $companyId = 1, ?int $referredBy = null): void
     {
         DB::table('leads')->insert([
             'id' => $id,
@@ -307,6 +425,7 @@ class LeadAccessTest extends TestCase
             'lead_owner' => $owner,
             'added_by' => $addedBy,
             'client_name' => "Lead {$id}",
+            'referred_by_agent_id' => $referredBy,
         ]);
     }
 

@@ -140,6 +140,26 @@ return [
     ],
 
     'entries' => [
+        'lead-rm-scope-pill' => [
+            'title' => 'Leads, die Sie als Beziehungsmanager betreuen',
+            'summary' => 'Ein neuer Filter über der Lead-Liste zeigt nur die Leads, die Sie als Beziehungsmanager betreuen.',
+            'body' => 'Wenn Sie Beziehungsmanager für Leads sind, die jemand anderem gehören, wählen Sie über der Lead-Liste Von mir betreut, um nur diese Leads zu sehen. Der Filter erscheint, sobald Sie für mindestens einen Lead Beziehungsmanager sind und Ihre Rolle mehr als die von Ihnen angelegten Leads zeigt. Sehen Sie über Ihrer Liste keine Filter, sind sie für Ihr Konto noch nicht eingeschaltet.',
+            'guide' => [
+                '1' => 'Öffnen Sie Leads.',
+                '2' => 'Wählen Sie über der Liste Von mir betreut.',
+                '3' => 'Öffnen Sie einen Lead, um den Stand zu sehen.',
+            ],
+        ],
+        'lead-referrer-access' => [
+            'title' => 'Von Ihnen empfohlene Leads in Ihrer Lead-Liste',
+            'summary' => 'Von Ihnen empfohlene Leads erscheinen jetzt in Ihrer Lead-Liste, auch wenn sie jemand anderem gehören.',
+            'body' => 'Wenn ein Lead von Ihnen empfohlen wurde, erscheint er jetzt in Ihrer Lead-Liste unter Von mir empfohlen und ist dort entsprechend markiert. Sie können ihn öffnen und seinen Fortschritt verfolgen. Bearbeiten kann ihn weiterhin der Besitzer.',
+            'guide' => [
+                '1' => 'Öffnen Sie Leads.',
+                '2' => 'Wählen Sie über der Liste Von mir empfohlen, um nur die von Ihnen empfohlenen Leads zu sehen. Gibt es über der Liste keine Filter, stehen Ihre empfohlenen Leads mit den übrigen in der Liste.',
+                '3' => 'Öffnen Sie einen Lead, der mit Von mir empfohlen markiert ist.',
+            ],
+        ],
         'whats-new' => [
             'title' => 'Neu: die Seite „Neuigkeiten“',
             'summary' => 'Ein Ort, an dem Sie sehen, was im CRM neu ist, wie man es nutzt, und zu jeder Funktion eine geführte Tour.',
