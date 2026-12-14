@@ -844,6 +844,56 @@ class DealContactApiController extends Controller
     }
 
     /**
+     * POST contact/entry: delivers an `entry` block for a contact the CRM already has, without touching
+     * the contact. This is how OL re-sends an entry whose first delivery failed (the contact/create it
+     * rode on was refused, or went without the block). Idempotent on `entry.uuid`: a re-send stores
+     * nothing twice, and still finishes routing and the contact clock an earlier delivery could not.
+     *
+     * 404 when the contact is not in the company, 422 when the entry is malformed or could not be stored,
+     * so OL records the reason instead of marking the entry delivered.
+     */
+    public function receiveEntry(Request $request)
+    {
+        $companyId = (int) $request->header('X-COMPANY-ID');
+        if ($companyId <= 0) {
+            return response()->json(['status' => 'error', 'message' => __('messages.missingCompanyId')], 400);
+        }
+
+        $contactId = (int) $request->input('contact_id');
+        $entry = $request->input('entry');
+        if ($contactId <= 0 || ! is_array($entry)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'contact_id and an entry block are required.',
+            ], 422);
+        }
+
+        $contactExists = Lead::withoutGlobalScopes()->where('company_id', $companyId)->whereKey($contactId)->exists();
+        if (! $contactExists) {
+            return response()->json([
+                'status' => 'error',
+                'message' => "Contact {$contactId} was not found in this company.",
+            ], 404);
+        }
+
+        $stored = app(LeadEntryIntakeService::class)->receive($contactId, $companyId, $entry);
+        if (! $stored) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'The entry is malformed or could not be stored.',
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'contact_id' => $contactId,
+            'entry_id' => $stored->id,
+            'entry_uuid' => $stored->ol_entry_uuid,
+            'routed' => $stored->fresh()?->routed_at !== null,
+        ], 200);
+    }
+
+    /**
      * Stores the `entry` block OL sent with this request (the channel the lead came in through) and
      * runs the automations it triggers. Never throws, and does nothing without an `entry`.
      */

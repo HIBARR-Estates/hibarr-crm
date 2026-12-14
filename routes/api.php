@@ -75,6 +75,9 @@ ApiRoute::group(['namespace' => 'App\Http\Controllers'], function () {
         // Contact API Routes
         ApiRoute::post('contact/create', ['as' => 'api.contacts.createOrUpdate', 'uses' => 'Api\DealContactApiController@createOrUpdateContact']);
 
+        // Entry-only delivery: re-sends a lead entry for a contact the CRM already has (OL delivery retry)
+        ApiRoute::post('contact/entry', ['as' => 'api.contacts.entry', 'uses' => 'Api\DealContactApiController@receiveEntry']);
+
         // Lead API Routes (paginated: first_name, last_name, email)
         ApiRoute::get('leads', ['as' => 'api.leads.index', 'uses' => 'Api\LeadApiController@index']);
 
