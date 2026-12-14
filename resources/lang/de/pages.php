@@ -4429,6 +4429,8 @@ return [
         'team_named' => '{{label}} · {{team}}',
         'leads' => [
             'mine' => 'Meine Leads',
+            'referred' => 'Von mir empfohlen',
+            'managed' => 'Als Beziehungsmanager',
             'team' => 'Team-Leads',
             'all' => 'Alle Leads',
         ],

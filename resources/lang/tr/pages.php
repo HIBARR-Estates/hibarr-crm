@@ -4407,6 +4407,8 @@ return [
         'team_named' => '{{label}} · {{team}}',
         'leads' => [
             'mine' => 'Leadlerim',
+            'referred' => 'Benim yönlendirdiklerim',
+            'managed' => 'İlişki yöneticisi olarak',
             'team' => 'Ekip leadleri',
             'all' => 'Tüm leadler',
         ],

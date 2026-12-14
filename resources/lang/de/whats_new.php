@@ -140,13 +140,23 @@ return [
     ],
 
     'entries' => [
+        'lead-rm-scope-pill' => [
+            'title' => 'Leads, die Sie als Beziehungsmanager betreuen',
+            'summary' => 'Ein neuer Filter über der Lead-Liste zeigt nur die Leads, die Sie als Beziehungsmanager betreuen.',
+            'body' => 'Wenn Sie Beziehungsmanager für Leads sind, die jemand anderem gehören, wählen Sie über der Lead-Liste Als Beziehungsmanager, um nur diese Leads zu sehen. Der Filter erscheint, sobald Sie für mindestens einen Lead Beziehungsmanager sind.',
+            'guide' => [
+                '1' => 'Öffnen Sie Leads.',
+                '2' => 'Wählen Sie über der Liste Als Beziehungsmanager.',
+                '3' => 'Öffnen Sie einen Lead, um den Stand zu sehen.',
+            ],
+        ],
         'lead-referrer-access' => [
             'title' => 'Von Ihnen empfohlene Leads in Ihrer Lead-Liste',
             'summary' => 'Von Ihnen empfohlene Leads erscheinen jetzt in Ihrer Lead-Liste, auch wenn sie jemand anderem gehören.',
             'body' => 'Wenn ein Lead von Ihnen empfohlen wurde, erscheint er jetzt in Ihrer Lead-Liste und unter Meine Leads, markiert mit Von mir empfohlen. Sie können ihn öffnen und seinen Fortschritt verfolgen. Bearbeiten kann ihn weiterhin der Besitzer.',
             'guide' => [
                 '1' => 'Öffnen Sie Leads.',
-                '2' => 'Wählen Sie Meine Leads, um Ihre eigenen Leads zu sehen, einschließlich der von Ihnen empfohlenen.',
+                '2' => 'Wählen Sie über der Liste Von mir empfohlen, um nur die von Ihnen empfohlenen Leads zu sehen. Meine Leads enthält sie ebenfalls.',
                 '3' => 'Achten Sie unter dem Besitzer auf Von mir empfohlen und öffnen Sie den Lead, um den Stand zu sehen.',
             ],
         ],

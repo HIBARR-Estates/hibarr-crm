@@ -153,6 +153,21 @@ final class RecordVisibility
             ->all();
     }
 
+    /** @var array<int, bool> */
+    private array $hasReferredMemo = [];
+
+    /** Whether any lead (in the current company) was referred by one of $userId's lead agents. */
+    public function hasReferredLeads(int $userId): bool
+    {
+        if (isset($this->hasReferredMemo[$userId])) {
+            return $this->hasReferredMemo[$userId];
+        }
+        $agentIds = $this->agentIdsOf($userId);
+
+        return $this->hasReferredMemo[$userId] = $agentIds !== []
+            && \App\Models\Lead::query()->whereIn('leads.referred_by_agent_id', $agentIds)->exists();
+    }
+
     public function isRelationshipManager(int $userId, int $leadId): bool
     {
         if (! $this->rmEnabled()) {

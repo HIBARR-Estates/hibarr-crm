@@ -4503,6 +4503,8 @@ return [
         'team_named' => '{{label}} · {{team}}',
         'leads' => [
             'mine' => 'My leads',
+            'referred' => 'Referred by me',
+            'managed' => 'As relationship manager',
             'team' => 'Team leads',
             'all' => 'All leads',
         ],

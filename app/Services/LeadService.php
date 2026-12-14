@@ -732,7 +732,8 @@ class LeadService
      * The Mine / Team / All pill (crm.record-scope-pills). Only narrows the role scope applied
      * before it. Mine = leads I own, plus leads I added when my role lists those, plus leads I
      * manage as relationship manager. Team = leads owned by a teammate, minus any that are also
-     * mine through the RM link. All = no extra filter.
+     * mine through the RM link. Referred by me = leads I referred. As relationship manager =
+     * leads I am RM of. All = no extra filter.
      */
     private function applyRecordScope(Builder $query, Request $request): void
     {
@@ -745,6 +746,19 @@ class LeadService
         $me = (int) $user->id;
         $rv = app(RecordVisibility::class);
         $managed = $rv->rmEnabled() ? $rv->managedLeadIds($me) : null;
+
+        // The two lead-only pills (offered only when they apply; see RecordScope::options()).
+        if ($scope === RecordScope::REFERRED) {
+            $agentIds = $rv->agentIdsOf($me);
+            $query->whereIn('leads.referred_by_agent_id', $agentIds === [] ? [0] : $agentIds);
+
+            return;
+        }
+        if ($scope === RecordScope::MANAGED) {
+            $managed === null ? $query->whereRaw('1 = 0') : $query->whereIn('leads.id', $managed);
+
+            return;
+        }
 
         if ($scope === RecordScope::TEAM) {
             $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
