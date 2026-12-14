@@ -294,7 +294,7 @@ return [
             'guide' => [
                 '1' => 'Ayarlar, ardından Call Bridge ve Ses sekmesini açın.',
                 '2' => 'Tüm hatlar bölümünde bir profil seçin, kazancı ve anahtarları ayarlayın, ardından Kaydet\'e tıklayın. Bir hattı farklı yapmak için Bir hattı özelleştir\'e tıklayın ve yalnızca farklı olacakları değiştirin.',
-                '3' => 'Test kaydı bölümünde Tüm hatlar veya bir hat seçin, 10 sn kaydet\'e tıklayıp konuşun, ardından Ayarlarla oynat ve Ham mikrofonu oynat ile karşılaştırın. Kayıt tarayıcınızda kalır.',
+                '3' => 'Test kaydı bölümünde Tüm hatlar veya bir hat seçin, 10 sn kaydet\'e tıklayıp konuşun, ardından İşlenmiş sesi çal ve İşlenmemiş mikrofonu çal ile karşılaştırın. Kayıt tarayıcınızda kalır.',
             ],
         ],
     ],

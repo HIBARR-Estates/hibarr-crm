@@ -303,7 +303,7 @@ return [
             'guide' => [
                 '1' => 'Open Settings, then Call Bridge, then the Audio tab.',
                 '2' => 'In All lines, pick a profile, set the gain and the switches, then click Save. To treat one line differently, click Override a line and change only what should differ.',
-                '3' => 'In Test recording, choose All lines or a line, click Record 10 s and speak, then use Play with settings and Play raw mic to compare. The recording stays in your browser.',
+                '3' => 'In Test recording, choose All lines or a line, click Record 10 s and speak, then use Play processed and Play raw microphone to compare. The recording stays in your browser.',
             ],
         ],
     ],

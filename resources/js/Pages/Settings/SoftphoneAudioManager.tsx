@@ -19,8 +19,19 @@ import useSoftphoneAudioConfigs from "./hooks/useSoftphoneAudioConfigs";
 import "@/Components/Redesign/redesign.css";
 import "./CallBridgeSettings.css";
 
-const TABLE_COLUMNS = "minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1fr) 130px 84px";
+/** Name, summary and source stacked, actions on the right: nothing is cut off in the narrow column. */
+const LINE_LIST_COLUMNS = "minmax(0, 1fr) auto";
 const NESTED_MODAL_Z_INDEX = 1400;
+
+/** Same keys set to the same values: an explicit override never equals an inherited value. */
+function sameOverrides(a: SoftphoneAudioOverrides, b: SoftphoneAudioOverrides): boolean {
+    const keysA = Object.keys(a) as Array<keyof SoftphoneAudioOverrides>;
+    const keysB = Object.keys(b);
+    return (
+        keysA.length === keysB.length &&
+        keysA.every((key) => key in b && JSON.stringify(a[key]) === JSON.stringify(b[key]))
+    );
+}
 
 /** A line override being edited; `lineId` is null while the admin still has to pick the line. */
 interface LineDraft {
@@ -47,6 +58,9 @@ export default function SoftphoneAudioManager() {
 
     const defaults = payload?.defaults;
     const allLinesOverrides = allLinesDraft ?? payload?.all_lines.overrides ?? {};
+    // Undoing every edit (e.g. with a field's Reset) leaves nothing to save.
+    const allLinesDirty =
+        allLinesDraft !== null && !sameOverrides(allLinesDraft, payload?.all_lines.overrides ?? {});
     const allLinesConfig = useMemo(() => mergeAudioSettings(allLinesOverrides), [allLinesOverrides]);
 
     const lines = payload?.lines ?? [];
@@ -101,11 +115,10 @@ export default function SoftphoneAudioManager() {
         }, "pages.call_bridge.audio.line_reset_done");
 
     const linesWithoutOverride = lines.filter((line) => line.overrides === null);
-    const lineConfig = mergeAudioSettings(allLinesOverrides, lineDraft?.overrides);
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <section className="cb-card" style={{ padding: 20 }}>
                     <h3 className="m-0 text-base font-semibold" style={{ color: T.TEXT }}>
                         {t("pages.call_bridge.audio.all_lines_title")}
@@ -122,31 +135,51 @@ export default function SoftphoneAudioManager() {
                         disabled={saving}
                     />
 
-                    <EffectiveLine config={allLinesConfig} />
-
-                    <div className="mt-4 flex items-start justify-between gap-3">
-                        <p className="m-0 flex items-start gap-2 text-xs" style={{ color: T.TEXT_MUTED }}>
-                            <LockOutlined className="mt-0.5" />
-                            {t("pages.call_bridge.audio.locked_note")}
-                        </p>
-                        <Button
-                            variant="primary"
-                            loading={saving}
-                            disabled={allLinesDraft === null}
-                            onClick={() => void saveAllLines()}
-                        >
-                            {t("pages.call_bridge.audio.save")}
-                        </Button>
+                    <div
+                        className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-4"
+                        style={{ borderTop: `1px solid ${T.BORDER_SOFT}` }}
+                    >
+                        {!allLinesDirty ? (
+                            <p className="m-0 flex min-w-0 flex-1 items-start gap-2 text-xs" style={{ color: T.TEXT_MUTED }}>
+                                <LockOutlined className="mt-0.5" />
+                                {t("pages.call_bridge.audio.locked_note")}
+                            </p>
+                        ) : (
+                            <p className="m-0 min-w-0 flex-1 text-xs font-semibold" style={{ color: T.TEXT }}>
+                                {t("pages.call_bridge.audio.unsaved")}
+                            </p>
+                        )}
+                        <div className="flex items-center gap-2">
+                            {allLinesDirty && (
+                                <Button variant="ghost" disabled={saving} onClick={() => setAllLinesDraft(null)}>
+                                    {t("pages.call_bridge.audio.discard")}
+                                </Button>
+                            )}
+                            <Button
+                                variant="primary"
+                                loading={saving}
+                                disabled={!allLinesDirty}
+                                onClick={() => void saveAllLines()}
+                            >
+                                {t("pages.call_bridge.audio.save")}
+                            </Button>
+                        </div>
                     </div>
                 </section>
 
                 <section className="cb-card" style={{ padding: 20 }}>
                     <div className="flex items-start justify-between gap-3">
-                        <h3 className="m-0 text-base font-semibold" style={{ color: T.TEXT }}>
-                            {t("pages.call_bridge.audio.overrides_title")}
-                        </h3>
+                        <div className="min-w-0">
+                            <h3 className="m-0 text-base font-semibold" style={{ color: T.TEXT }}>
+                                {t("pages.call_bridge.audio.overrides_title")}
+                            </h3>
+                            <p className="mb-0 mt-1 text-sm" style={{ color: T.TEXT_MUTED }}>
+                                {t("pages.call_bridge.audio.overrides_subtitle")}
+                            </p>
+                        </div>
                         <Button
                             size="sm"
+                            className="shrink-0 whitespace-nowrap"
                             icon={<PlusOutlined />}
                             disabled={linesWithoutOverride.length === 0}
                             onClick={() => setLineDraft({ lineId: null, overrides: {}, isNew: true })}
@@ -160,14 +193,7 @@ export default function SoftphoneAudioManager() {
                             <EmptyState title={t("pages.call_bridge.audio.no_lines")} />
                         </div>
                     ) : (
-                        <div className="cb-table mt-4" style={{ ["--cols" as string]: TABLE_COLUMNS }}>
-                            <div className="cb-grid-row cb-grid-row--head">
-                                <span>{t("pages.call_bridge.audio.col_line")}</span>
-                                <span>{t("pages.call_bridge.audio.col_profile")}</span>
-                                <span>{t("pages.call_bridge.audio.col_gain")}</span>
-                                <span>{t("pages.call_bridge.audio.col_source")}</span>
-                                <span aria-hidden="true" />
-                            </div>
+                        <div className="cb-table mt-4" style={{ ["--cols" as string]: LINE_LIST_COLUMNS }}>
                             {lines.map((line) => (
                                 <LineRow
                                     key={line.id}
@@ -229,7 +255,6 @@ export default function SoftphoneAudioManager() {
                             onChange={(overrides) => setLineDraft({ ...lineDraft, overrides })}
                             disabled={saving || draftLine === null}
                         />
-                        <EffectiveLine config={lineConfig} />
                     </>
                 )}
             </Modal>
@@ -264,12 +289,13 @@ function LineRow({
 
     return (
         <div className="cb-grid-row">
-            <span className="min-w-0 truncate font-medium" title={line.label}>
-                {line.label}
-            </span>
-            <span>{formatSettingValue("mic_profile", settings, t)}</span>
-            <span>{formatGain(settings.mic_gain)}</span>
-            <span>
+            <div className="flex min-w-0 flex-col items-start gap-1">
+                <div className="break-words text-sm font-semibold" style={{ color: T.TEXT }}>
+                    {line.label}
+                </div>
+                <div className="text-xs" style={{ color: T.TEXT_MUTED }}>
+                    {formatSettingValue("mic_profile", settings, t)} · {formatGain(settings.mic_gain)}
+                </div>
                 {overrideCount > 0 ? (
                     <Badge variant="blue">
                         {t("pages.call_bridge.audio.source_custom", { count: overrideCount })}
@@ -277,7 +303,7 @@ function LineRow({
                 ) : (
                     <Badge variant="gray">{t("pages.call_bridge.audio.source_all_lines")}</Badge>
                 )}
-            </span>
+            </div>
             <span className="flex items-center justify-end gap-1">
                 <Button
                     variant="ghost"
@@ -298,21 +324,5 @@ function LineRow({
                 )}
             </span>
         </div>
-    );
-}
-
-/** One line summing up what calls will actually use with the values on screen. */
-function EffectiveLine({ config }: { config: ReturnType<typeof mergeAudioSettings> }) {
-    const { t } = useTranslation();
-    const parts = [
-        formatSettingValue("mic_profile", config, t),
-        formatGain(config.mic_gain),
-        `${t("pages.call_bridge.audio.field_rnnoise")} ${formatSettingValue("rnnoise", config, t)}`,
-        formatSettingValue("codec_order", config, t),
-    ];
-    return (
-        <p className="mb-0 mt-4 text-xs" style={{ color: T.TEXT_MUTED }}>
-            <strong>{t("pages.call_bridge.audio.effective")}</strong> {parts.join(" · ")}
-        </p>
     );
 }
