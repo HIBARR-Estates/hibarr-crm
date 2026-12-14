@@ -297,3 +297,70 @@ export interface SoftphoneState {
     /** Rough audio/connection quality while a call is active. */
     quality: SoftphoneConnectionQuality;
 }
+
+export type SoftphoneMicProfile =
+    | "clear"
+    | "multi_speaker_room"
+    | "pstn_call"
+    | "raw";
+
+export type SoftphoneAudioCodec = "opus" | "g722" | "pcmu" | "pcma";
+
+/**
+ * Call audio an admin sets for every call (SoftphoneAudioSettings on the
+ * server): microphone capture + processing, and the codec offer order.
+ */
+export interface SoftphoneAudioSettings {
+    mic_profile: SoftphoneMicProfile;
+    /** Manual pre-amp multiplier, 0.5 to 20. */
+    mic_gain: number;
+    rnnoise: boolean;
+    echo_cancellation: boolean;
+    noise_suppression: boolean;
+    auto_gain_control: boolean;
+    /** Codecs in the order the SDP offers them. */
+    codec_order: SoftphoneAudioCodec[];
+}
+
+export type SoftphoneAudioSettingKey = keyof SoftphoneAudioSettings;
+
+/** Only the keys an admin overrode; the rest inherit. */
+export type SoftphoneAudioOverrides = Partial<SoftphoneAudioSettings>;
+
+/** Where an effective value comes from. */
+export type SoftphoneAudioSource = "default" | "all_lines" | "line";
+
+export interface SoftphoneAudioResolved {
+    settings: SoftphoneAudioSettings;
+    sources: Record<SoftphoneAudioSettingKey, SoftphoneAudioSource>;
+}
+
+export interface SoftphoneAudioLine {
+    id: number;
+    label: string;
+    is_active: boolean;
+    /** Null when the line follows "all lines". */
+    overrides: SoftphoneAudioOverrides | null;
+    effective: SoftphoneAudioResolved;
+}
+
+/** Everything the Audio settings tab shows. */
+export interface SoftphoneAudioConfigsPayload {
+    defaults: SoftphoneAudioSettings;
+    all_lines: {
+        overrides: SoftphoneAudioOverrides;
+        effective: SoftphoneAudioResolved;
+    };
+    lines: SoftphoneAudioLine[];
+}
+
+export interface SoftphoneAudioConfigsResponse {
+    status: "success" | "fail";
+    data: SoftphoneAudioConfigsPayload;
+}
+
+/** Effective audio for the one line a call is about to use. */
+export interface SoftphoneAudioConfigResponse {
+    status: "success" | "fail";
+    data: SoftphoneAudioResolved;
+}

@@ -178,6 +178,39 @@ function describeSendEmail(action: DealAutomationAction, catalog: AutomationCata
     return lines;
 }
 
+function describeSendNovaMessage(action: DealAutomationAction, catalog: AutomationCatalog | null): string[] {
+    const lines: string[] = [];
+
+    if (action.title) {
+        lines.push(`Sends Nova message "${action.title}"`);
+    } else if (action.content) {
+        const snippet = action.content.length > 80 ? `${action.content.slice(0, 80)}…` : action.content;
+        lines.push(`Sends Nova message: ${snippet}`);
+    } else {
+        lines.push("Sends a Nova message — no message written yet");
+    }
+
+    const recipientCatalog = catalog?.novaRecipientTypes ?? catalog?.recipientTypes;
+    const types = action.recipient_types?.length ? action.recipient_types : [];
+    if (types.length > 0) {
+        const recipientLabels = types.map((type) => recipientCatalog?.[type]?.label ?? type);
+        lines.push(`Recipients: ${recipientLabels.join(", ")}`);
+    }
+
+    if (types.includes("specific_user") && action.recipient_user_ids?.length) {
+        const names = action.recipient_user_ids
+            .map((id) => userName(catalog?.users.find((u) => u.id === id)) ?? `#${id}`)
+            .join(", ");
+        lines.push(`Chosen users: ${names}`);
+    }
+
+    if (types.includes("custom_email") && action.recipient_emails) {
+        lines.push(`Extra addresses: ${action.recipient_emails}`);
+    }
+
+    return lines;
+}
+
 function describeDueDate(action: DealAutomationAction, catalog: AutomationCatalog | null): string | null {
     if (action.due_date_delta_value === null || action.due_date_delta_value === undefined) {
         return action.due_time ? `Due at ${action.due_time}` : null;
@@ -276,6 +309,8 @@ export function describeAction(
             return ["Locks the deal so nobody can edit it further"];
         case "send_email":
             return describeSendEmail(action, catalog);
+        case "send_nova_message":
+            return describeSendNovaMessage(action, catalog);
         case "create_task":
             return describeCreateTask(action, catalog);
         case "create_note":

@@ -10,16 +10,36 @@
  *          -> limiter (-3 dB threshold + -3.05 dBFS ceiling guard) -> analyser -> destination
  */
 
-const GAIN_STORAGE_KEY = "softphone.mic_gain";
-const PROFILE_STORAGE_KEY = "softphone.mic_profile";
+import {
+    AUDIO_CODECS,
+    DEFAULT_AUDIO_CONFIG,
+    clampMicGain,
+    type AudioCodec,
+    type AudioConfig,
+    type MicProfileName,
+} from "./audioConfig";
+
+export type { MicProfileName };
+
+/** Only the microphone choice is a per-browser setting; call audio is set by admins. */
 const DEVICE_STORAGE_KEY = "softphone.input_device_id";
-const RNNOISE_STORAGE_KEY = "softphone.rnnoise_enabled";
 
-export const DEFAULT_MIC_GAIN = 4.5; // +13.1 dB default manual gain (0 dB compressor makeup)
-export const MIN_MIC_GAIN = 0.5;     // -6.0 dB
-export const MAX_MIC_GAIN = 20.0;    // +26.0 dB
+/** Agents used to tune audio themselves; those browser-local values no longer apply. */
+const LEGACY_AUDIO_STORAGE_KEYS = [
+    "softphone.mic_gain",
+    "softphone.mic_profile",
+    "softphone.rnnoise_enabled",
+];
 
-export type MicProfileName = "clear" | "multi_speaker_room" | "pstn_call" | "raw";
+function clearLegacyAudioSettings(): void {
+    try {
+        LEGACY_AUDIO_STORAGE_KEYS.forEach((key) => window.localStorage.removeItem(key));
+    } catch {
+        // ignore storage errors
+    }
+}
+
+clearLegacyAudioSettings();
 
 export interface DownwardExpanderConfig {
     enabled: boolean;
@@ -83,7 +103,7 @@ export const MIC_PROFILES: Record<MicProfileName, MicAudioProfileConfig> = {
             "Single-speaker vocal clarity with high-frequency hiss suppression (5 kHz -4 dB shelf, 7.5 kHz LPF, 0 dB compressor makeup, -3 dB limiter).",
         hpf: { frequency: 85, Q: 0.707 },
         lowMidCut: { frequency: 300, gainDb: -2.5, Q: 1.2 },
-        defaultManualGain: 4.5,
+        defaultManualGain: 1.5,
         expander: {
             enabled: false,
             thresholdDb: -42,
@@ -118,7 +138,7 @@ export const MIC_PROFILES: Record<MicProfileName, MicAudioProfileConfig> = {
             "Keeps multiple speakers at different distances intelligible with a soft 2:1 downward expander (max 12 dB, 150 ms hold, 250 ms release) and hiss roll-off.",
         hpf: { frequency: 90, Q: 0.707 },
         lowMidCut: { frequency: 290, gainDb: -3.0, Q: 1.2 },
-        defaultManualGain: 5.0,
+        defaultManualGain: 1.7,
         expander: {
             enabled: true,
             thresholdDb: -42,
@@ -153,7 +173,7 @@ export const MIC_PROFILES: Record<MicProfileName, MicAudioProfileConfig> = {
             "Optimized for G.711 PCMU/PCMA telephone lines: 100 Hz HPF, 3600 Hz anti-aliasing low-pass (Q 0.7), 5 kHz -4 dB shelf, and -3 dB peak limiter.",
         hpf: { frequency: 100, Q: 0.707 },
         lowMidCut: { frequency: 310, gainDb: -3.0, Q: 1.3 },
-        defaultManualGain: 4.8,
+        defaultManualGain: 1.6,
         expander: {
             enabled: false,
             thresholdDb: -42,
@@ -226,20 +246,27 @@ export interface ExplicitMicConstraintsOptions {
     channelCount?: number;
 }
 
+/** The capture settings an audio config asks the browser for. */
+export function captureSettingsFor(config: AudioConfig): ExplicitMicConstraintsOptions {
+    return {
+        echoCancellation: config.echo_cancellation,
+        noiseSuppression: config.noise_suppression,
+        autoGainControl: config.auto_gain_control,
+        channelCount: 1,
+    };
+}
+
 /**
- * Step 2: Explicit capture constraints (never rely on browser defaults).
- * Default: echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1.
+ * Step 2: Explicit capture constraints from the admin's audio config (never
+ * rely on browser defaults). The microphone itself is the agent's local choice.
  */
 export function buildExplicitMicConstraints(
-    options?: ExplicitMicConstraintsOptions,
+    config: AudioConfig,
+    deviceId: string = readStoredInputDeviceId(),
 ): MediaTrackConstraints {
-    const deviceId = options?.deviceId ?? readStoredInputDeviceId();
     return {
         ...(deviceId ? { deviceId: { ideal: deviceId } } : {}),
-        echoCancellation: options?.echoCancellation ?? true,
-        noiseSuppression: options?.noiseSuppression ?? false,
-        autoGainControl: options?.autoGainControl ?? true,
-        channelCount: options?.channelCount ?? 1,
+        ...captureSettingsFor(config),
     };
 }
 
@@ -262,12 +289,7 @@ export interface RawTrackSettingsReport {
 
 export function inspectAndLogRawTrackSettings(
     rawTrack: MediaStreamTrack,
-    expected: ExplicitMicConstraintsOptions = {
-        echoCancellation: true,
-        noiseSuppression: false,
-        autoGainControl: true,
-        channelCount: 1,
-    },
+    expected: ExplicitMicConstraintsOptions = captureSettingsFor(DEFAULT_AUDIO_CONFIG),
     audioContextState?: AudioContextState,
 ): RawTrackSettingsReport {
     const s = rawTrack.getSettings ? rawTrack.getSettings() : {};
@@ -347,59 +369,66 @@ export function dbToLinear(db: number): number {
     return Math.pow(10, db / 20);
 }
 
+/**
+ * The makeup gain a DynamicsCompressorNode adds on its own. The Web Audio spec
+ * makes every compressor boost its output by (1 / curve(1.0))^0.6, and there is
+ * no switch to turn that off. A -20 dB / 3:1 / 10 dB knee compressor adds ~+8 dB,
+ * a -3 dB / 20:1 limiter ~+1.7 dB, on top of the gain we set.
+ *
+ * This mirrors the static curve of Chromium's DynamicsCompressorKernel (Firefox
+ * and Safari share that code), so a GainNode of the inverse cancels it.
+ */
+export function nativeCompressorMakeupGain(thresholdDb: number, kneeDb: number, ratio: number): number {
+    const toDb = (x: number) => 20 * Math.log10(x);
+    const linearThreshold = dbToLinear(thresholdDb);
+    const slope = 1 / Math.max(1, ratio);
+
+    const kneeCurve = (x: number, k: number) =>
+        x < linearThreshold ? x : linearThreshold + (1 - Math.exp(-k * (x - linearThreshold))) / k;
+
+    const slopeAt = (x: number, k: number) => {
+        if (x < linearThreshold) return 1;
+        const x2 = x * 1.001;
+        return (toDb(kneeCurve(x2, k)) - toDb(kneeCurve(x, k))) / (toDb(x2) - toDb(x));
+    };
+
+    // Solve the knee's k so the curve meets the 1/ratio slope at the knee's end.
+    const kneeEndDb = thresholdDb + kneeDb;
+    const kneeEnd = dbToLinear(kneeEndDb);
+    let minK = 0.1;
+    let maxK = 10000;
+    let k = 5;
+    for (let i = 0; i < 15; i++) {
+        if (slopeAt(kneeEnd, k) < slope) {
+            maxK = k;
+        } else {
+            minK = k;
+        }
+        k = Math.sqrt(minK * maxK);
+    }
+
+    const kneeEndOutDb = toDb(kneeCurve(kneeEnd, k));
+    const fullRangeGain = 1 >= kneeEnd ? dbToLinear(kneeEndOutDb + slope * (0 - kneeEndDb)) : kneeCurve(1, k);
+    return Math.pow(1 / fullRangeGain, 0.6);
+}
+
+/** Pin a node to one channel, so no stage can grow a silent second channel. */
+function forceMono(node: AudioNode): void {
+    node.channelCount = 1;
+    node.channelCountMode = "explicit";
+    node.channelInterpretation = "speakers";
+}
+
+const MONO_WORKLET_OPTIONS: AudioWorkletNodeOptions = {
+    channelCount: 1,
+    channelCountMode: "explicit",
+    channelInterpretation: "speakers",
+    outputChannelCount: [1],
+};
+
 export function gainToDb(gain: number): string {
     const db = 20 * Math.log10(Math.max(0.001, gain));
     return `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB`;
-}
-
-export function readStoredMicGain(): number {
-    try {
-        const raw = window.localStorage.getItem(GAIN_STORAGE_KEY);
-        if (raw) {
-            const val = parseFloat(raw);
-            if (Number.isFinite(val)) {
-                return Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, val));
-            }
-        }
-    } catch {
-        // ignore storage errors
-    }
-    const profile = readStoredMicProfile();
-    return MIC_PROFILES[profile]?.defaultManualGain ?? DEFAULT_MIC_GAIN;
-}
-
-export function storeMicGain(gain: number): void {
-    try {
-        const clamped = Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, gain));
-        window.localStorage.setItem(GAIN_STORAGE_KEY, clamped.toFixed(2));
-    } catch {
-        // ignore storage errors
-    }
-}
-
-export function readStoredMicProfile(): MicProfileName {
-    try {
-        const raw = window.localStorage.getItem(PROFILE_STORAGE_KEY);
-        if (
-            raw === "clear" ||
-            raw === "multi_speaker_room" ||
-            raw === "pstn_call" ||
-            raw === "raw"
-        ) {
-            return raw;
-        }
-    } catch {
-        // ignore storage errors
-    }
-    return "clear";
-}
-
-export function storeMicProfile(profile: MicProfileName): void {
-    try {
-        window.localStorage.setItem(PROFILE_STORAGE_KEY, profile);
-    } catch {
-        // ignore storage errors
-    }
 }
 
 export function readStoredInputDeviceId(): string {
@@ -422,25 +451,6 @@ export function storeInputDeviceId(deviceId: string): void {
     }
 }
 
-export function readStoredRnnoiseEnabled(): boolean {
-    try {
-        const raw = window.localStorage.getItem(RNNOISE_STORAGE_KEY);
-        if (raw === "true") return true;
-        if (raw === "false") return false;
-    } catch {
-        // ignore
-    }
-    return true;
-}
-
-export function storeRnnoiseEnabled(enabled: boolean): void {
-    try {
-        window.localStorage.setItem(RNNOISE_STORAGE_KEY, String(enabled));
-    } catch {
-        // ignore
-    }
-}
-
 /**
  * Step 3 & Step 4: AudioWorklet processor source code loaded lazily via Blob URL
  * (with optional external /worklets/rnnoise-worklet.js lookup first).
@@ -454,11 +464,20 @@ export function storeRnnoiseEnabled(enabled: boolean): void {
  *    release 250 ms) + -3.05 dBFS hard peak ceiling guard.
  */
 const WORKLET_MODULE_SOURCE = `
+// The chain is mono, but should a node ever hand us more channels, every
+// channel carries the processed signal: a silent channel halves the level
+// once the track is mixed down to mono.
+function copyToOtherChannels(output) {
+    for (let ch = 1; ch < output.length; ch++) {
+        output[ch].set(output[0]);
+    }
+}
+
 class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
     constructor() {
         super();
         this.enabled = true;
-        this.noiseFloorPow = 1e-7;
+        this.noiseFloorPow = 0; // seeded from the first non-silent frame
         this.speechEnvPow = 1e-4;
         this.smoothGain = 1.0;
         this.lpState = 0;
@@ -483,6 +502,7 @@ class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
             for (let i = 0; i < N; i++) {
                 outCh[i] = inCh[i];
             }
+            copyToOtherChannels(output);
             return true;
         }
 
@@ -499,12 +519,30 @@ class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
         framePow /= Math.max(1, N);
         hfDiffPow /= Math.max(1, N);
 
-        // Adaptive noise floor tracker (slow upward drift, fast downward tracking)
-        if (framePow < this.noiseFloorPow * 2.5) {
-            this.noiseFloorPow = 0.96 * this.noiseFloorPow + 0.04 * Math.max(1e-9, framePow);
-        } else {
-            this.noiseFloorPow = Math.min(1e-4, this.noiseFloorPow * 1.0005);
+        // Digital silence (e.g. the zeros a track starts with) says nothing about the noise.
+        if (framePow < 1e-12) {
+            for (let i = 0; i < N; i++) {
+                outCh[i] = inCh[i] * this.smoothGain;
+            }
+            copyToOtherChannels(output);
+            return true;
         }
+
+        // Adaptive noise floor tracker: seeded from the first real frame, follows
+        // quieter frames down fast, and drifts up ~3.3 dB/s otherwise so it settles
+        // within a couple of seconds instead of the tens of seconds a tiny seed took.
+        if (this.noiseFloorPow <= 0) {
+            this.noiseFloorPow = framePow;
+        } else if (framePow < this.noiseFloorPow) {
+            this.noiseFloorPow = 0.8 * this.noiseFloorPow + 0.2 * framePow;
+        } else if (framePow < this.noiseFloorPow * 2.5) {
+            this.noiseFloorPow = 0.96 * this.noiseFloorPow + 0.04 * framePow;
+        } else {
+            this.noiseFloorPow = this.noiseFloorPow * 1.002;
+        }
+        // Cap every path, the seed included: a first frame of speech must not
+        // become a floor that holds speech attenuated.
+        this.noiseFloorPow = Math.min(1e-3, this.noiseFloorPow);
 
         // Posterior SNR and Wiener suppression gain (floor at -10 dB = 0.316 so speech is never gated to 0)
         const snr = framePow / Math.max(1e-9, this.noiseFloorPow);
@@ -520,6 +558,7 @@ class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
             const denoised = isHissDominant ? (0.65 * this.lpState + 0.35 * x) : x;
             outCh[i] = denoised * this.smoothGain;
         }
+        copyToOtherChannels(output);
 
         return true;
     }
@@ -605,6 +644,7 @@ class SoftDownwardExpanderProcessor extends AudioWorkletProcessor {
             const gainLin = Math.pow(10, this.gainDb / 20);
             outCh[i] = x * gainLin;
         }
+        copyToOtherChannels(output);
 
         return true;
     }
@@ -645,11 +685,8 @@ export interface BoostedMicProcessor {
     audioContext: AudioContext;
     analyser: AnalyserNode;
     ensureRunning(): Promise<AudioContextState>;
-    setGain(multiplier: number): void;
     getGain(): number;
-    setProfile(profile: MicProfileName, overrideManualGain?: number): void;
     getProfile(): MicProfileName;
-    setRnnoiseEnabled(enabled: boolean): void;
     getRnnoiseEnabled(): boolean;
     isRnnoiseLoaded(): boolean;
     setNegotiatedCodec(codecMimeType: string | null): void;
@@ -673,8 +710,7 @@ export interface BoostedMicProcessor {
  */
 export function createBoostedMicStream(
     rawStream: MediaStream,
-    initialGain?: number,
-    initialProfile?: MicProfileName,
+    config: AudioConfig,
 ): BoostedMicProcessor {
     const AudioCtx =
         window.AudioContext ||
@@ -683,7 +719,7 @@ export function createBoostedMicStream(
 
     let disposed = false;
     let gestureRetryAttached = false;
-    let rnnoiseEnabled = readStoredRnnoiseEnabled();
+    const rnnoiseEnabled = config.rnnoise;
     let rnnoiseLoaded = false;
     let negotiatedCodecIsG711 = false;
 
@@ -736,16 +772,8 @@ export function createBoostedMicStream(
 
     void ensureRunning();
 
-    let currentProfileName: MicProfileName = initialProfile ?? readStoredMicProfile();
-    const initialProfileCfg = MIC_PROFILES[currentProfileName] ?? MIC_PROFILES.clear;
-
-    let currentGain = Math.min(
-        MAX_MIC_GAIN,
-        Math.max(
-            MIN_MIC_GAIN,
-            initialGain ?? readStoredMicGain() ?? initialProfileCfg.defaultManualGain,
-        ),
-    );
+    let currentProfileName: MicProfileName = config.mic_profile;
+    let currentGain = clampMicGain(config.mic_gain);
 
     // Core Web Audio nodes
     const source = ctx.createMediaStreamSource(rawStream);
@@ -797,12 +825,32 @@ export function createBoostedMicStream(
 
     const destination = ctx.createMediaStreamDestination();
 
+    // Cancels the limiter's built-in makeup gain (see nativeCompressorMakeupGain).
+    const limiterTrimNode = ctx.createGain();
+
+    // The whole chain is mono: the outgoing track has exactly one channel.
+    [
+        hpf,
+        lowMidCut,
+        manualGainNode,
+        compressor,
+        makeupGainNode,
+        highShelf,
+        lowPass,
+        limiter,
+        limiterTrimNode,
+        ceilingShaper,
+        analyser,
+        destination,
+    ].forEach(forceMono);
+
     // Optional AudioWorkletNodes loaded lazily (Step 3 & Step 4)
     let rnnoiseNode: AudioWorkletNode | null = null;
     let expanderNode: AudioWorkletNode | null = null;
 
     // Initial synchronous fallback wiring before worklets load:
-    // source -> hpf -> lowMidCut -> manualGain -> compressor -> makeupGain (0dB) -> highShelf -> lowPass -> limiter -> ceilingShaper -> analyser -> destination
+    // source -> hpf -> lowMidCut -> manualGain -> compressor -> makeupGain (cancels native makeup)
+    //   -> highShelf -> lowPass -> limiter -> limiterTrim (cancels native makeup) -> ceilingShaper -> analyser -> destination
     source.connect(hpf);
     hpf.connect(lowMidCut);
     lowMidCut.connect(manualGainNode);
@@ -811,7 +859,8 @@ export function createBoostedMicStream(
     makeupGainNode.connect(highShelf);
     highShelf.connect(lowPass);
     lowPass.connect(limiter);
-    limiter.connect(ceilingShaper);
+    limiter.connect(limiterTrimNode);
+    limiterTrimNode.connect(ceilingShaper);
     ceilingShaper.connect(analyser);
     analyser.connect(destination);
 
@@ -825,8 +874,8 @@ export function createBoostedMicStream(
             await ctx.audioWorklet.addModule(moduleUrl);
             if (disposed) return;
 
-            rnnoiseNode = new AudioWorkletNode(ctx, "rnnoise-worklet-processor");
-            expanderNode = new AudioWorkletNode(ctx, "soft-downward-expander-processor");
+            rnnoiseNode = new AudioWorkletNode(ctx, "rnnoise-worklet-processor", MONO_WORKLET_OPTIONS);
+            expanderNode = new AudioWorkletNode(ctx, "soft-downward-expander-processor", MONO_WORKLET_OPTIONS);
 
             const cfg = MIC_PROFILES[currentProfileName] ?? MIC_PROFILES.clear;
             rnnoiseNode.port.postMessage({ enabled: rnnoiseEnabled });
@@ -861,7 +910,7 @@ export function createBoostedMicStream(
         return negotiatedCodecIsG711 ? 3600 : cfg.lowPass.frequency;
     };
 
-    const applyProfileNodes = (profileName: MicProfileName, overrideManualGain?: number) => {
+    const applyProfileNodes = (profileName: MicProfileName, manualGain: number) => {
         const cfg = MIC_PROFILES[profileName] ?? MIC_PROFILES.clear;
         currentProfileName = cfg.name;
         const now = ctx.currentTime;
@@ -873,12 +922,8 @@ export function createBoostedMicStream(
         lowMidCut.gain.setValueAtTime(cfg.lowMidCut.gainDb, now);
         lowMidCut.Q.setValueAtTime(cfg.lowMidCut.Q, now);
 
-        const nextManualGain = Math.min(
-            MAX_MIC_GAIN,
-            Math.max(MIN_MIC_GAIN, overrideManualGain ?? cfg.defaultManualGain),
-        );
-        currentGain = nextManualGain;
-        manualGainNode.gain.setValueAtTime(nextManualGain, now);
+        currentGain = manualGain;
+        manualGainNode.gain.setValueAtTime(manualGain, now);
 
         compressor.threshold.setValueAtTime(cfg.compressor.thresholdDb, now);
         compressor.knee.setValueAtTime(cfg.compressor.kneeDb, now);
@@ -886,8 +931,11 @@ export function createBoostedMicStream(
         compressor.attack.setValueAtTime(cfg.compressor.attackSec, now);
         compressor.release.setValueAtTime(cfg.compressor.releaseSec, now);
 
-        // Step 1: Compressor makeup gain is always 0 dB (1.0 linear)
-        makeupGainNode.gain.setValueAtTime(1.0, now);
+        // Step 1: Net compressor makeup gain is 0 dB — undo the boost the node adds itself.
+        makeupGainNode.gain.setValueAtTime(
+            1 / nativeCompressorMakeupGain(cfg.compressor.thresholdDb, cfg.compressor.kneeDb, cfg.compressor.ratio),
+            now,
+        );
 
         // Step 2: Highshelf (5000 Hz, -4 dB) and Lowpass (7500 Hz or 3600 Hz, Q 0.7)
         highShelf.frequency.setValueAtTime(cfg.highShelf.frequency, now);
@@ -903,6 +951,10 @@ export function createBoostedMicStream(
         limiter.ratio.setValueAtTime(cfg.limiter.ratio, now);
         limiter.attack.setValueAtTime(cfg.limiter.attackSec, now);
         limiter.release.setValueAtTime(cfg.limiter.releaseSec, now);
+        limiterTrimNode.gain.setValueAtTime(
+            1 / nativeCompressorMakeupGain(cfg.limiter.thresholdDb, cfg.limiter.kneeDb, cfg.limiter.ratio),
+            now,
+        );
 
         if (expanderNode) {
             expanderNode.port.postMessage(cfg.expander);
@@ -990,34 +1042,9 @@ export function createBoostedMicStream(
 
     const boostedTrack = destination.stream.getAudioTracks()[0];
 
-    const setGain = (multiplier: number) => {
-        const clamped = Math.min(MAX_MIC_GAIN, Math.max(MIN_MIC_GAIN, multiplier));
-        currentGain = clamped;
-        try {
-            manualGainNode.gain.setValueAtTime(clamped, ctx.currentTime);
-            storeMicGain(clamped);
-        } catch {
-            // ignore
-        }
-    };
-
     const getGain = () => currentGain;
 
-    const setProfile = (profile: MicProfileName, overrideManualGain?: number) => {
-        storeMicProfile(profile);
-        applyProfileNodes(profile, overrideManualGain);
-        storeMicGain(currentGain);
-    };
-
     const getProfile = () => currentProfileName;
-
-    const setRnnoiseEnabled = (enabled: boolean) => {
-        rnnoiseEnabled = enabled;
-        storeRnnoiseEnabled(enabled);
-        if (rnnoiseNode) {
-            rnnoiseNode.port.postMessage({ enabled });
-        }
-    };
 
     const getRnnoiseEnabled = () => rnnoiseEnabled;
 
@@ -1091,6 +1118,7 @@ export function createBoostedMicStream(
             highShelf,
             lowPass,
             limiter,
+            limiterTrimNode,
             ceilingShaper,
             analyser,
         ]) {
@@ -1116,11 +1144,8 @@ export function createBoostedMicStream(
         audioContext: ctx,
         analyser,
         ensureRunning,
-        setGain,
         getGain,
-        setProfile,
         getProfile,
-        setRnnoiseEnabled,
         getRnnoiseEnabled,
         isRnnoiseLoaded,
         setNegotiatedCodec,
@@ -1132,19 +1157,21 @@ export function createBoostedMicStream(
 
 /**
  * Step 6: SDP / Codec modifier:
- * - Offer Opus first, then G.722, then PCMA / PCMU (and keep telephone-event).
+ * - Offer the codecs in the admin's `codecOrder`; any other codec (e.g.
+ *   telephone-event) follows in its original order.
  * - Apply Opus fmtp parameters:
  *   maxaveragebitrate=48000;stereo=0;sprop-stereo=0;useinbandfec=1;usedtx=0;cbr=0;maxplaybackrate=48000
  */
-export function preferOpusG722AndApplyFmtp(sdp: string): string {
+export function applyCodecOrderAndOpusFmtp(
+    sdp: string,
+    codecOrder: readonly AudioCodec[] = DEFAULT_AUDIO_CONFIG.codec_order,
+): string {
     if (!sdp || !sdp.includes("m=audio")) {
         return sdp;
     }
 
     const lines = sdp.split(/\r?\n/);
-    let opusPt: string | null = null;
-    const g722Pts: string[] = [];
-    const pcmaPcmuPts: string[] = [];
+    const ptsByCodec = new Map<AudioCodec, string[]>();
 
     let inAudio = false;
     for (const line of lines) {
@@ -1160,17 +1187,13 @@ export function preferOpusG722AndApplyFmtp(sdp: string): string {
 
         const match = line.match(/^a=rtpmap:(\d+)\s+([^\s/]+)/i);
         if (match) {
-            const pt = match[1];
-            const codec = match[2].toUpperCase();
-            if (codec === "OPUS" && !opusPt) {
-                opusPt = pt;
-            } else if (codec === "G722") {
-                g722Pts.push(pt);
-            } else if (codec === "PCMA" || codec === "PCMU") {
-                pcmaPcmuPts.push(pt);
+            const codec = match[2].toLowerCase() as AudioCodec;
+            if (AUDIO_CODECS.includes(codec)) {
+                ptsByCodec.set(codec, [...(ptsByCodec.get(codec) ?? []), match[1]]);
             }
         }
     }
+    const opusPt = ptsByCodec.get("opus")?.[0] ?? null;
 
     const desiredFmtpParams: Record<string, string> = {
         maxaveragebitrate: "48000",
@@ -1199,9 +1222,7 @@ export function preferOpusG722AndApplyFmtp(sdp: string): string {
                         orderedPts.push(pt);
                     }
                 };
-                if (opusPt) pushIfPresent(opusPt);
-                g722Pts.forEach(pushIfPresent);
-                pcmaPcmuPts.forEach(pushIfPresent);
+                codecOrder.forEach((codec) => ptsByCodec.get(codec)?.forEach(pushIfPresent));
                 pts.forEach(pushIfPresent);
                 outLines.push([...header, ...orderedPts].join(" "));
                 continue;

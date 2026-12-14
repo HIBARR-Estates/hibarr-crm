@@ -287,5 +287,27 @@ return [
                 '3' => 'Fügen Sie bei einer Lead-Automatisierung einen Schritt „Feldwert setzen“ hinzu. Wählen Sie das Feld, z. B. Lead-Status, Lead-Eigentümer oder Lead-Kategorie, und dann den Wert aus dem Dropdown.',
             ],
         ],
+        'automation-nova-message' => [
+            'title' => 'Nova-Nachrichten aus Automatisierungen senden',
+            'summary' => 'Deal- und Lead-Automatisierungen können Ihr Team jetzt über Nova in Zoho Cliq benachrichtigen.',
+            'body' => 'Fügen Sie einer Deal- oder Lead-Automatisierung einen Schritt „Nova-Nachricht senden“ hinzu, um Kollegen in Zoho Cliq zu benachrichtigen, wenn sie ausgeführt wird. Schreiben Sie die Nachricht mit Platzhaltern, prüfen Sie sie in der Vorschau und wählen Sie die Empfänger: Deal-Inhaber, Lead-Inhaber, Teammitglieder oder bestimmte @hibarr.de-Adressen. In den Ausführungsdetails sehen Sie, wer die Nachricht erhalten hat und wer übersprungen wurde.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Automatisierung, dann Automatisierungen, und öffnen oder erstellen Sie eine Deal- oder Lead-Automatisierung.',
+                '2' => 'Fügen Sie einen Schritt hinzu und wählen Sie „Nova-Nachricht senden“.',
+                '3' => 'Schreiben Sie die Nachricht. Fügen Sie über die Tag-Auswahl Platzhalter wie den Kundennamen ein.',
+                '4' => 'Fügen Sie bei Bedarf einen Kartentitel hinzu.',
+                '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
+            ],
+        ],
+        'call-audio-settings' => [
+            'title' => 'Audioeinstellungen für Anrufe',
+            'summary' => 'Legen Sie an einer Stelle fest, wie jeder Anruf klingt, statt dass jeder Agent selbst einstellt.',
+            'body' => 'Anrufmanager legen jetzt unter Einstellungen, Call Bridge, Audio die Mikrofonverarbeitung, die Verstärkung und die Codec-Reihenfolge für alle Leitungen oder eine einzelne Leitung fest. Das gilt für jeden Anruf, und Agenten können es im Telefon-Dock nicht mehr ändern. Die angezeigten Werte lassen sich vor dem Speichern testen.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Call Bridge und den Tab Audio.',
+                '2' => 'Wählen Sie unter Alle Leitungen ein Profil, stellen Sie Verstärkung und Schalter ein und klicken Sie auf Speichern. Für eine abweichende Leitung klicken Sie auf Leitung überschreiben und ändern nur, was abweichen soll.',
+                '3' => 'Wählen Sie unter Testaufnahme Alle Leitungen oder eine Leitung, klicken Sie auf 10 s aufnehmen und sprechen Sie. Mit Bearbeitet abspielen und Unbearbeitetes Mikrofon abspielen vergleichen Sie. Die Aufnahme bleibt in Ihrem Browser.',
+            ],
+        ],
     ],
 ];

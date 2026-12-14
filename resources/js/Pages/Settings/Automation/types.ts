@@ -36,6 +36,7 @@ export type ActionType =
     | "set_field_value"
     | "lock_deal"
     | "send_email"
+    | "send_nova_message"
     | "create_task"
     | "create_note"
     | "meta_conversion"
@@ -54,7 +55,7 @@ export type ConditionLogic = "all" | "any";
 
 export type LogStatus = "success" | "failed" | "skipped";
 
-export type LogChannel = "stage" | "field" | "lock" | "email" | "task" | "note" | "meta" | "wait" | "owner";
+export type LogChannel = "stage" | "field" | "lock" | "email" | "nova" | "task" | "note" | "meta" | "wait" | "owner";
 
 export interface DealAutomationCondition {
     id?: number;
@@ -217,6 +218,15 @@ export interface RunLogDetails {
     plunk_template_id?: string | null;
     subject?: string;
     deliveries?: EmailDeliveryDetail[];
+    // nova
+    title?: string | null;
+    message?: string;
+    recipients?: string[];
+    skipped_recipients?: string[];
+    message_id?: string | null;
+    response_status?: number | null;
+    response_body?: string | null;
+    error?: string | null;
     // meta
     event_name?: string;
     value?: number;
@@ -329,6 +339,7 @@ export interface CustomFieldOption {
 export interface CatalogUser {
     id: number;
     name?: string;
+    email?: string | null;
     first_name?: string;
     last_name?: string;
 }
@@ -386,6 +397,7 @@ export interface AutomationCatalog {
     leadActionTypes: ActionType[];
     assignmentTypes: Record<string, string>;
     recipientTypes: Record<string, { label: string; subject: "deal" | "lead" | "any" }>;
+    novaRecipientTypes?: Record<string, { label: string; subject: "deal" | "lead" | "any" }>;
     dueDateDeltaUnits: Record<string, string>;
     waitDurationUnits: Record<string, string>;
     ctaTargets: Record<string, string>;

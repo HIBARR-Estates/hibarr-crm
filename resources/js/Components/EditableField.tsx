@@ -85,6 +85,13 @@ const MultiValueTag: MultiValueTagRender = ({ label, closable, onClose }) => {
     );
 };
 
+// antd calls `tagRender` as a plain function, once per tag, so hooks inside it
+// would count against Select and change as tags change (React error #310).
+// Rendering an element gives each tag its own hooks.
+const renderMultiValueTag: MultiValueTagRender = (props) => (
+    <MultiValueTag {...props} />
+);
+
 interface EditableFieldProps {
     value: any; // supports primitives, arrays, and structured values (e.g. currency {amount,currency})
     fieldName: string;
@@ -980,7 +987,7 @@ export default function EditableField({
                             defaultOpen={!alwaysEditing}
                             allowClear
                             placeholder={td("Select options...", { source: "en" })}
-                            tagRender={MultiValueTag}
+                            tagRender={renderMultiValueTag}
                         />
                     ) : fieldType === "boolean" ? (
                         <Select
@@ -1089,7 +1096,7 @@ export default function EditableField({
                             allowClear
                             showSearch
                             placeholder={td("Select countries", { source: "en" })}
-                            tagRender={MultiValueTag}
+                            tagRender={renderMultiValueTag}
                             filterOption={(input, option) => {
                                 const searchText = input.toLowerCase();
                                 const countryValue = option?.value as string;

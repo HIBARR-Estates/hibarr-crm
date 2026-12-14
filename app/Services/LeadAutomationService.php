@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\LeadAutomationEmailNotification;
 use App\Scopes\CompanyScope;
 use App\Services\ApiV2\CrmWriteService;
+use App\Services\Notifications\UnsClient;
 use App\Support\FeatureFlags;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -152,6 +153,7 @@ class LeadAutomationService
             'create_meeting' => $this->performCreateMeeting($lead, $action, $automation),
             'create_note' => $this->performCreateNote($lead, $action, $automation),
             'send_email' => $this->performSendEmail($lead, $action, $automation),
+            'send_nova_message' => $this->performSendNovaMessage($lead, $action, $automation),
             default => $this->logAction(
                 $lead,
                 $automation,
@@ -371,6 +373,112 @@ class LeadAutomationService
             'delivery' => 'queued',
             'dispatched' => $dispatched,
             'skipped' => $skipped,
+        ]);
+    }
+
+    protected function performSendNovaMessage(Lead $lead, LeadAutomationAction $action, LeadAutomation $automation): void
+    {
+        $payload = $action->payload ?? [];
+        $variables = $this->fieldResolver->resolveAll($lead);
+
+        $interpolate = function (?string $text) use ($variables): string {
+            if ($text === null || $text === '') {
+                return '';
+            }
+
+            return (string) preg_replace_callback('/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/', function ($matches) use ($variables) {
+                $key = $matches[1];
+                if (AutomationFieldCatalog::isOutboundBlockedField($key)) {
+                    return '';
+                }
+
+                $val = $variables[$key] ?? '';
+
+                return is_scalar($val) ? (string) $val : '';
+            }, $text);
+        };
+
+        $title = trim($interpolate(isset($payload['title']) ? (string) $payload['title'] : null));
+        $rawMessage = $payload['message'] ?? $payload['content'] ?? null;
+        $message = trim($interpolate(is_string($rawMessage) ? $rawMessage : null));
+
+        if ($message === '') {
+            $this->logAction($lead, $automation, 'send_nova_message', 'failed', [
+                'error' => 'Missing required payload field: message',
+            ]);
+
+            return;
+        }
+
+        if (mb_strlen($message) > 5000) {
+            $message = mb_substr($message, 0, 5000);
+        }
+
+        // Default to lead owner when no recipient roles/users/emails are specified.
+        $recipientPayload = $payload;
+        if (empty($recipientPayload['recipients']) && empty($recipientPayload['recipient']) && empty($recipientPayload['user_ids']) && empty($recipientPayload['emails'])) {
+            $recipientPayload['recipients'] = ['owner'];
+        }
+
+        $resolved = $this->resolveEmailRecipients($lead, $recipientPayload);
+        $candidates = [];
+        foreach ($resolved as $entry) {
+            if (($entry['role'] ?? null) === 'client') {
+                continue;
+            }
+            $candidates[] = $entry['email'];
+        }
+
+        if (! empty($payload['emails']) && is_array($payload['emails'])) {
+            foreach ($payload['emails'] as $email) {
+                if (is_string($email) && trim($email) !== '') {
+                    $candidates[] = trim($email);
+                }
+            }
+        }
+
+        $emails = [];
+        $skipped = [];
+        foreach ($candidates as $candidate) {
+            $cleaned = strtolower(trim($candidate));
+            if ($cleaned === '') {
+                continue;
+            }
+            if (AutomationFieldCatalog::isAllowedNovaEmail($cleaned)) {
+                $emails[] = $cleaned;
+            } else {
+                $skipped[] = $cleaned;
+            }
+        }
+
+        $emails = array_values(array_unique($emails));
+        $skipped = array_values(array_unique($skipped));
+
+        if ($emails === []) {
+            $this->logAction($lead, $automation, 'send_nova_message', 'skipped', [
+                'error' => empty($skipped)
+                    ? 'No resolvable Nova recipients'
+                    : 'No @'.AutomationFieldCatalog::NOVA_ALLOWED_EMAIL_DOMAIN.' recipients resolved',
+                'skipped_recipients' => $skipped,
+            ]);
+
+            return;
+        }
+
+        $result = app(UnsClient::class)->sendNovaSync(
+            $emails,
+            $message,
+            $title !== '' ? $title : null,
+            'CRM_LEAD_AUTOMATION_NOVA'
+        );
+
+        $this->logAction($lead, $automation, 'send_nova_message', $result['success'] ? 'success' : 'failed', [
+            'recipients' => $emails,
+            'skipped_recipients' => $skipped,
+            'title' => $title !== '' ? $title : null,
+            'message_id' => $result['message_id'] ?? null,
+            'response_status' => $result['status'] ?? null,
+            'error' => $result['error'] ?? null,
         ]);
     }
 

@@ -4,6 +4,7 @@ namespace Tests\Unit\Automation;
 
 use App\Http\Controllers\DealAutomationController;
 use App\Services\AutomationFieldCatalog;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use ReflectionMethod;
 use Tests\TestCase;
@@ -73,6 +74,40 @@ class AutomationActionValidationTest extends TestCase
         foreach ($types as $type) {
             $this->assertArrayHasKey($type, AutomationFieldCatalog::ACTION_FIELDS, "{$type} has no entry in ACTION_FIELDS");
         }
+    }
+
+    public function test_a_nova_message_step_keeps_its_content_and_recipients_through_save_validation(): void
+    {
+        session(['company' => (object) ['id' => 1]]);
+
+        $request = Request::create('/deal-automations', 'POST', [
+            'name' => 'Nova alert',
+            'subject_type' => 'lead',
+            'priority' => 0,
+            'actions' => [[
+                'action_type' => 'send_nova_message',
+                'title' => 'New lead',
+                'content' => 'Call {{client_name}} today.',
+                'recipient_types' => ['lead_owner', 'custom_email'],
+                'recipient_user_ids' => [],
+                'recipient_emails' => 'team@hibarr.de',
+                // Leftovers from another step type must not survive:
+                'assign_strategy' => 'specific_user',
+                'email_template_id' => 999,
+            ]],
+        ]);
+
+        $method = new ReflectionMethod(DealAutomationController::class, 'validateAutomationRequest');
+        $method->setAccessible(true);
+        $method->invoke(new DealAutomationController, $request, 'lead');
+
+        $action = $request->input('actions.0');
+        $this->assertSame('Call {{client_name}} today.', $action['content']);
+        $this->assertSame('New lead', $action['title']);
+        $this->assertSame(['lead_owner', 'custom_email'], $action['recipient_types']);
+        $this->assertSame('team@hibarr.de', $action['recipient_emails']);
+        $this->assertArrayNotHasKey('assign_strategy', $action);
+        $this->assertArrayNotHasKey('email_template_id', $action);
     }
 
     public function test_unknown_action_type_keeps_only_its_type(): void
