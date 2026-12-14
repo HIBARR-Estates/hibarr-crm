@@ -38,6 +38,9 @@ export default function SoftphoneAudioTestCard({ scopes }: { scopes: AudioTestSc
             <h3 className="m-0 text-base font-semibold" style={{ color: T.TEXT }}>
                 {t("pages.call_bridge.audio.test_title")}
             </h3>
+            <p className="mb-0 mt-1 text-sm" style={{ color: T.TEXT_MUTED }}>
+                {t("pages.call_bridge.audio.test_desc", { seconds: TEST_RECORDING_SECONDS })}
+            </p>
 
             <div className="mt-3 flex flex-wrap items-center gap-3">
                 <span className="text-sm" style={{ color: T.TEXT_MUTED }}>
@@ -65,7 +68,7 @@ export default function SoftphoneAudioTestCard({ scopes }: { scopes: AudioTestSc
                 )}
             </div>
 
-            <LevelBars percent={test.levelPercent} />
+            {test.isRecording && <LevelBars percent={test.levelPercent} />}
 
             {test.error && (
                 <p className="mt-2 text-sm" style={{ color: T.RED }}>
