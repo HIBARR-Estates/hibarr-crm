@@ -53,13 +53,22 @@ export default function useLeadContactSlas(
         for (let i = 0; i < ids.length; i += BATCH) {
             batches.push(ids.slice(i, i + BATCH));
         }
-        Promise.all(
-            batches.map((batch) =>
-                axios.get(route("lead-contact.contact-slas"), {
-                    params: { ids: batch },
-                }),
-            ),
-        )
+        const load = () =>
+            Promise.all(
+                batches.map((batch) =>
+                    axios.get(route("lead-contact.contact-slas"), {
+                        params: { ids: batch },
+                    }),
+                ),
+            );
+        // One retry after a short pause covers a dropped connection or a brief server error.
+        load()
+            .catch(
+                () =>
+                    new Promise<Awaited<ReturnType<typeof load>>>((resolve, reject) =>
+                        setTimeout(() => (cancelled ? reject() : load().then(resolve, reject)), 2000),
+                    ),
+            )
             .then((responses) => {
                 if (cancelled) return;
                 ids.forEach((id) => fetched.current.add(id));
@@ -75,7 +84,7 @@ export default function useLeadContactSlas(
                 });
             })
             .catch(() => {
-                /* keep what we had; the cells show their last known clock */
+                /* keep what we had: rows fetched before keep their clock, new rows show none */
             })
             .finally(() => {
                 if (!cancelled) setPending(false);

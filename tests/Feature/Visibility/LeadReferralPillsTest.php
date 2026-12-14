@@ -166,6 +166,18 @@ class LeadReferralPillsTest extends TestCase
         $this->assertSame(['can_edit' => false, 'can_delete' => false], $via[5]['access']);
     }
 
+    public function test_an_added_scope_viewer_gets_only_the_referral_label(): void
+    {
+        $this->actAs('added');
+        // Lead 2 is a teammate's lead the viewer referred; lead 3 is one they manage as RM.
+        DB::table('leads')->where('id', 3)->update(['referred_by_agent_id' => 40]);
+
+        $via = $this->visibleVia([2, 3]);
+
+        $this->assertSame('referral', $via[2]['via']);
+        $this->assertSame('referral', $via[3]['via']);
+    }
+
     // ── Contact-clock batch endpoint ─────────────────────────────────────
 
     public function test_endpoint_answers_only_the_leads_the_viewer_may_list(): void

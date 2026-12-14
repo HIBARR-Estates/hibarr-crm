@@ -403,6 +403,8 @@ class LeadService
         $managed = $grants && $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
         $team = $mates === [] ? null : ($rv->teamOf($me)['name'] ?? null);
         $myAgents = $referrals ? $rv->agentIdsOf($me) : [];
+        // Team and RM grants widen only the owned / both list; an added-scope list holds no such rows.
+        $grantsList = in_array($scope, ['owned', 'both'], true);
 
         foreach ($leads as $lead) {
             $owner = $lead->lead_owner !== null ? (int) $lead->lead_owner : null;
@@ -419,9 +421,9 @@ class LeadService
             $via = null;
             if ($direct) {
                 $via = null;
-            } elseif (isset($managed[(int) $lead->id])) {
+            } elseif ($grantsList && isset($managed[(int) $lead->id])) {
                 $via = 'rm';
-            } elseif ($owner !== null && in_array($owner, $mates, true)) {
+            } elseif ($grantsList && $owner !== null && in_array($owner, $mates, true)) {
                 $via = 'team';
             } elseif (in_array((int) $lead->referred_by_agent_id, $myAgents, true)) {
                 $via = 'referral';
