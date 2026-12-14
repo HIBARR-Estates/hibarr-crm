@@ -550,6 +550,7 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::get('lead-contact/{leadId}/contact-sla', [LeadContactController::class, 'contactSla'])->name('lead-contact.contact-sla')->whereNumber('leadId');
     Route::post('lead-contact/{leadId}/contact-sla/{slaId}/pause', [LeadContactController::class, 'pauseContactSla'])->name('lead-contact.contact-sla.pause')->whereNumber(['leadId', 'slaId']);
     Route::post('lead-contact/{leadId}/contact-sla/{slaId}/resume', [LeadContactController::class, 'resumeContactSla'])->name('lead-contact.contact-sla.resume')->whereNumber(['leadId', 'slaId']);
+    Route::get('lead-contact/contact-slas', [LeadContactController::class, 'contactSlas'])->name('lead-contact.contact-slas');
     Route::get('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'index'])->name('lead-contact.relationship-managers.index')->whereNumber('leadId');
     Route::post('lead-contact/{leadId}/relationship-managers', [LeadRelationshipManagerController::class, 'store'])->name('lead-contact.relationship-managers.store')->whereNumber('leadId');
     Route::get('visibility/explain', [AccessExplainController::class, 'show'])->name('visibility.explain');

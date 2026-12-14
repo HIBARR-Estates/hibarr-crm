@@ -135,6 +135,39 @@ final class RecordVisibility
             ->all();
     }
 
+    /** @var array<int, list<int>> */
+    private array $agentIdMemo = [];
+
+    /**
+     * The lead agent ids that belong to $userId (the referrer side of referred_by_agent_id),
+     * resolved once per request.
+     *
+     * @return list<int>
+     */
+    public function agentIdsOf(int $userId): array
+    {
+        return $this->agentIdMemo[$userId] ??= DB::table('lead_agents')
+            ->where('user_id', $userId)
+            ->pluck('id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+    }
+
+    /** @var array<int, bool> */
+    private array $hasReferredMemo = [];
+
+    /** Whether any lead (in the current company) was referred by one of $userId's lead agents. */
+    public function hasReferredLeads(int $userId): bool
+    {
+        if (isset($this->hasReferredMemo[$userId])) {
+            return $this->hasReferredMemo[$userId];
+        }
+        $agentIds = $this->agentIdsOf($userId);
+
+        return $this->hasReferredMemo[$userId] = $agentIds !== []
+            && \App\Models\Lead::query()->whereIn('leads.referred_by_agent_id', $agentIds)->exists();
+    }
+
     public function isRelationshipManager(int $userId, int $leadId): bool
     {
         if (! $this->rmEnabled()) {

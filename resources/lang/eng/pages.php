@@ -4514,6 +4514,8 @@ return [
         'team_named' => '{{label}} · {{team}}',
         'leads' => [
             'mine' => 'My leads',
+            'referred' => 'Referred by me',
+            'managed' => 'Managed by me',
             'team' => 'Team leads',
             'all' => 'All leads',
         ],
@@ -4542,6 +4544,7 @@ return [
     'agent_teams' => [
         'row_via_team' => 'Team · {{team}}',
         'row_via_rm' => 'Managed by me',
+        'row_via_referral' => 'Referred by me',
         'via_team_named' => 'Via team {{team}} · {{level}}',
         'effect_already_all' => '{{count}} of the members already see everything through their role, so this changes nothing for them.',
         'effect_blocked' => '{{count}} of the members can\'t be widened: their role limits them to records they added, or gives no access. Change their role to let this apply.',

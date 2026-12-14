@@ -198,7 +198,7 @@ class LeadService
                 'leads.id', 'leads.company_id', 'leads.client_name', 'leads.client_email',
                 'leads.company_name', 'leads.mobile', 'leads.created_at', 'leads.updated_at',
                 'leads.lead_owner', 'leads.added_by', 'leads.source_id', 'leads.category_id', 'leads.client_id',
-                'leads.lead_lifecycle_status_id',
+                'leads.lead_lifecycle_status_id', 'leads.referred_by_agent_id',
                 'leads.salutation', 'leads.gender', 'leads.temperature', 'leads.preferred_contact_time', 'leads.preferred_contact_times', 'leads.address', 'leads.city', 'leads.state',
                 'leads.country', 'leads.postal_code', 'leads.website', 'leads.cell', 'leads.office',
                 'leads.languages', 'leads.date_of_birth', 'leads.age', 'leads.age_range', 'leads.nationality', 'leads.occupation',
@@ -385,34 +385,54 @@ class LeadService
     private function attachVisibleVia(EloquentCollection $leads): void
     {
         $user = user();
-        if ($user === null || $leads->isEmpty() || ! RecordAccessPresenter::enabled()) {
+        // Team / RM labels follow crm.record-access-ui; the referral label follows
+        // crm.lead-referrer-access on its own, since that flag alone puts the rows in the list.
+        $grants = RecordAccessPresenter::enabled();
+        $referrals = LeadAccess::referrerAccessEnabled();
+        if ($user === null || $leads->isEmpty() || (! $grants && ! $referrals)) {
             return;
         }
-        if ((string) $user->permission('view_lead') === 'all') {
+        $scope = (string) $user->permission('view_lead');
+        if ($scope === 'all') {
             return;
         }
 
         $me = (int) $user->id;
         $rv = app(RecordVisibility::class);
-        $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
-        $managed = $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
+        $mates = $grants ? $rv->teammateIds($user, Entity::Leads, Ability::View) : [];
+        $managed = $grants && $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
         $team = $mates === [] ? null : ($rv->teamOf($me)['name'] ?? null);
+        $myAgents = $referrals ? $rv->agentIdsOf($me) : [];
+        // Team and RM grants widen only the owned / both list; an added-scope list holds no such rows.
+        $grantsList = in_array($scope, ['owned', 'both'], true);
 
         foreach ($leads as $lead) {
             $owner = $lead->lead_owner !== null ? (int) $lead->lead_owner : null;
+            $mine = $owner === $me;
+            $added = (int) $lead->added_by === $me;
+            // Direct only when the viewer's own scope lists it: an owned-scope viewer who merely
+            // added a lead (or an added-scope owner) sees it through another grant.
+            $direct = match ($scope) {
+                'owned' => $mine,
+                'added' => $added,
+                'both' => $mine || $added,
+                default => false,
+            };
             $via = null;
-            if ($owner === $me || (int) $lead->added_by === $me) {
+            if ($direct) {
                 $via = null;
-            } elseif (isset($managed[(int) $lead->id])) {
+            } elseif ($grantsList && isset($managed[(int) $lead->id])) {
                 $via = 'rm';
-            } elseif ($owner !== null && in_array($owner, $mates, true)) {
+            } elseif ($grantsList && $owner !== null && in_array($owner, $mates, true)) {
                 $via = 'team';
+            } elseif (in_array((int) $lead->referred_by_agent_id, $myAgents, true)) {
+                $via = 'referral';
             }
             $lead->setAttribute('visible_via', $via);
             $lead->setAttribute('visible_team', $via === 'team' ? $team : null);
 
-            // What the row menu may offer for a lead seen only through a grant. Rows the viewer
-            // owns or added keep the role-based menu (null), as before.
+            // What the row menu may offer for a lead seen only through a grant. Rows the viewer's
+            // own scope lists keep the role-based menu (null), as before.
             $rules = ['added' => 'added_by', 'owned' => LeadAccess::OWNER_RULE];
             $lead->setAttribute('row_access', $via === null ? null : [
                 'can_edit' => PermissionService::checkAccess($user, 'edit_lead', $lead, $rules)['canAccess'],
@@ -710,26 +730,7 @@ class LeadService
      */
     private function applyPermissionScope(Builder $query, string $viewPermission): void
     {
-        $userId = user()->id;
-
-        switch ($viewPermission) {
-            case 'added':
-                $query->where('leads.added_by', $userId);
-                break;
-            case 'owned':
-                LeadAccess::applyOwned($query, user(), Ability::View);
-                break;
-            case 'both':
-                $query->where(function ($q) use ($userId) {
-                    LeadAccess::applyOwned($q, user(), Ability::View);
-                    $q->orWhere('leads.added_by', $userId);
-                });
-                break;
-            case 'all':
-            default:
-                // No additional filtering needed
-                break;
-        }
+        LeadAccess::applyListScope($query, user(), $viewPermission);
     }
 
     /**
@@ -742,9 +743,10 @@ class LeadService
      */
     /**
      * The Mine / Team / All pill (crm.record-scope-pills). Only narrows the role scope applied
-     * before it. Mine = leads I own, plus leads I added when my role lists those, plus leads I
-     * manage as relationship manager. Team = leads owned by a teammate, minus any that are also
-     * mine through the RM link. All = no extra filter.
+     * before it. Mine = leads I own, plus leads I added when my role lists those. Team = leads
+     * owned by a teammate, minus any I manage as RM or referred. Referred by me = leads I
+     * referred. Managed by me = leads I am RM of. A lead I only referred or only
+     * manage shows under its own pill and All, nowhere else. All = no extra filter.
      */
     private function applyRecordScope(Builder $query, Request $request): void
     {
@@ -758,24 +760,41 @@ class LeadService
         $rv = app(RecordVisibility::class);
         $managed = $rv->rmEnabled() ? $rv->managedLeadIds($me) : null;
 
+        // The two lead-only pills (offered only when they apply; see RecordScope::options()).
+        if ($scope === RecordScope::REFERRED) {
+            $agentIds = $rv->agentIdsOf($me);
+            $query->whereIn('leads.referred_by_agent_id', $agentIds === [] ? [0] : $agentIds);
+
+            return;
+        }
+        if ($scope === RecordScope::MANAGED) {
+            $managed === null ? $query->whereRaw('1 = 0') : $query->whereIn('leads.id', $managed);
+
+            return;
+        }
+
         if ($scope === RecordScope::TEAM) {
             $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
             $query->whereIn('leads.lead_owner', $mates === [] ? [0] : $mates);
             if ($managed !== null) {
                 $query->whereNotIn('leads.id', $managed);
             }
+            // Leads I referred are listed under Referred by me only, so Team leaves them out.
+            $myAgents = LeadAccess::referrerAccessEnabled() ? $rv->agentIdsOf($me) : [];
+            if ($myAgents !== []) {
+                $query->where(fn ($w) => $w->whereNull('leads.referred_by_agent_id')
+                    ->orWhereNotIn('leads.referred_by_agent_id', $myAgents));
+            }
 
             return;
         }
 
         $addedToo = in_array((string) $user->permission('view_lead'), ['added', 'both'], true);
-        $query->where(function ($w) use ($me, $addedToo, $managed) {
+        // Leads I only referred or only manage as RM are not mine: they sit under their own pill.
+        $query->where(function ($w) use ($me, $addedToo) {
             $w->where('leads.lead_owner', $me);
             if ($addedToo) {
                 $w->orWhere('leads.added_by', $me);
-            }
-            if ($managed !== null) {
-                $w->orWhereIn('leads.id', $managed);
             }
         });
     }

@@ -41,8 +41,8 @@ export interface Lead {
     contact_methods?: LeadContactMethod[];
     added_by?: User | null;
     lead_owner?: User | null;
-    /** Why the viewer sees this row beyond their role: their agent team or a relationship-manager link (crm.record-access-ui). */
-    visible_via?: "team" | "rm" | null;
+    /** Why the viewer sees this row beyond their role: their agent team, a relationship-manager link, or they referred it (crm.record-access-ui). */
+    visible_via?: "team" | "rm" | "referral" | null;
     visible_team?: string | null;
     /** Edit / delete the viewer may do on a row they see only through a grant; null = role-based. */
     row_access?: { can_edit: boolean; can_delete: boolean } | null;

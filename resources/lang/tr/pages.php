@@ -4418,6 +4418,8 @@ return [
         'team_named' => '{{label}} · {{team}}',
         'leads' => [
             'mine' => 'Leadlerim',
+            'referred' => 'Benim yönlendirdiklerim',
+            'managed' => 'Benim yönettiklerim',
             'team' => 'Ekip leadleri',
             'all' => 'Tüm leadler',
         ],
@@ -4446,6 +4448,7 @@ return [
     'agent_teams' => [
         'row_via_team' => 'Ekip · {{team}}',
         'row_via_rm' => 'Benim yönettiğim',
+        'row_via_referral' => 'Benim yönlendirdiğim',
         'via_team_named' => '{{team}} ekibi üzerinden · {{level}}',
         'effect_already_all' => 'Üyelerin {{count}} kadarı rolleri sayesinde zaten her şeyi görüyor; onlar için bu bir şey değiştirmez.',
         'effect_blocked' => 'Üyelerin {{count}} kadarı genişletilemez: rolleri onları yalnızca ekledikleri kayıtlarla sınırlıyor ya da erişim vermiyor. Bunun uygulanması için rollerini değiştirin.',

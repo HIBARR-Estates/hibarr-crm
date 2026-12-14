@@ -2684,6 +2684,38 @@ class LeadContactController extends AccountBaseController
         return response()->json(['status' => 'success', 'data' => $service->present($row->fresh())]);
     }
 
+    /**
+     * The contact clocks of a page of Leads list rows, for the list to refresh them in the
+     * background after a partial reload. Only leads the viewer may list are answered; at most
+     * one page (200) per call.
+     */
+    public function contactSlas(Request $request)
+    {
+        $scope = (string) user()->permission('view_lead');
+        // A missing permission row reads as '' and must not fall through unscoped.
+        abort_403(! in_array($scope, ['all', 'added', 'owned', 'both'], true));
+
+        $ids = collect((array) $request->input('ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->take(200)
+            ->values()
+            ->all();
+
+        if ($ids === [] || ! LeadContactSlaService::enabled()) {
+            return response()->json(['status' => 'success', 'data' => (object) []]);
+        }
+
+        $query = Lead::query()->whereIn('leads.id', $ids);
+        \App\Services\Visibility\LeadAccess::applyListScope($query, user(), $scope);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => (object) $this->contactSlasFor($query->pluck('leads.id')->map(fn ($id) => ['id' => (int) $id])),
+        ]);
+    }
+
     public function leadSallyInsights(Request $request, $id)
     {
         $lead = Lead::findOrFail($id);
