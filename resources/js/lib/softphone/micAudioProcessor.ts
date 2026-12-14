@@ -538,8 +538,11 @@ class RnnoiseWorkletProcessor extends AudioWorkletProcessor {
         } else if (framePow < this.noiseFloorPow * 2.5) {
             this.noiseFloorPow = 0.96 * this.noiseFloorPow + 0.04 * framePow;
         } else {
-            this.noiseFloorPow = Math.min(1e-3, this.noiseFloorPow * 1.002);
+            this.noiseFloorPow = this.noiseFloorPow * 1.002;
         }
+        // Cap every path, the seed included: a first frame of speech must not
+        // become a floor that holds speech attenuated.
+        this.noiseFloorPow = Math.min(1e-3, this.noiseFloorPow);
 
         // Posterior SNR and Wiener suppression gain (floor at -10 dB = 0.316 so speech is never gated to 0)
         const snr = framePow / Math.max(1e-9, this.noiseFloorPow);

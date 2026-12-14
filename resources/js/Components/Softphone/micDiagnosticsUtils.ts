@@ -122,6 +122,11 @@ export function rmsDbfsToMeterPercent(rmsDbfs: number): number {
 export interface StreamRecorder {
     /** Stop recording; `blob` resolves once the last chunk is in. */
     stop(): void;
+    /**
+     * Stop and release everything (audio context, captured audio) without
+     * producing a recording: for unmount, when no one will read `blob`.
+     */
+    discard(): void;
     blob: Promise<Blob>;
 }
 
@@ -205,10 +210,19 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
     let tap: AudioWorkletNode | null = null;
     let fallback: StreamRecorder | null = null;
     let stopRequested = false;
+    let discarded = false;
     let resolveBlob: (blob: Blob) => void = () => undefined;
     const blob = new Promise<Blob>((resolve) => {
         resolveBlob = resolve;
     });
+
+    const release = () => {
+        source?.disconnect();
+        tap?.disconnect();
+        if (tap) tap.port.onmessage = null;
+        keepAlive.srcObject = null;
+        void ctx.close().catch(() => undefined);
+    };
 
     const finish = () => {
         const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
@@ -219,10 +233,7 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
             data.set(chunk, offset);
             offset += chunk.length;
         }
-        source?.disconnect();
-        tap?.disconnect();
-        keepAlive.srcObject = null;
-        void ctx.close().catch(() => undefined);
+        release();
         resolveBlob(encodeAudioBufferToWav(buffer));
     };
 
@@ -255,7 +266,11 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
             keepAlive.srcObject = null;
             fallback = startMediaRecorder(stream);
             void fallback.blob.then(resolveBlob);
-            if (stopRequested) fallback.stop();
+            if (discarded) {
+                fallback.discard();
+            } else if (stopRequested) {
+                fallback.stop();
+            }
         }
     })();
 
@@ -268,6 +283,19 @@ export function startRecorder(stream: MediaStream): StreamRecorder {
                     tap.port.postMessage("flush");
                 } else {
                     fallback?.stop();
+                }
+            });
+        },
+        discard: () => {
+            if (discarded) return;
+            discarded = true;
+            stopRequested = true;
+            chunks.length = 0;
+            void ready.then(() => {
+                if (tap) {
+                    release();
+                } else {
+                    fallback?.discard();
                 }
             });
         },
@@ -296,6 +324,14 @@ function startMediaRecorder(stream: MediaStream): StreamRecorder {
 
     return {
         stop: () => {
+            if (recorder.state !== "inactive") {
+                recorder.stop();
+            }
+        },
+        discard: () => {
+            recorder.ondataavailable = null;
+            recorder.onstop = null;
+            chunks.length = 0;
             if (recorder.state !== "inactive") {
                 recorder.stop();
             }
