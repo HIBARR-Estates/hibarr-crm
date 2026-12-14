@@ -4457,6 +4457,7 @@ return [
     'agent_teams' => [
         'row_via_team' => 'Team · {{team}}',
         'row_via_rm' => 'Von mir betreut',
+        'row_via_referral' => 'Von mir empfohlen',
         'via_team_named' => 'Über Team {{team}} · {{level}}',
         'effect_already_all' => '{{count}} der Mitglieder sehen über ihre Rolle bereits alles, für sie ändert das nichts.',
         'effect_blocked' => '{{count}} der Mitglieder können nicht erweitert werden: Ihre Rolle beschränkt sie auf selbst angelegte Datensätze oder gibt keinen Zugriff. Ändern Sie die Rolle, damit dies greift.',

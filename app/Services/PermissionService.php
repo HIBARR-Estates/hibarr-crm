@@ -51,6 +51,15 @@ class PermissionService
             return ['canAccess' => false, 'errors' => ['Access denied: You do not have permission to view this resource.']];
         }
 
+        // Referrers may view the leads they referred (crm.lead-referrer-access), as a grant
+        // on an owned / both scope, like the team and RM grants. View only: editing still
+        // needs one of the rules below.
+        if ($permissionName === 'view_lead' && $model instanceof Lead
+            && in_array($permissionScope, ['owned', 'both'], true)
+            && LeadAccess::isReferrer($model, $user)) {
+            return ['canAccess' => true, 'errors' => []];
+        }
+
         // If no model is provided but permission is restricted (added/owned/both),
         // we can't validate against a specific instance. 
         // Usually, this implies we are checking general access, which is true if not 'none'.

@@ -610,9 +610,6 @@ export const LEAD_TABLE_COLUMNS = (
             onHeaderCell: () => headerCell(),
             onCell: () => bodyCell(),
             render: (_, record) => {
-                if (!record.lead_owner)
-                    return <span style={{ color: T.TEXT_HINT }}>—</span>;
-
                 const via =
                     record.visible_via === "team"
                         ? translate("pages.agent_teams.row_via_team", {
@@ -620,18 +617,27 @@ export const LEAD_TABLE_COLUMNS = (
                           })
                         : record.visible_via === "rm"
                           ? translate("pages.agent_teams.row_via_rm")
-                          : null;
+                          : record.visible_via === "referral"
+                            ? translate("pages.agent_teams.row_via_referral")
+                            : null;
+
+                if (!record.lead_owner && !via)
+                    return <span style={{ color: T.TEXT_HINT }}>—</span>;
 
                 return (
                     <div>
-                        <UserIndicator
-                            data={{
-                                image_url: record.lead_owner.image_url,
-                                name: record.lead_owner.name,
-                            }}
-                            size="sm"
-                            maxNameLength={15}
-                        />
+                        {record.lead_owner ? (
+                            <UserIndicator
+                                data={{
+                                    image_url: record.lead_owner.image_url,
+                                    name: record.lead_owner.name,
+                                }}
+                                size="sm"
+                                maxNameLength={15}
+                            />
+                        ) : (
+                            <span style={{ color: T.TEXT_HINT }}>—</span>
+                        )}
                         {via && (
                             <div
                                 style={{

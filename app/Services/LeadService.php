@@ -198,7 +198,7 @@ class LeadService
                 'leads.id', 'leads.company_id', 'leads.client_name', 'leads.client_email',
                 'leads.company_name', 'leads.mobile', 'leads.created_at', 'leads.updated_at',
                 'leads.lead_owner', 'leads.added_by', 'leads.source_id', 'leads.category_id', 'leads.client_id',
-                'leads.lead_lifecycle_status_id',
+                'leads.lead_lifecycle_status_id', 'leads.referred_by_agent_id',
                 'leads.salutation', 'leads.gender', 'leads.temperature', 'leads.preferred_contact_time', 'leads.preferred_contact_times', 'leads.address', 'leads.city', 'leads.state',
                 'leads.country', 'leads.postal_code', 'leads.website', 'leads.cell', 'leads.office',
                 'leads.languages', 'leads.date_of_birth', 'leads.age', 'leads.age_range', 'leads.nationality', 'leads.occupation',
@@ -397,6 +397,7 @@ class LeadService
         $mates = $rv->teammateIds($user, Entity::Leads, Ability::View);
         $managed = $rv->rmEnabled() ? array_flip($rv->managedLeadIdList($me)) : [];
         $team = $mates === [] ? null : ($rv->teamOf($me)['name'] ?? null);
+        $myAgents = LeadAccess::referrerAccessEnabled() ? $rv->agentIdsOf($me) : [];
 
         foreach ($leads as $lead) {
             $owner = $lead->lead_owner !== null ? (int) $lead->lead_owner : null;
@@ -407,6 +408,8 @@ class LeadService
                 $via = 'rm';
             } elseif ($owner !== null && in_array($owner, $mates, true)) {
                 $via = 'team';
+            } elseif (in_array((int) $lead->referred_by_agent_id, $myAgents, true)) {
+                $via = 'referral';
             }
             $lead->setAttribute('visible_via', $via);
             $lead->setAttribute('visible_team', $via === 'team' ? $team : null);
@@ -717,12 +720,16 @@ class LeadService
                 $query->where('leads.added_by', $userId);
                 break;
             case 'owned':
-                LeadAccess::applyOwned($query, user(), Ability::View);
+                $query->where(function ($q) {
+                    LeadAccess::applyOwned($q, user(), Ability::View);
+                    LeadAccess::orWhereReferred($q, user());
+                });
                 break;
             case 'both':
                 $query->where(function ($q) use ($userId) {
                     LeadAccess::applyOwned($q, user(), Ability::View);
                     $q->orWhere('leads.added_by', $userId);
+                    LeadAccess::orWhereReferred($q, user());
                 });
                 break;
             case 'all':
@@ -769,7 +776,7 @@ class LeadService
         }
 
         $addedToo = in_array((string) $user->permission('view_lead'), ['added', 'both'], true);
-        $query->where(function ($w) use ($me, $addedToo, $managed) {
+        $query->where(function ($w) use ($me, $addedToo, $managed, $user) {
             $w->where('leads.lead_owner', $me);
             if ($addedToo) {
                 $w->orWhere('leads.added_by', $me);
@@ -777,6 +784,8 @@ class LeadService
             if ($managed !== null) {
                 $w->orWhereIn('leads.id', $managed);
             }
+            // Leads I referred are mine too (crm.lead-referrer-access).
+            LeadAccess::orWhereReferred($w, $user);
         });
     }
 

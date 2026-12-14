@@ -4,7 +4,9 @@ namespace App\Services\Visibility;
 
 use App\Models\Lead;
 use App\Models\User;
+use App\Support\FeatureFlags;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 final class LeadAccess
 {
@@ -70,5 +72,37 @@ final class LeadAccess
                 $w->orWhereIn("$table.id", $rv->managedLeadIds((int) $user->id));
             }
         });
+    }
+
+    /**
+     * Referrers see the leads they referred (crm.lead-referrer-access): a view-only grant,
+     * for the Leads list and the lead page, to a user whose lead agent is the lead's
+     * referred_by_agent_id. Like the team and RM grants it extends an owned / both scope
+     * only; an `added` scope stays "leads I added".
+     */
+    public static function referrerAccessEnabled(): bool
+    {
+        return FeatureFlags::enabled('crm.lead-referrer-access');
+    }
+
+    public static function isReferrer(Lead $lead, User $user): bool
+    {
+        if (! self::referrerAccessEnabled() || $lead->referred_by_agent_id === null) {
+            return false;
+        }
+
+        return in_array((int) $lead->referred_by_agent_id, app(RecordVisibility::class)->agentIdsOf((int) $user->id), true);
+    }
+
+    /** ORs "referred by me" into an open where group; a no-op while the flag is off. */
+    public static function orWhereReferred(Builder|QueryBuilder $q, User $user, string $table = 'leads'): void
+    {
+        if (! self::referrerAccessEnabled()) {
+            return;
+        }
+        $ids = app(RecordVisibility::class)->agentIdsOf((int) $user->id);
+        if ($ids !== []) {
+            $q->orWhereIn("$table.referred_by_agent_id", $ids);
+        }
     }
 }
