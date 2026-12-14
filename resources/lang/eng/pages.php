@@ -4047,7 +4047,7 @@ return [
             'profile_clear_desc' => 'One person on a headset or laptop mic.',
             'profile_multi_speaker_room_desc' => 'Several people sharing one microphone.',
             'profile_pstn_call_desc' => 'Tuned for calls to landlines and mobiles over the phone network.',
-            'profile_raw_desc' => 'No shaping. Only protects against clipping.',
+            'profile_raw_desc' => 'No compression or expansion. Still rolls off high-frequency hiss and protects against clipping.',
             'field_gain_desc' => 'How much the microphone is boosted. With auto gain on, 1.0–2.0x suits most headsets.',
             'field_codec_desc' => 'Calls use the first codec in this list that both sides support.',
             'test_desc' => 'Record {{seconds}} seconds with the settings on screen, saved or not, and compare them with your raw microphone.',

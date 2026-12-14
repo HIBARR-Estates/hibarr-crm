@@ -3973,7 +3973,7 @@ return [
             'profile_clear_desc' => 'Eine Person mit Headset oder Laptop-Mikrofon.',
             'profile_multi_speaker_room_desc' => 'Mehrere Personen an einem Mikrofon.',
             'profile_pstn_call_desc' => 'Abgestimmt auf Anrufe ins Fest- und Mobilnetz über das Telefonnetz.',
-            'profile_raw_desc' => 'Keine Klangformung. Schützt nur vor Übersteuerung.',
+            'profile_raw_desc' => 'Keine Kompression oder Expansion. Dämpft weiterhin hochfrequentes Rauschen und schützt vor Übersteuerung.',
             'field_gain_desc' => 'Wie stark das Mikrofon verstärkt wird. Mit automatischer Verstärkung passen 1,0–2,0x für die meisten Headsets.',
             'field_codec_desc' => 'Anrufe nutzen den ersten Codec dieser Liste, den beide Seiten unterstützen.',
             'test_desc' => 'Nehmen Sie {{seconds}} Sekunden mit den angezeigten Einstellungen auf, gespeichert oder nicht, und vergleichen Sie sie mit Ihrem unbearbeiteten Mikrofon.',

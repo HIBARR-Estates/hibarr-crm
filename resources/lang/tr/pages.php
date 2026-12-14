@@ -3951,7 +3951,7 @@ return [
             'profile_clear_desc' => 'Kulaklık veya dizüstü mikrofonu kullanan tek kişi.',
             'profile_multi_speaker_room_desc' => 'Tek mikrofonu paylaşan birden fazla kişi.',
             'profile_pstn_call_desc' => 'Telefon şebekesi üzerinden sabit hat ve cep telefonu aramaları için ayarlanmıştır.',
-            'profile_raw_desc' => 'Ses şekillendirme yok. Yalnızca kırpılmaya karşı korur.',
+            'profile_raw_desc' => 'Sıkıştırma veya genişletme yok. Yüksek frekanslı cızırtıyı yine azaltır ve kırpılmaya karşı korur.',
             'field_gain_desc' => 'Mikrofonun ne kadar yükseltileceği. Otomatik kazanç açıkken çoğu kulaklık için 1,0–2,0x uygundur.',
             'field_codec_desc' => 'Aramalar, bu listede iki tarafın da desteklediği ilk codec\'i kullanır.',
             'test_desc' => 'Ekrandaki ayarlarla, kaydedilmiş olsun ya da olmasın, {{seconds}} saniye kaydedin ve işlenmemiş mikrofonunuzla karşılaştırın.',

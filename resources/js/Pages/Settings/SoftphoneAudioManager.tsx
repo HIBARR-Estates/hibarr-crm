@@ -23,6 +23,16 @@ import "./CallBridgeSettings.css";
 const LINE_LIST_COLUMNS = "minmax(0, 1fr) auto";
 const NESTED_MODAL_Z_INDEX = 1400;
 
+/** Same keys set to the same values: an explicit override never equals an inherited value. */
+function sameOverrides(a: SoftphoneAudioOverrides, b: SoftphoneAudioOverrides): boolean {
+    const keysA = Object.keys(a) as Array<keyof SoftphoneAudioOverrides>;
+    const keysB = Object.keys(b);
+    return (
+        keysA.length === keysB.length &&
+        keysA.every((key) => key in b && JSON.stringify(a[key]) === JSON.stringify(b[key]))
+    );
+}
+
 /** A line override being edited; `lineId` is null while the admin still has to pick the line. */
 interface LineDraft {
     lineId: number | null;
@@ -48,6 +58,9 @@ export default function SoftphoneAudioManager() {
 
     const defaults = payload?.defaults;
     const allLinesOverrides = allLinesDraft ?? payload?.all_lines.overrides ?? {};
+    // Undoing every edit (e.g. with a field's Reset) leaves nothing to save.
+    const allLinesDirty =
+        allLinesDraft !== null && !sameOverrides(allLinesDraft, payload?.all_lines.overrides ?? {});
     const allLinesConfig = useMemo(() => mergeAudioSettings(allLinesOverrides), [allLinesOverrides]);
 
     const lines = payload?.lines ?? [];
@@ -126,7 +139,7 @@ export default function SoftphoneAudioManager() {
                         className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-4"
                         style={{ borderTop: `1px solid ${T.BORDER_SOFT}` }}
                     >
-                        {allLinesDraft === null ? (
+                        {!allLinesDirty ? (
                             <p className="m-0 flex min-w-0 flex-1 items-start gap-2 text-xs" style={{ color: T.TEXT_MUTED }}>
                                 <LockOutlined className="mt-0.5" />
                                 {t("pages.call_bridge.audio.locked_note")}
@@ -137,7 +150,7 @@ export default function SoftphoneAudioManager() {
                             </p>
                         )}
                         <div className="flex items-center gap-2">
-                            {allLinesDraft !== null && (
+                            {allLinesDirty && (
                                 <Button variant="ghost" disabled={saving} onClick={() => setAllLinesDraft(null)}>
                                     {t("pages.call_bridge.audio.discard")}
                                 </Button>
@@ -145,7 +158,7 @@ export default function SoftphoneAudioManager() {
                             <Button
                                 variant="primary"
                                 loading={saving}
-                                disabled={allLinesDraft === null}
+                                disabled={!allLinesDirty}
                                 onClick={() => void saveAllLines()}
                             >
                                 {t("pages.call_bridge.audio.save")}
