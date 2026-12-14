@@ -676,4 +676,42 @@ class LeadContactSlaServiceTest extends LeadEntryTestCase
         $this->assertSame(240, $done->elapsed_working_seconds);
         $this->assertNull($done->paused_at);
     }
+
+    public function test_a_contact_after_a_resume_records_the_time_used_not_the_time_held(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+
+        // Four minutes used, held for 56 minutes, resumed, contacted a minute later.
+        $this->service->pause($row, 3, 'Waiting for documents', CarbonImmutable::parse('2026-11-25 10:04:00'));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-25 11:00:00'));
+        $this->assertSame(3360, $this->sla($entry)->paused_total_seconds);
+
+        $this->service->registerContact($this->leadId, 'call', 2, CarbonImmutable::parse('2026-11-25 11:01:00'));
+
+        $done = $this->sla($entry);
+        $this->assertSame('met', $done->status);
+        $this->assertSame(300, $done->elapsed_working_seconds);
+        $this->assertTrue($done->met_in_time);
+    }
+
+    public function test_every_hold_is_taken_off_the_time_used(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+
+        $this->service->pause($row, 3, null, CarbonImmutable::parse('2026-11-25 10:01:00'));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-25 10:11:00'));
+        // Resumed at 10:11 with 9 minutes left: due 10:20. Hold again from 10:12 to 10:42.
+        $this->service->pause($this->sla($entry), 3, null, CarbonImmutable::parse('2026-11-25 10:12:00'));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-25 10:42:00'));
+        $this->assertSame(2400, $this->sla($entry)->paused_total_seconds);
+
+        $this->service->registerContact($this->leadId, 'call', 2, CarbonImmutable::parse('2026-11-25 10:43:00'));
+
+        // 43 minutes since the start, 40 of them held: 3 minutes used.
+        $this->assertSame(180, $this->sla($entry)->elapsed_working_seconds);
+    }
 }

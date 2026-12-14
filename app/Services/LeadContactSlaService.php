@@ -255,7 +255,8 @@ class LeadContactSlaService
                 $elapsed = $paused
                     ? max(0, (int) $row->first_contact_seconds - (int) $row->paused_remaining_seconds)
                     : ($started
-                        ? BusinessHours::workingSecondsBetween($started, $at->lt($started) ? $started : $at, $row->window)
+                        // Time the clock was held by hand (and resumed since) was not time spent reaching out.
+                        ? max(0, BusinessHours::workingSecondsBetween($started, $at->lt($started) ? $started : $at, $row->window) - (int) $row->paused_total_seconds)
                         : 0);
 
                 $row->forceFill([
@@ -601,8 +602,11 @@ class LeadContactSlaService
             $due = $this->storageTime(CarbonImmutable::instance(
                 BusinessHours::addWorkingSeconds($from, (int) $locked->paused_remaining_seconds, $locked->window)
             ));
+            // The working time the hold lasted, kept so a later contact does not count it as time used.
+            $held = BusinessHours::workingSecondsBetween(CarbonImmutable::instance($locked->paused_at), $now, $locked->window);
 
             $locked->forceFill([
+                'paused_total_seconds' => (int) $locked->paused_total_seconds + $held,
                 'due_at' => $due,
                 'paused_at' => null,
                 'paused_by_user_id' => null,
