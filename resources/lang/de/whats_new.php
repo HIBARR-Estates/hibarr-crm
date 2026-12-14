@@ -143,10 +143,10 @@ return [
         'lead-rm-scope-pill' => [
             'title' => 'Leads, die Sie als Beziehungsmanager betreuen',
             'summary' => 'Ein neuer Filter über der Lead-Liste zeigt nur die Leads, die Sie als Beziehungsmanager betreuen.',
-            'body' => 'Wenn Sie Beziehungsmanager für Leads sind, die jemand anderem gehören, wählen Sie über der Lead-Liste Als Beziehungsmanager, um nur diese Leads zu sehen. Der Filter erscheint, sobald Sie für mindestens einen Lead Beziehungsmanager sind und Ihre Rolle mehr als die von Ihnen angelegten Leads zeigt. Sehen Sie über Ihrer Liste keine Filter, sind sie für Ihr Konto noch nicht eingeschaltet.',
+            'body' => 'Wenn Sie Beziehungsmanager für Leads sind, die jemand anderem gehören, wählen Sie über der Lead-Liste Von mir betreut, um nur diese Leads zu sehen. Der Filter erscheint, sobald Sie für mindestens einen Lead Beziehungsmanager sind und Ihre Rolle mehr als die von Ihnen angelegten Leads zeigt. Sehen Sie über Ihrer Liste keine Filter, sind sie für Ihr Konto noch nicht eingeschaltet.',
             'guide' => [
                 '1' => 'Öffnen Sie Leads.',
-                '2' => 'Wählen Sie über der Liste Als Beziehungsmanager.',
+                '2' => 'Wählen Sie über der Liste Von mir betreut.',
                 '3' => 'Öffnen Sie einen Lead, um den Stand zu sehen.',
             ],
         ],

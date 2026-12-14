@@ -4504,7 +4504,7 @@ return [
         'leads' => [
             'mine' => 'My leads',
             'referred' => 'Referred by me',
-            'managed' => 'As relationship manager',
+            'managed' => 'Managed by me',
             'team' => 'Team leads',
             'all' => 'All leads',
         ],

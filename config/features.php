@@ -65,8 +65,8 @@ return [
         // child of the flag named and is off-by-default behaviour-identical to before it.
         // Server-driven per-record access (can edit / delete / via team) drives the lead, deal, task and meeting UI.
         'crm.record-access-ui',
-        // Referrers see the leads they referred (referred_by_agent_id is their lead agent) in the Leads list,
-        // under Mine, and on the lead page: a view-only grant on an added / owned / both view_lead scope. Off: as before.
+        // Referrers see the leads they referred (referred_by_agent_id is their lead agent) in the Leads list
+        // (under the Referred by me pill, not Mine) and on the lead page: a view-only grant on an added / owned / both view_lead scope. Off: as before.
         'crm.lead-referrer-access',
         // Mine / Team / All scope pills on the entity lists, the remembered pill and the Mine default.
         'crm.record-scope-pills',

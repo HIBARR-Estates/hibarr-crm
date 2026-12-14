@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
+import { batchIds, mergeInitial, replaceRows } from "./slaMerge";
 
 type SlaMap = Record<number, ContactSla>;
 
@@ -33,13 +34,7 @@ export default function useLeadContactSlas(
     // after a batch fetch, so it never replaces a clock fetched since.
     useEffect(() => {
         if (!initial) return;
-        setSlas((prev) => {
-            const next: SlaMap = { ...(prev ?? {}) };
-            Object.entries(initial).forEach(([id, sla]) => {
-                if (!fetched.current.has(Number(id))) next[Number(id)] = sla;
-            });
-            return next;
-        });
+        setSlas((prev) => mergeInitial(prev, initial, fetched.current));
     }, [initial]);
 
     useEffect(() => {
@@ -49,10 +44,7 @@ export default function useLeadContactSlas(
 
         let cancelled = false;
         setPending(true);
-        const batches: number[][] = [];
-        for (let i = 0; i < ids.length; i += BATCH) {
-            batches.push(ids.slice(i, i + BATCH));
-        }
+        const batches = batchIds(ids, BATCH);
         const load = () =>
             Promise.all(
                 batches.map((batch) =>
@@ -76,12 +68,7 @@ export default function useLeadContactSlas(
                     {},
                     ...responses.map((response) => response.data?.data ?? {}),
                 );
-                setSlas((prev) => {
-                    // Replace these rows' clocks: one that has stopped is left out of the reply.
-                    const next: SlaMap = { ...(prev ?? {}) };
-                    ids.forEach((id) => delete next[id]);
-                    return { ...next, ...fresh };
-                });
+                setSlas((prev) => replaceRows(prev, ids, fresh));
             })
             .catch(() => {
                 /* keep what we had: rows fetched before keep their clock, new rows show none */

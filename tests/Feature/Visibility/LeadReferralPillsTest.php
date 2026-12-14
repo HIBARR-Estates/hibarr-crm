@@ -20,7 +20,7 @@ use Tests\TestCase;
 
 /**
  * Referred leads on the Leads list, through the real service and controller code:
- * - the My leads / Referred by me / As relationship manager / Team pills
+ * - the My leads / Referred by me / Managed by me / Team pills
  *   (LeadService::applyRecordScope);
  * - the row label and view-only row menu (LeadService::attachVisibleVia);
  * - the contact-clock batch endpoint (LeadContactController::contactSlas).

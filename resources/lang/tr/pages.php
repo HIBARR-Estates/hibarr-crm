@@ -4408,7 +4408,7 @@ return [
         'leads' => [
             'mine' => 'Leadlerim',
             'referred' => 'Benim yönlendirdiklerim',
-            'managed' => 'İlişki yöneticisi olarak',
+            'managed' => 'Benim yönettiklerim',
             'team' => 'Ekip leadleri',
             'all' => 'Tüm leadler',
         ],

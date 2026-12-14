@@ -745,7 +745,7 @@ class LeadService
      * The Mine / Team / All pill (crm.record-scope-pills). Only narrows the role scope applied
      * before it. Mine = leads I own, plus leads I added when my role lists those. Team = leads
      * owned by a teammate, minus any I manage as RM or referred. Referred by me = leads I
-     * referred. As relationship manager = leads I am RM of. A lead I only referred or only
+     * referred. Managed by me = leads I am RM of. A lead I only referred or only
      * manage shows under its own pill and All, nowhere else. All = no extra filter.
      */
     private function applyRecordScope(Builder $query, Request $request): void

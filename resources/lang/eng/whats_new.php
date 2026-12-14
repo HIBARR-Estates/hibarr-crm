@@ -152,10 +152,10 @@ return [
         'lead-rm-scope-pill' => [
             'title' => 'See the leads you\'re relationship manager for',
             'summary' => 'A new pill above the Leads list shows only the leads you look after as relationship manager.',
-            'body' => 'When you are relationship manager for leads that someone else owns, choose As relationship manager above the Leads list to see just those leads. The pill appears once you are relationship manager for at least one lead and your role lets you see more than the leads you added. If there are no pills above your list, they are not switched on for your account yet.',
+            'body' => 'When you are relationship manager for leads that someone else owns, choose Managed by me above the Leads list to see just those leads. The pill appears once you are relationship manager for at least one lead and your role lets you see more than the leads you added. If there are no pills above your list, they are not switched on for your account yet.',
             'guide' => [
                 '1' => 'Open Leads.',
-                '2' => 'Choose As relationship manager above the list.',
+                '2' => 'Choose Managed by me above the list.',
                 '3' => 'Open a lead to see how it is going.',
             ],
         ],

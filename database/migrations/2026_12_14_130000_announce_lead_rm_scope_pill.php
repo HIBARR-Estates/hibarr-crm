@@ -4,7 +4,7 @@ use App\Support\WhatsNew\FeatureAnnouncements;
 use Illuminate\Database\Migrations\Migration;
 
 /**
- * What's New entry for the "As relationship manager" pill on the Leads list. The pill also
+ * What's New entry for the "Managed by me" (relationship-manager) pill on the Leads list. The pill also
  * needs crm.record-scope-pills and a view_lead scope beyond added; an entry takes one flag and
  * one permission, so it is gated on the RM feature and the copy states those limits.
  * No published_at: it publishes when the migration runs.

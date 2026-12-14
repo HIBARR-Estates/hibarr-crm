@@ -4430,7 +4430,7 @@ return [
         'leads' => [
             'mine' => 'Meine Leads',
             'referred' => 'Von mir empfohlen',
-            'managed' => 'Als Beziehungsmanager',
+            'managed' => 'Von mir betreut',
             'team' => 'Team-Leads',
             'all' => 'Alle Leads',
         ],

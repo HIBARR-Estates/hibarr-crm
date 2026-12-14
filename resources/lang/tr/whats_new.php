@@ -143,10 +143,10 @@ return [
         'lead-rm-scope-pill' => [
             'title' => 'İlişki yöneticisi olduğunuz lead\'ler',
             'summary' => 'Lead listesinin üstündeki yeni seçenek, yalnızca ilişki yöneticisi olarak ilgilendiğiniz lead\'leri gösterir.',
-            'body' => 'Başkasına ait lead\'lerin ilişki yöneticisiyseniz, yalnızca bu lead\'leri görmek için Lead listesinin üstünden İlişki yöneticisi olarak seçeneğini seçin. Seçenek, en az bir lead\'in ilişki yöneticisi olduğunuzda ve rolünüz eklediğiniz lead\'lerden fazlasını gösterdiğinde görünür. Listenizin üstünde hiç seçenek yoksa, bunlar hesabınız için henüz açılmamıştır.',
+            'body' => 'Başkasına ait lead\'lerin ilişki yöneticisiyseniz, yalnızca bu lead\'leri görmek için Lead listesinin üstünden Benim yönettiklerim seçeneğini seçin. Seçenek, en az bir lead\'in ilişki yöneticisi olduğunuzda ve rolünüz eklediğiniz lead\'lerden fazlasını gösterdiğinde görünür. Listenizin üstünde hiç seçenek yoksa, bunlar hesabınız için henüz açılmamıştır.',
             'guide' => [
                 '1' => 'Lead\'leri açın.',
-                '2' => 'Listenin üstünden İlişki yöneticisi olarak seçeneğini seçin.',
+                '2' => 'Listenin üstünden Benim yönettiklerim seçeneğini seçin.',
                 '3' => 'Durumunu görmek için bir lead\'i açın.',
             ],
         ],
