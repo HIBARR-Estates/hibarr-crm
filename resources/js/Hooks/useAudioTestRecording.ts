@@ -99,6 +99,9 @@ export function useAudioTestRecording() {
 
     useEffect(
         () => () => {
+            // Unmounting mid-take: release the recorders' audio contexts and
+            // captured audio too, not just the tracks.
+            sessionRef.current?.recorders.forEach((recorder) => recorder.discard());
             releaseSession();
             revokeResult(resultRef.current);
         },

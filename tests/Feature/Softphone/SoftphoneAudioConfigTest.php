@@ -116,7 +116,7 @@ class SoftphoneAudioConfigTest extends TestCase
         $this->actingAsUser(isAdmin: true);
 
         $this->getJson(route('telephony.softphone.devices.audio-config', $line->id))
-            ->assertJsonPath('data.settings.mic_gain', 4.5);
+            ->assertJsonPath('data.settings.mic_gain', 1.5);
 
         $this->putJson(route('telephony.softphone.audio-configs.upsert', 'all'), ['settings' => ['mic_gain' => 9]])->assertOk();
 
@@ -232,7 +232,7 @@ class SoftphoneAudioConfigTest extends TestCase
 
         $this->getJson(route('telephony.softphone.audio-configs.index'))
             ->assertOk()
-            ->assertJsonPath('data.defaults.mic_gain', 4.5)
+            ->assertJsonPath('data.defaults.mic_gain', 1.5)
             ->assertJsonPath('data.all_lines.overrides.rnnoise', false)
             ->assertJsonPath('data.lines.0.overrides.mic_gain', 2)
             ->assertJsonPath('data.lines.0.effective.sources.rnnoise', 'all_lines');
@@ -270,7 +270,7 @@ class SoftphoneAudioConfigTest extends TestCase
         $this->storeConfig($foreignLine->id, ['mic_gain' => 13.0], self::OTHER_COMPANY_ID);
         $this->actingAsUser(isAdmin: true);
 
-        $this->assertEquals(4.5, SoftphoneAudioSettings::resolve(self::COMPANY_ID, $line->id)['settings']['mic_gain']);
+        $this->assertEquals(1.5, SoftphoneAudioSettings::resolve(self::COMPANY_ID, $line->id)['settings']['mic_gain']);
 
         $this->getJson(route('telephony.softphone.audio-configs.index'))
             ->assertJsonPath('data.all_lines.overrides', [])
