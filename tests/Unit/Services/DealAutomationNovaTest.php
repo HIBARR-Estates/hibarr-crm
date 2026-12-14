@@ -356,6 +356,36 @@ class DealAutomationNovaTest extends TestCase
         $this->assertSame(['partner@external.org', 'outsider@gmail.com'], $logs[0]['details']['skipped_recipients']);
     }
 
+    public function test_sends_a_message_whose_content_is_the_string_zero(): void
+    {
+        Http::fake([
+            'https://uns.test/v1/nova/send-sync' => Http::response(['success' => true, 'messageId' => 'nova-zero'], 200),
+        ]);
+
+        $owner = new User;
+        $owner->email = 'agent@hibarr.de';
+
+        $lead = new Lead;
+        $lead->id = 7;
+        $lead->company_id = 1;
+        $lead->setRelation('leadOwner', $owner);
+
+        $automation = new DealAutomation(['name' => 'Zero', 'subject_type' => DealAutomation::SUBJECT_LEAD]);
+        $automation->id = 11;
+
+        $action = new DealAutomationAction([
+            'action_type' => 'send_nova_message',
+            'content' => '0',
+            'recipient_types' => ['lead_owner'],
+        ]);
+
+        ['service' => $service, 'logs' => $logs] = $this->makeService();
+        $this->invokePerformAction($service, $lead, $action, $automation);
+
+        Http::assertSent(fn ($request) => $request['data']['message'] === '0');
+        $this->assertSame(DealAutomationLog::STATUS_SUCCESS, $logs[0]['status']);
+    }
+
     public function test_nova_email_helper_enforces_exact_hibarr_de_domain(): void
     {
         $this->assertTrue(AutomationFieldCatalog::isAllowedNovaEmail('Ayomide@HIBARR.de'));

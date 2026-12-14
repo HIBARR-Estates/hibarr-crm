@@ -407,6 +407,7 @@ class AutomationFieldCatalog
         'set_field_value' => ['field_name', 'field_value'],
         'lock_deal' => [],
         'send_email' => ['email_template_id', 'recipient_types', 'recipient_user_ids', 'recipient_emails'],
+        'send_nova_message' => ['title', 'content', 'recipient_types', 'recipient_user_ids', 'recipient_emails'],
         'create_task' => ['title', 'content', 'assignee_type', 'assignee_user_id', 'assigner_type', 'assigner_user_id', 'due_date_delta_value', 'due_date_delta_unit', 'due_time'],
         'create_note' => ['title', 'content', 'assigner_type', 'assigner_user_id'],
         'meta_conversion' => ['meta_event_name', 'meta_event_value', 'meta_event_value_source'],

@@ -11,7 +11,7 @@ import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import useTranslation from "@/Hooks/useTranslation";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { Automation } from "./types";
-import { actionTypeIcon, actionTypeLabel, triggerIcon, triggerLabel } from "./shared";
+import { actionTypeIcon, actionTypeName, triggerIcon, triggerLabel } from "./shared";
 import { describeConditionCount } from "./adapters/automationSummary";
 import { useAutomationWorkspace } from "./context/AutomationWorkspaceContext";
 import useAutomationMutations from "./hooks/useAutomationMutations";
@@ -283,7 +283,7 @@ export default function AutomationsList({ page, onPageChange, onOpenDetail, onEd
                                         }}
                                     >
                                         <Icon name={actionTypeIcon(act.action_type)} size={13} color={T.TEXT_MUTED} />
-                                        {td(actionTypeLabel(act.action_type))}
+                                        {actionTypeName(t, act.action_type)}
                                     </span>
                                 ))}
                             </span>
