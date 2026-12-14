@@ -149,6 +149,16 @@ return [
     ],
 
     'entries' => [
+        'lead-referrer-access' => [
+            'title' => 'Leads you referred, in your Leads list',
+            'summary' => 'Leads you referred now show in your Leads list, even when someone else owns them.',
+            'body' => 'When a lead is referred by you, it now appears in your Leads list and under My leads, marked Referred by me. You can open it to follow its progress. Editing it stays with its owner.',
+            'guide' => [
+                '1' => 'Open Leads.',
+                '2' => 'Choose My leads to see your own leads, including the ones you referred.',
+                '3' => 'Look for Referred by me under the owner, and open the lead to see how it is going.',
+            ],
+        ],
         'whats-new' => [
             'title' => "Introducing What's New",
             'summary' => 'One place to see what has been added to the CRM, how to use it, and a guided tour for each feature.',

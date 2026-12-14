@@ -140,6 +140,16 @@ return [
     ],
 
     'entries' => [
+        'lead-referrer-access' => [
+            'title' => 'Von Ihnen empfohlene Leads in Ihrer Lead-Liste',
+            'summary' => 'Von Ihnen empfohlene Leads erscheinen jetzt in Ihrer Lead-Liste, auch wenn sie jemand anderem gehören.',
+            'body' => 'Wenn ein Lead von Ihnen empfohlen wurde, erscheint er jetzt in Ihrer Lead-Liste und unter Meine Leads, markiert mit Von mir empfohlen. Sie können ihn öffnen und seinen Fortschritt verfolgen. Bearbeiten kann ihn weiterhin der Besitzer.',
+            'guide' => [
+                '1' => 'Öffnen Sie Leads.',
+                '2' => 'Wählen Sie Meine Leads, um Ihre eigenen Leads zu sehen, einschließlich der von Ihnen empfohlenen.',
+                '3' => 'Achten Sie unter dem Besitzer auf Von mir empfohlen und öffnen Sie den Lead, um den Stand zu sehen.',
+            ],
+        ],
         'whats-new' => [
             'title' => 'Neu: die Seite „Neuigkeiten“',
             'summary' => 'Ein Ort, an dem Sie sehen, was im CRM neu ist, wie man es nutzt, und zu jeder Funktion eine geführte Tour.',

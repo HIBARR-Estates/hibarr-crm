@@ -140,6 +140,16 @@ return [
     ],
 
     'entries' => [
+        'lead-referrer-access' => [
+            'title' => 'Yönlendirdiğiniz lead\'ler, Lead listenizde',
+            'summary' => 'Yönlendirdiğiniz lead\'ler artık başkasına ait olsalar bile Lead listenizde görünüyor.',
+            'body' => 'Sizin yönlendirdiğiniz bir lead artık Lead listenizde ve Leadlerim altında, Benim yönlendirdiğim etiketiyle görünür. İlerlemesini takip etmek için açabilirsiniz. Düzenleme yine lead sahibinde kalır.',
+            'guide' => [
+                '1' => 'Lead\'leri açın.',
+                '2' => 'Yönlendirdikleriniz dahil kendi lead\'lerinizi görmek için Leadlerim seçeneğini seçin.',
+                '3' => 'Sahibin altında Benim yönlendirdiğim etiketini bulun ve durumunu görmek için lead\'i açın.',
+            ],
+        ],
         'whats-new' => [
             'title' => 'Yenilikler sayfasıyla tanışın',
             'summary' => 'CRM\'e neyin eklendiğini, nasıl kullanılacağını ve her özellik için rehberli turu görebileceğiniz tek yer.',
