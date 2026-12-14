@@ -143,7 +143,7 @@ return [
         'lead-rm-scope-pill' => [
             'title' => 'Leads, die Sie als Beziehungsmanager betreuen',
             'summary' => 'Ein neuer Filter über der Lead-Liste zeigt nur die Leads, die Sie als Beziehungsmanager betreuen.',
-            'body' => 'Wenn Sie Beziehungsmanager für Leads sind, die jemand anderem gehören, wählen Sie über der Lead-Liste Als Beziehungsmanager, um nur diese Leads zu sehen. Der Filter erscheint, sobald Sie für mindestens einen Lead Beziehungsmanager sind.',
+            'body' => 'Wenn Sie Beziehungsmanager für Leads sind, die jemand anderem gehören, wählen Sie über der Lead-Liste Als Beziehungsmanager, um nur diese Leads zu sehen. Der Filter erscheint, sobald Sie für mindestens einen Lead Beziehungsmanager sind und Ihre Rolle mehr als die von Ihnen angelegten Leads zeigt. Sehen Sie über Ihrer Liste keine Filter, sind sie für Ihr Konto noch nicht eingeschaltet.',
             'guide' => [
                 '1' => 'Öffnen Sie Leads.',
                 '2' => 'Wählen Sie über der Liste Als Beziehungsmanager.',
@@ -156,8 +156,8 @@ return [
             'body' => 'Wenn ein Lead von Ihnen empfohlen wurde, erscheint er jetzt in Ihrer Lead-Liste und unter Meine Leads, markiert mit Von mir empfohlen. Sie können ihn öffnen und seinen Fortschritt verfolgen. Bearbeiten kann ihn weiterhin der Besitzer.',
             'guide' => [
                 '1' => 'Öffnen Sie Leads.',
-                '2' => 'Wählen Sie über der Liste Von mir empfohlen, um nur die von Ihnen empfohlenen Leads zu sehen. Meine Leads enthält sie ebenfalls.',
-                '3' => 'Achten Sie unter dem Besitzer auf Von mir empfohlen und öffnen Sie den Lead, um den Stand zu sehen.',
+                '2' => 'Wählen Sie über der Liste Von mir empfohlen, um nur die von Ihnen empfohlenen Leads zu sehen. Gibt es über der Liste keine Filter, stehen Ihre empfohlenen Leads mit den übrigen in der Liste.',
+                '3' => 'Öffnen Sie einen Lead, der mit Von mir empfohlen markiert ist.',
             ],
         ],
         'whats-new' => [

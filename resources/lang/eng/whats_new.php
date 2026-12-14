@@ -152,7 +152,7 @@ return [
         'lead-rm-scope-pill' => [
             'title' => 'See the leads you\'re relationship manager for',
             'summary' => 'A new pill above the Leads list shows only the leads you look after as relationship manager.',
-            'body' => 'When you are relationship manager for leads that someone else owns, choose As relationship manager above the Leads list to see just those leads. The pill appears once you are relationship manager for at least one lead.',
+            'body' => 'When you are relationship manager for leads that someone else owns, choose As relationship manager above the Leads list to see just those leads. The pill appears once you are relationship manager for at least one lead and your role lets you see more than the leads you added. If there are no pills above your list, they are not switched on for your account yet.',
             'guide' => [
                 '1' => 'Open Leads.',
                 '2' => 'Choose As relationship manager above the list.',
@@ -165,8 +165,8 @@ return [
             'body' => 'When a lead is referred by you, it now appears in your Leads list and under My leads, marked Referred by me. You can open it to follow its progress. Editing it stays with its owner.',
             'guide' => [
                 '1' => 'Open Leads.',
-                '2' => 'Choose Referred by me above the list to see only the leads you referred. My leads includes them too.',
-                '3' => 'Look for Referred by me under the owner, and open the lead to see how it is going.',
+                '2' => 'Choose Referred by me above the list to see only the leads you referred. If there are no pills above the list, your referred leads are in the list with the rest.',
+                '3' => 'Open a lead marked Referred by me.',
             ],
         ],
         'whats-new' => [

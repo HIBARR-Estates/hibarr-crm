@@ -392,7 +392,8 @@ class LeadService
         if ($user === null || $leads->isEmpty() || (! $grants && ! $referrals)) {
             return;
         }
-        if ((string) $user->permission('view_lead') === 'all') {
+        $scope = (string) $user->permission('view_lead');
+        if ($scope === 'all') {
             return;
         }
 
@@ -405,8 +406,18 @@ class LeadService
 
         foreach ($leads as $lead) {
             $owner = $lead->lead_owner !== null ? (int) $lead->lead_owner : null;
+            $mine = $owner === $me;
+            $added = (int) $lead->added_by === $me;
+            // Direct only when the viewer's own scope lists it: an owned-scope viewer who merely
+            // added a lead (or an added-scope owner) sees it through another grant.
+            $direct = match ($scope) {
+                'owned' => $mine,
+                'added' => $added,
+                'both' => $mine || $added,
+                default => false,
+            };
             $via = null;
-            if ($owner === $me || (int) $lead->added_by === $me) {
+            if ($direct) {
                 $via = null;
             } elseif (isset($managed[(int) $lead->id])) {
                 $via = 'rm';
@@ -418,8 +429,8 @@ class LeadService
             $lead->setAttribute('visible_via', $via);
             $lead->setAttribute('visible_team', $via === 'team' ? $team : null);
 
-            // What the row menu may offer for a lead seen only through a grant. Rows the viewer
-            // owns or added keep the role-based menu (null), as before.
+            // What the row menu may offer for a lead seen only through a grant. Rows the viewer's
+            // own scope lists keep the role-based menu (null), as before.
             $rules = ['added' => 'added_by', 'owned' => LeadAccess::OWNER_RULE];
             $lead->setAttribute('row_access', $via === null ? null : [
                 'can_edit' => PermissionService::checkAccess($user, 'edit_lead', $lead, $rules)['canAccess'],

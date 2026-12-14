@@ -5,7 +5,8 @@ use Illuminate\Database\Migrations\Migration;
 
 /**
  * What's New entry for the "As relationship manager" pill on the Leads list. The pill also
- * needs crm.record-scope-pills; an entry takes one flag, so it is gated on the RM feature.
+ * needs crm.record-scope-pills and a view_lead scope beyond added; an entry takes one flag and
+ * one permission, so it is gated on the RM feature and the copy states those limits.
  * No published_at: it publishes when the migration runs.
  * Copy: whats_new.entries.lead-rm-scope-pill.* in resources/lang/{eng,de,tr,ru}/whats_new.php.
  */

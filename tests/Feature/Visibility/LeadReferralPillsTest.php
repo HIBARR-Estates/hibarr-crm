@@ -154,6 +154,18 @@ class LeadReferralPillsTest extends TestCase
         $this->assertNull($via[5]['via']);
     }
 
+    public function test_a_referred_lead_the_viewer_only_added_is_labelled_under_an_owned_scope(): void
+    {
+        $this->actAs('owned');
+        // Lead 5 is owned by 99; the viewer added it but their scope lists only owned leads.
+        DB::table('leads')->where('id', 5)->update(['added_by' => 7]);
+
+        $via = $this->visibleVia([5]);
+
+        $this->assertSame('referral', $via[5]['via']);
+        $this->assertSame(['can_edit' => false, 'can_delete' => false], $via[5]['access']);
+    }
+
     // ── Contact-clock batch endpoint ─────────────────────────────────────
 
     public function test_endpoint_answers_only_the_leads_the_viewer_may_list(): void
@@ -183,6 +195,15 @@ class LeadReferralPillsTest extends TestCase
     public function test_endpoint_refuses_a_viewer_with_no_lead_access(): void
     {
         $this->actAs('none');
+        $this->fakeSlaService();
+
+        $this->expectException(HttpException::class);
+        $this->callEndpoint([1]);
+    }
+
+    public function test_endpoint_refuses_a_viewer_with_no_lead_permission_row(): void
+    {
+        $this->actAs('');
         $this->fakeSlaService();
 
         $this->expectException(HttpException::class);

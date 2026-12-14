@@ -2634,7 +2634,8 @@ class LeadContactController extends AccountBaseController
     public function contactSlas(Request $request)
     {
         $scope = (string) user()->permission('view_lead');
-        abort_403($scope === 'none');
+        // A missing permission row reads as '' and must not fall through unscoped.
+        abort_403(! in_array($scope, ['all', 'added', 'owned', 'both'], true));
 
         $ids = collect((array) $request->input('ids', []))
             ->map(fn ($id) => (int) $id)

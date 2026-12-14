@@ -26,10 +26,20 @@ export default function useLeadContactSlas(
     const [slas, setSlas] = useState<SlaMap | null>(initial ?? null);
     const [pending, setPending] = useState(false);
     const firstRows = useRef(rows);
+    // Rows whose clock came from the batch endpoint: newer than the first-load snapshot.
+    const fetched = useRef(new Set<number>());
 
-    // The deferred prop of the first load (later partial reloads keep it unchanged).
+    // The deferred prop of the first load (later partial reloads keep it unchanged). It can land
+    // after a batch fetch, so it never replaces a clock fetched since.
     useEffect(() => {
-        if (initial) setSlas((prev) => ({ ...(prev ?? {}), ...initial }));
+        if (!initial) return;
+        setSlas((prev) => {
+            const next: SlaMap = { ...(prev ?? {}) };
+            Object.entries(initial).forEach(([id, sla]) => {
+                if (!fetched.current.has(Number(id))) next[Number(id)] = sla;
+            });
+            return next;
+        });
     }, [initial]);
 
     useEffect(() => {
@@ -52,6 +62,7 @@ export default function useLeadContactSlas(
         )
             .then((responses) => {
                 if (cancelled) return;
+                ids.forEach((id) => fetched.current.add(id));
                 const fresh: SlaMap = Object.assign(
                     {},
                     ...responses.map((response) => response.data?.data ?? {}),
