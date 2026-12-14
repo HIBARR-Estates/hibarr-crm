@@ -269,6 +269,18 @@ class LeadAccessTest extends TestCase
         }
     }
 
+    public function test_referrer_can_view_a_lead_loaded_without_the_referral_column(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 5, addedBy: 6, referredBy: 40);
+
+        $partial = Lead::query()->select(['id', 'company_id', 'lead_owner', 'added_by'])->findOrFail(1);
+
+        $this->assertTrue($this->checkView($this->mockUser(30, 'owned'), $partial));
+    }
+
     public function test_referral_grant_is_view_only(): void
     {
         $this->enableFlags();

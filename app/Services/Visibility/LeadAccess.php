@@ -87,11 +87,22 @@ final class LeadAccess
 
     public static function isReferrer(Lead $lead, User $user): bool
     {
-        if (! self::referrerAccessEnabled() || $lead->referred_by_agent_id === null) {
+        if (! self::referrerAccessEnabled()) {
+            return false;
+        }
+        $agentIds = app(RecordVisibility::class)->agentIdsOf((int) $user->id);
+        if ($agentIds === []) {
             return false;
         }
 
-        return in_array((int) $lead->referred_by_agent_id, app(RecordVisibility::class)->agentIdsOf((int) $user->id), true);
+        // Callers may pass a lead selected without this column; read it rather than deny.
+        $referrer = array_key_exists('referred_by_agent_id', $lead->getAttributes())
+            ? $lead->getAttribute('referred_by_agent_id')
+            : ($lead->exists
+                ? $lead->newQueryWithoutScopes()->whereKey($lead->getKey())->value('referred_by_agent_id')
+                : null);
+
+        return $referrer !== null && in_array((int) $referrer, $agentIds, true);
     }
 
     /**
