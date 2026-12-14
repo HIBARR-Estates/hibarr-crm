@@ -107,12 +107,17 @@ final class LeadAccess
 
     /**
      * The Leads list's view_lead scope, as ONE nested where group: added = leads I added,
-     * owned = applyOwned(), both = either; each plus the leads I referred. `all` (or any
-     * other value) adds nothing.
+     * owned = applyOwned(), both = either; each plus the leads I referred. `all` adds nothing.
+     * Any other value (`none`, a missing permission row read as '') lists nothing: fail closed.
      */
     public static function applyListScope(Builder $query, User $user, string $scope): void
     {
+        if ($scope === 'all') {
+            return;
+        }
         if (! in_array($scope, ['added', 'owned', 'both'], true)) {
+            $query->whereRaw('1 = 0');
+
             return;
         }
 

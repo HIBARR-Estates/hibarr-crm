@@ -343,6 +343,20 @@ class LeadAccessTest extends TestCase
         }
     }
 
+    public function test_list_scope_lists_nothing_without_a_view_scope(): void
+    {
+        $this->enableFlags();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 30]);
+        $this->insertLead(1, owner: 30, addedBy: 30, referredBy: 40, companyId: 1);
+        $this->insertLead(2, owner: 5, addedBy: 6, companyId: 1);
+
+        foreach (['none', '', 'unexpected'] as $scope) {
+            $this->assertSame([], $this->listScopedIds($this->mockUser(30, $scope), $scope), $scope);
+        }
+        $this->assertEqualsCanonicalizing([1, 2], $this->listScopedIds($this->mockUser(30, 'all'), 'all'));
+    }
+
     /**
      * The Leads list's scope, as LeadService::applyPermissionScope() applies it.
      *
