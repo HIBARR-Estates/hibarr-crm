@@ -153,7 +153,7 @@ return [
         'lead-referrer-access' => [
             'title' => 'Von Ihnen empfohlene Leads in Ihrer Lead-Liste',
             'summary' => 'Von Ihnen empfohlene Leads erscheinen jetzt in Ihrer Lead-Liste, auch wenn sie jemand anderem gehören.',
-            'body' => 'Wenn ein Lead von Ihnen empfohlen wurde, erscheint er jetzt in Ihrer Lead-Liste und unter Meine Leads, markiert mit Von mir empfohlen. Sie können ihn öffnen und seinen Fortschritt verfolgen. Bearbeiten kann ihn weiterhin der Besitzer.',
+            'body' => 'Wenn ein Lead von Ihnen empfohlen wurde, erscheint er jetzt in Ihrer Lead-Liste unter Von mir empfohlen und ist dort entsprechend markiert. Sie können ihn öffnen und seinen Fortschritt verfolgen. Bearbeiten kann ihn weiterhin der Besitzer.',
             'guide' => [
                 '1' => 'Öffnen Sie Leads.',
                 '2' => 'Wählen Sie über der Liste Von mir empfohlen, um nur die von Ihnen empfohlenen Leads zu sehen. Gibt es über der Liste keine Filter, stehen Ihre empfohlenen Leads mit den übrigen in der Liste.',

@@ -745,8 +745,9 @@ class LeadService
      * The Mine / Team / All pill (crm.record-scope-pills). Only narrows the role scope applied
      * before it. Mine = leads I own, plus leads I added when my role lists those, plus leads I
      * manage as relationship manager. Team = leads owned by a teammate, minus any that are also
-     * mine through the RM link. Referred by me = leads I referred. As relationship manager =
-     * leads I am RM of. All = no extra filter.
+     * mine through the RM link and any I referred. Referred by me = leads I referred; they show
+     * under no other pill but All, unless I also own, added or manage them. As relationship
+     * manager = leads I am RM of. All = no extra filter.
      */
     private function applyRecordScope(Builder $query, Request $request): void
     {
@@ -779,7 +780,7 @@ class LeadService
             if ($managed !== null) {
                 $query->whereNotIn('leads.id', $managed);
             }
-            // Leads I referred are mine (under My leads), so Team leaves them out too.
+            // Leads I referred are listed under Referred by me only, so Team leaves them out.
             $myAgents = LeadAccess::referrerAccessEnabled() ? $rv->agentIdsOf($me) : [];
             if ($myAgents !== []) {
                 $query->where(fn ($w) => $w->whereNull('leads.referred_by_agent_id')
@@ -790,7 +791,7 @@ class LeadService
         }
 
         $addedToo = in_array((string) $user->permission('view_lead'), ['added', 'both'], true);
-        $query->where(function ($w) use ($me, $addedToo, $managed, $user) {
+        $query->where(function ($w) use ($me, $addedToo, $managed) {
             $w->where('leads.lead_owner', $me);
             if ($addedToo) {
                 $w->orWhere('leads.added_by', $me);
@@ -798,8 +799,7 @@ class LeadService
             if ($managed !== null) {
                 $w->orWhereIn('leads.id', $managed);
             }
-            // Leads I referred are mine too (crm.lead-referrer-access).
-            LeadAccess::orWhereReferred($w, $user);
+            // Leads I only referred are not mine: they sit under Referred by me alone.
         });
     }
 

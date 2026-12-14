@@ -162,7 +162,7 @@ return [
         'lead-referrer-access' => [
             'title' => 'Leads you referred, in your Leads list',
             'summary' => 'Leads you referred now show in your Leads list, even when someone else owns them.',
-            'body' => 'When a lead is referred by you, it now appears in your Leads list and under My leads, marked Referred by me. You can open it to follow its progress. Editing it stays with its owner.',
+            'body' => 'When a lead is referred by you, it now appears in your Leads list under Referred by me, and is marked Referred by me in the list. You can open it to follow its progress. Editing it stays with its owner.',
             'guide' => [
                 '1' => 'Open Leads.',
                 '2' => 'Choose Referred by me above the list to see only the leads you referred. If there are no pills above the list, your referred leads are in the list with the rest.',

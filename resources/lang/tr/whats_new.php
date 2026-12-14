@@ -153,7 +153,7 @@ return [
         'lead-referrer-access' => [
             'title' => 'Yönlendirdiğiniz lead\'ler, Lead listenizde',
             'summary' => 'Yönlendirdiğiniz lead\'ler artık başkasına ait olsalar bile Lead listenizde görünüyor.',
-            'body' => 'Sizin yönlendirdiğiniz bir lead artık Lead listenizde ve Leadlerim altında, Benim yönlendirdiğim etiketiyle görünür. İlerlemesini takip etmek için açabilirsiniz. Düzenleme yine lead sahibinde kalır.',
+            'body' => 'Sizin yönlendirdiğiniz bir lead artık Lead listenizde Benim yönlendirdiklerim altında, Benim yönlendirdiğim etiketiyle görünür. İlerlemesini takip etmek için açabilirsiniz. Düzenleme yine lead sahibinde kalır.',
             'guide' => [
                 '1' => 'Lead\'leri açın.',
                 '2' => 'Yalnızca yönlendirdiğiniz lead\'leri görmek için listenin üstünden Benim yönlendirdiklerim seçeneğini seçin. Listenin üstünde hiç seçenek yoksa, yönlendirdiğiniz lead\'ler diğerleriyle birlikte listededir.',

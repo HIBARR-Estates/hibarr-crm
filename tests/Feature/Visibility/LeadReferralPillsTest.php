@@ -83,7 +83,8 @@ class LeadReferralPillsTest extends TestCase
     {
         $this->actAs('owned');
 
-        $this->assertEqualsCanonicalizing([1, 2, 3, 5, 7], $this->pillIds('mine'));
+        // Referred leads (2, 5, 7) are listed only under Referred by me.
+        $this->assertEqualsCanonicalizing([1, 3], $this->pillIds('mine'));
         $this->assertEqualsCanonicalizing([2, 5, 7], $this->pillIds('referred'));
         $this->assertEqualsCanonicalizing([3], $this->pillIds('managed'));
         // Team never repeats the viewer's own: not the RM lead (3), not the referred one (2).
@@ -96,11 +97,20 @@ class LeadReferralPillsTest extends TestCase
         DB::table('leads')->where('id', 5)->update(['company_id' => 2]);
 
         // A where before the pill must still hold for the referred rows (no escaping OR).
-        $this->assertEqualsCanonicalizing([1, 2, 3, 7], $this->pillIds('mine', fn ($q) => $q->where('leads.company_id', 1)));
+        $this->assertEqualsCanonicalizing([1, 3], $this->pillIds('mine', fn ($q) => $q->where('leads.company_id', 1)));
         $this->assertEqualsCanonicalizing([2, 7], $this->pillIds('referred', fn ($q) => $q->where('leads.company_id', 1)));
     }
 
-    public function test_referred_leads_leave_my_leads_when_the_flag_is_off(): void
+    public function test_a_lead_the_viewer_owns_and_referred_stays_in_my_leads(): void
+    {
+        $this->actAs('owned');
+        DB::table('leads')->where('id', 1)->update(['referred_by_agent_id' => 40]);
+
+        $this->assertContains(1, $this->pillIds('mine'));
+        $this->assertContains(1, $this->pillIds('referred'));
+    }
+
+    public function test_the_referred_pill_does_not_filter_when_the_flag_is_off(): void
     {
         $this->setFeatureFlag('crm.lead-referrer-access', false);
         $this->app->forgetInstance(RecordVisibility::class);
