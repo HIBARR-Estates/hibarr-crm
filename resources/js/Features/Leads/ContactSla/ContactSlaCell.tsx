@@ -34,6 +34,8 @@ const PHASE_STYLE: Record<
     due_soon: { bg: T.AMBER_SOFT, border: T.AMBER_MID, color: T.AMBER },
     overdue: { bg: T.RED_SOFT, border: T.RED, color: T.RED },
     paused: { bg: T.SURFACE_2, border: T.BORDER, color: T.TEXT_MUTED },
+    manual_pause: { bg: T.SURFACE_2, border: T.BORDER, color: T.TEXT_MUTED },
+    scheduled: { bg: T.SURFACE_2, border: T.BORDER, color: T.TEXT_MUTED },
     met: { bg: T.GREEN_LIGHT, border: T.GREEN_MID, color: T.GREEN },
     met_late: { bg: T.AMBER_SOFT, border: T.AMBER_MID, color: T.AMBER },
 };
@@ -99,6 +101,8 @@ export default function ContactSlaCell({
         due_soon: formatClock(view.seconds),
         overdue: `${td("Overdue", { source: "en" })} ${formatClock(view.seconds)}`,
         paused: td("Paused", { source: "en" }),
+        manual_pause: `${td("On hold", { source: "en" })} ${formatClock(view.seconds)}`,
+        scheduled: td("Starts later", { source: "en" }),
         met: `${td("Contacted in", { source: "en" })} ${formatDurationShort(view.seconds)}`,
         met_late: `${td("Contacted late", { source: "en" })} (${formatDurationShort(view.seconds)})`,
     }[view.phase];
