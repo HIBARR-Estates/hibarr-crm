@@ -11,6 +11,7 @@ import SoftphoneCallPoolManager from "./SoftphoneCallPoolManager";
 import SoftphoneTimingManager from "./SoftphoneTimingManager";
 import SoftphoneRecordingsPanel from "./SoftphoneRecordingsPanel";
 import SoftphoneCallLogPanel from "./SoftphoneCallLogPanel";
+import SoftphoneAudioManager from "./SoftphoneAudioManager";
 import { canManageCalls } from "@/Hooks/useSoftphone";
 
 import "@/Components/Redesign/redesign.css";
@@ -18,7 +19,7 @@ import "@/Components/CallRecordingPlayer.css";
 import "./CallBridgeSettings.css";
 
 type TabKey = "lines" | "routing" | "calls" | "recordings";
-export const CALL_BRIDGE_TABS = ["lines", "routing", "timing", "calls", "recordings"] as const;
+export const CALL_BRIDGE_TABS = ["lines", "routing", "timing", "calls", "audio", "recordings"] as const;
 export type CallBridgeTab = (typeof CALL_BRIDGE_TABS)[number];
 
 interface DevicesResponse {
@@ -79,6 +80,11 @@ export default function CallBridge({
                   {
                       key: "calls" as const,
                       label: td("Calls", { source: "en" }),
+                      count: null as number | null,
+                  },
+                  {
+                      key: "audio" as const,
+                      label: t("pages.call_bridge.audio.tab"),
                       count: null as number | null,
                   },
               ]
@@ -151,6 +157,9 @@ export default function CallBridge({
                         </div>
                         <div className="cb-panel" id="calls" hidden={activeTab !== "calls"}>
                             {canManage && activeTab === "calls" && <SoftphoneCallLogPanel />}
+                        </div>
+                        <div className="cb-panel" id="audio" hidden={activeTab !== "audio"}>
+                            {canManage && activeTab === "audio" && <SoftphoneAudioManager />}
                         </div>
                         <div
                             className="cb-panel"

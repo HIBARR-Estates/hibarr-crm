@@ -232,7 +232,29 @@ function DetailBody({ entry, details, td, onRetried }: { entry: RunLogEntry; det
                 </>
             )}
 
-            {entry.channel !== "email" && entry.channel !== "meta" && (
+            {entry.channel === "nova" && (
+                <>
+                    <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}>
+                        {details.title && <Field label={td("Card title")} value={details.title} />}
+                        {Array.isArray(details.recipients) && details.recipients.length > 0 && (
+                            <Field label={td("Recipients")} value={details.recipients.join(", ")} />
+                        )}
+                        {Array.isArray(details.skipped_recipients) && details.skipped_recipients.length > 0 && (
+                            <Field label={td("Skipped (non-@hibarr.de)")} value={details.skipped_recipients.join(", ")} />
+                        )}
+                        {details.message_id && <Field label={td("Cliq message id")} value={details.message_id} />}
+                        {details.response_status != null && (
+                            <Field label={td("UNS response")} value={String(details.response_status)} />
+                        )}
+                    </div>
+
+                    {details.message && <RawBlock label={td("Message")} body={details.message} />}
+                    {details.error && <RawBlock label={td("Why it failed")} body={details.error} />}
+                    {details.response_body && <RawBlock label={td("UNS response body")} body={details.response_body} />}
+                </>
+            )}
+
+            {entry.channel !== "email" && entry.channel !== "meta" && entry.channel !== "nova" && (
                 <RawBlock label={td("Detail")} body={JSON.stringify(details, null, 2)} />
             )}
         </div>

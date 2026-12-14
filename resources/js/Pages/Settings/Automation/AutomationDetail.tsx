@@ -6,7 +6,7 @@ import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import useTranslation from "@/Hooks/useTranslation";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { Automation, AutomationFiredForRow } from "./types";
-import { actionTypeIcon, actionTypeLabel, statusToVariant, triggerIcon, triggerLabel } from "./shared";
+import { actionTypeIcon, actionTypeName, statusToVariant, triggerIcon, triggerLabel } from "./shared";
 import {
     describeAction,
     describeAutomationWait,
@@ -369,7 +369,7 @@ export default function AutomationDetail({ automation, onBack, onEditFlow }: Aut
                                 </span>
                                 <div className="min-w-0 flex-1">
                                     <div style={STEP_KICKER}>{`${t("app.automation.step")} ${i + 1}`}</div>
-                                    <div style={{ fontSize: 13, fontWeight: 600, color: T.TEXT }}>{td(actionTypeLabel(step.action_type))}</div>
+                                    <div style={{ fontSize: 13, fontWeight: 600, color: T.TEXT }}>{actionTypeName(t, step.action_type)}</div>
                                     {describeAction(step, catalog).map((line) => (
                                         <div key={line} style={STEP_LINE}>
                                             {td(line)}
