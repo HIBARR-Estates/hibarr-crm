@@ -153,6 +153,37 @@ class BusinessHours
     }
 
     /**
+     * The first moment at or after $from that is $time (HH:mm, local to the window) on a working day,
+     * kept inside that day's working period: a time before the period opens becomes its opening, and a
+     * time at or after its end cannot start a clock, so the next working day is used instead.
+     *
+     * @param  array<string, mixed>  $window
+     */
+    public static function nextTimeOfDay(DateTimeImmutable $from, string $time, array $window): DateTimeImmutable
+    {
+        [$hour, $minute] = array_map('intval', explode(':', $time));
+
+        foreach (self::segmentsFrom($from, $window) as [$start, $end]) {
+            $candidate = $start->setTime($hour, $minute);
+            if ($candidate < $start) {
+                $candidate = $start;
+            }
+            if ($candidate >= $end) {
+                continue;
+            }
+            if ($candidate >= $from) {
+                return $candidate;
+            }
+            // $from is inside this period and past the time: the clock may start right away.
+            if ($from < $end) {
+                return $from;
+            }
+        }
+
+        return $from;
+    }
+
+    /**
      * Working periods in order, starting with the one that contains or follows $from. Each is
      * [start, end] on the same local day.
      *

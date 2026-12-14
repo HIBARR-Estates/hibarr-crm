@@ -329,5 +329,15 @@ return [
                 '3' => 'Test kaydı bölümünde Tüm hatlar veya bir hat seçin, 10 sn kaydet\'e tıklayıp konuşun, ardından İşlenmiş sesi çal ve İşlenmemiş mikrofonu çal ile karşılaştırın. Kayıt tarayıcınızda kalır.',
             ],
         ],
+        'lead-contact-timer-hold-after-hours' => [
+            'title' => 'Temas zamanlayıcısını duraklatın ve mesai dışı yanıt süreleri',
+            'summary' => 'Müşteriden yanıt beklerken bir lead\'in temas zamanlayıcısını duraklatın ve mesai dışı gelen lead\'lerde başlangıç zamanını görün.',
+            'body' => 'Bir kanalın mesai saatleri dışında gelen lead\'ler artık kendi başlangıç saatine ve yanıt süresine sahip olabilir. Zamanlayıcı, geliş anından değil, sonraki iş gününde belirlenen saatte başlar. Yetkisi olanlar çalışan bir zamanlayıcıyı isteğe bağlı bir nedenle duraklatıp daha sonra sürdürebilir. Duraklatılan zamanlayıcı kalan süresini korur ve gecikmiş sayılmaz.',
+            'guide' => [
+                '1' => 'Temas zamanlayıcısı çalışan bir lead\'i açın. Yetkiniz varsa Zamanlayıcıyı duraklat\'a tıklayın, isterseniz bir neden yazın ve Duraklat\'a tıklayın.',
+                '2' => 'Duraklatılmışken banner, kimin ve neden duraklattığını gösterir. Hazır olduğunuzda Zamanlayıcıyı sürdür\'e tıklayın; kalan süre yeniden işlemeye başlar.',
+                '3' => 'Mesai dışı gelen bir lead için banner, zamanlayıcının ne zaman başlayacağını gösterir. O zamana kadar geri sayım yapılmaz.',
+            ],
+        ],
     ],
 ];

@@ -38,6 +38,30 @@ function sla(over: Partial<ContactSla> = {}): ContactSla {
     };
 }
 
+describe("slaView manual pause and after-hours start", () => {
+    test("a clock held by hand shows the frozen time left and never goes overdue", () => {
+        const held = sla({ manually_paused: true, remaining_working_seconds: 240 });
+        assert.deepEqual(slaView(held, NOW), { phase: "manual_pause", seconds: 240 });
+        // Long past the stored deadline, still held.
+        assert.deepEqual(slaView(held, NOW + 86_400_000), { phase: "manual_pause", seconds: 240 });
+    });
+
+    test("a held clock without a remaining figure falls back to the full limit", () => {
+        assert.deepEqual(slaView(sla({ manually_paused: true }), NOW), { phase: "manual_pause", seconds: 600 });
+    });
+
+    test("an after-hours lead waits for its start time before anything counts down", () => {
+        const waiting = sla({
+            after_hours: true,
+            starts_at: "2026-11-25T12:00:00Z",
+            due_at: "2026-11-25T12:10:00Z",
+        });
+        assert.deepEqual(slaView(waiting, NOW), { phase: "scheduled", seconds: 600 });
+        // Once the start time has passed it counts down as any running clock.
+        assert.equal(slaView(waiting, Date.parse("2026-11-25T12:05:00Z")).phase, "running");
+    });
+});
+
 describe("slaView", () => {
     test("waits for an owner before anything counts", () => {
         assert.deepEqual(slaView(sla({ status: "awaiting_owner", due_at: null }), NOW), {

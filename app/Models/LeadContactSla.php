@@ -25,6 +25,9 @@ class LeadContactSla extends BaseModel
 
     protected $casts = [
         'window' => 'array',
+        'after_hours' => 'array',
+        'paused_at' => 'datetime',
+        'paused_remaining_seconds' => 'integer',
         'started_at' => 'datetime',
         'due_at' => 'datetime',
         'breached_at' => 'datetime',

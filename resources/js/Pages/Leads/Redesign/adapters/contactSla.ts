@@ -31,6 +31,15 @@ export interface ContactSla {
     remaining_working_seconds?: number | null;
     /** When the working period at `server_now` ends: the countdown does not run past it. */
     window_closes_at?: string | null;
+    /** A person stopped the clock by hand: it holds `remaining_working_seconds` until resumed. */
+    manually_paused?: boolean;
+    paused_at?: string | null;
+    paused_by?: { id: number; name: string | null } | null;
+    pause_reason?: string | null;
+    /** The lead came in outside the channel's hours and follows the channel's after-hours rule. */
+    after_hours?: boolean;
+    /** When the clock starts, while that is still ahead (an after-hours lead's fixed start time). */
+    starts_at?: string | null;
     server_now: string;
 }
 
@@ -40,6 +49,8 @@ export type SlaPhase =
     | "due_soon"
     | "overdue"
     | "paused"
+    | "manual_pause"
+    | "scheduled"
     | "met"
     | "met_late";
 
@@ -67,6 +78,20 @@ export function slaView(sla: ContactSla, nowMs: number): SlaView {
             phase: sla.met_in_time === false ? "met_late" : "met",
             seconds: sla.elapsed_working_seconds ?? 0,
         };
+    }
+
+    if (sla.manually_paused) {
+        // Held by a person: the time left is frozen, and a held clock is never overdue.
+        return {
+            phase: "manual_pause",
+            seconds: Math.max(0, sla.remaining_working_seconds ?? sla.first_contact_seconds),
+        };
+    }
+
+    const startsAt = sla.starts_at ? Date.parse(sla.starts_at) : NaN;
+    if (Number.isFinite(startsAt) && startsAt > nowMs) {
+        // An after-hours lead: the clock has not started yet, so nothing counts down.
+        return { phase: "scheduled", seconds: sla.first_contact_seconds };
     }
 
     const due = sla.due_at ? Date.parse(sla.due_at) : NaN;

@@ -329,5 +329,15 @@ return [
                 '3' => 'Wählen Sie unter Testaufnahme Alle Leitungen oder eine Leitung, klicken Sie auf 10 s aufnehmen und sprechen Sie. Mit Bearbeitet abspielen und Unbearbeitetes Mikrofon abspielen vergleichen Sie. Die Aufnahme bleibt in Ihrem Browser.',
             ],
         ],
+        'lead-contact-timer-hold-after-hours' => [
+            'title' => 'Kontakt-Timer anhalten und Reaktionszeiten außerhalb der Arbeitszeiten',
+            'summary' => 'Halten Sie den Kontakt-Timer eines Leads an, wenn Sie auf den Kunden warten, und sehen Sie, wann er bei Leads außerhalb der Arbeitszeiten startet.',
+            'body' => 'Leads, die außerhalb der Arbeitszeiten eines Kanals eingehen, können jetzt eine eigene Startzeit und Reaktionszeit haben. Der Timer startet dann zu einer festen Uhrzeit am nächsten Arbeitstag und zählt nicht ab dem Eingang. Mit der nötigen Berechtigung können Sie einen laufenden Timer außerdem anhalten, optional mit Grund, und später fortsetzen. Ein angehaltener Timer behält seine Restzeit und gilt nicht als verspätet.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead mit laufendem Kontakt-Timer. Wenn Sie berechtigt sind, klicken Sie auf Timer anhalten, geben Sie optional einen Grund an und klicken Sie auf Anhalten.',
+                '2' => 'Solange der Timer angehalten ist, zeigt das Banner, wer ihn angehalten hat und warum. Klicken Sie auf Timer fortsetzen, dann läuft die Restzeit weiter.',
+                '3' => 'Bei einem Lead, der außerhalb der Arbeitszeiten eingegangen ist, zeigt das Banner, wann der Timer startet. Vorher läuft nichts ab.',
+            ],
+        ],
     ],
 ];

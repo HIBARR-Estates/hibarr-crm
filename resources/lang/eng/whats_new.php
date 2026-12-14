@@ -338,5 +338,15 @@ return [
                 '3' => 'In Test recording, choose All lines or a line, click Record 10 s and speak, then use Play processed and Play raw microphone to compare. The recording stays in your browser.',
             ],
         ],
+        'lead-contact-timer-hold-after-hours' => [
+            'title' => 'Hold the contact timer, and out-of-hours response times',
+            'summary' => 'Pause a lead\'s contact timer when you are waiting on the client, and see when it starts for leads that arrive out of hours.',
+            'body' => 'Leads that arrive outside a channel\'s working hours can now have their own start time and response time, so the timer starts at a set time on the next working day instead of counting from the moment they came in. People with permission can also pause a running timer, with an optional reason, and resume it later. A paused timer keeps the time it had left and is not marked late.',
+            'guide' => [
+                '1' => 'Open a lead whose contact timer is running. If you are allowed to, click Pause timer, add a reason if you like, and click Pause.',
+                '2' => 'While it is paused, the banner shows who paused it and why. Click Resume timer when you are ready and the remaining time starts counting again.',
+                '3' => 'For a lead that arrived out of hours, the banner shows when the timer starts. Nothing counts down until then.',
+            ],
+        ],
     ],
 ];

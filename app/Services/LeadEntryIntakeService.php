@@ -293,7 +293,57 @@ class LeadEntryIntakeService
             'first_contact_seconds' => (int) $sla['first_contact_seconds'],
             'recommended_method' => $sla['recommended_method'] ?? null,
             'window' => $sla['window'] ?? null,
+            'after_hours' => $this->validAfterHours($sla['after_hours'] ?? null, $sla['window'] ?? null, $leadId),
         ];
+    }
+
+    /**
+     * The after-hours rule of an SLA: a time of day inside the window the clock starts at, and/or its
+     * own time to first contact, for a lead that arrives outside the window. A malformed rule costs
+     * only itself (the lead is then handled like any other), never the SLA.
+     *
+     * @param  array<string, mixed>|null  $window
+     * @return array{start_time: ?string, first_contact_seconds: ?int}|null
+     */
+    private function validAfterHours(mixed $rule, ?array $window, int $leadId): ?array
+    {
+        if (! is_array($rule)) {
+            return null;
+        }
+
+        $validator = Validator::make($rule, [
+            'start_time' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'first_contact_seconds' => 'nullable|integer|min:1|max:604800',
+        ]);
+        $startTime = $rule['start_time'] ?? null;
+        $seconds = isset($rule['first_contact_seconds']) ? (int) $rule['first_contact_seconds'] : null;
+
+        $problem = match (true) {
+            $validator->fails() => 'it is malformed',
+            $window === null => 'the SLA has no window, so every lead is in hours',
+            $startTime !== null && ($startTime < $window['start'] || $startTime >= $window['end']) => 'its start time is outside the window',
+            $startTime === null && $seconds === null => null,
+            default => null,
+        };
+        if ($problem === null && $window !== null && $seconds !== null) {
+            $reach = BusinessHours::addWorkingSeconds(new \DateTimeImmutable('now'), $seconds, $window);
+            if ($reach > new \DateTimeImmutable('+1 year')) {
+                $problem = 'its working hours put the deadline over a year away';
+            }
+        }
+        if ($problem !== null) {
+            Log::warning('LeadEntryIntakeService: ignoring an after-hours rule because '.$problem, [
+                'lead_id' => $leadId,
+                'after_hours' => $rule,
+            ]);
+
+            return null;
+        }
+        if ($startTime === null && $seconds === null) {
+            return null;
+        }
+
+        return ['start_time' => $startTime, 'first_contact_seconds' => $seconds];
     }
 
     /** A whole number that fits an unsigned INT column, else null: a bad id costs the field, not the entry. */

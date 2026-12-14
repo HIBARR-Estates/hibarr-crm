@@ -1068,6 +1068,12 @@ class Module extends BaseModel
                 ],
                 [
                     'allowed_permissions' => Permission::ALL_NONE,
+                    'display_name' => 'Pause Lead Contact Timer',
+                    'is_custom' => 1,
+                    'name' => 'pause_lead_contact_timer',
+                ],
+                [
+                    'allowed_permissions' => Permission::ALL_NONE,
                     'display_name' => 'Manage Lead Custom Forms',
                     'is_custom' => 1,
                     'name' => 'manage_lead_custom_forms',
