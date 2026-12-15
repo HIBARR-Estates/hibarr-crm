@@ -603,7 +603,11 @@ class LeadContactSlaService
                 BusinessHours::addWorkingSeconds($from, (int) $locked->paused_remaining_seconds, $locked->window)
             ));
             // The working time the hold lasted, kept so a later contact does not count it as time used.
-            $held = BusinessHours::workingSecondsBetween(CarbonImmutable::instance($locked->paused_at), $now, $locked->window);
+            // Counted from the clock's start when the hold began before it (an after-hours start that was
+            // still ahead): that time was never part of the elapsed figure, so it must not be subtracted.
+            $pausedAt = CarbonImmutable::instance($locked->paused_at);
+            $holdFrom = $locked->started_at && $locked->started_at->gt($pausedAt) ? CarbonImmutable::instance($locked->started_at) : $pausedAt;
+            $held = BusinessHours::workingSecondsBetween($holdFrom, $now, $locked->window);
 
             $locked->forceFill([
                 'paused_total_seconds' => (int) $locked->paused_total_seconds + $held,

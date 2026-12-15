@@ -714,4 +714,23 @@ class LeadContactSlaServiceTest extends LeadEntryTestCase
         // 43 minutes since the start, 40 of them held: 3 minutes used.
         $this->assertSame(180, $this->sla($entry)->elapsed_working_seconds);
     }
+
+    public function test_a_hold_that_began_before_the_after_hours_start_does_not_count_the_time_before_it(): void
+    {
+        $this->setOwner(2);
+        // Saturday noon: starts Monday 10:00 with 30 minutes. The owner is assigned, so the clock is running
+        // but its start is still ahead.
+        $entry = $this->afterHoursEntry('2026-11-28 12:00:00', ['start_time' => '10:00', 'first_contact_seconds' => 1800]);
+        $row = $this->service->openForEntry($entry);
+
+        // Held at 09:30 and resumed at 09:40, both before the clock started: nothing was held.
+        $this->assertSame(LeadContactSlaService::PAUSE_OK, $this->service->pause($row, 3, null, CarbonImmutable::parse('2026-11-30 09:30:00', 'Europe/Berlin')));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-30 09:40:00', 'Europe/Berlin'));
+        $this->assertSame(0, $this->sla($entry)->paused_total_seconds);
+        $this->assertSame('2026-11-30 10:30:00', $this->berlin($this->sla($entry)->due_at));
+
+        $this->service->registerContact($this->leadId, 'call', 2, CarbonImmutable::parse('2026-11-30 10:05:00', 'Europe/Berlin'));
+
+        $this->assertSame(300, $this->sla($entry)->elapsed_working_seconds);
+    }
 }
