@@ -114,7 +114,9 @@ export function toWorkspaceNotePreview(note: Note, t?: Translate): WorkspaceNote
 }
 
 /** Permission scopes are "all" | "added" | "owned" | "both" | "none".
- * "added"/"owned" both mean "only your own notes"; "both" behaves as "all". */
+ * "added" = notes you wrote. "owned" = notes on a lead/deal you may edit (yours, or a
+ * teammate's through your team) — the page is only open to people who can see the record,
+ * so "owned" and "both" show the action and the server (`NoteAccess`) has the final say. */
 export function hasNoteScopeAccess(
     scope: string | undefined,
     isOwner: boolean,
@@ -122,6 +124,7 @@ export function hasNoteScopeAccess(
     return (
         scope === "all" ||
         scope === "both" ||
-        ((scope === "added" || scope === "owned") && isOwner)
+        scope === "owned" ||
+        (scope === "added" && isOwner)
     );
 }
