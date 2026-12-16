@@ -983,6 +983,8 @@ return [
             'paused' => 'Mesai saatleri dışında. Süre sınırı {{when}} tarihinde devam eder',
             'manual_pause' => 'Süre sınırı bekletiliyor: devam edince {{time}} kalır',
             'scheduled' => 'Mesai saatleri dışında gelen lead. Süre sınırı {{when}} tarihinde başlar',
+            'cell_on_hold' => 'Beklemede',
+            'cell_starts_later' => 'Daha sonra başlar',
             'paused_by' => '{{name}} tarafından {{when}} tarihinden beri bekletiliyor',
             'pause_reason' => 'Neden: {{reason}}',
             'after_hours' => 'Mesai dışı yanıt süresi',
