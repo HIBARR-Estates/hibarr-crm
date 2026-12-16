@@ -149,9 +149,20 @@ export default function EmployeesIndex({
             config={{ showTitle: true }}
         >
             <div className="mx-auto w-full max-w-screen-2xl space-y-4">
-                <p className="max-w-3xl text-xs leading-relaxed text-[#5b6472]">
-                    {t("app.impersonation.subtitle")}
-                </p>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <p className="max-w-3xl text-xs leading-relaxed text-[#5b6472]">
+                        {t("app.impersonation.subtitle")}
+                    </p>
+                    {/* The old employees page is server-rendered Blade, so
+                        this is a plain link (full page load), not an Inertia
+                        visit. */}
+                    <a
+                        href={route("employees.index")}
+                        className="dr-btn dr-btn-ghost dr-btn-sm no-underline"
+                    >
+                        {t("app.impersonation.oldEmployees")}
+                    </a>
+                </div>
 
                 <form
                     onSubmit={onSearch}
