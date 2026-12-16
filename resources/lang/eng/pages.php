@@ -1010,6 +1010,8 @@ return [
             'paused' => 'Outside working hours. The time limit resumes {{when}}',
             'manual_pause' => 'Time limit on hold: {{time}} left when it resumes',
             'scheduled' => 'Out-of-hours lead. The time limit starts {{when}}',
+            'cell_on_hold' => 'On hold',
+            'cell_starts_later' => 'Starts later',
             'paused_by' => 'On hold by {{name}} since {{when}}',
             'pause_reason' => 'Reason: {{reason}}',
             'after_hours' => 'Out-of-hours response time',

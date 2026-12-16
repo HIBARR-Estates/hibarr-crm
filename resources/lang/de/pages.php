@@ -1002,6 +1002,8 @@ return [
             'paused' => 'Außerhalb der Arbeitszeiten. Das Zeitlimit läuft weiter ab {{when}}',
             'manual_pause' => 'Zeitlimit angehalten: noch {{time}} nach dem Fortsetzen',
             'scheduled' => 'Lead außerhalb der Arbeitszeiten. Das Zeitlimit startet {{when}}',
+            'cell_on_hold' => 'Angehalten',
+            'cell_starts_later' => 'Startet später',
             'paused_by' => 'Angehalten von {{name}} seit {{when}}',
             'pause_reason' => 'Grund: {{reason}}',
             'after_hours' => 'Reaktionszeit außerhalb der Arbeitszeiten',
