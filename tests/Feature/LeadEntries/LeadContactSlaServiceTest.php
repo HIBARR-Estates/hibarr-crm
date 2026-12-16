@@ -500,4 +500,237 @@ class LeadContactSlaServiceTest extends LeadEntryTestCase
         $this->setFeatureFlag(LeadContactSlaService::FLAG, false);
         $this->assertSame([], $this->service->currentForMany([$this->leadId]));
     }
+
+    private const BERLIN_WEEKDAYS = ['timezone' => 'Europe/Berlin', 'days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00'];
+
+    /** The entry arrived at $arrivedBerlin (local time) and carries an after-hours rule. */
+    private function afterHoursEntry(string $arrivedBerlin, array $rule, int $seconds = 600): LeadEntry
+    {
+        $arrived = CarbonImmutable::parse($arrivedBerlin, 'Europe/Berlin');
+        $this->freeze($arrivedBerlin, 'Europe/Berlin');
+
+        return app(LeadEntryIntakeService::class)->store($this->leadId, $this->companyId, $this->entryPayload([
+            'uuid' => '0193a1c2-0000-7000-8000-000000000a01',
+            'occurred_at' => $arrived->utc()->format('Y-m-d\TH:i:s\Z'),
+            'sla' => [
+                'first_contact_seconds' => $seconds,
+                'recommended_method' => 'call',
+                'window' => self::BERLIN_WEEKDAYS,
+                'after_hours' => $rule,
+            ],
+        ]));
+    }
+
+    private function berlin($value): string
+    {
+        return CarbonImmutable::instance($value)->setTimezone('Europe/Berlin')->format('Y-m-d H:i:s');
+    }
+
+    public function test_an_out_of_hours_lead_starts_at_the_fixed_time_with_its_own_response_time(): void
+    {
+        $this->setOwner(2);
+        // Saturday noon: the channel is closed. Start Monday 10:00 and allow 30 minutes.
+        $entry = $this->afterHoursEntry('2026-11-28 12:00:00', ['start_time' => '10:00', 'first_contact_seconds' => 1800]);
+
+        $row = $this->service->openForEntry($entry);
+
+        $this->assertSame('running', $row->status);
+        $this->assertSame(1800, $row->first_contact_seconds);
+        $this->assertSame('2026-11-30 10:00:00', $this->berlin($row->started_at));
+        $this->assertSame('2026-11-30 10:30:00', $this->berlin($row->due_at));
+        $this->assertSame('10:00', $row->after_hours['start_time']);
+        $this->assertSame(600, $row->after_hours['normal_first_contact_seconds']);
+    }
+
+    public function test_an_out_of_hours_lead_without_its_own_response_time_keeps_the_channels(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->afterHoursEntry('2026-11-28 12:00:00', ['start_time' => '10:00', 'first_contact_seconds' => null]);
+
+        $row = $this->service->openForEntry($entry);
+
+        $this->assertSame(600, $row->first_contact_seconds);
+        $this->assertSame('2026-11-30 10:10:00', $this->berlin($row->due_at));
+    }
+
+    public function test_an_out_of_hours_lead_without_a_start_time_starts_at_assignment_with_its_own_time(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->afterHoursEntry('2026-11-28 12:00:00', ['start_time' => null, 'first_contact_seconds' => 1800]);
+
+        $row = $this->service->openForEntry($entry);
+
+        $this->assertSame(1800, $row->first_contact_seconds);
+        // Working time counts from when the channel next opens (Monday 09:00).
+        $this->assertSame('2026-11-30 09:30:00', $this->berlin($row->due_at));
+    }
+
+    public function test_a_lead_that_arrived_in_hours_ignores_the_after_hours_rule(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->afterHoursEntry('2026-11-25 10:00:00', ['start_time' => '16:00', 'first_contact_seconds' => 1800]);
+
+        $row = $this->service->openForEntry($entry);
+
+        $this->assertSame(600, $row->first_contact_seconds);
+        $this->assertNull($row->after_hours);
+        $this->assertSame('2026-11-25 10:10:00', $this->berlin($row->due_at));
+    }
+
+    public function test_an_out_of_hours_lead_assigned_later_still_waits_for_the_fixed_start(): void
+    {
+        $this->setOwner(null);
+        $entry = $this->afterHoursEntry('2026-11-28 12:00:00', ['start_time' => '10:00', 'first_contact_seconds' => 1800]);
+        $this->assertSame('awaiting_owner', $this->service->openForEntry($entry)->status);
+
+        // An agent picks it up on Monday at 09:20, before the fixed start.
+        $this->freeze('2026-11-30 09:20:00', 'Europe/Berlin');
+        $this->setOwner(3);
+        $this->service->ownerAssigned($this->lead());
+
+        $row = $this->sla($entry);
+        $this->assertSame('running', $row->status);
+        $this->assertSame('2026-11-30 10:00:00', $this->berlin($row->started_at));
+        $this->assertSame('2026-11-30 10:30:00', $this->berlin($row->due_at));
+        $present = $this->service->present($row, CarbonImmutable::parse('2026-11-30 09:30:00', 'Europe/Berlin'));
+        $this->assertTrue($present['after_hours']);
+        $this->assertSame('2026-11-30T10:00:00+01:00', CarbonImmutable::parse($present['starts_at'])->setTimezone('Europe/Berlin')->toIso8601String());
+        $this->assertSame(1800, $present['remaining_working_seconds']);
+    }
+
+    public function test_pausing_holds_the_time_left_and_resuming_moves_the_deadline(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+        $this->service->events = [];
+
+        // Four of the ten minutes are used.
+        $this->assertSame(LeadContactSlaService::PAUSE_OK, $this->service->pause($row, 3, '  Waiting for documents ', CarbonImmutable::parse('2026-11-25 10:04:00')));
+
+        $held = $this->sla($entry);
+        $this->assertSame('running', $held->status);
+        $this->assertSame(360, $held->paused_remaining_seconds);
+        $this->assertSame(3, $held->paused_by_user_id);
+        $this->assertSame('Waiting for documents', $held->pause_reason);
+
+        $present = $this->service->present($held, CarbonImmutable::parse('2026-11-25 11:00:00'));
+        $this->assertTrue($present['manually_paused']);
+        $this->assertFalse($present['breached']);
+        $this->assertFalse($present['paused']);
+        $this->assertSame(360, $present['remaining_working_seconds']);
+        $this->assertSame('User 3', $present['paused_by']['name'] ?? null);
+
+        // A held clock is never flagged, however late it gets.
+        $this->assertSame(0, $this->service->flagBreaches(CarbonImmutable::parse('2026-11-25 12:00:00')));
+
+        $this->assertSame(LeadContactSlaService::PAUSE_OK, $this->service->resume($held, 3, CarbonImmutable::parse('2026-11-25 11:00:00')));
+        $resumed = $this->sla($entry);
+        $this->assertNull($resumed->paused_at);
+        $this->assertNull($resumed->paused_remaining_seconds);
+        $this->assertNull($resumed->pause_reason);
+        $this->assertSame('2026-11-25 11:06:00', $resumed->due_at->format('Y-m-d H:i:s'));
+        $this->assertSame(['lead_contact_sla_paused', 'lead_contact_sla_resumed'], $this->service->slugs());
+        $this->assertSame(1, $this->service->flagBreaches(CarbonImmutable::parse('2026-11-25 11:06:30')));
+    }
+
+    public function test_a_clock_cannot_be_paused_twice_or_before_it_runs_and_a_running_one_cannot_be_resumed(): void
+    {
+        $this->setOwner(null);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+        $this->assertSame(LeadContactSlaService::PAUSE_NOT_RUNNING, $this->service->pause($row, 3));
+
+        $this->setOwner(2);
+        $this->service->ownerAssigned($this->lead());
+        $row = $this->sla($entry);
+        $this->assertSame(LeadContactSlaService::PAUSE_NOT_RUNNING, $this->service->resume($row, 3));
+        $this->assertSame(LeadContactSlaService::PAUSE_OK, $this->service->pause($row, 3, null, CarbonImmutable::parse('2026-11-25 10:01:00')));
+        $this->assertSame(LeadContactSlaService::PAUSE_ALREADY, $this->service->pause($row, 3, null, CarbonImmutable::parse('2026-11-25 10:02:00')));
+    }
+
+    public function test_an_overdue_clock_cannot_be_paused(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+
+        $this->assertSame(LeadContactSlaService::PAUSE_OVERDUE, $this->service->pause($row, 3, null, CarbonImmutable::parse('2026-11-25 10:10:00')));
+        $this->assertNull($this->sla($entry)->paused_at);
+    }
+
+    public function test_a_contact_made_while_the_clock_is_held_counts_as_in_time(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+        $this->service->pause($row, 3, 'Hold', CarbonImmutable::parse('2026-11-25 10:04:00'));
+
+        // Long past the original deadline, but the clock was held.
+        $ended = $this->service->registerContact($this->leadId, 'call', 2, CarbonImmutable::parse('2026-11-25 15:00:00'));
+
+        $this->assertSame(1, $ended);
+        $done = $this->sla($entry);
+        $this->assertSame('met', $done->status);
+        $this->assertTrue($done->met_in_time);
+        $this->assertSame(240, $done->elapsed_working_seconds);
+        $this->assertNull($done->paused_at);
+    }
+
+    public function test_a_contact_after_a_resume_records_the_time_used_not_the_time_held(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+
+        // Four minutes used, held for 56 minutes, resumed, contacted a minute later.
+        $this->service->pause($row, 3, 'Waiting for documents', CarbonImmutable::parse('2026-11-25 10:04:00'));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-25 11:00:00'));
+        $this->assertSame(3360, $this->sla($entry)->paused_total_seconds);
+
+        $this->service->registerContact($this->leadId, 'call', 2, CarbonImmutable::parse('2026-11-25 11:01:00'));
+
+        $done = $this->sla($entry);
+        $this->assertSame('met', $done->status);
+        $this->assertSame(300, $done->elapsed_working_seconds);
+        $this->assertTrue($done->met_in_time);
+    }
+
+    public function test_every_hold_is_taken_off_the_time_used(): void
+    {
+        $this->setOwner(2);
+        $entry = $this->entry();
+        $row = $this->service->openForEntry($entry);
+
+        $this->service->pause($row, 3, null, CarbonImmutable::parse('2026-11-25 10:01:00'));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-25 10:11:00'));
+        // Resumed at 10:11 with 9 minutes left: due 10:20. Hold again from 10:12 to 10:42.
+        $this->service->pause($this->sla($entry), 3, null, CarbonImmutable::parse('2026-11-25 10:12:00'));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-25 10:42:00'));
+        $this->assertSame(2400, $this->sla($entry)->paused_total_seconds);
+
+        $this->service->registerContact($this->leadId, 'call', 2, CarbonImmutable::parse('2026-11-25 10:43:00'));
+
+        // 43 minutes since the start, 40 of them held: 3 minutes used.
+        $this->assertSame(180, $this->sla($entry)->elapsed_working_seconds);
+    }
+
+    public function test_a_hold_that_began_before_the_after_hours_start_does_not_count_the_time_before_it(): void
+    {
+        $this->setOwner(2);
+        // Saturday noon: starts Monday 10:00 with 30 minutes. The owner is assigned, so the clock is running
+        // but its start is still ahead.
+        $entry = $this->afterHoursEntry('2026-11-28 12:00:00', ['start_time' => '10:00', 'first_contact_seconds' => 1800]);
+        $row = $this->service->openForEntry($entry);
+
+        // Held at 09:30 and resumed at 09:40, both before the clock started: nothing was held.
+        $this->assertSame(LeadContactSlaService::PAUSE_OK, $this->service->pause($row, 3, null, CarbonImmutable::parse('2026-11-30 09:30:00', 'Europe/Berlin')));
+        $this->service->resume($this->sla($entry), 3, CarbonImmutable::parse('2026-11-30 09:40:00', 'Europe/Berlin'));
+        $this->assertSame(0, $this->sla($entry)->paused_total_seconds);
+        $this->assertSame('2026-11-30 10:30:00', $this->berlin($this->sla($entry)->due_at));
+
+        $this->service->registerContact($this->leadId, 'call', 2, CarbonImmutable::parse('2026-11-30 10:05:00', 'Europe/Berlin'));
+
+        $this->assertSame(300, $this->sla($entry)->elapsed_working_seconds);
+    }
 }

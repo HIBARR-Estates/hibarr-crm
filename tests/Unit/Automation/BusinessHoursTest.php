@@ -189,4 +189,23 @@ class BusinessHoursTest extends TestCase
         // 75,000 days later at 10:00: the last working hour would fall on a date the walk never reaches.
         BusinessHours::workingSecondsBetween($from, $from->modify('+75000 days')->setTime(10, 0), $utc);
     }
+
+    /** @return array<string, array{0: string, 1: string, 2: string}> */
+    public static function timesOfDay(): array
+    {
+        return [
+            'a closed Saturday goes to Monday at that time' => ['2026-11-28 12:00', '10:00', 'Mon 2026-11-30 10:00:00'],
+            'after closing goes to the next working day' => ['2026-11-25 19:00', '10:00', 'Thu 2026-11-26 10:00:00'],
+            'before opening the same day' => ['2026-11-25 07:00', '10:00', 'Wed 2026-11-25 10:00:00'],
+            'a time before opening becomes the opening' => ['2026-11-28 12:00', '07:00', 'Mon 2026-11-30 09:00:00'],
+            'inside the period and already past the time starts right away' => ['2026-11-25 11:00', '10:00', 'Wed 2026-11-25 11:00:00'],
+            'Friday evening goes to Monday' => ['2026-11-27 18:30', '09:30', 'Mon 2026-11-30 09:30:00'],
+        ];
+    }
+
+    /** @dataProvider timesOfDay */
+    public function test_next_time_of_day(string $from, string $time, string $expected): void
+    {
+        $this->assertSame($expected, $this->show(BusinessHours::nextTimeOfDay($this->berlin($from), $time, self::WEEKDAYS)));
+    }
 }

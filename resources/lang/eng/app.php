@@ -543,6 +543,7 @@ return [
         'pipeline' => 'Pipeline',
     ],
     'settingsHub' => [
+        'oldSettings' => 'Old settings page',
         'packagesDesc' => 'Create and price packages, and set how each one pays commission.',
         'automationDesc' => 'Manage email templates and automations that run on leads, deals and meetings.',
         'leadsDesc' => 'Company defaults for how leads are handled, including sources, statuses, and first-contact timing.',
@@ -560,6 +561,7 @@ return [
         'employeesDesc' => 'Find employees and sign in as one of them to see the app from their account.',
     ],
     'impersonation' => [
+        'oldEmployees' => 'Old employees page',
         'subtitle' => 'Sign in as an employee to use the application with their permissions. You can return to your own account at any time.',
         'searchPlaceholder' => 'Search name, email, or employee ID',
         'allDepartments' => 'All departments',

@@ -27,6 +27,7 @@ use App\Models\Deal;
 use App\Models\DealExpose;
 use App\Models\DealFollowUp;
 use App\Models\Lead;
+use App\Models\LeadContactSla;
 use App\Models\LeadAgent;
 use App\Models\LeadCategory;
 use App\Models\LeadCustomForm;
@@ -2623,6 +2624,95 @@ class LeadContactController extends AccountBaseController
         return response()->json([
             'status' => 'success',
             'data' => app(\App\Services\LeadContactSlaService::class)->currentFor((int) $lead->id),
+        ]);
+    }
+
+    /**
+     * Stops a running first-contact clock by hand (JSON). Needs pause_lead_contact_timer on top of being
+     * able to see the lead. Answers with the clock as it now is, so the page can show it without a reload.
+     */
+    public function pauseContactSla(Request $request, $leadId, $slaId)
+    {
+        $request->validate(['reason' => 'nullable|string|max:500']);
+
+        return $this->changeContactSla($leadId, $slaId, fn (LeadContactSlaService $service, LeadContactSla $row) => $service->pause(
+            $row,
+            (int) user()->id,
+            $request->input('reason')
+        ));
+    }
+
+    /** Resumes a clock stopped by hand (JSON). Same permission as pausing it. */
+    public function resumeContactSla(Request $request, $leadId, $slaId)
+    {
+        return $this->changeContactSla($leadId, $slaId, fn (LeadContactSlaService $service, LeadContactSla $row) => $service->resume(
+            $row,
+            (int) user()->id
+        ));
+    }
+
+    private function changeContactSla($leadId, $slaId, callable $change)
+    {
+        $lead = Lead::findOrFail($leadId);
+        $access = PermissionService::checkAccess(user(), 'view_lead', $lead, [
+            'added' => 'added_by',
+            'owned' => 'lead_owner',
+        ]);
+        abort_403(! $access['canAccess'] || user()->permission('pause_lead_contact_timer') !== 'all');
+
+        $service = app(LeadContactSlaService::class);
+        if (! LeadContactSlaService::enabled()) {
+            return response()->json(['status' => 'error', 'message' => __('messages.leadContactSla.disabled')], 409);
+        }
+
+        $row = LeadContactSla::withoutGlobalScopes()
+            ->where('lead_id', $lead->id)
+            ->where('company_id', $lead->company_id)
+            ->whereKey($slaId)
+            ->firstOrFail();
+
+        $outcome = $change($service, $row);
+        if ($outcome !== LeadContactSlaService::PAUSE_OK) {
+            return response()->json([
+                'status' => 'error',
+                'code' => $outcome,
+                'message' => __('messages.leadContactSla.'.$outcome),
+                'data' => $service->present($row->fresh()),
+            ], 409);
+        }
+
+        return response()->json(['status' => 'success', 'data' => $service->present($row->fresh())]);
+    }
+
+    /**
+     * The contact clocks of a page of Leads list rows, for the list to refresh them in the
+     * background after a partial reload. Only leads the viewer may list are answered; at most
+     * one page (200) per call.
+     */
+    public function contactSlas(Request $request)
+    {
+        $scope = (string) user()->permission('view_lead');
+        // A missing permission row reads as '' and must not fall through unscoped.
+        abort_403(! in_array($scope, ['all', 'added', 'owned', 'both'], true));
+
+        $ids = collect((array) $request->input('ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->take(200)
+            ->values()
+            ->all();
+
+        if ($ids === [] || ! LeadContactSlaService::enabled()) {
+            return response()->json(['status' => 'success', 'data' => (object) []]);
+        }
+
+        $query = Lead::query()->whereIn('leads.id', $ids);
+        \App\Services\Visibility\LeadAccess::applyListScope($query, user(), $scope);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => (object) $this->contactSlasFor($query->pluck('leads.id')->map(fn ($id) => ['id' => (int) $id])),
         ]);
     }
 

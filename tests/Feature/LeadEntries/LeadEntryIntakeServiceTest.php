@@ -273,6 +273,49 @@ class LeadEntryIntakeServiceTest extends LeadEntryTestCase
         $this->assertNull($entry->sla);
     }
 
+    /** @param array<string, mixed>|null $afterHours */
+    private function afterHoursSla(?array $afterHours, ?array $window, string $uuidTail): ?array
+    {
+        $entry = $this->intake()->store($this->leadId, $this->companyId, $this->entryPayload([
+            'uuid' => '0193a1c2-0000-7000-8000-0000000000'.$uuidTail,
+            'sla' => [
+                'first_contact_seconds' => 300,
+                'window' => $window,
+                'after_hours' => $afterHours,
+            ],
+        ]));
+        $this->assertNotNull($entry);
+        $this->assertNotNull($entry->sla);
+
+        return $entry->sla['after_hours'] ?? null;
+    }
+
+    public function test_an_after_hours_rule_inside_the_window_is_kept(): void
+    {
+        $window = ['timezone' => 'Europe/Berlin', 'days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00'];
+
+        $this->assertSame(
+            ['start_time' => '10:00', 'first_contact_seconds' => 1800],
+            $this->afterHoursSla(['start_time' => '10:00', 'first_contact_seconds' => 1800], $window, 'e1'),
+        );
+        $this->assertSame(
+            ['start_time' => null, 'first_contact_seconds' => 1800],
+            $this->afterHoursSla(['start_time' => null, 'first_contact_seconds' => 1800], $window, 'e2'),
+        );
+    }
+
+    public function test_a_bad_after_hours_rule_costs_only_the_rule_not_the_clock(): void
+    {
+        $window = ['timezone' => 'Europe/Berlin', 'days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00'];
+
+        // Start outside the window, a malformed time, and an out-of-range response time.
+        $this->assertNull($this->afterHoursSla(['start_time' => '20:00', 'first_contact_seconds' => 600], $window, 'e3'));
+        $this->assertNull($this->afterHoursSla(['start_time' => '9am', 'first_contact_seconds' => 600], $window, 'e4'));
+        $this->assertNull($this->afterHoursSla(['start_time' => '10:00', 'first_contact_seconds' => 0], $window, 'e5'));
+        // No window: every lead is in hours, so there is nothing to apply it to.
+        $this->assertNull($this->afterHoursSla(['start_time' => '10:00', 'first_contact_seconds' => 600], null, 'e6'));
+    }
+
     public function test_values_that_do_not_fit_a_typed_column_cost_the_field_not_the_entry(): void
     {
         $entry = $this->intake()->receive($this->leadId, $this->companyId, $this->entryPayload([

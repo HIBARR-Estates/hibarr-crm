@@ -4,7 +4,9 @@ namespace App\Services\Visibility;
 
 use App\Models\Lead;
 use App\Models\User;
+use App\Support\FeatureFlags;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 final class LeadAccess
 {
@@ -70,5 +72,77 @@ final class LeadAccess
                 $w->orWhereIn("$table.id", $rv->managedLeadIds((int) $user->id));
             }
         });
+    }
+
+    /**
+     * Referrers see the leads they referred (crm.lead-referrer-access): a view-only grant,
+     * for the Leads list and the lead page, to a user whose lead agent is the lead's
+     * referred_by_agent_id. Unlike the team and RM grants it extends every scope that is
+     * not none: added, owned and both.
+     */
+    public static function referrerAccessEnabled(): bool
+    {
+        return FeatureFlags::enabled('crm.lead-referrer-access');
+    }
+
+    public static function isReferrer(Lead $lead, User $user): bool
+    {
+        if (! self::referrerAccessEnabled()) {
+            return false;
+        }
+        $agentIds = app(RecordVisibility::class)->agentIdsOf((int) $user->id);
+        if ($agentIds === []) {
+            return false;
+        }
+
+        // Callers may pass a lead selected without this column; read it rather than deny.
+        $referrer = array_key_exists('referred_by_agent_id', $lead->getAttributes())
+            ? $lead->getAttribute('referred_by_agent_id')
+            : ($lead->exists
+                ? $lead->newQueryWithoutScopes()->whereKey($lead->getKey())->value('referred_by_agent_id')
+                : null);
+
+        return $referrer !== null && in_array((int) $referrer, $agentIds, true);
+    }
+
+    /**
+     * The Leads list's view_lead scope, as ONE nested where group: added = leads I added,
+     * owned = applyOwned(), both = either; each plus the leads I referred. `all` adds nothing.
+     * Any other value (`none`, a missing permission row read as '') lists nothing: fail closed.
+     */
+    public static function applyListScope(Builder $query, User $user, string $scope): void
+    {
+        if ($scope === 'all') {
+            return;
+        }
+        if (! in_array($scope, ['added', 'owned', 'both'], true)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        $query->where(function ($q) use ($user, $scope) {
+            if ($scope === 'added') {
+                $q->where('leads.added_by', $user->id);
+            } else {
+                self::applyOwned($q, $user, Ability::View);
+                if ($scope === 'both') {
+                    $q->orWhere('leads.added_by', $user->id);
+                }
+            }
+            self::orWhereReferred($q, $user);
+        });
+    }
+
+    /** ORs "referred by me" into an open where group; a no-op while the flag is off. */
+    public static function orWhereReferred(Builder|QueryBuilder $q, User $user, string $table = 'leads'): void
+    {
+        if (! self::referrerAccessEnabled()) {
+            return;
+        }
+        $ids = app(RecordVisibility::class)->agentIdsOf((int) $user->id);
+        if ($ids !== []) {
+            $q->orWhereIn("$table.referred_by_agent_id", $ids);
+        }
     }
 }

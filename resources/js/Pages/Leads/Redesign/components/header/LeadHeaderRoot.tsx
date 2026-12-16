@@ -14,6 +14,7 @@ import type { MoreMenuActionId } from "../../config/moreMenuItems";
 import useLeadInfoFieldUpdate from "../../hooks/useLeadInfoFieldUpdate";
 import LeadAvatarButton from "./LeadAvatarButton";
 import LeadOwnerCard from "./LeadOwnerCard";
+import LeadReferrerCard from "./LeadReferrerCard";
 import LeadRelationshipManagers from "./LeadRelationshipManagers";
 import LifecycleBanner from "./LifecycleBanner";
 import MoreMenu from "./MoreMenu";
@@ -162,6 +163,7 @@ export default function LeadHeaderRoot({
 
                 <LeadRelationshipManagers leadId={lead.id} ownerUserId={lead.lead_owner?.id ?? null} />
                 <LeadOwnerCard lead={lead} canEdit={canEditOwner} />
+                <LeadReferrerCard lead={lead} />
             </header>
 
             {showQualification ? (

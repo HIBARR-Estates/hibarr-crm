@@ -703,4 +703,11 @@ return [
     'meetingContactNoPhone' => ':name has no phone number, so a phone meeting can\'t be set up. Add one to the lead, or choose another way to meet.',
     'meetingContactNoWay' => ':name has no email address or phone number, so there is no way to reach them. Add one to the lead before scheduling a meeting.',
 
+    'leadContactSla' => [
+        'disabled' => 'The first-contact timer is switched off.',
+        'not_running' => 'This timer is not running.',
+        'already_paused' => 'This timer is already paused.',
+        'overdue' => 'This timer has already run out, so it can\'t be paused.',
+    ],
+
 ];

@@ -2,7 +2,8 @@ import { useCallback, useEffect } from "react";
 import { router } from "@inertiajs/react";
 import { mergeQueryParams } from "@/lib/inertiaQuery";
 
-export type RecordScopeKey = "mine" | "team" | "all";
+/** `referred` and `managed` are offered on the leads list only. */
+export type RecordScopeKey = "mine" | "referred" | "managed" | "team" | "all";
 export type RecordScopeEntity =
     | "leads"
     | "tasks"
