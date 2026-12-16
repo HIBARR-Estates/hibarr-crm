@@ -994,6 +994,7 @@ return [
     'default' => 'Varsayılan',
     'designation' => 'Ünvan',
     'impersonation' => [
+        'oldEmployees' => 'Eski çalışanlar sayfası',
         'allDepartments' => 'Tüm departmanlar',
         'allDesignations' => 'Tüm ünvanlar',
         'allRoles' => 'Tüm roller',
@@ -1021,6 +1022,7 @@ return [
     'pushNotification' => 'Anlık bildirim',
     'remove' => 'Kaldır',
     'settingsHub' => [
+        'oldSettings' => 'Eski ayarlar sayfası',
         'automationDesc' => 'Potansiyel müşteriler, fırsatlar ve toplantılarda çalışan e-posta şablonlarını ve otomasyonları yönetin.',
         'comingSoon' => 'Yakında',
         'connected' => 'Bağlı',

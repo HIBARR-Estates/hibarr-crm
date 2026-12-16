@@ -22,6 +22,7 @@ import {
     TeamOutlined,
     FileDoneOutlined,
     ReloadOutlined,
+    HistoryOutlined,
 } from "@ant-design/icons";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import TaskCategoryManager from "./TaskCategoryManager";
@@ -328,6 +329,20 @@ export default function SettingsIndex({ pageTitle }: { pageTitle: string }) {
             config={{ showTitle: true }}
         >
             <div className="max-w-screen-2xl mx-auto w-full">
+                {canManageCompanySettings && (
+                    <div className="flex justify-end mb-4">
+                        {/* The old settings page is server-rendered Blade, so
+                            this is a plain link (full page load), not an
+                            Inertia visit. */}
+                        <a
+                            href={route("settings.index")}
+                            className="inline-flex items-center gap-2 rounded-md border border-[#e2e5ea] bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:border-[#1890ff] hover:text-[#1890ff]"
+                        >
+                            <HistoryOutlined />
+                            {t("app.settingsHub.oldSettings")}
+                        </a>
+                    </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {cards.map((card) => (
                         <div
