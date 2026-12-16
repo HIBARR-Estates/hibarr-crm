@@ -5621,6 +5621,7 @@ return [
             'owner_you' => 'Ihr Lead',
             'owner_name' => 'Inhaber: {{name}}',
             'no_owner' => 'Kein Inhaber',
+            'referred_by' => 'Empfohlen von {{name}}',
             'best_time' => 'beste Zeit: {{time}}',
             'call' => 'Anrufen',
             'new_activity' => 'Neue Aktivität',

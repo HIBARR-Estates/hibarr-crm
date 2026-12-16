@@ -5658,6 +5658,7 @@ return [
             'owner_you' => 'Ваш лид',
             'owner_name' => 'Владелец: {{name}}',
             'no_owner' => 'Нет владельца',
+            'referred_by' => 'Рекомендовал: {{name}}',
             'best_time' => 'лучшее время: {{time}}',
             'call' => 'Позвонить',
             'new_activity' => 'Новая активность',
