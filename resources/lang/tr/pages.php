@@ -5599,6 +5599,7 @@ return [
             'owner_you' => 'Sizin lead\'iniz',
             'owner_name' => 'Sahibi: {{name}}',
             'no_owner' => 'Sahibi yok',
+            'referred_by' => 'Yönlendiren: {{name}}',
             'best_time' => 'en uygun zaman: {{time}}',
             'call' => 'Ara',
             'new_activity' => 'Yeni aktivite',

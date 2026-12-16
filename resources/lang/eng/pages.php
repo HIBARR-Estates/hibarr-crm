@@ -5695,6 +5695,7 @@ return [
             'owner_you' => 'You own',
             'owner_name' => 'Owner: {{name}}',
             'no_owner' => 'No owner',
+            'referred_by' => 'Referred by {{name}}',
             'best_time' => 'best time: {{time}}',
             'call' => 'Call',
             'new_activity' => 'New activity',
