@@ -431,7 +431,34 @@ return [
             'body' => 'The Construction Projects list has four columns plus a menu instead of eight, a developer\'s project table has four, and its offers table has three. The location, status and price are grouped under the project, and the actions are in the menu at the end of each row.',
             'guide' => [
                 '1' => 'Open Properties and the Construction Projects tab, or open a developer. Each project row shows the name with its reference, the location, the status with the starting price, and the inventory.',
-                '2' => 'Use the menu at the end of the row to view, edit, set up the expose or delete a project.',
+                '2' => 'Use the menu at the end of the row to view, edit or set up the expose for a project. Projects are deleted from the Construction Projects list.',
+            ],
+        ],
+        'requests-table-v2' => [
+            'title' => 'Request queues without sideways scrolling',
+            'summary' => 'Availability, edit access and publish requests now fit your screen, with Approve and Deny as buttons.',
+            'body' => 'The three request queues have four columns plus the action buttons instead of seven. The requesting and responsible agents share one cell, status and date share another, and View details is in the menu at the end of the row. Approve and Deny (Reject for publish requests) stay as buttons on rows you can answer.',
+            'guide' => [
+                '1' => 'Open Availability requests, Edit access requests or Publish requests from Properties. Each row shows the property, the agents, the message, and the status with its date.',
+                '2' => 'On a pending row, click Approve or Deny. Use the menu at the end of the row to see the full request.',
+            ],
+        ],
+        'crm-events-table-v2' => [
+            'title' => 'CRM events log without sideways scrolling',
+            'summary' => 'The CRM events log now fits your screen, with related details read together.',
+            'body' => 'The CRM events log has five columns instead of nine. The event name reads with its message, the origin with its source, the direction with its status, and the user with the record it touched. Sorting by Occurred still works.',
+            'guide' => [
+                '1' => 'Open CRM events. Each row shows the event and its message, the origin and source, the direction and status, the user and the record, and when it happened.',
+                '2' => 'Click the Occurred header to sort, and hover the time to see the exact date.',
+            ],
+        ],
+        'reports-table-v2' => [
+            'title' => 'Saved summaries and locations without sideways scrolling',
+            'summary' => 'Saved AI summaries and project locations now fit your screen.',
+            'body' => 'Saved AI summaries have three columns plus a menu instead of five, with the author and date together and View and Delete in the menu. Project locations have three columns plus a menu instead of seven: the country keeps its own column, and the attraction, infrastructure and airport counts sit under the location name.',
+            'guide' => [
+                '1' => 'Open Reports, then Saved AI Summaries, or open Project Locations. Each row shows the main details together.',
+                '2' => 'Use the menu at the end of the row for View, Edit or Delete.',
             ],
         ],
     ],

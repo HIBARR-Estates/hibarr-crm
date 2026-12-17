@@ -422,7 +422,34 @@ return [
             'body' => 'Die Liste der Bauprojekte hat vier Spalten plus Menü statt acht, die Projekttabelle eines Bauträgers vier und seine Angebotstabelle drei. Standort, Status und Preis stehen gebündelt beim Projekt, die Aktionen im Menü am Ende jeder Zeile.',
             'guide' => [
                 '1' => 'Öffnen Sie Objekte und den Reiter Bauprojekte oder öffnen Sie einen Bauträger. Jede Projektzeile zeigt den Namen mit Referenz, den Standort, den Status mit dem Startpreis und den Bestand.',
-                '2' => 'Im Menü am Zeilenende können Sie ein Projekt anzeigen, bearbeiten, das Exposé einrichten oder löschen.',
+                '2' => 'Im Menü am Zeilenende können Sie ein Projekt anzeigen, bearbeiten oder das Exposé einrichten. Projekte werden in der Liste der Bauprojekte gelöscht.',
+            ],
+        ],
+        'requests-table-v2' => [
+            'title' => 'Anfragelisten ohne seitliches Scrollen',
+            'summary' => 'Verfügbarkeits-, Bearbeitungs- und Veröffentlichungsanfragen passen jetzt auf Ihren Bildschirm, mit Freigeben und Ablehnen als Schaltflächen.',
+            'body' => 'Die drei Anfragelisten haben vier Spalten plus Aktionsschaltflächen statt sieben. Anfragender und zuständiger Berater teilen sich eine Zelle, Status und Datum eine weitere, und Details anzeigen finden Sie im Menü am Zeilenende. Freigeben und Ablehnen (bei Veröffentlichungsanfragen Zurückweisen) bleiben Schaltflächen in Zeilen, die Sie beantworten können.',
+            'guide' => [
+                '1' => 'Öffnen Sie unter Objekte die Verfügbarkeitsanfragen, Bearbeitungsanfragen oder Veröffentlichungsanfragen. Jede Zeile zeigt das Objekt, die Berater, die Nachricht sowie den Status mit Datum.',
+                '2' => 'Klicken Sie bei einer offenen Anfrage auf Freigeben oder Ablehnen. Über das Menü am Zeilenende sehen Sie die vollständige Anfrage.',
+            ],
+        ],
+        'crm-events-table-v2' => [
+            'title' => 'CRM-Ereignisprotokoll ohne seitliches Scrollen',
+            'summary' => 'Das CRM-Ereignisprotokoll passt jetzt auf Ihren Bildschirm, mit zusammengehörigen Angaben in einer Zelle.',
+            'body' => 'Das CRM-Ereignisprotokoll hat fünf statt neun Spalten. Der Ereignisname steht mit seiner Nachricht zusammen, die Herkunft mit der Quelle, die Richtung mit dem Status und der Benutzer mit dem betroffenen Datensatz. Das Sortieren nach Zeitpunkt funktioniert weiterhin.',
+            'guide' => [
+                '1' => 'Öffnen Sie CRM-Ereignisse. Jede Zeile zeigt das Ereignis mit Nachricht, Herkunft und Quelle, Richtung und Status, den Benutzer mit dem Datensatz und den Zeitpunkt.',
+                '2' => 'Klicken Sie auf die Spalte Zeitpunkt, um zu sortieren, und fahren Sie über die Zeit, um das genaue Datum zu sehen.',
+            ],
+        ],
+        'reports-table-v2' => [
+            'title' => 'Gespeicherte Zusammenfassungen und Standorte ohne seitliches Scrollen',
+            'summary' => 'Gespeicherte KI-Zusammenfassungen und Projektstandorte passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Gespeicherte KI-Zusammenfassungen haben drei Spalten plus Menü statt fünf, mit Autor und Datum zusammen sowie Anzeigen und Löschen im Menü. Projektstandorte haben drei Spalten plus Menü statt sieben: Das Land behält seine eigene Spalte, und die Anzahl der Attraktionen, der Infrastruktur und der Flughäfen steht unter dem Standortnamen.',
+            'guide' => [
+                '1' => 'Öffnen Sie Berichte und dann Gespeicherte KI-Zusammenfassungen, oder öffnen Sie Projektstandorte. Jede Zeile zeigt die wichtigsten Angaben gebündelt.',
+                '2' => 'Im Menü am Zeilenende finden Sie Anzeigen, Bearbeiten und Löschen.',
             ],
         ],
     ],

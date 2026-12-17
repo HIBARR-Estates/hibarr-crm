@@ -422,7 +422,34 @@ return [
             'body' => 'İnşaat Projeleri listesi sekiz yerine dört sütun ve bir menüden oluşuyor; bir geliştiricinin proje tablosu dört, teklif tablosu üç sütundan oluşuyor. Konum, durum ve fiyat projenin altında toplanır, işlemler her satırın sonundaki menüdedir.',
             'guide' => [
                 '1' => 'Mülkler sayfasında İnşaat Projeleri sekmesini veya bir geliştiriciyi açın. Her proje satırında ad ve referans, konum, durum ile başlangıç fiyatı ve stok görünür.',
-                '2' => 'Satır sonundaki menüden projeyi görüntüleyebilir, düzenleyebilir, expose ayarını yapabilir veya silebilirsiniz.',
+                '2' => 'Satır sonundaki menüden projeyi görüntüleyebilir, düzenleyebilir veya expose ayarını yapabilirsiniz. Projeler İnşaat Projeleri listesinden silinir.',
+            ],
+        ],
+        'requests-table-v2' => [
+            'title' => 'Yatay kaydırmasız talep listeleri',
+            'summary' => 'Müsaitlik, düzenleme erişimi ve yayın talepleri artık ekranınıza sığıyor; Onayla ve Reddet düğme olarak duruyor.',
+            'body' => 'Üç talep listesi yedi yerine dört sütun ve işlem düğmelerinden oluşuyor. Talep eden ve sorumlu danışman tek hücreyi, durum ve tarih de başka bir hücreyi paylaşır; ayrıntıları görüntüle seçeneği satır sonundaki menüdedir. Onayla ve Reddet (yayın taleplerinde Reddet) yanıtlayabildiğiniz satırlarda düğme olarak kalır.',
+            'guide' => [
+                '1' => 'Mülkler altından Müsaitlik talepleri, Düzenleme erişimi talepleri veya Yayın taleplerini açın. Her satırda mülk, danışmanlar, mesaj ile durum ve tarih görünür.',
+                '2' => 'Bekleyen bir satırda Onayla veya Reddet düğmesine tıklayın. Talebin tamamını görmek için satır sonundaki menüyü kullanın.',
+            ],
+        ],
+        'crm-events-table-v2' => [
+            'title' => 'Yatay kaydırmasız CRM olay kaydı',
+            'summary' => 'CRM olay kaydı artık ekranınıza sığıyor; ilgili bilgiler bir arada okunuyor.',
+            'body' => 'CRM olay kaydı dokuz yerine beş sütundan oluşuyor. Olay adı mesajıyla, köken kaynağıyla, yön durumuyla, kullanıcı da etkilediği kayıtla birlikte okunur. Gerçekleşme tarihine göre sıralama çalışmaya devam eder.',
+            'guide' => [
+                '1' => 'CRM olayları sayfasını açın. Her satırda olay ve mesajı, köken ve kaynak, yön ve durum, kullanıcı ve kayıt ile zamanı görünür.',
+                '2' => 'Sıralamak için Gerçekleşme başlığına tıklayın, kesin tarihi görmek için zamanın üzerine gelin.',
+            ],
+        ],
+        'reports-table-v2' => [
+            'title' => 'Yatay kaydırmasız kayıtlı özetler ve konumlar',
+            'summary' => 'Kayıtlı yapay zeka özetleri ve proje konumları artık ekranınıza sığıyor.',
+            'body' => 'Kayıtlı yapay zeka özetleri beş yerine üç sütun ve bir menüden oluşuyor; yazar ve tarih bir arada, Görüntüle ve Sil menüde. Proje konumları yedi yerine üç sütun ve bir menüden oluşuyor: ülke kendi sütununu korur, gezilecek yer, altyapı ve havalimanı sayıları konum adının altında yer alır.',
+            'guide' => [
+                '1' => 'Raporlar altında Kayıtlı Yapay Zeka Özetleri sayfasını veya Proje Konumları sayfasını açın. Her satırda ana bilgiler bir arada görünür.',
+                '2' => 'Satır sonundaki menüden Görüntüle, Düzenle veya Sil işlemlerini kullanın.',
             ],
         ],
     ],
