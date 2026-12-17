@@ -25,6 +25,8 @@ import DeleteFollowup from "@/Pages/Deals/Components/Tabs/followups/DeleteFollow
 import MeetingViewModal from "@/Components/Redesign/modals/MeetingViewModal";
 import ViewFollowup from "@/Pages/Deals/Components/Tabs/followups/ViewFollowup";
 import { getStatusColor } from "@/lib/utils";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import useTranslation from "@/Hooks/useTranslation";
 import { useUserDateTime } from "@/Hooks/useUserDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
@@ -100,7 +102,7 @@ export default function LeadFollowUpTab({
         );
     };
 
-    const columns: TableColumnsType<DealFollowup> = [
+    const legacyColumns: TableColumnsType<DealFollowup> = [
         {
             title: td("Meeting Date", { source: "en" }),
             dataIndex: "next_follow_up_date",
@@ -254,6 +256,81 @@ export default function LeadFollowUpTab({
         },
     ];
 
+    // Four columns that fit without sideways scrolling (crm.tab-tables-v2).
+    const tableV2 =
+        (props as any).featureFlags?.["crm.tab-tables-v2"] === true;
+
+    const columnsV2: TableColumnsType<DealFollowup> = [
+        {
+            title: td("Meeting", { source: "en" }),
+            key: "next_follow_up_date",
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="cursor-pointer min-w-0" onClick={() => handleAction("view", record)}>
+                    <div className="font-semibold whitespace-nowrap" style={{ fontSize: 14, color: T.NAVY }}>
+                        {formatDate(record.next_follow_up_date)} · {formatTime(record.next_follow_up_date)}
+                    </div>
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {record.meeting_type?.name
+                            ? td(record.meeting_type.name, { source: "en" })
+                            : "—"}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: t("app.meetings.linked_deal_column"),
+            key: "linked_deal",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) =>
+                record.deal?.id ? (
+                    <Link
+                        href={route("deals.show", record.deal.id)}
+                        className="font-semibold line-clamp-2"
+                        style={{ fontSize: 13, color: T.NAVY }}
+                    >
+                        {record.deal.name}
+                    </Link>
+                ) : (
+                    <span style={{ color: T.TEXT_HINT }}>—</span>
+                ),
+        },
+        {
+            title: td("Link", { source: "en" }),
+            key: "meeting_link",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => renderMeetingLink(record),
+        },
+        {
+            title: td("Status", { source: "en" }),
+            key: "status",
+            width: "14%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <Tag color={getStatusColor(record.status)} className="capitalize !mr-0">
+                    {record.status}
+                </Tag>
+            ),
+        },
+        {
+            ...(legacyColumns[legacyColumns.length - 1] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 56,
+            fixed: false,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "center", padding: "10px 4px" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     const canAdd =
         permissions.add_lead_follow_up === "all" ||
         permissions.add_lead_follow_up === "added";
@@ -299,10 +376,13 @@ export default function LeadFollowUpTab({
                     <DataTable
                         columns={columns}
                         dataSource={followUps}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
+                        stickyActionsColumn={!tableV2}
                         rowKey="id"
                         className="follow-ups-table"
                         size="small"
-                        scroll={{ x: "max-content" }}
+                        scroll={tableV2 ? undefined : { x: "max-content" }}
                     />
                     </div>
                 </div>

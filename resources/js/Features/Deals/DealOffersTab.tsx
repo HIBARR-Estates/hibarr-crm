@@ -11,6 +11,9 @@ import { getDealValueInsight } from "@/Features/Deals/utils/valueInsights";
 import { generatePropertySubtitle } from "@/lib/utils";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { useCompanyCurrency } from "@/Pages/Leads/Redesign/adapters/currencyAdapter";
+import { usePage } from "@inertiajs/react";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 const { Text } = Typography;
 
@@ -20,6 +23,8 @@ interface DealOffersTabProps {
 
 const DealOffersTab: React.FC<DealOffersTabProps> = ({ deal }) => {
     const { td } = useTd();
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.tab-tables-v2"] === true;
     const insight = getDealValueInsight(deal);
     const companyCurrency = useCompanyCurrency();
     const currencySymbol =
@@ -56,7 +61,7 @@ const DealOffersTab: React.FC<DealOffersTabProps> = ({ deal }) => {
         removeAllOffers(undefined);
     };
 
-    const columns: TableColumnsType<DealOfferApplication> = [
+    const legacyColumns: TableColumnsType<DealOfferApplication> = [
         {
             title: td("Offer", { source: "en" }),
             key: "offer",
@@ -110,6 +115,52 @@ const DealOffersTab: React.FC<DealOffersTabProps> = ({ deal }) => {
             ),
         },
     ];
+
+    // Two columns that fit without sideways scrolling (crm.tab-tables-v2).
+    const columnsV2: TableColumnsType<DealOfferApplication> = [
+        {
+            title: td("Offer", { source: "en" }),
+            key: "offer",
+            width: "62%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="min-w-0">
+                    <div className="font-semibold line-clamp-2" style={{ fontSize: 14, color: T.NAVY }}>
+                        <GiftOutlined className="mr-2" style={{ color: T.TEXT_MUTED }} />
+                        {record.offer?.name || `Offer #${record.offer_id}`}
+                    </div>
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {generatePropertySubtitle((record.product as any)?.property) ||
+                            record.product?.name ||
+                            `Product #${record.product_id}`}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: `${td("Type", { source: "en" })} · ${td("Discount", { source: "en" })}`,
+            key: "discount_amount",
+            width: "38%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="flex flex-col items-start gap-1">
+                    <Tag
+                        color={record.offer_type === "percentage" ? "blue" : "green"}
+                        className="capitalize !mr-0"
+                    >
+                        {record.offer_type}
+                    </Tag>
+                    <span className="font-semibold tabular-nums" style={{ fontSize: 13, color: T.GREEN }}>
+                        -{formatMoney(record.discount_amount)}
+                    </span>
+                </div>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
 
     // A failed fetch must not read as "no offers applied" — show a retry
     // action instead of the empty state.
@@ -207,13 +258,15 @@ const DealOffersTab: React.FC<DealOffersTabProps> = ({ deal }) => {
                 rowKey="id"
                 loading={isLoading}
                 size="small"
-                scroll={{ x: "max-content" }}
+                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                tableLayout={tableV2 ? "fixed" : undefined}
+                scroll={tableV2 ? undefined : { x: "max-content" }}
                 summary={() => (
                     <Table.Summary.Row>
-                        <Table.Summary.Cell index={0} colSpan={4} align="right">
+                        <Table.Summary.Cell index={0} colSpan={tableV2 ? 1 : 4} align="right">
                             <Text strong>{td("Total Discount", { source: "en" })}</Text>
                         </Table.Summary.Cell>
-                        <Table.Summary.Cell index={4} align="right">
+                        <Table.Summary.Cell index={tableV2 ? 1 : 4} align={tableV2 ? "left" : "right"}>
                             <Text strong type="success">
                                 -{formatMoney(totalDiscount)}
                             </Text>

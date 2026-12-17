@@ -68,6 +68,9 @@ return [
         'crm.requests-table-v2',
         'crm.crm-events-table-v2',
         'crm.reports-table-v2',
+        // Tables inside the deal, lead and agent pages (follow-ups, proposals, history, GDPR, recommendations, offers,
+        // deals) in the v2 table style: no sideways scrolling.
+        'crm.tab-tables-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
         'crm.expose-share-links',
@@ -179,5 +182,6 @@ return [
         'crm.requests-table-v2' => true,
         'crm.crm-events-table-v2' => true,
         'crm.reports-table-v2' => true,
+        'crm.tab-tables-v2' => true,
     ],
 ];
