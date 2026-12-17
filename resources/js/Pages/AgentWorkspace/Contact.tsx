@@ -190,7 +190,9 @@ function ContactLead(props: LeadRedesignProps) {
         window.history.replaceState(window.history.state, "", url.toString());
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
     }, []);
-    const canStartDeal = lifecycle.statusKey === "qualified" || newDealFromDeal;
+    // Qualified, or converted with no deal yet (nothing to open, so the next step is to create one).
+    const canStartDeal =
+        lifecycle.statusKey === "qualified" || (lifecycle.statusKey === "converted" && deals.length === 0) || newDealFromDeal;
     const deleteLead = useLeadDelete(lead);
     const duplicates = useLeadDuplicates(lead.id);
     const afterMerge = useAgentMerge(lead.id);
