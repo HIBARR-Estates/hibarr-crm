@@ -6,10 +6,15 @@ import {
     contactAgeDays,
     contactAgeTone,
 } from "@/Components/Redesign/ContactRhythmStrip";
+import ContactDayPopover, {
+    rhythmCellDate,
+} from "@/Components/Redesign/ContactDayPopover";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import type { LeadLastContact } from "../../types";
 
 interface ContactRhythmCardProps {
+    /** Needed for the day popovers. */
+    leadId?: number;
     lastContact: LeadLastContact | null | undefined;
     /** Lost / not fit: the age reads grey whatever it is. */
     closed?: boolean;
@@ -28,6 +33,7 @@ const LABEL_STYLE = {
  * we reached out, blue day = they replied) and how long ago we last did. Gaps stand out.
  */
 export function ContactRhythmCard({
+    leadId,
     lastContact,
     closed = false,
 }: ContactRhythmCardProps) {
@@ -85,13 +91,14 @@ export function ContactRhythmCard({
                     })}
                 </span>
             </div>
-            <div className="flex" style={{ gap: 3 }} aria-hidden>
+            <div className="flex" style={{ gap: 3 }}>
                 {rhythm.map((cell, index) => {
                     const today = index === rhythm.length - 1;
                     const empty = cell === 0;
-                    return (
+                    const block = (
                         <span
                             key={index}
+                            aria-hidden
                             style={{
                                 flex: 1,
                                 height: 30,
@@ -111,6 +118,19 @@ export function ContactRhythmCard({
                                         : undefined,
                             }}
                         />
+                    );
+
+                    return leadId != null && lastContact?.rhythm_from ? (
+                        <ContactDayPopover
+                            key={index}
+                            leadId={leadId}
+                            date={rhythmCellDate(lastContact.rhythm_from, index)}
+                            cell={cell}
+                        >
+                            {block}
+                        </ContactDayPopover>
+                    ) : (
+                        block
                     );
                 })}
             </div>
@@ -151,18 +171,36 @@ function Dot({ color }: { color: string }) {
     );
 }
 
-function ContactRhythmContent({ closed }: { closed: boolean }) {
+function ContactRhythmContent({
+    closed,
+    leadId,
+}: {
+    closed: boolean;
+    leadId?: number;
+}) {
     const { lastContact } = usePage().props as unknown as {
         lastContact?: LeadLastContact | null;
     };
-    return <ContactRhythmCard lastContact={lastContact} closed={closed} />;
+    return (
+        <ContactRhythmCard
+            leadId={leadId}
+            lastContact={lastContact}
+            closed={closed}
+        />
+    );
 }
 
 /**
  * Deferred wrapper for the lead page: the rhythm loads after first paint (`lastContact` is a deferred Inertia
  * prop), so it never holds up the page.
  */
-export default function ContactRhythmSection({ closed = false }: { closed?: boolean }) {
+export default function ContactRhythmSection({
+    closed = false,
+    leadId,
+}: {
+    closed?: boolean;
+    leadId?: number;
+}) {
     useLastContactRefresh();
 
     return (
@@ -179,7 +217,7 @@ export default function ContactRhythmSection({ closed = false }: { closed?: bool
                 />
             }
         >
-            <ContactRhythmContent closed={closed} />
+            <ContactRhythmContent closed={closed} leadId={leadId} />
         </Deferred>
     );
 }

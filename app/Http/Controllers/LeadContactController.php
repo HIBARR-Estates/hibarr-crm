@@ -2627,6 +2627,26 @@ class LeadContactController extends AccountBaseController
     }
 
     /**
+     * What counted as contact on one day (the rhythm cell tooltip): channel, side, outcome and time, never
+     * content. Anyone who can see the lead may ask. Behind crm.lead-last-contacted.
+     */
+    public function lastContactDay(Request $request, $leadId, string $date)
+    {
+        abort_if(! \App\Services\LeadLastContactService::enabled(), 404);
+        $lead = Lead::findOrFail($leadId);
+        $access = PermissionService::checkAccess(user(), 'view_lead', $lead, [
+            'added' => 'added_by',
+            'owned' => 'lead_owner',
+        ]);
+        abort_403(! $access['canAccess']);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => app(\App\Services\LeadLastContactService::class)->dayEvents((int) $lead->id, $date),
+        ]);
+    }
+
+    /**
      * The first-contact clock to show on the lead (JSON): the one due first, else the latest ended.
      * Polled by the lead page's timer so it stays true as contact is made elsewhere.
      */

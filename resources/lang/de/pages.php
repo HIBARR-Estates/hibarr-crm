@@ -520,6 +520,20 @@ return [
             'chip_days' => '{{count}} T.',
             'chip_never' => 'Nie',
             'aria' => 'Kontaktrhythmus der letzten {{days}} Tage',
+            'day' => [
+                'empty' => 'Kein Kontakt an diesem Tag',
+                'loading' => 'Wird geladen…',
+                'error' => 'Dieser Tag konnte nicht geladen werden',
+                'call_out' => 'Anruf getätigt',
+                'call_in' => 'Anruf erhalten',
+                'email_out' => 'E-Mail gesendet',
+                'email_in' => 'E-Mail erhalten',
+                'whatsapp_out' => 'WhatsApp-Nachricht gesendet',
+                'whatsapp_in' => 'WhatsApp-Nachricht erhalten',
+                'meeting' => 'Meeting abgehalten',
+                'answered' => 'angenommen',
+                'no_answer' => 'nicht erreicht',
+            ],
         ],
         // Status strip + next best step on the lead page (crm.lead-status-strip).
         'status_strip' => [

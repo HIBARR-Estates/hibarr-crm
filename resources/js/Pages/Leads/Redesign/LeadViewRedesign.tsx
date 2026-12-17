@@ -887,6 +887,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
 
                             {showLastContact && (
                                 <ContactRhythmSection
+                                    leadId={props.lead.id}
                                     closed={
                                         lifecycle.statusKey === "lost" ||
                                         lifecycle.statusKey === "not_fit"
