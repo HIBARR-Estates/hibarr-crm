@@ -458,7 +458,7 @@ return [
             'body' => 'Saved AI summaries have three columns plus a menu instead of five, with the author and date together and View and Delete in the menu. Project locations have three columns plus a menu instead of seven: the country keeps its own column, and the attraction, infrastructure and airport counts sit under the location name.',
             'guide' => [
                 '1' => 'Open Reports, then Saved AI Summaries, or open Project Locations. Each row shows the main details together.',
-                '2' => 'Use the menu at the end of the row for View, Edit or Delete.',
+                '2' => 'Use the menu at the end of the row: View or Delete on a summary, Edit or Delete on a location.',
             ],
         ],
         'tab-tables-v2' => [

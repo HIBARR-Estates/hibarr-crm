@@ -449,7 +449,7 @@ return [
             'body' => 'Kayıtlı yapay zeka özetleri beş yerine üç sütun ve bir menüden oluşuyor; yazar ve tarih bir arada, Görüntüle ve Sil menüde. Proje konumları yedi yerine üç sütun ve bir menüden oluşuyor: ülke kendi sütununu korur, gezilecek yer, altyapı ve havalimanı sayıları konum adının altında yer alır.',
             'guide' => [
                 '1' => 'Raporlar altında Kayıtlı Yapay Zeka Özetleri sayfasını veya Proje Konumları sayfasını açın. Her satırda ana bilgiler bir arada görünür.',
-                '2' => 'Satır sonundaki menüden Görüntüle, Düzenle veya Sil işlemlerini kullanın.',
+                '2' => 'Satır sonundaki menüde özetler için Görüntüle ve Sil, konumlar için Düzenle ve Sil işlemleri bulunur.',
             ],
         ],
         'tab-tables-v2' => [
