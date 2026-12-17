@@ -501,6 +501,20 @@ return [
             'chip_days' => '{{count}} g',
             'chip_never' => 'Hiç',
             'aria' => 'Son {{days}} günün iletişim ritmi',
+            'day' => [
+                'empty' => 'Bu gün iletişim yok',
+                'loading' => 'Yükleniyor…',
+                'error' => 'Bu gün yüklenemedi',
+                'call_out' => 'Arama yapıldı',
+                'call_in' => 'Arama alındı',
+                'email_out' => 'E-posta gönderildi',
+                'email_in' => 'E-posta alındı',
+                'whatsapp_out' => 'WhatsApp mesajı gönderildi',
+                'whatsapp_in' => 'WhatsApp mesajı alındı',
+                'meeting' => 'Toplantı yapıldı',
+                'answered' => 'yanıtlandı',
+                'no_answer' => 'yanıt yok',
+            ],
         ],
         // Status strip + next best step on the lead page (crm.lead-status-strip).
         'status_strip' => [

@@ -66,7 +66,7 @@ class LeadLastContactService
 
     /**
      * @param  array<int, int>  $leadIds
-     * @return array<int, array{at: ?string, age_days: ?int, channel: ?string, direction: ?string, last_out_at: ?string, last_in_at: ?string, waiting_on_us: bool, tries_since: int, rhythm: array<int, int>}>
+     * @return array<int, array{at: ?string, age_days: ?int, channel: ?string, direction: ?string, last_out_at: ?string, last_in_at: ?string, waiting_on_us: bool, tries_since: int, rhythm: array<int, int>, rhythm_from: string}>
      *                                                                                                                                                                         keyed by lead id; every id asked for is present
      */
     public function forLeads(array $leadIds, int $days = self::LIST_DAYS, ?CarbonImmutable $now = null, ?array $dealToLead = null): array
@@ -161,6 +161,48 @@ class LeadLastContactService
         return $out;
     }
 
+    /**
+     * What happened on one day (app-timezone calendar date), oldest first: each call, WhatsApp message, email
+     * and meeting that counts as contact, with its channel, which side it came from and its outcome. Same
+     * sources and same viewer-independent visibility as the rhythm cells, so a cell and its list always agree.
+     *
+     * @return list<array{at: string, channel: string, side: string, kind: string}>
+     */
+    public function dayEvents(int $leadId, string $date, ?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+        $tz = config('app.timezone');
+        $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, $tz);
+        if ($day === false || $day->isFuture()) {
+            return [];
+        }
+        $dayEnd = $day->endOfDay();
+
+        $dealToLead = $this->dealsOf([$leadId]);
+        $since = $day->startOfDay();
+
+        $rows = $this->rows(Lead::class, [$leadId], $since)
+            ->merge($dealToLead === [] ? [] : $this->rows(Deal::class, array_keys($dealToLead), $since))
+            ->merge($this->meetings([$leadId], $dealToLead, $now))
+            ->merge($this->mail([$leadId], $dealToLead, $since, $now)['rows']);
+
+        return $rows
+            ->filter(function (array $e) use ($since, $dayEnd) {
+                $at = CarbonImmutable::parse($e['occurred_at']);
+
+                return $at->greaterThanOrEqualTo($since) && $at->lessThanOrEqualTo($dayEnd);
+            })
+            ->sortBy(fn (array $e) => strtotime($e['occurred_at']))
+            ->map(fn (array $e) => [
+                'at' => $e['occurred_at'],
+                'channel' => $e['channel'],
+                'side' => $e['side'],
+                'kind' => $e['slug'],
+            ])
+            ->values()
+            ->all();
+    }
+
     public static function enabled(): bool
     {
         return \App\Support\FeatureFlags::enabled(self::FLAG);
@@ -216,6 +258,8 @@ class LeadLastContactService
             'last_out_at' => null, 'last_in_at' => null,
             'waiting_on_us' => false, 'tries_since' => 0,
             'rhythm' => array_fill(0, $days, 0),
+            // Calendar date (app timezone) of the first rhythm cell, so a day can be asked for by date.
+            'rhythm_from' => CarbonImmutable::now(config('app.timezone'))->startOfDay()->subDays($days - 1)->toDateString(),
         ];
     }
 
