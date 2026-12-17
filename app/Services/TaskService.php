@@ -341,8 +341,15 @@ class TaskService
             return false;
         }
 
-        $task->users()->sync($assigneeIds);
-        $this->logTaskActivity($task->id, $user ? $user->id : user()->id, 'assigneeActivity', $task->board_column_id);
+        // The pivot change and its activity entry commit together, like updateTask().
+        DB::transaction(function () use ($task, $assigneeIds, $user) {
+            $task->users()->sync($assigneeIds);
+            $this->logTaskActivity($task->id, $user ? $user->id : user()->id, 'assigneeActivity', $task->board_column_id);
+        });
+
+        // sync() leaves the loaded relation on the old assignees: reload it so the notification and the
+        // reminders are worked out from the new set.
+        $task->load('users');
 
         app(TaskLifecycleNotificationService::class)->notifyUpdated($task, $user?->id);
         app(TaskReminderSync::class)->syncFromTask($task->fresh(['users', 'boardColumn', 'createBy', 'addedByUser']));

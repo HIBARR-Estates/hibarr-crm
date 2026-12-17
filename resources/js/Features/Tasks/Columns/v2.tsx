@@ -19,11 +19,21 @@ import type { TaskboardColumn } from "@/Features/Dashboard/Components/TaskStatus
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import TaskAssigneesCellV2 from "./TaskAssigneesCellV2";
 import TaskStatusCellV2 from "./TaskStatusCellV2";
-import { canDeleteTaskRow, canEditTaskRow, taskActionItems } from "./index";
+import {
+    canChangeStatusRow,
+    canDeleteTaskRow,
+    canEditTaskRow,
+    taskActionItems,
+} from "./index";
 
 interface TasksTableColumnsV2Props {
     columns: TaskboardColumn[];
-    permissions: { edit_tasks?: string; delete_tasks?: string; view_tasks?: string };
+    permissions: {
+        edit_tasks?: string;
+        delete_tasks?: string;
+        view_tasks?: string;
+        change_status?: string;
+    };
     onEdit: (task: Task) => void;
     onView: (task: Task) => void;
     onDuplicate: (task: Task) => void;
@@ -57,6 +67,13 @@ export const useTasksTableColumnsV2 = ({
     const { props } = usePage();
     const userId = props.auth.user.id;
     const label = (text: string) => td(text, { source: "en" });
+    // What the server decided for this row (crm.record-access-ui) wins; without it, the role scope.
+    const canEdit = (record: Task) =>
+        record.access ? record.access.can_edit : canEditTaskRow(permissions, record, userId);
+    const canDelete = (record: Task) =>
+        record.access ? record.access.can_delete : canDeleteTaskRow(permissions, record, userId);
+    const canChangeStatus = (record: Task) =>
+        canChangeStatusRow(permissions, record, userId) || !!record.access?.can_edit;
 
     return [
         {
@@ -145,6 +162,7 @@ export const useTasksTableColumnsV2 = ({
                 <TaskStatusCellV2
                     task={record}
                     columns={columns}
+                    disabled={!canChangeStatus(record)}
                     onChange={onStatusChange}
                 />
             ),
@@ -234,7 +252,7 @@ export const useTasksTableColumnsV2 = ({
             render: (_, record) => (
                 <TaskAssigneesCellV2
                     task={record}
-                    editable={canEditTaskRow(permissions, record, userId)}
+                    editable={canEdit(record)}
                     onSave={onAssigneesChange}
                 />
             ),
@@ -250,8 +268,8 @@ export const useTasksTableColumnsV2 = ({
                     menu={{
                         items: taskActionItems({
                             td,
-                            canEdit: !!canEditTaskRow(permissions, record, userId),
-                            canDelete: !!canDeleteTaskRow(permissions, record, userId),
+                            canEdit: !!canEdit(record),
+                            canDelete: !!canDelete(record),
                             onView: () => onView(record),
                             onEdit: () => onEdit(record),
                             onDuplicate: () => onDuplicate(record),

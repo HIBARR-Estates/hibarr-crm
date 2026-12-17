@@ -39,6 +39,7 @@ const HIDDEN_ON_MOBILE = ["assigner", "created_at"];
 // Types based on Laravel Task model
 
 type TaskPermissions = {
+    change_status?: string;
     edit_tasks?: string;
     delete_tasks?: string;
     view_tasks?: string;
@@ -113,6 +114,13 @@ export const canEditTaskRow = (
     record: Task,
     userId: number,
 ): boolean => ownsOrAdded(permissions?.edit_tasks, record, userId);
+
+/** Whether the viewer may change this task's status, by their change_status scope. */
+export const canChangeStatusRow = (
+    permissions: TaskPermissions | undefined,
+    record: Task,
+    userId: number,
+): boolean => ownsOrAdded(permissions?.change_status, record, userId);
 
 export const canDeleteTaskRow = (
     permissions: TaskPermissions | undefined,
