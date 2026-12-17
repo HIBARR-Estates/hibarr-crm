@@ -71,6 +71,9 @@ return [
         // Tables inside the deal, lead and agent pages (follow-ups, proposals, history, GDPR, recommendations, offers,
         // deals) in the v2 table style: no sideways scrolling.
         'crm.tab-tables-v2',
+        // MLM admin and agent tables (commissions, levels, cycles, network, invitations) in the v2 table style: no
+        // sideways scrolling.
+        'crm.mlm-tables-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
         'crm.expose-share-links',
@@ -183,5 +186,6 @@ return [
         'crm.crm-events-table-v2' => true,
         'crm.reports-table-v2' => true,
         'crm.tab-tables-v2' => true,
+        'crm.mlm-tables-v2' => true,
     ],
 ];

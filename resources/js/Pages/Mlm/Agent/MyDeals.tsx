@@ -21,6 +21,8 @@ import { useMyDealContributions, useMyEnrollment } from "@/Features/Mlm/api";
 import type { PaginatedResponse } from "@/Features/Mlm/types";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 const { RangePicker } = DatePicker;
 
@@ -69,7 +71,7 @@ const MyDeals: React.FC<Props> = ({ contributions: initialContributions }) => {
         0,
     );
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Deal", { source: "en" }),
             key: "deal",
@@ -147,6 +149,101 @@ const MyDeals: React.FC<Props> = ({ contributions: initialContributions }) => {
             render: (d: string) => formatCompanyDate(d, "—"),
         },
     ];
+
+    // Five columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Deal", { source: "en" }),
+            key: "deal",
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: DealContribution) => (
+                <div className="min-w-0">
+                    <div className="font-semibold line-clamp-2" style={{ fontSize: 14, color: T.NAVY }}>
+                        {r.deal_name}
+                    </div>
+                    <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>#{r.deal_id}</div>
+                </div>
+            ),
+        },
+        {
+            title: td("Closed By", { source: "en" }),
+            key: "closed_by",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: DealContribution) => (
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className="truncate" style={{ fontSize: 13, color: T.TEXT }}>
+                        {r.closed_by}
+                    </span>
+                    {r.closed_by_self && (
+                        <Tag color="blue" className="!mr-0 shrink-0">
+                            {td("You", { source: "en" })}
+                        </Tag>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Deal Value", { source: "en" })}</span>,
+            dataIndex: "deal_value",
+            key: "deal_value",
+            width: "17%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (val: number) => (
+                <span className="tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                    {currencySymbol}
+                    {val?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Your Commission", { source: "en" })}</span>,
+            key: "commission_amount",
+            width: "19%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, r: DealContribution) => (
+                <div className="flex flex-col items-end gap-1">
+                    <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.GREEN }}>
+                        {currencySymbol}
+                        {r.commission_amount?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                    <Tag
+                        className="!mr-0"
+                        color={
+                            r.commission_type === "agent"
+                                ? "blue"
+                                : r.commission_type === "upline"
+                                  ? "purple"
+                                  : "default"
+                        }
+                    >
+                        {r.commission_type}
+                    </Tag>
+                </div>
+            ),
+        },
+        {
+            title: td("Date", { source: "en" }),
+            dataIndex: "date",
+            key: "date",
+            width: "12%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (d: string) => (
+                <span style={{ fontSize: 13, color: T.TEXT_MUTED }}>{formatCompanyDate(d, "—")}</span>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
 
     return (
         <DashboardLayout>
@@ -297,6 +394,8 @@ const MyDeals: React.FC<Props> = ({ contributions: initialContributions }) => {
                             <DataTable
                                 columns={columns}
                                 dataSource={records}
+                                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                tableLayout={tableV2 ? "fixed" : undefined}
                                 rowKey="deal_id"
                                 loading={isLoading}
                                 size="middle"

@@ -16,6 +16,8 @@ import type {
 } from "@/Features/Mlm/types";
 import { formatCompanyDateTime } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 const { RangePicker } = DatePicker;
 
@@ -40,7 +42,7 @@ const MlmLevelHistory: React.FC<Props> = ({ history: initialHistory }) => {
     const history: PaginatedResponse<AgentLevelHistory> =
         (data as any) ?? initialHistory;
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Agent", { source: "en" }),
             key: "agent",
@@ -125,6 +127,79 @@ const MlmLevelHistory: React.FC<Props> = ({ history: initialHistory }) => {
         },
     ];
 
+    // Four columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Agent", { source: "en" }),
+            key: "agent",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: AgentLevelHistory) => (
+                <div className="min-w-0">
+                    <div className="truncate font-semibold" style={{ fontSize: 14, color: T.NAVY }}>
+                        {record.agent?.user?.name ?? "Unknown"}
+                    </div>
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {record.agent?.user?.email}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: `${td("Promoted To", { source: "en" })} · ${td("Method", { source: "en" })}`,
+            key: "level",
+            width: "24%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: AgentLevelHistory) => (
+                <div className="flex flex-col items-start gap-1">
+                    {record.level ? <LevelBadge level={record.level} /> : <span style={{ color: T.TEXT_HINT }}>—</span>}
+                    <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {record.system_assigned ? td("Automatic", { source: "en" }) : td("Manual", { source: "en" })}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            title: `${td("Assigned By", { source: "en" })} · ${td("Trigger Deal", { source: "en" })}`,
+            key: "assigned_by",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: AgentLevelHistory) => (
+                <div className="min-w-0">
+                    <div className="truncate" style={{ fontSize: 13, color: T.TEXT }}>
+                        {record.system_assigned ? td("System", { source: "en" }) : (record.assigned_by_user?.name ?? "—")}
+                    </div>
+                    {record.trigger_deal && (
+                        <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {record.trigger_deal.name}
+                            {record.trigger_deal.value != null && ` · ${currencySymbol}${record.trigger_deal.value.toLocaleString()}`}
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: td("Date", { source: "en" }),
+            key: "assigned_at",
+            width: "20%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: AgentLevelHistory) => (
+                <span style={{ fontSize: 13, color: T.TEXT }}>
+                    {formatCompanyDateTime(record.assigned_at, { fallback: "—" })}
+                </span>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     return (
         <DashboardLayout>
             <PageLayout
@@ -202,6 +277,8 @@ const MlmLevelHistory: React.FC<Props> = ({ history: initialHistory }) => {
                             <DataTable
                                 columns={columns}
                                 dataSource={history?.data ?? []}
+                                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                tableLayout={tableV2 ? "fixed" : undefined}
                                 rowKey="id"
                                 loading={isLoading}
                                 size="middle"
