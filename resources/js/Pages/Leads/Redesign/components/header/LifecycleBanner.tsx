@@ -1,6 +1,7 @@
 import { Icon } from "@/Components/Redesign";
 import ProgressRing from "@/Components/Redesign/primitives/ProgressRing";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { LIFECYCLE_BANNER_CONFIG } from "../../config/lifecycleBanners";
 import type { LeadBannerMode } from "../../types";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
@@ -38,6 +39,7 @@ export default function LifecycleBanner({
     onViewAnswers,
 }: LifecycleBannerProps) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const config = LIFECYCLE_BANNER_CONFIG[mode];
     const hint = description ?? "";
     const primaryLabel = busy
@@ -165,7 +167,7 @@ export default function LifecycleBanner({
                     >
                         {td(statusLabel, { source: "en" })} —{" "}
                         {dealCount === 0
-                            ? td("no deal linked yet", { source: "en" })
+                            ? t("pages.leads.status_strip.c_none_title")
                             : dealCount > 1
                               ? td("deals linked from qualification", { source: "en" })
                               : td("deal linked from qualification", { source: "en" })}
@@ -207,11 +209,11 @@ export default function LifecycleBanner({
                         className="v2-btn v2-btn-primary"
                         onClick={onPrimary}
                     >
-                        {td(dealCount === 0
-                                ? "Create deal"
-                                : dealCount > 1
-                                  ? "Open latest deal"
-                                  : config.primaryCta.label, { source: "en" })}
+                        {dealCount === 0
+                            ? t("pages.leads.status_strip.create_deal")
+                            : td(dealCount > 1
+                                ? "Open latest deal"
+                                : config.primaryCta.label, { source: "en" })}
                     </button>
                 </div>
             </div>
