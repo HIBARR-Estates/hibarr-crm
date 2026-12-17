@@ -15,13 +15,15 @@ import {
     type SlaPhase,
 } from "../../adapters/contactSla";
 
-/** Whether the viewer may hold and resume contact timers (admins, or the permission set to "all"). */
+/**
+ * Whether the viewer may hold and resume contact timers. Mirrors the server, which refuses anyone whose
+ * pause_lead_contact_timer permission is not "all" (admins hold that permission like any other role), so
+ * the button is never shown to someone whose click would be refused.
+ */
 function canPauseTimer(auth?: {
-    user?: { roles?: Array<{ name?: string }> } | null;
     permissions?: Record<string, unknown> | null;
 }): boolean {
-    const isAdmin = (auth?.user?.roles ?? []).some((role) => role?.name === "admin");
-    return isAdmin || auth?.permissions?.pause_lead_contact_timer === "all";
+    return auth?.permissions?.pause_lead_contact_timer === "all";
 }
 
 /** How often a running clock asks the server again, so contact made elsewhere shows up. */

@@ -81,6 +81,9 @@ export default function ContactHeader({
         : owner.id === viewerId
           ? t("pages.agent_workspace.contact.owner_you")
           : t("pages.agent_workspace.contact.owner_name", { name: owner.name ?? "" });
+    const referrerName = lead.referred_by_agent_id
+        ? lead.referred_by_agent?.user?.name || `#${lead.referred_by_agent_id}`
+        : "";
     const field = (key: Parameters<typeof getDossierFieldValue>[1]) => {
         const raw = getDossierFieldValue(lead, key);
         return isMeaningfulDossierValue(raw) ? raw.trim() : "";
@@ -88,6 +91,7 @@ export default function ContactHeader({
     const bestTime = field("preferredContactTime");
     const meta = [
         ownerText,
+        referrerName ? t("pages.agent_workspace.contact.referred_by", { name: referrerName }) : "",
         field("city"),
         field("languages"),
         bestTime ? t("pages.agent_workspace.contact.best_time", { time: bestTime }) : "",

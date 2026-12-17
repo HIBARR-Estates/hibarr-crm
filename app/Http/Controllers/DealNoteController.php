@@ -12,6 +12,7 @@ use App\Models\Deal;
 use App\Models\User;
 use App\Services\PermissionService;
 use App\Services\Reminders\NoteReminderSync;
+use App\Services\Visibility\NoteAccess;
 use Illuminate\Http\Request;
 
 class DealNoteController extends AccountBaseController
@@ -202,6 +203,8 @@ class DealNoteController extends AccountBaseController
     public function update(StoreDealNote $request, $id)
     {
         $note = DealNote::findOrFail($id);
+        abort_403(! NoteAccess::allowsDealNote($note, user(), (string) user()->permission('edit_deal_note')));
+
         $note->title = $request->filled('title') ? $request->title : null;
         $note->details = trim_editor($request->details);
         if ($request->exists('remind_at')) {
@@ -221,12 +224,7 @@ class DealNoteController extends AccountBaseController
     {
         $this->note = DealNote::findOrFail($id);
         $this->deletePermission = user()->permission('delete_deal_note');
-
-        abort_403(!($this->deletePermission == 'all'
-            || ($this->deletePermission == 'added' && $this->note->added_by == user()->id))
-            || ($this->deletePermission == 'owned' && in_array('employee', user_roles()))
-            || ($this->deletePermission == 'both' && ($this->note->added_by == user()->id ))
-        );
+        abort_403(! NoteAccess::allowsDealNote($this->note, user(), (string) $this->deletePermission));
         app(NoteReminderSync::class)->cancelForDealNote($this->note);
         $this->note->delete();
 

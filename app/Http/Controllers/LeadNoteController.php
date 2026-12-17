@@ -11,6 +11,7 @@ use App\Models\LeadNote;
 use App\Models\LeadUserNote;
 use App\Models\User;
 use App\Services\Reminders\NoteReminderSync;
+use App\Services\Visibility\NoteAccess;
 use App\Traits\RecordsCrmEvents;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -188,6 +189,8 @@ class LeadNoteController extends AccountBaseController
     public function update(StoreLeadNote $request, $id)
     {
         $note = LeadNote::findOrFail($id);
+        abort_403(! NoteAccess::allowsLeadNote($note, user(), (string) user()->permission('edit_lead_note')));
+
         $note->title = $request->filled('title') ? $request->title : null;
         $note->details = $request->details;
         // Preserve type/privacy when the redesign editor only sends title + details.
@@ -237,12 +240,7 @@ class LeadNoteController extends AccountBaseController
     {
         $this->note = LeadNote::findOrFail($id);
         $this->deletePermission = user()->permission('delete_lead_note');
-        $memberIds = $this->note->members->pluck('user_id')->toArray(); /** @phpstan-ignore-line */
-        abort_403(! ($this->deletePermission == 'all'
-            || ($this->deletePermission == 'added' && $this->note->added_by == user()->id))
-            || ($this->deletePermission == 'owned' && in_array(user()->id, $memberIds) && in_array('employee', user_roles()))
-            || ($this->deletePermission == 'both' && ($this->note->added_by == user()->id || in_array(user()->id, $memberIds)))
-        );
+        abort_403(! NoteAccess::allowsLeadNote($this->note, user(), (string) $this->deletePermission));
         app(NoteReminderSync::class)->cancelForLeadNote($this->note);
         $this->note->delete();
 

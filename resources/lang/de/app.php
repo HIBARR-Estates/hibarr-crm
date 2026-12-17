@@ -996,6 +996,7 @@ return [
     'default' => 'Standard',
     'designation' => 'Position',
     'impersonation' => [
+        'oldEmployees' => 'Alte Mitarbeiterseite',
         'allDepartments' => 'Alle Abteilungen',
         'allDesignations' => 'Alle Positionen',
         'allRoles' => 'Alle Rollen',
@@ -1023,6 +1024,7 @@ return [
     'pushNotification' => 'Push-Benachrichtigung',
     'remove' => 'Entfernen',
     'settingsHub' => [
+        'oldSettings' => 'Alte Einstellungsseite',
         'automationDesc' => 'E-Mail-Vorlagen und Automatisierungen verwalten, die bei Leads, Deals und Meetings laufen.',
         'comingSoon' => 'Demnächst verfügbar',
         'connected' => 'Verbunden',
