@@ -19,7 +19,7 @@ The old Leads table had 11 columns summing 1,504 px (1,934 with optional columns
    - Agent / assignees show as plain text with a small pencil (`RowEditButton`) that opens a searchable list. A task has several assignees, so its list has tick boxes and Done.
    - The pencil shows on row hover and keyboard focus, always on touch screens. Only render it for people allowed to edit; everyone else sees plain text.
    - Saving patches local state from the response and shows an Undo toast. No page reload, no `router.reload()`.
-8. **Fit rules.** At 1,100 px and above: full columns. From 800 to 1,099 px: Owner folds under Status, Last contacted under Next step. Under 800 px: stacked cards. Never sideways scroll.
+8. **Fit rules.** At 1,100 px and above: full columns. From 800 to 1,099 px: Owner folds under Status, Last contacted under Next step. Under 800 px: stacked cards (target; the Leads list does not have them yet and keeps its compressed columns there). Never sideways scroll.
 9. **Look.** Borders only, no shadows. Header: 12 px, 700, uppercase, `TEXT_MUTED` on `SURFACE_2`, 44 px high. Cells: 10 px by 14 px padding, `BORDER_SOFT` row lines. Colours from `Components/Redesign/design-tokens.json`; firm, not pastel.
 
 ## Building blocks

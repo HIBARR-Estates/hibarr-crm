@@ -15,6 +15,8 @@ import {
 } from "@/Components/Redesign/table/tableCells";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import ContactSlaCell from "@/Features/Leads/ContactSla/ContactSlaCell";
+import ContactRhythmStrip from "@/Components/Redesign/ContactRhythmStrip";
+import type { RhythmCell } from "@/Components/Redesign/ContactRhythmStrip";
 import FinancialCell from "./FinancialCell";
 import {
     LEAD_TEMPERATURE_STYLE,
@@ -36,8 +38,21 @@ import {
  * under the phone when the financial feature is on. Widths are percentages on a fixed table layout,
  * so the columns share whatever width there is instead of forcing a scrollbar.
  */
+/** One lead's entry of the deferred `lastContacts` prop (LeadLastContactService::forLeads). */
+export interface LeadLastContact {
+    at: string | null;
+    rhythm: RhythmCell[];
+}
+
+export interface LeadColumnOptionsV2 extends LeadColumnOptions {
+    /** Shows the Last contacted column (flag crm.lead-last-contacted). */
+    showLastContacted?: boolean;
+    /** Last contact of each row, keyed by lead id; undefined while it is still loading. */
+    lastContacts?: Record<number, LeadLastContact> | null;
+}
+
 export const LEAD_TABLE_COLUMNS_V2 = (
-    options: LeadColumnOptions = {},
+    options: LeadColumnOptionsV2 = {},
     t: (key: string) => string = (key) => key,
     td: TdFn = identityTd,
 ): ColumnsType<Lead> => {
@@ -52,6 +67,8 @@ export const LEAD_TABLE_COLUMNS_V2 = (
         canPlaceCall = false,
         showContactSla = false,
         showFinancial = false,
+        showLastContacted = false,
+        lastContacts,
     } = options;
 
     const sortHeader = (label: string, field: string) => (
@@ -73,7 +90,7 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                 </span>
             ),
             key: "name",
-            width: "22%",
+            width: showLastContacted ? "19%" : "22%",
             onHeaderCell: () => v2HeaderCell(),
             onCell: () => v2BodyCell(),
             render: (_, record) => {
@@ -162,7 +179,7 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                 "next_action",
             ),
             key: "next_action",
-            width: "24%",
+            width: showLastContacted ? "21%" : "24%",
             onHeaderCell: () => v2HeaderCell({ color: T.NAVY }),
             onCell: () => v2BodyCell(),
             render: (_, record) => {
@@ -257,7 +274,7 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                 </span>
             ),
             key: "category_source",
-            width: "17%",
+            width: showLastContacted ? "15%" : "17%",
             onHeaderCell: () => v2HeaderCell(),
             onCell: () => v2BodyCell(),
             render: (_, record) => {
@@ -289,10 +306,39 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                 );
             },
         },
+        ...(showLastContacted
+            ? [
+                  {
+                      title: translateDynamic("Last contacted", { source: "en" }),
+                      key: "last_contacted",
+                      width: "13%",
+                      onHeaderCell: () => v2HeaderCell(),
+                      onCell: () => v2BodyCell(),
+                      render: (_: unknown, record: Lead) => {
+                          const last = lastContacts?.[record.id];
+                          if (!last) {
+                              // Absent until the deferred prop (or the refetch for new rows) lands.
+                              return <span style={{ color: T.TEXT_HINT }}>…</span>;
+                          }
+                          const key = (record.lead_lifecycle_status as { key?: string } | null)?.key;
+
+                          return (
+                              <div className="leads-rhythm">
+                                  <ContactRhythmStrip
+                                      rhythm={last.rhythm}
+                                      lastContactedAt={last.at}
+                                      closed={key === "lost" || key === "not_fit"}
+                                  />
+                              </div>
+                          );
+                      },
+                  },
+              ]
+            : []),
         {
             title: translateDynamic("Status", { source: "en" }),
             key: "lead_lifecycle_status",
-            width: "14%",
+            width: showLastContacted ? "12%" : "14%",
             onHeaderCell: () => v2HeaderCell(),
             onCell: () => v2BodyCell(),
             render: (_, record) => (
@@ -316,16 +362,21 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                 "lead_owner",
             ),
             key: "lead_owner",
-            width: "13%",
+            width: showLastContacted ? "11%" : "13%",
             responsive: ["lg"],
             onHeaderCell: () => v2HeaderCell(),
             onCell: () => v2BodyCell(),
             render: (_, record) => {
                 const via =
                     record.visible_via === "team"
-                        ? translate("pages.agent_teams.row_via_team", {
+                        ? (
+                              translate as (
+                                  key: string,
+                                  params?: Record<string, unknown>,
+                              ) => string
+                          )("pages.agent_teams.row_via_team", {
                               team: record.visible_team ?? "",
-                          } as never)
+                          })
                         : record.visible_via === "rm"
                           ? translate("pages.agent_teams.row_via_rm")
                           : record.visible_via === "referral"

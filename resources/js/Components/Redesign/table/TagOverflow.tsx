@@ -47,9 +47,9 @@ export default function TagOverflow({
                     title={popoverTitle}
                     content={
                         <div className="flex flex-wrap gap-1.5" style={{ maxWidth: 260 }}>
-                            {labels.map((label) => (
+                            {labels.map((label, index) => (
                                 <span
-                                    key={label}
+                                    key={`${index}-${label}`}
                                     className="rounded-full"
                                     style={{
                                         padding: "1px 9px",
