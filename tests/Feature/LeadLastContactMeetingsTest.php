@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Deal;
 use App\Models\Lead;
 use App\Services\LeadLastContactService;
 use Carbon\CarbonImmutable;
@@ -115,16 +116,28 @@ class LeadLastContactMeetingsTest extends TestCase
         $this->assertSame(array_fill(0, 30, 0), $row['rhythm']);
     }
 
+    public function test_outreach_logged_only_on_a_deal_counts_for_its_lead(): void
+    {
+        // The lead has no contact events of its own: the deal's rows are merged into an empty result.
+        DB::table('deals')->insert(['id' => 9, 'lead_id' => 3]);
+        $this->event(9, 'email_sent', '2026-12-16 09:00:00', Deal::class);
+
+        $row = app(LeadLastContactService::class)->forLeads([3], 14, $this->now)[3];
+
+        $this->assertSame('2026-12-16 09:00', $this->time($row['at']));
+        $this->assertSame('email', $row['channel']);
+    }
+
     private function forLead(int $leadId): array
     {
         return app(LeadLastContactService::class)->forLead($leadId, 30, $this->now);
     }
 
-    private function event(int $leadId, string $slug, string $at): void
+    private function event(int $modelId, string $slug, string $at, string $modelType = Lead::class): void
     {
         DB::table('crm_events')->insert([
-            'model_type' => Lead::class,
-            'model_id' => $leadId,
+            'model_type' => $modelType,
+            'model_id' => $modelId,
             'event_type_id' => DB::table('crm_event_types')->where('slug', $slug)->value('id'),
             'direction' => 'outbound',
             'occurred_at' => $at,

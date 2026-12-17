@@ -195,6 +195,9 @@ class LeadLastContactService
             ->where('occurred_at', '>=', $since)
             ->whereIn('event_type_id', array_keys($types))
             ->get(['model_type', 'model_id', 'event_type_id', 'direction', 'occurred_at'])
+            // Plain rows from here on: an empty Eloquent collection stays Eloquent through map(), and merging
+            // arrays into one then fails on getKey().
+            ->toBase()
             ->map(function ($e) use ($types) {
                 $slug = $types[(int) $e->event_type_id];
                 $direction = $e->direction instanceof \BackedEnum ? $e->direction->value : $e->direction;
@@ -232,6 +235,7 @@ class LeadLastContactService
             ->where(fn ($q) => $q->whereIn('lead_id', $leadIds)
                 ->when($dealToLead !== [], fn ($q) => $q->orWhereIn('deal_id', array_keys($dealToLead))))
             ->get(['lead_id', 'deal_id', 'next_follow_up_date', 'attendance_outcome', 'attendance_outcome_logged_at'])
+            ->toBase()
             ->map(function (DealFollowUp $meeting) use ($leadSet, $dealToLead, $now) {
                 $leadId = $meeting->lead_id !== null && isset($leadSet[(int) $meeting->lead_id])
                     ? (int) $meeting->lead_id
