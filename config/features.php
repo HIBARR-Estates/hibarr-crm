@@ -63,6 +63,11 @@ return [
         // table style: no sideways scrolling.
         'crm.offers-table-v2',
         'crm.developers-table-v2',
+        // Request queues (availability, edit access, publish), the CRM events log, saved AI summaries and project
+        // locations in the v2 table style: no sideways scrolling.
+        'crm.requests-table-v2',
+        'crm.crm-events-table-v2',
+        'crm.reports-table-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
         'crm.expose-share-links',
@@ -171,5 +176,8 @@ return [
         'crm.agents-table-v2' => true,
         'crm.offers-table-v2' => true,
         'crm.developers-table-v2' => true,
+        'crm.requests-table-v2' => true,
+        'crm.crm-events-table-v2' => true,
+        'crm.reports-table-v2' => true,
     ],
 ];
