@@ -1,4 +1,5 @@
 import useTranslation from "@/Hooks/useTranslation";
+import ContactDayPopover, { rhythmCellDate } from "./ContactDayPopover";
 import { REDESIGN_TOKENS as T } from "./tokens";
 
 /** One day of contact: 0 none, 1 we reached out, 2 they reached us. */
@@ -60,6 +61,10 @@ interface ContactRhythmStripProps {
     neverContacted?: boolean;
     /** Hide the age chip, e.g. when the age is written next to the strip. */
     hideChip?: boolean;
+    /** With `rhythmFrom`, hovering a cell shows what happened that day. */
+    leadId?: number;
+    /** Calendar date (YYYY-MM-DD) of the first cell, from the server (`rhythm_from`). */
+    rhythmFrom?: string;
 }
 
 /**
@@ -73,6 +78,8 @@ export default function ContactRhythmStrip({
     closed = false,
     neverContacted,
     hideChip = false,
+    leadId,
+    rhythmFrom,
 }: ContactRhythmStripProps) {
     const { t } = useTranslation();
     const days = ageDays ?? contactAgeDays(lastContactedAt);
@@ -94,18 +101,33 @@ export default function ContactRhythmStrip({
                 days: rhythm.length,
             })}
         >
-            <span className="inline-flex" style={{ gap: 2 }} aria-hidden>
-                {rhythm.map((cell, index) => (
-                    <span
-                        key={index}
-                        style={{
-                            width: 6,
-                            height: 16,
-                            borderRadius: 2,
-                            background: CELL_COLORS[cell] ?? CELL_COLORS[0],
-                        }}
-                    />
-                ))}
+            <span className="inline-flex" style={{ gap: 2 }}>
+                {rhythm.map((cell, index) => {
+                    const bar = (
+                        <span
+                            aria-hidden
+                            style={{
+                                width: 6,
+                                height: 16,
+                                borderRadius: 2,
+                                background: CELL_COLORS[cell] ?? CELL_COLORS[0],
+                            }}
+                        />
+                    );
+
+                    return leadId != null && rhythmFrom ? (
+                        <ContactDayPopover
+                            key={index}
+                            leadId={leadId}
+                            date={rhythmCellDate(rhythmFrom, index)}
+                            cell={cell}
+                        >
+                            {bar}
+                        </ContactDayPopover>
+                    ) : (
+                        <span key={index}>{bar}</span>
+                    );
+                })}
             </span>
             {!hideChip && (
                 <span

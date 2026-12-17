@@ -484,6 +484,8 @@ return [
 
     'leads' => [
         // Last contacted on a lead (crm.lead-last-contacted).
+        // Shown instead of the owner's name on the lead page when the owner is the signed-in user.
+        'owner_you' => 'Вы',
         'last_contact' => [
             'title' => 'Ритм контактов · {{days}} дн.',
             'last' => 'Последний контакт {{age}}',
@@ -503,6 +505,20 @@ return [
             'chip_days' => '{{count}} дн.',
             'chip_never' => 'Нет',
             'aria' => 'Ритм контактов за последние {{days}} дн.',
+            'day' => [
+                'empty' => 'В этот день контактов не было',
+                'loading' => 'Загрузка…',
+                'error' => 'Не удалось загрузить этот день',
+                'call_out' => 'Исходящий звонок',
+                'call_in' => 'Входящий звонок',
+                'email_out' => 'Письмо отправлено',
+                'email_in' => 'Письмо получено',
+                'whatsapp_out' => 'Сообщение WhatsApp отправлено',
+                'whatsapp_in' => 'Сообщение WhatsApp получено',
+                'meeting' => 'Встреча состоялась',
+                'answered' => 'отвечен',
+                'no_answer' => 'без ответа',
+            ],
         ],
         // Status strip + next best step on the lead page (crm.lead-status-strip).
         'status_strip' => [

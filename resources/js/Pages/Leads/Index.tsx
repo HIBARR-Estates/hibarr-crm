@@ -563,6 +563,7 @@ const Index = ({
                     canPlaceCall,
                     showContactSla: contactSlaEnabled,
                     showFinancial,
+                    currentUserId: pageProps.auth?.user?.id,
                 }),
                 tableV2
                     ? []
@@ -577,6 +578,7 @@ const Index = ({
             t,
             td,
             isMobileResponsive,
+            pageProps.auth?.user?.id,
             viewerTimezone,
             showFinancial,
             rowContactSlas,

@@ -44,6 +44,8 @@ export interface LeadLastContact {
     rhythm: RhythmCell[];
     /** Whole days since the last contact in the server's timezone, so the chip agrees with the cells. */
     age_days?: number | null;
+    /** Calendar date (YYYY-MM-DD, server timezone) of the first rhythm cell; lets a cell ask what happened that day. */
+    rhythm_from?: string;
 }
 
 export interface LeadColumnOptionsV2 extends LeadColumnOptions {
@@ -51,6 +53,8 @@ export interface LeadColumnOptionsV2 extends LeadColumnOptions {
     showLastContacted?: boolean;
     /** Last contact of each row, keyed by lead id; undefined while it is still loading. */
     lastContacts?: Record<number, LeadLastContact> | null;
+    /** The logged-in user: an owner who is them reads "You". */
+    currentUserId?: number | null;
 }
 
 export const LEAD_TABLE_COLUMNS_V2 = (
@@ -71,7 +75,11 @@ export const LEAD_TABLE_COLUMNS_V2 = (
         showFinancial = false,
         showLastContacted = false,
         lastContacts,
+        currentUserId,
     } = options;
+    const isMe = (ownerId?: number | null) =>
+        currentUserId != null && ownerId != null && ownerId === currentUserId;
+    const youLabel = translateDynamic("You", { source: "en" });
 
     const sortHeader = (label: string, field: string) => (
         <span className="flex items-center">
@@ -338,6 +346,8 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                                       rhythm={last.rhythm}
                                       lastContactedAt={last.at}
                                       ageDays={last.age_days}
+                                      leadId={record.id}
+                                      rhythmFrom={last.rhythm_from}
                                       closed={key === "lost" || key === "not_fit"}
                                   />
                               </div>
@@ -361,7 +371,7 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                             className="lg:hidden truncate"
                             style={{ fontSize: 12, color: T.TEXT_MUTED }}
                         >
-                            {record.lead_owner.name}
+                            {isMe(record.lead_owner.id) ? youLabel : record.lead_owner.name}
                         </div>
                     )}
                 </div>
@@ -400,14 +410,33 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                 return (
                     <div className="min-w-0">
                         {record.lead_owner ? (
-                            <UserIndicator
-                                data={{
-                                    image_url: record.lead_owner.image_url,
-                                    name: record.lead_owner.name,
-                                }}
-                                size="sm"
-                                maxNameLength={14}
-                            />
+                            isMe(record.lead_owner.id) ? (
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                    <UserIndicator
+                                        data={{
+                                            image_url: record.lead_owner.image_url,
+                                            name: record.lead_owner.name,
+                                        }}
+                                        size="sm"
+                                        showName={false}
+                                    />
+                                    <span
+                                        className="truncate font-semibold"
+                                        style={{ fontSize: 12, color: T.TEXT }}
+                                    >
+                                        {youLabel}
+                                    </span>
+                                </div>
+                            ) : (
+                                <UserIndicator
+                                    data={{
+                                        image_url: record.lead_owner.image_url,
+                                        name: record.lead_owner.name,
+                                    }}
+                                    size="sm"
+                                    maxNameLength={14}
+                                />
+                            )
                         ) : (
                             <span style={{ color: T.TEXT_HINT }}>—</span>
                         )}

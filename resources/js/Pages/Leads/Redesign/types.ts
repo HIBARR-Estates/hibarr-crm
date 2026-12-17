@@ -87,4 +87,6 @@ export interface LeadLastContact {
     tries_since: number;
     /** One entry per day, oldest first: 0 none, 1 we reached out, 2 they reached us. */
     rhythm: Array<0 | 1 | 2>;
+    /** Calendar date (YYYY-MM-DD, server timezone) of the first rhythm cell. */
+    rhythm_from?: string;
 }

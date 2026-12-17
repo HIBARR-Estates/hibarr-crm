@@ -484,6 +484,8 @@ return [
 
     'leads' => [
         // Last contacted on a lead (crm.lead-last-contacted).
+        // Shown instead of the owner's name on the lead page when the owner is the signed-in user.
+        'owner_you' => 'Siz',
         'last_contact' => [
             'title' => 'İletişim ritmi · {{days}} gün',
             'last' => 'Son iletişim {{age}}',
@@ -501,6 +503,20 @@ return [
             'chip_days' => '{{count}} g',
             'chip_never' => 'Hiç',
             'aria' => 'Son {{days}} günün iletişim ritmi',
+            'day' => [
+                'empty' => 'Bu gün iletişim yok',
+                'loading' => 'Yükleniyor…',
+                'error' => 'Bu gün yüklenemedi',
+                'call_out' => 'Arama yapıldı',
+                'call_in' => 'Arama alındı',
+                'email_out' => 'E-posta gönderildi',
+                'email_in' => 'E-posta alındı',
+                'whatsapp_out' => 'WhatsApp mesajı gönderildi',
+                'whatsapp_in' => 'WhatsApp mesajı alındı',
+                'meeting' => 'Toplantı yapıldı',
+                'answered' => 'yanıtlandı',
+                'no_answer' => 'yanıt yok',
+            ],
         ],
         // Status strip + next best step on the lead page (crm.lead-status-strip).
         'status_strip' => [
