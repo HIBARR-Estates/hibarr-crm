@@ -143,7 +143,7 @@ return [
         'lead-last-contacted' => [
             'title' => 'Sehen Sie, wann ein Lead zuletzt kontaktiert wurde',
             'summary' => 'Eine neue Karte auf der Lead-Seite zeigt die letzten 30 Tage mit Anrufen, WhatsApp-Nachrichten, E-Mails und Meetings.',
-            'body' => 'Die Karte zeigt, wie lange Ihr letzter Kontakt her ist, und einen Block für jeden der letzten 30 Tage: dunkel, wenn Sie sich gemeldet haben, blau, wenn der Lead geantwortet hat. Ein Meeting zählt, sobald als Ergebnis teilgenommen, teilweise teilgenommen oder verschoben erfasst ist. Notizen, Aufgaben und Statusänderungen zählen nicht. Lücken sieht man auf einen Blick.',
+            'body' => 'Die Karte zeigt, wie lange Ihr letzter Kontakt her ist, und einen Block für jeden der letzten 30 Tage: dunkel, wenn Sie sich gemeldet haben, blau, wenn der Lead geantwortet hat. Ein Meeting zählt, sobald als Ergebnis teilgenommen, teilweise teilgenommen oder verschoben erfasst ist. Notizen, Aufgaben und Statusänderungen zählen nicht. Jeder, der den Lead öffnen darf, sieht diese Zeiten, auch für Anrufe und E-Mails zu seinen Deals, aber nur Zeitpunkt und Kanal, nie den Inhalt. Lücken sieht man auf einen Blick.',
             'guide' => [
                 '1' => 'Öffnen Sie einen Lead.',
                 '2' => 'Suchen Sie die Karte Kontaktrhythmus unter der Zusammenfassung.',
