@@ -200,11 +200,8 @@ function useLastContactRefresh() {
         const refresh = (force = false) => {
             if (!force && Date.now() - last < REFRESH_MIN_GAP_MS) return;
             last = Date.now();
-            router.reload({
-                only: ["lastContact"],
-                preserveScroll: true,
-                preserveState: true,
-            });
+            // router.reload() already keeps scroll position and component state.
+            router.reload({ only: ["lastContact"] });
         };
         const onVisible = () => {
             if (document.visibilityState === "visible") refresh();
