@@ -24,6 +24,7 @@ import PropertyCard from "./components/PropertyCard";
 import { Property } from "@/Types";
 import { PageProps } from "@inertiajs/core";
 import { PROPERTY_TABLE_COLUMNS } from "@/Features/Properties/Columns";
+import { PROPERTY_TABLE_COLUMNS_V2 } from "@/Features/Properties/Columns/v2";
 import useGenericTableRowSelection from "@/Hooks/useGenericTableRowSelection";
 import usePersistedPageSize from "@/Hooks/usePersistedPageSize";
 import BulkActionSelector from "@/Features/Properties/BulkActions/BulkActionSelector";
@@ -395,18 +396,29 @@ const Index = ({
     ];
 
     // Table columns
-    const columns = withMobileResponsiveColumns(
-        PROPERTY_TABLE_COLUMNS(
-            getActionItems,
-            currencies,
-            currencyCode,
-            currencySymbol,
-            t,
-            showCompleteness,
-        ),
-        ["property_type", "sale_type", "location", "publish_status", "created_at"],
-        isMobileResponsive,
-    );
+    // Six columns that fit without sideways scrolling (crm.properties-table-v2); the grid view is unchanged.
+    const tableV2 = props.featureFlags?.["crm.properties-table-v2"] === true;
+    const columns = tableV2
+        ? PROPERTY_TABLE_COLUMNS_V2({
+              actionItems: getActionItems,
+              currencies,
+              defaultCurrencyCode: currencyCode,
+              defaultCurrencySymbol: currencySymbol,
+              t,
+              showCompleteness,
+          })
+        : withMobileResponsiveColumns(
+              PROPERTY_TABLE_COLUMNS(
+                  getActionItems,
+                  currencies,
+                  currencyCode,
+                  currencySymbol,
+                  t,
+                  showCompleteness,
+              ),
+              ["property_type", "sale_type", "location", "publish_status", "created_at"],
+              isMobileResponsive,
+          );
 
     // Whether we're showing the properties table or construction projects
     const showPropertiesTable = activeTab !== "construction_projects";
@@ -667,6 +679,9 @@ const Index = ({
                                 <DataTable<Property>
                                     columns={columns}
                                     dataSource={properties.data}
+                                    containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                    tableLayout={tableV2 ? "fixed" : undefined}
+                                    stickyActionsColumn={!tableV2}
                                     rowKey={(record) =>
                                         record._source === "unit_type"
                                             ? `ut_${record._unit_type_id}`
@@ -695,10 +710,11 @@ const Index = ({
                                         description:
                                             "Try adjusting your filters or add a new property.",
                                     }}
-                                    scroll={{
-                                        x: 1200,
-                                        y: "calc(100vh - 320px)",
-                                    }}
+                                    scroll={
+                                        tableV2
+                                            ? { y: "calc(100vh - 320px)" }
+                                            : { x: 1200, y: "calc(100vh - 320px)" }
+                                    }
                                     size="small"
                                 />
                             ) : (

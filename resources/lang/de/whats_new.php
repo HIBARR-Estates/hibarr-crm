@@ -369,5 +369,106 @@ return [
                 '3' => 'Um nach dem Hinzufügedatum zu sortieren, nutzen Sie die Sortierpfeile neben Hinzugefügt in der Spalte Lead. Das Datum erscheint auch, wenn Sie mit der Maus über einen Lead fahren.',
             ],
         ],
+        'deals-table-v2' => [
+            'title' => 'Deals-Liste ohne seitliches Scrollen',
+            'summary' => 'Die Deals-Liste passt jetzt auf Ihren Bildschirm, und Sie können den Berater eines Deals direkt in der Zeile ändern.',
+            'body' => 'Die Deals-Liste hat fünf Spalten plus Menü statt acht, sodass Sie nicht mehr seitlich scrollen müssen. Deal, Kontakt und Telefon stehen zusammen, Phase und Quelle teilen sich eine Spalte, ebenso Aktualisiert und Erstellt. Der Berater erscheint als Text mit einem kleinen Stift: Klicken Sie darauf, um einen anderen Berater zu wählen, die Zeile aktualisiert sich sofort.',
+            'guide' => [
+                '1' => 'Öffnen Sie Deals. Jede Zeile zeigt den Deal mit Kontakt und Telefon, dann die Phase mit der Quelle, den Wert, den Berater mit den Beobachtern und wann der Deal zuletzt aktualisiert wurde.',
+                '2' => 'Um den Berater zu ändern, fahren Sie mit der Maus über die Zeile und klicken Sie auf den kleinen Stift neben dem Berater. Suchen Sie, wählen Sie einen Berater oder Nicht zugewiesen, die Änderung wird sofort gespeichert. Klicken Sie in der Meldung auf Rückgängig, falls es ein Versehen war.',
+                '3' => 'Der Stift erscheint nur für Personen, die den Deal neu zuweisen dürfen, und nicht bei gesperrten Deals.',
+            ],
+        ],
+        'tasks-table-v2' => [
+            'title' => 'Aufgabenliste ohne seitliches Scrollen',
+            'summary' => 'Die Aufgabenliste passt jetzt auf Ihren Bildschirm, und Sie ändern Status und Zuständige direkt in der Zeile.',
+            'body' => 'Die Aufgabenliste hat vier Spalten plus Menü statt sieben, sodass Sie nicht mehr seitlich scrollen müssen. Der zugehörige Lead oder Deal bleibt unter dem Titel, das Erstellungsdatum steht unter dem Fälligkeitsdatum und die zuweisende Person unter den Zuständigen. Der Status ist ein Dropdown in der Zeile, und mit dem kleinen Stift neben den Zuständigen wählen Sie mehrere Personen auf einmal.',
+            'guide' => [
+                '1' => 'Öffnen Sie Aufgaben in der Listenansicht. Jede Zeile zeigt die Aufgabe mit Lead oder Deal, den Status, das Fälligkeitsdatum und die Zuständigen.',
+                '2' => 'Um den Status zu ändern, klicken Sie darauf und wählen einen anderen. Die Änderung wird sofort gespeichert, und die Meldung hat eine Schaltfläche Rückgängig.',
+                '3' => 'Um die Zuständigen zu ändern, fahren Sie mit der Maus über die Zeile und klicken auf den kleinen Stift neben den Zuständigen. Haken Sie die Personen an und klicken Sie auf Fertig. Eine Aufgabe behält immer mindestens eine zuständige Person. Der Stift erscheint nur für Personen, die die Aufgabe bearbeiten dürfen.',
+            ],
+        ],
+        'properties-table-v2' => [
+            'title' => 'Objektliste ohne seitliches Scrollen',
+            'summary' => 'Die Objektliste passt jetzt auf Ihren Bildschirm, mit gebündelten Angaben zu Typ, Vermarktung, Status und Sichtbarkeit.',
+            'body' => 'Die Objektliste (Listenansicht) hat sechs Spalten plus Menü statt zehn, sodass Sie nicht mehr seitlich scrollen müssen. Typ und Vermarktungsart teilen sich eine Spalte, Status und Sichtbarkeit eine weitere, und das Projekt steht unter dem Objekt. Die Kachelansicht bleibt unverändert.',
+            'guide' => [
+                '1' => 'Öffnen Sie Objekte und wählen Sie die Listenansicht. Jede Zeile zeigt das Objekt mit Referenz und Projekt, den Typ mit der Vermarktungsart, den Standort, den Preis sowie den Status mit der Sichtbarkeit.',
+                '2' => 'Nutzen Sie die Sortierpfeile in den Spalten Objekt, Preis und Erstellt. Zeilenaktionen finden Sie im Menü am Ende jeder Zeile.',
+            ],
+        ],
+        'agents-table-v2' => [
+            'title' => 'Berater-Liste ohne seitliches Scrollen',
+            'summary' => 'Die Beraterliste passt jetzt auf Ihren Bildschirm, mit den Kontaktdaten unter dem Namen.',
+            'body' => 'Die Beraterliste hat fünf Spalten plus Menü statt sieben, sodass Sie nicht mehr seitlich scrollen müssen. E-Mail und Telefonnummer stehen unter dem Namen des Beraters, und die Kategorie erscheint als Tag.',
+            'guide' => [
+                '1' => 'Öffnen Sie Berater. Jede Zeile zeigt den Berater mit E-Mail und Telefon, die Kategorie, den Status, die Anzahl der Deals und das Erstellungsdatum.',
+                '2' => 'Nutzen Sie die Sortierpfeile neben Berater und Erstellt. Zeilenaktionen finden Sie im Menü am Ende jeder Zeile.',
+            ],
+        ],
+        'offers-table-v2' => [
+            'title' => 'Angebotsliste ohne seitliches Scrollen',
+            'summary' => 'Die Angebotsliste passt jetzt auf Ihren Bildschirm, mit gebündelten Angaben zu Bauträger, Wert und Nutzung.',
+            'body' => 'Die Angebotsliste hat fünf Spalten plus Menü statt neun, sodass Sie nicht mehr seitlich scrollen müssen. Der Bauträger steht unter dem Angebotsnamen, Wert und Obergrenze unter dem Typ, und Einheitentypen und Anwendungen teilen sich die Spalte Nutzung. Anzeigen, Bearbeiten und Löschen finden Sie im Menü am Ende jeder Zeile.',
+            'guide' => [
+                '1' => 'Öffnen Sie Angebote. Jede Zeile zeigt das Angebot mit Bauträger, den Typ mit Wert und Obergrenze, die Nutzung, den Zeitraum und einen Schalter für Aktiv.',
+                '2' => 'Mit dem Schalter schalten Sie ein Angebot ein oder aus. Im Menü am Zeilenende finden Sie Anzeigen, Bearbeiten und Löschen (Löschen nur bei inaktiven Angeboten).',
+            ],
+        ],
+        'developers-table-v2' => [
+            'title' => 'Bauträger- und Projekttabellen ohne seitliches Scrollen',
+            'summary' => 'Bauprojekte sowie die Projekte und Angebote eines Bauträgers passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Die Liste der Bauprojekte hat vier Spalten plus Menü statt acht, die Projekttabelle eines Bauträgers vier und seine Angebotstabelle drei. Standort, Status und Preis stehen gebündelt beim Projekt, die Aktionen im Menü am Ende jeder Zeile.',
+            'guide' => [
+                '1' => 'Öffnen Sie Objekte und den Reiter Bauprojekte oder öffnen Sie einen Bauträger. Jede Projektzeile zeigt den Namen mit Referenz, den Standort, den Status mit dem Startpreis und den Bestand.',
+                '2' => 'Im Menü am Zeilenende können Sie ein Projekt anzeigen, bearbeiten oder das Exposé einrichten. Projekte werden in der Liste der Bauprojekte gelöscht.',
+            ],
+        ],
+        'requests-table-v2' => [
+            'title' => 'Anfragelisten ohne seitliches Scrollen',
+            'summary' => 'Verfügbarkeits-, Bearbeitungs- und Veröffentlichungsanfragen passen jetzt auf Ihren Bildschirm, mit Freigeben und Ablehnen als Schaltflächen.',
+            'body' => 'Die drei Anfragelisten haben vier Spalten plus Aktionsschaltflächen statt sieben. Anfragender und zuständiger Berater teilen sich eine Zelle, Status und Datum eine weitere, und Details anzeigen finden Sie im Menü am Zeilenende. Freigeben und Ablehnen (bei Veröffentlichungsanfragen Zurückweisen) bleiben Schaltflächen in Zeilen, die Sie beantworten können.',
+            'guide' => [
+                '1' => 'Öffnen Sie unter Objekte die Verfügbarkeitsanfragen, Bearbeitungsanfragen oder Veröffentlichungsanfragen. Jede Zeile zeigt das Objekt, die Berater, die Nachricht sowie den Status mit Datum.',
+                '2' => 'Klicken Sie bei einer offenen Anfrage auf Freigeben oder Ablehnen. Über das Menü am Zeilenende sehen Sie die vollständige Anfrage.',
+            ],
+        ],
+        'crm-events-table-v2' => [
+            'title' => 'CRM-Ereignisprotokoll ohne seitliches Scrollen',
+            'summary' => 'Das CRM-Ereignisprotokoll passt jetzt auf Ihren Bildschirm, mit zusammengehörigen Angaben in einer Zelle.',
+            'body' => 'Das CRM-Ereignisprotokoll hat fünf statt neun Spalten. Der Ereignisname steht mit seiner Nachricht zusammen, die Herkunft mit der Quelle, die Richtung mit dem Status und der Benutzer mit dem betroffenen Datensatz. Das Sortieren nach Zeitpunkt funktioniert weiterhin.',
+            'guide' => [
+                '1' => 'Öffnen Sie CRM-Ereignisse. Jede Zeile zeigt das Ereignis mit Nachricht, Herkunft und Quelle, Richtung und Status, den Benutzer mit dem Datensatz und den Zeitpunkt.',
+                '2' => 'Klicken Sie auf die Spalte Zeitpunkt, um zu sortieren, und fahren Sie über die Zeit, um das genaue Datum zu sehen.',
+            ],
+        ],
+        'reports-table-v2' => [
+            'title' => 'Gespeicherte Zusammenfassungen und Standorte ohne seitliches Scrollen',
+            'summary' => 'Gespeicherte KI-Zusammenfassungen und Projektstandorte passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Gespeicherte KI-Zusammenfassungen haben drei Spalten plus Menü statt fünf, mit Autor und Datum zusammen sowie Anzeigen und Löschen im Menü. Projektstandorte haben drei Spalten plus Menü statt sieben: Das Land behält seine eigene Spalte, und die Anzahl der Attraktionen, der Infrastruktur und der Flughäfen steht unter dem Standortnamen.',
+            'guide' => [
+                '1' => 'Öffnen Sie Berichte und dann Gespeicherte KI-Zusammenfassungen, oder öffnen Sie Projektstandorte. Jede Zeile zeigt die wichtigsten Angaben gebündelt.',
+                '2' => 'Im Menü am Zeilenende finden Sie bei einer Zusammenfassung Anzeigen und Löschen, bei einem Standort Bearbeiten und Löschen.',
+            ],
+        ],
+        'tab-tables-v2' => [
+            'title' => 'Deal- und Lead-Reiter ohne seitliches Scrollen',
+            'summary' => 'Die Tabellen in den Deal-, Lead- und Berater-Seiten passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Die Tabellen in den Reitern Nachfassen, Angebote, Verlauf, DSGVO, Empfehlungen und Rabatte eines Deals, den Reitern Nachfassen und Deals eines Leads sowie dem Reiter Deals eines Beraters haben jetzt weniger Spalten, sodass Sie nicht mehr seitlich scrollen müssen. Zusammengehörige Angaben stehen beieinander, etwa die Terminart unter dem Datum, das Ausstellungsdatum unter der Angebotsnummer und der Benutzer mit dem Datum im Verlauf.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Deal, Lead oder Berater und wechseln Sie in einen der Reiter. Jede Zeile bündelt zusammengehörige Angaben in einer Zelle.',
+                '2' => 'Zeilenaktionen finden Sie im Menü am Zeilenende, und der Link zum Beitreten bleibt bei Terminen sichtbar.',
+            ],
+        ],
+        'mlm-tables-v2' => [
+            'title' => 'MLM-Tabellen ohne seitliches Scrollen',
+            'summary' => 'Die MLM-Tabellen für Admins und Berater passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Provisionsbuch, Berater-Kennzahlen, Zyklen, Stufen, Stufenregeln und Stufenverlauf auf der Admin-Seite sowie Meine Provisionen, Meine Deals, Mein Netzwerk, Einladungen und Meine Stufe auf der Berater-Seite haben jetzt weniger Spalten, sodass Sie nicht mehr seitlich scrollen müssen. Zusammengehörige Angaben stehen beieinander, etwa Art und Stufe, Betrag und Prozentsatz oder Status und Datum.',
+            'guide' => [
+                '1' => 'Öffnen Sie den MLM-Bereich. Jede Zeile bündelt zusammengehörige Angaben in einer Zelle.',
+                '2' => 'Zeilenaktionen finden Sie im Menü am Zeilenende, und Beträge bleiben rechtsbündig.',
+            ],
+        ],
     ],
 ];

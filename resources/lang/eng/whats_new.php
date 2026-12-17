@@ -378,5 +378,106 @@ return [
                 '3' => 'To sort by when a lead was added, use the sort arrows next to Added in the Lead header. The added date also shows when you hover over a lead.',
             ],
         ],
+        'deals-table-v2' => [
+            'title' => 'Deals list without sideways scrolling',
+            'summary' => 'The Deals list now fits your screen, and you can change a deal\'s agent right from the row.',
+            'body' => 'The Deals list has five columns plus a menu instead of eight, so you no longer scroll sideways. The deal, its contact and phone sit together, Stage and Source share a column, and Updated and Created share another. The agent shows as plain text with a small pencil: click it to pick another agent, and the row updates at once.',
+            'guide' => [
+                '1' => 'Open Deals. Each row shows the deal with its contact and phone, then the stage with the source, the value, the agent with the deal watchers, and when it was updated.',
+                '2' => 'To change the agent, hover over the row and click the small pencil next to the agent. Search, pick an agent or Unassigned, and the change saves at once. Click Undo in the message if it was a mistake.',
+                '3' => 'The pencil only shows for people who may reassign the deal, and not for locked deals.',
+            ],
+        ],
+        'tasks-table-v2' => [
+            'title' => 'Tasks list without sideways scrolling',
+            'summary' => 'The Tasks list now fits your screen, and you can change status and assignees right from the row.',
+            'body' => 'The Tasks list has four columns plus a menu instead of seven, so you no longer scroll sideways. The related lead or deal stays under the title, the created date sits under the due date, and the assigner sits under the assignees. Status is a dropdown in the row, and a small pencil next to the assignees lets you pick several people at once.',
+            'guide' => [
+                '1' => 'Open Tasks in the list view. Each row shows the task with its lead or deal, the status, the due date, and who it is assigned to.',
+                '2' => 'To change the status, click it and pick another one. It saves at once, and the message has an Undo button.',
+                '3' => 'To change the assignees, hover over the row and click the small pencil next to the assignees. Tick the people, then click Done. A task always keeps at least one assignee. The pencil only shows for people who may edit the task.',
+            ],
+        ],
+        'properties-table-v2' => [
+            'title' => 'Properties list without sideways scrolling',
+            'summary' => 'The Properties list now fits your screen, with type, sale type, status and visibility grouped.',
+            'body' => 'The Properties list (list view) has six columns plus a menu instead of ten, so you no longer scroll sideways. Type and sale type share a column, status and visibility share another, and the project shows under the property. The grid view is unchanged.',
+            'guide' => [
+                '1' => 'Open Properties and choose the list view. Each row shows the property with its reference and project, the type with the sale type, the location, the price, and the status with its visibility.',
+                '2' => 'Use the sort arrows in the Property, Price and Created headers. Row actions are in the menu at the end of each row.',
+            ],
+        ],
+        'agents-table-v2' => [
+            'title' => 'Agents list without sideways scrolling',
+            'summary' => 'The Agents list now fits your screen, with each agent\'s contact details under their name.',
+            'body' => 'The Agents list has five columns plus a menu instead of seven, so you no longer scroll sideways. The email and phone number sit under the agent\'s name, and the category shows as a tag.',
+            'guide' => [
+                '1' => 'Open Agents. Each row shows the agent with their email and phone, the category, the status, the number of deals and when the agent was created.',
+                '2' => 'Use the sort arrows next to Agent and Created. Row actions are in the menu at the end of each row.',
+            ],
+        ],
+        'offers-table-v2' => [
+            'title' => 'Offers list without sideways scrolling',
+            'summary' => 'The Offers list now fits your screen, with the developer, value and usage grouped.',
+            'body' => 'The Offers list has five columns plus a menu instead of nine, so you no longer scroll sideways. The developer sits under the offer name, the value and cap under the type, and the unit types and applications share a Usage column. View, edit and delete are in the menu at the end of each row.',
+            'guide' => [
+                '1' => 'Open Offers. Each row shows the offer with its developer, the type with its value and cap, the usage, the date range and an Active switch.',
+                '2' => 'Use the switch to turn an offer on or off. Click the menu at the end of the row for View, Edit and Delete (Delete only shows for inactive offers).',
+            ],
+        ],
+        'developers-table-v2' => [
+            'title' => 'Developer and project tables without sideways scrolling',
+            'summary' => 'Construction projects and a developer\'s projects and offers now fit your screen.',
+            'body' => 'The Construction Projects list has four columns plus a menu instead of eight, a developer\'s project table has four, and its offers table has three. The location, status and price are grouped under the project, and the actions are in the menu at the end of each row.',
+            'guide' => [
+                '1' => 'Open Properties and the Construction Projects tab, or open a developer. Each project row shows the name with its reference, the location, the status with the starting price, and the inventory.',
+                '2' => 'Use the menu at the end of the row to view, edit or set up the expose for a project. Projects are deleted from the Construction Projects list.',
+            ],
+        ],
+        'requests-table-v2' => [
+            'title' => 'Request queues without sideways scrolling',
+            'summary' => 'Availability, edit access and publish requests now fit your screen, with Approve and Deny as buttons.',
+            'body' => 'The three request queues have four columns plus the action buttons instead of seven. The requesting and responsible agents share one cell, status and date share another, and View details is in the menu at the end of the row. Approve and Deny (Reject for publish requests) stay as buttons on rows you can answer.',
+            'guide' => [
+                '1' => 'Open Availability requests, Edit access requests or Publish requests from Properties. Each row shows the property, the agents, the message, and the status with its date.',
+                '2' => 'On a pending row, click Approve or Deny. Use the menu at the end of the row to see the full request.',
+            ],
+        ],
+        'crm-events-table-v2' => [
+            'title' => 'CRM events log without sideways scrolling',
+            'summary' => 'The CRM events log now fits your screen, with related details read together.',
+            'body' => 'The CRM events log has five columns instead of nine. The event name reads with its message, the origin with its source, the direction with its status, and the user with the record it touched. Sorting by Occurred still works.',
+            'guide' => [
+                '1' => 'Open CRM events. Each row shows the event and its message, the origin and source, the direction and status, the user and the record, and when it happened.',
+                '2' => 'Click the Occurred header to sort, and hover the time to see the exact date.',
+            ],
+        ],
+        'reports-table-v2' => [
+            'title' => 'Saved summaries and locations without sideways scrolling',
+            'summary' => 'Saved AI summaries and project locations now fit your screen.',
+            'body' => 'Saved AI summaries have three columns plus a menu instead of five, with the author and date together and View and Delete in the menu. Project locations have three columns plus a menu instead of seven: the country keeps its own column, and the attraction, infrastructure and airport counts sit under the location name.',
+            'guide' => [
+                '1' => 'Open Reports, then Saved AI Summaries, or open Project Locations. Each row shows the main details together.',
+                '2' => 'Use the menu at the end of the row: View or Delete on a summary, Edit or Delete on a location.',
+            ],
+        ],
+        'tab-tables-v2' => [
+            'title' => 'Deal and lead tabs without sideways scrolling',
+            'summary' => 'The tables inside the deal, lead and agent pages now fit your screen.',
+            'body' => 'The tables in the Follow-ups, Proposals, History, GDPR, Recommendations and Offers tabs of a deal, the Follow-ups and Deals tabs of a lead, and the Deals tab of an agent now have fewer columns, so you no longer scroll sideways. Related details sit together, such as the meeting type under the date, the proposal issue date under its number, and the user with the date in the history.',
+            'guide' => [
+                '1' => 'Open a deal, lead or agent and go to one of the tabs. Each row now groups its related details in one cell.',
+                '2' => 'Row actions are in the menu at the end of the row, and the Join call link stays visible on follow-ups.',
+            ],
+        ],
+        'mlm-tables-v2' => [
+            'title' => 'MLM tables without sideways scrolling',
+            'summary' => 'The MLM admin and agent tables now fit your screen.',
+            'body' => 'The commission ledger, agent metrics, cycles, levels, level rules and level history on the admin side, and My commissions, My deals, My network, invitations and My level on the agent side now have fewer columns, so you no longer scroll sideways. Related details sit together, such as the type and level, the amount and its percentage, or the status and date.',
+            'guide' => [
+                '1' => 'Open the MLM section. Each row now groups its related details in one cell.',
+                '2' => 'Row actions are in the menu at the end of the row, and amounts stay right-aligned.',
+            ],
+        ],
     ],
 ];

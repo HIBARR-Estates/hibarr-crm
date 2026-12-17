@@ -42,6 +42,8 @@ import type {
 import { formatNumber } from "@/lib/utils";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props extends PageProps {
     stats: MlmAdminDashboardStats;
@@ -94,7 +96,7 @@ const MlmAdminDashboard: React.FC<Props> = ({ stats: initialStats }) => {
 
     const cards = statCards(stats, currencySymbol);
 
-    const topAgentColumns = [
+    const legacyTopAgentColumns = [
         {
             title: td("Agent", { source: "en" }),
             dataIndex: ["user", "name"],
@@ -138,6 +140,61 @@ const MlmAdminDashboard: React.FC<Props> = ({ stats: initialStats }) => {
             ),
         },
     ];
+
+    // Three columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const topAgentColumnsV2 = [
+        {
+            title: `${td("Agent", { source: "en" })} · ${td("Level", { source: "en" })}`,
+            key: "name",
+            width: "46%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: any) => (
+                <div className="min-w-0">
+                    <div className="truncate font-semibold" style={{ fontSize: 14, color: T.NAVY }}>
+                        {record.agent?.user?.name ?? "—"}
+                    </div>
+                    <div className="mt-0.5">
+                        {record?.agent?.current_level_history?.level ? (
+                            <LevelBadge level={record.agent.current_level_history.level} />
+                        ) : (
+                            <Tag className="!mr-0">{td("Unranked", { source: "en" })}</Tag>
+                        )}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Deals", { source: "en" })}</span>,
+            key: "deals_count",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, record: any) => (
+                <span className="tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                    {formatNumber(+record.deals_count)}
+                </span>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Total Earned", { source: "en" })}</span>,
+            key: "total_earned",
+            width: "32%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, record: any) => (
+                <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.GREEN }}>
+                    {currencySymbol}
+                    {formatNumber(+record.total_earned)}
+                </span>
+            ),
+        },
+    ];
+
+    const topAgentColumns = tableV2 ? topAgentColumnsV2 : legacyTopAgentColumns;
 
     const promotionColumns = [
         {
@@ -390,9 +447,11 @@ const MlmAdminDashboard: React.FC<Props> = ({ stats: initialStats }) => {
                                         <DataTable
                                             columns={topAgentColumns}
                                             dataSource={stats.top_agents ?? []}
+                                            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                            tableLayout={tableV2 ? "fixed" : undefined}
                                             rowKey="id"
                                             size="small"
-                                            scroll={{ x: "max-content" }}
+                                            scroll={tableV2 ? undefined : { x: "max-content" }}
                                             emptyState={{ description: "No agents yet" }}
                                         />
                                     </Card>

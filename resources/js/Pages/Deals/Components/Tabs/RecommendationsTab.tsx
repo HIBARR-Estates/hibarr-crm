@@ -42,6 +42,9 @@ import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, router, usePage } from "@inertiajs/react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import TagOverflow from "@/Components/Redesign/table/TagOverflow";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 const { Text, Title } = Typography;
 
@@ -117,8 +120,9 @@ export default function RecommendationsTab(props: Props) {
  */
 function RecommendationsTabContent({ deal, permissions }: Props) {
     const { td } = useTd();
-    const { default_currency_symbol: currencySymbol = "" } = usePage()
-        .props as any;
+    const pageProps = usePage().props as any;
+    const { default_currency_symbol: currencySymbol = "" } = pageProps;
+    const tableV2 = pageProps.featureFlags?.["crm.tab-tables-v2"] === true;
     const queryClient = useQueryClient();
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [viewMode, setViewMode] = useState<ViewMode>("cards");
@@ -301,7 +305,7 @@ function RecommendationsTabContent({ deal, permissions }: Props) {
     };
 
     // Table columns definition
-    const tableColumns: TableColumnsType<PropertyRecommendation> = [
+    const legacyTableColumns: TableColumnsType<PropertyRecommendation> = [
         {
             title: td("Rank", { source: "en" }),
             dataIndex: "rank",
@@ -506,6 +510,131 @@ function RecommendationsTabContent({ deal, permissions }: Props) {
         },
     ];
 
+    // Four columns plus the Add button that fit without sideways scrolling (crm.tab-tables-v2).
+    const tableColumnsV2: TableColumnsType<PropertyRecommendation> = [
+        {
+            title: td("Property", { source: "en" }),
+            key: "property",
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => {
+                const propertyHref = getPropertyShowHref(record.property?.id);
+                const title = record.property?.title || `Property #${record.rank}`;
+                const location = [record.property?.area, record.property?.city]
+                    .filter(Boolean)
+                    .join(", ");
+                return (
+                    <div className="flex items-center gap-3 min-w-0">
+                        <span
+                            className="flex-shrink-0 rounded-full text-center font-semibold tabular-nums"
+                            style={{ width: 28, fontSize: 12, lineHeight: "22px", background: T.NAVY, color: "#fff" }}
+                        >
+                            {record.rank}
+                        </span>
+                        <div className="min-w-0">
+                            {propertyHref ? (
+                                <Link
+                                    href={propertyHref}
+                                    target="_blank"
+                                    className="block font-semibold line-clamp-2"
+                                    style={{ fontSize: 14, color: T.NAVY }}
+                                >
+                                    {title}
+                                </Link>
+                            ) : (
+                                <span className="block font-semibold line-clamp-2" style={{ fontSize: 14, color: T.NAVY }}>
+                                    {title}
+                                </span>
+                            )}
+                            <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                                {location || "N/A"}
+                            </div>
+                        </div>
+                    </div>
+                );
+            },
+        },
+        {
+            title: td("Match", { source: "en" }),
+            key: "match",
+            width: "14%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="min-w-0">
+                    <div className="font-semibold tabular-nums" style={{ fontSize: 13, color: T.TEXT }}>
+                        {record.match_percentage || 0}%
+                    </div>
+                    <Progress
+                        percent={record.match_percentage || 0}
+                        showInfo={false}
+                        size="small"
+                        strokeColor={getMatchColor(record.match_percentage)}
+                    />
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{`${td("Price", { source: "en" })} · ${td("Specs", { source: "en" })}`}</span>,
+            key: "price",
+            width: "20%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_, record) => {
+                const specs = [
+                    record.property?.bedrooms ? `${record.property.bedrooms} bed` : null,
+                    record.property?.bathrooms ? `${record.property.bathrooms} bath` : null,
+                    record.property?.land_size ? `${record.property.land_size} m²` : null,
+                ].filter(Boolean);
+                return (
+                    <div className="min-w-0">
+                        <div className="font-semibold tabular-nums truncate" style={{ fontSize: 14, color: T.TEXT }}>
+                            {formatPrice(record.property?.price)}
+                        </div>
+                        <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {specs.join(" · ") || "—"}
+                        </div>
+                    </div>
+                );
+            },
+        },
+        {
+            title: `${td("Status", { source: "en" })} · ${td("Match Factors", { source: "en" })}`,
+            key: "status",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="flex flex-col items-start gap-1 min-w-0">
+                    {record.property?.status ? (
+                        <Tag color={getStatusColor(record.property.status)} className="!mr-0">
+                            {record.property.status.replace("_", " ")}
+                        </Tag>
+                    ) : (
+                        <span style={{ color: T.TEXT_HINT }}>—</span>
+                    )}
+                    <TagOverflow
+                        labels={(record.factors ?? []).map(
+                            (f) => `${f.name}: ${f.status || `${f.score}%`}`,
+                        )}
+                        popoverTitle={td("Match Factors", { source: "en" })}
+                        maxLabelWidth={150}
+                    />
+                </div>
+            ),
+        },
+        {
+            ...(legacyTableColumns[legacyTableColumns.length - 1] as any),
+            width: 100,
+            fixed: false,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+        },
+    ];
+
+    const tableColumns = tableV2 ? tableColumnsV2 : legacyTableColumns;
+
     // Row selection config for table
     const rowSelection = {
         selectedRowKeys,
@@ -678,8 +807,11 @@ function RecommendationsTabContent({ deal, permissions }: Props) {
                     rowSelection={rowSelection}
                     columns={tableColumns}
                     dataSource={recommendations}
+                    containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                    tableLayout={tableV2 ? "fixed" : undefined}
+                    stickyActionsColumn={!tableV2}
                     rowKey="rank"
-                    scroll={{ x: "max-content" }}
+                    scroll={tableV2 ? undefined : { x: "max-content" }}
                     size="middle"
                 />
             )}

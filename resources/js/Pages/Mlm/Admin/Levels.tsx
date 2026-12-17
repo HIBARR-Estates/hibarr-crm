@@ -8,6 +8,7 @@ import {
     Input,
     InputNumber,
     Space,
+    Dropdown,
     message,
     Tag,
     Empty,
@@ -21,6 +22,7 @@ import {
     Trash2,
     GripVertical,
     Settings,
+    MoreHorizontal,
     LucideAlignVerticalSpaceAround,
 } from "lucide-react";
 import { router, usePage } from "@inertiajs/react";
@@ -36,6 +38,8 @@ import {
 import { LevelBadge, DeleteLevel } from "@/Features/Mlm/Components";
 import type { MlmLevel, MlmLevelFormData } from "@/Features/Mlm/types";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props extends PageProps {
     levels: MlmLevel[];
@@ -119,7 +123,7 @@ const MlmLevels: React.FC<Props> = ({ levels: initialLevels }) => {
         }
     };
 
-    const columns = [
+    const legacyColumns = [
         {
             title: "",
             width: 40,
@@ -237,6 +241,110 @@ const MlmLevels: React.FC<Props> = ({ levels: initialLevels }) => {
         },
     ];
 
+    // Four columns plus the menu that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Level", { source: "en" }),
+            key: "name",
+            width: "32%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmLevel) => (
+                <div className="min-w-0">
+                    <LevelBadge level={record} showPercentage />
+                    <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {td("Rank", { source: "en" })} {record.rank}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Commission %", { source: "en" })}</span>,
+            key: "commission_percentage",
+            width: "16%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, record: MlmLevel) => (
+                <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.GREEN }}>
+                    {record.commission_percentage}%
+                </span>
+            ),
+        },
+        {
+            title: td("Criteria", { source: "en" }),
+            key: "criteria",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmLevel) => (
+                <Tag color="blue" className="!mr-0">
+                    {record.criteria?.length ?? 0}{" "}
+                    {td((record.criteria?.length ?? 0) !== 1 ? "rules" : "rule", { source: "en" })}
+                </Tag>
+            ),
+        },
+        {
+            title: td("Visibility", { source: "en" }),
+            key: "is_hidden",
+            width: "16%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmLevel) =>
+                record.is_hidden ? (
+                    <Tag color="default" className="!mr-0">{td("Hidden", { source: "en" })}</Tag>
+                ) : (
+                    <Tag color="green" className="!mr-0">{td("Visible", { source: "en" })}</Tag>
+                ),
+        },
+        {
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            key: "actions",
+            width: 56,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "center", padding: "10px 4px" }),
+            render: (_: any, record: MlmLevel) => (
+                <Dropdown
+                    trigger={["click"]}
+                    placement="bottomRight"
+                    menu={{
+                        items: [
+                            {
+                                key: "rules",
+                                icon: <Settings size={14} />,
+                                label: td("Rules", { source: "en" }),
+                                onClick: () => router.visit(`/account/mlm/levels/${record.id}/rules`),
+                            },
+                            {
+                                key: "edit",
+                                icon: <Pencil size={14} />,
+                                label: td("Edit", { source: "en" }),
+                                onClick: () => openEdit(record),
+                            },
+                            {
+                                key: "delete",
+                                icon: <Trash2 size={14} />,
+                                label: td("Delete", { source: "en" }),
+                                danger: true,
+                                onClick: () => setDeleting(record),
+                            },
+                        ],
+                    }}
+                >
+                    <Button
+                        type="text"
+                        aria-label={td("Actions", { source: "en" })}
+                        icon={<MoreHorizontal size={16} color={T.TEXT_MUTED} />}
+                    />
+                </Dropdown>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     return (
         <DashboardLayout>
             <PageLayout
@@ -281,6 +389,8 @@ const MlmLevels: React.FC<Props> = ({ levels: initialLevels }) => {
                             <DataTable
                                 columns={columns}
                                 dataSource={levels}
+                                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                tableLayout={tableV2 ? "fixed" : undefined}
                                 rowKey="id"
                                 loading={isLoading}
                                 size="middle"
