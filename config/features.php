@@ -14,6 +14,13 @@ return [
         // Next meeting / open tasks / deals strip above the lead workspace tabs. It repeats what the
         // tabs and dossier already show, so it is hidden unless this flag is on.
         'crm.lead-quick-stats',
+        // Last contacted on a lead: the contact-rhythm card on the lead page and the Last contacted column
+        // (14-day strip) in the Leads list, read from the call / email / WhatsApp events already on the
+        // timeline (App\Services\LeadLastContactService). Off: nothing is computed or shown.
+        'crm.lead-last-contacted',
+        // Lead page status as a horizontal strip (replaces the status dropdown) with one next-best-step bar
+        // in place of the lifecycle banner. Off: the dropdown and banner stay.
+        'crm.lead-status-strip',
         'crm.lead-merge',
         'crm.lead-automation-engine',
         'crm.notification-service-routing',

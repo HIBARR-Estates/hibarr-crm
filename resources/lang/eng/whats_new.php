@@ -149,6 +149,26 @@ return [
     ],
 
     'entries' => [
+        'lead-last-contacted' => [
+            'title' => 'See when a lead was last contacted',
+            'summary' => 'A new card on the lead page shows the last 30 days of calls, WhatsApp messages and emails with the lead.',
+            'body' => 'The card shows how long ago you last reached out and a block for each of the last 30 days: dark when you reached out, blue when the lead replied. Notes, tasks and status changes do not count. Gaps are easy to spot at a glance.',
+            'guide' => [
+                '1' => 'Open a lead.',
+                '2' => 'Find the Contact rhythm card under the summary.',
+                '3' => 'Look at the age and the blocks to decide whether to reach out today.',
+            ],
+        ],
+        'lead-status-strip' => [
+            'title' => 'A clearer status on the lead page',
+            'summary' => 'The lead\'s status is now a strip of steps, with the next best step right below it.',
+            'body' => 'The status moved out of the title into a strip: New, Contacted, Qualifying, Qualified and Converted, with the other statuses under Other. The current step is filled in its colour, finished steps are faded. Below it, one bar tells you what to do next, such as Start qualification or Create deal.',
+            'guide' => [
+                '1' => 'Open a lead.',
+                '2' => 'Click a step on the status strip to change the status, or open Other for statuses like Callback or Lost.',
+                '3' => 'Use the button on the bar below the strip for the next step.',
+            ],
+        ],
         'lead-rm-scope-pill' => [
             'title' => 'See the leads you\'re relationship manager for',
             'summary' => 'A new pill above the Leads list shows only the leads you look after as relationship manager.',
