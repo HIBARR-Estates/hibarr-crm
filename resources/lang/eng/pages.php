@@ -5941,6 +5941,7 @@ return [
                 'qualified_eyebrow' => 'Qualified',
                 'qualified_title' => 'Next: create a deal',
                 'converted_eyebrow' => 'Has a deal',
+                'converted_no_deal_eyebrow' => 'Converted, no deal yet',
                 'converted_title' => 'Work the deal',
                 'closed_eyebrow' => 'Off the path',
                 'closed_title' => 'This lead is {{status}}',

@@ -21,7 +21,10 @@ import {
     LEAD_TOUR_ID,
     LEAD_TOUR_LABELS,
 } from "./config/leadTourSteps";
-import { resolveLifecycle } from "./adapters/lifecycleAdapter";
+import {
+    lifecycleFactsFrom,
+    resolveLifecycle,
+} from "./adapters/lifecycleAdapter";
 import { canEditLead } from "./adapters/leadEditAccess";
 import useRecordAccess from "@/Hooks/useRecordAccess";
 import { getDossierFieldValue } from "./adapters/dossierAdapter";
@@ -276,29 +279,22 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     });
 
     // The banner follows what the lead has, not only its status: no "Resume" without a run in progress, no
-    // "Open deal" without a deal, no "View answers" without answers. Qualification facts stay unknown while
-    // the runs are still loading, so the banner does not flash to another step.
-    const qualificationRuns = useMemo(
-        () =>
-            qualification.current
-                ? [qualification.current, ...qualification.history]
-                : qualification.history,
-        [qualification.current, qualification.history],
-    );
-    const qualificationKnown =
-        qualification.phase !== "loading" || qualificationRuns.length > 0;
+    // "Open deal" without a deal, no "View answers" without answers.
     const lifecycle = useMemo(
         () =>
-            resolveLifecycle(lead, props.leadLifecycleStatuses, {
-                dealCount: deals.length,
-                hasActiveQualification: qualificationKnown
-                    ? qualificationRuns.some((run) => run.status === "inProgress")
-                    : undefined,
-                hasQualificationAnswers: qualificationKnown
-                    ? qualificationRuns.some((run) => (run.answers?.length ?? 0) > 0)
-                    : undefined,
-            }),
-        [deals.length, lead, props.leadLifecycleStatuses, qualificationKnown, qualificationRuns],
+            resolveLifecycle(
+                lead,
+                props.leadLifecycleStatuses,
+                lifecycleFactsFrom(deals.length, qualification),
+            ),
+        [
+            deals.length,
+            lead,
+            props.leadLifecycleStatuses,
+            qualification.phase,
+            qualification.current,
+            qualification.history,
+        ],
     );
 
     // undefined until the tab is opened, so the pill stays hidden rather than

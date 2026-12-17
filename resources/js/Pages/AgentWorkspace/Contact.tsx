@@ -10,7 +10,7 @@ import { useUserDateTime } from "@/Hooks/useUserDateTime";
 import { useCompanyCurrency } from "@/Pages/Leads/Redesign/adapters/currencyAdapter";
 import { getDossierFieldValue } from "@/Pages/Leads/Redesign/adapters/dossierAdapter";
 import { canEditLead } from "@/Pages/Leads/Redesign/adapters/leadEditAccess";
-import { resolveLifecycle } from "@/Pages/Leads/Redesign/adapters/lifecycleAdapter";
+import { lifecycleFactsFrom, resolveLifecycle } from "@/Pages/Leads/Redesign/adapters/lifecycleAdapter";
 import { useResumeQualificationRequest } from "@/Components/Redesign/agent/call/agentCallBridge";
 import LeadMissionModals from "@/Pages/Leads/Redesign/components/qualification/LeadMissionModals";
 import DuplicateLeadsCard from "@/Pages/Leads/Redesign/components/workspace/DuplicateLeadsCard";
@@ -127,13 +127,18 @@ function ContactLead(props: LeadRedesignProps) {
             })),
         [props.leadLifecycleStatuses],
     );
-    const lifecycle = useMemo(() => resolveLifecycle(lead, props.leadLifecycleStatuses), [lead, props.leadLifecycleStatuses]);
     const { changeStatus, saving: statusSaving } = useLeadLifecycleChange(statuses);
 
     const qualification = useLeadQualificationWorkspace(lead, {
         enabled: showQualification,
         seed: props.leadQualification ?? null,
     });
+    // The goal follows what the lead has, not only its status: no "Resume" without a run in progress, no
+    // "Open deal" without a deal, no "View answers" without answers.
+    const lifecycle = useMemo(
+        () => resolveLifecycle(lead, props.leadLifecycleStatuses, lifecycleFactsFrom(deals.length, qualification)),
+        [deals.length, lead, props.leadLifecycleStatuses, qualification.phase, qualification.current, qualification.history],
+    );
     const [qualificationOpen, setQualificationOpen] = useState(false);
     // A person with a deal is shown in the deal's state, so deals open there.
     const dealHref = useCallback((dealId: number) => route("agent.people.deal", { lead: lead.id, deal: dealId }), [lead.id]);
@@ -466,6 +471,7 @@ function ContactLead(props: LeadRedesignProps) {
                             <GoalPanel
                                 lead={lead}
                                 lifecycle={lifecycle}
+                                dealCount={deals.length}
                                 qualification={qualification}
                                 busy={qualification.isStartingFlow || qualification.resumingId != null}
                                 onAction={mission.handleMissionAction}

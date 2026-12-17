@@ -5906,6 +5906,7 @@ return [
                 'qualified_eyebrow' => 'Квалифицирован',
                 'qualified_title' => 'Далее: создать сделку',
                 'converted_eyebrow' => 'Есть сделка',
+                'converted_no_deal_eyebrow' => 'Конвертирован, сделки пока нет',
                 'converted_title' => 'Работайте со сделкой',
                 'closed_eyebrow' => 'Вне пути',
                 'closed_title' => 'Статус лида: {{status}}',

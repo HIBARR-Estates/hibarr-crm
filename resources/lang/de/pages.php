@@ -5867,6 +5867,7 @@ return [
                 'qualified_eyebrow' => 'Qualifiziert',
                 'qualified_title' => 'Als Nächstes: Deal anlegen',
                 'converted_eyebrow' => 'Hat einen Deal',
+                'converted_no_deal_eyebrow' => 'Konvertiert, noch kein Deal',
                 'converted_title' => 'Am Deal arbeiten',
                 'closed_eyebrow' => 'Außerhalb des Pfads',
                 'closed_title' => 'Dieser Lead ist {{status}}',

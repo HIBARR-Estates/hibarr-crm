@@ -1,4 +1,5 @@
 import type { Lead } from "@/Types/api/leads";
+import type { LeadQualification } from "@/Types/qualification";
 import {
     LIFECYCLE_BANNER_CONFIG,
     LIFECYCLE_BANNER_MODE,
@@ -42,6 +43,34 @@ export interface LeadLifecycleFacts {
     hasActiveQualification?: boolean;
     /** At least one qualification run has saved answers. */
     hasQualificationAnswers?: boolean;
+}
+
+/**
+ * Facts for `resolveLifecycle` from the lead's deals and its qualification runs (`useLeadQualificationWorkspace`).
+ * The qualification facts stay unknown while the runs are still loading, so the banner does not flash to
+ * another step.
+ */
+export function lifecycleFactsFrom(
+    dealCount: number,
+    qualification: {
+        phase: string;
+        current: LeadQualification | null;
+        history: LeadQualification[];
+    },
+): LeadLifecycleFacts {
+    const runs = qualification.current
+        ? [qualification.current, ...qualification.history]
+        : qualification.history;
+    const known = qualification.phase !== "loading" || runs.length > 0;
+    return {
+        dealCount,
+        hasActiveQualification: known
+            ? runs.some((run) => run.status === "inProgress")
+            : undefined,
+        hasQualificationAnswers: known
+            ? runs.some((run) => (run.answers?.length ?? 0) > 0)
+            : undefined,
+    };
 }
 
 export function resolveLifecycle(

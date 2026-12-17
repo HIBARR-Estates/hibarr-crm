@@ -5845,6 +5845,7 @@ return [
                 'qualified_eyebrow' => 'Nitelikli',
                 'qualified_title' => 'Sıradaki: anlaşma oluştur',
                 'converted_eyebrow' => 'Anlaşması var',
+                'converted_no_deal_eyebrow' => 'Dönüştürüldü, henüz anlaşma yok',
                 'converted_title' => 'Anlaşma üzerinde çalış',
                 'closed_eyebrow' => 'Yolun dışında',
                 'closed_title' => 'Bu lead {{status}} durumunda',
