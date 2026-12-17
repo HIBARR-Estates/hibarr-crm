@@ -111,7 +111,7 @@ const MyLevel: React.FC<Props> = ({ levelData: initialData }) => {
             render: (_: any, r: AgentLevelHistory) => (
                 <div className="flex flex-col items-start gap-1 min-w-0">
                     <Tag className="!mr-0" color={r.system_assigned ? "blue" : "gold"}>
-                        {r.system_assigned ? "Automatic" : "Manual"}
+                        {td(r.system_assigned ? "Automatic" : "Manual", { source: "en" })}
                     </Tag>
                     {r.trigger_deal && (
                         <span className="line-clamp-2" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
