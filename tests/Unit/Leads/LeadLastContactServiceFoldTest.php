@@ -165,6 +165,10 @@ class LeadLastContactServiceFoldTest extends TestCase
         // An attended outcome logged ahead of a future slot counts from when it was logged.
         $this->assertSame('2026-12-16 09:00', $at->invoke($service, $meeting('attended', '2026-12-20 10:00:00', '2026-12-16 09:00:00'), $now)->format('Y-m-d H:i'));
 
+        // An attended meeting moved by a reschedule keeps its old outcome: once the new slot passes, it still
+        // counts at the log time, not at the new slot.
+        $this->assertSame('2026-12-16 09:00', $at->invoke($service, $meeting('attended', '2026-12-17 08:00:00', '2026-12-16 09:00:00'), $now)->format('Y-m-d H:i'));
+
         // Past slot, later log time: the two rules disagree here, so this pins rescheduled to the log time.
         $this->assertSame('2026-12-16 09:00', $at->invoke($service, $meeting('rescheduled', '2026-12-14 10:00:00', '2026-12-16 09:00:00'), $now)->format('Y-m-d H:i'));
 

@@ -267,9 +267,10 @@ class LeadLastContactService
         $at = $meeting->attendance_outcome === MeetingAttendanceOutcome::Rescheduled->value
             // Only the log time: the start may be the new slot, so with no log time it does not count.
             ? $logged
-            // Attended or partial: the meeting itself. An outcome logged before the slot (an edit made early)
-            // falls back to when it was logged.
-            : ($start !== null && $start->lessThanOrEqualTo($now) ? $start : $logged);
+            // Attended or partial: the meeting itself, but never later than when the outcome was logged. A
+            // reschedule moves the slot and keeps the old outcome, so a slot after the log time is not the
+            // occurrence the outcome describes (and an outcome logged early is dated by its log time).
+            : (($start !== null && $logged !== null) ? $start->min($logged) : ($start ?? $logged));
 
         if ($at === null) {
             return null;
