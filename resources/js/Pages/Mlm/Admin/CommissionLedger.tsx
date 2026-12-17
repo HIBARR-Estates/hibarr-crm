@@ -52,6 +52,8 @@ import {
 import { formatNumber } from "@/lib/utils";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 const { RangePicker } = DatePicker;
 
@@ -122,7 +124,7 @@ const MlmCommissionLedger: React.FC<Props> = ({
         );
     };
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Deal", { source: "en" }),
             key: "deal",
@@ -259,6 +261,122 @@ const MlmCommissionLedger: React.FC<Props> = ({
             ),
         },
     ];
+
+    // Five columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Deal", { source: "en" }),
+            key: "deal",
+            width: "24%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmCommission) => (
+                <div className="min-w-0">
+                    <div className="font-semibold line-clamp-2" style={{ fontSize: 14, color: T.NAVY }}>
+                        {record.deal?.name ?? `Deal #${record.deal_id}`}
+                    </div>
+                    {record.deal?.total_value && (
+                        <div className="truncate tabular-nums" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {td("Value", { source: "en" })}: {currencySymbol}
+                            {record.deal.total_value.toLocaleString()}
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: `${td("Recipient", { source: "en" })} · ${td("Source", { source: "en" })}`,
+            key: "agent",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmCommission) => (
+                <div className="min-w-0">
+                    <div className="truncate font-semibold" style={{ fontSize: 13, color: T.TEXT }}>
+                        {record?.type === "system"
+                            ? td("Organization", { source: "en" })
+                            : (record.agent?.user?.name ?? "—")}
+                    </div>
+                    {record.source_agent?.user?.name && (
+                        <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {td("from", { source: "en" })} {record.source_agent.user.name}
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: `${td("Type", { source: "en" })} · ${td("Level", { source: "en" })}`,
+            key: "type",
+            width: "16%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmCommission) => (
+                <div className="flex flex-col items-start gap-1">
+                    <Tag
+                        className="!mr-0"
+                        color={
+                            record.type === "agent"
+                                ? "blue"
+                                : record.type === "upline"
+                                  ? "purple"
+                                  : "default"
+                        }
+                    >
+                        {COMMISSION_TYPE_LABELS[record.type as MlmCommissionType] ?? record.type}
+                    </Tag>
+                    {record.level ? <LevelBadge level={record.level} /> : null}
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Amount", { source: "en" })}</span>,
+            key: "amount",
+            width: "16%",
+            sorter: true,
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, record: MlmCommission) => (
+                <div className="min-w-0">
+                    <div className="font-semibold tabular-nums truncate" style={{ fontSize: 14, color: T.GREEN }}>
+                        {currencySymbol}
+                        {formatNumber(record.amount)}
+                    </div>
+                    {record.percentage !== null && record.percentage !== undefined && (
+                        <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>{record.percentage}%</div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: `${td("Status", { source: "en" })} · ${td("Paid At", { source: "en" })}`,
+            key: "status",
+            width: "14%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmCommission) => (
+                <div className="flex flex-col items-start gap-1">
+                    <CommissionStatusBadge status={record.status} />
+                    <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {record.paid_at ? formatCompanyDate(record.paid_at, "—") : td("Not paid", { source: "en" })}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            ...(legacyColumns[legacyColumns.length - 1] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 80,
+            fixed: false,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "right", padding: "10px 4px" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
 
     return (
         <DashboardLayout>
@@ -433,6 +551,9 @@ const MlmCommissionLedger: React.FC<Props> = ({
                             <DataTable
                                 columns={columns}
                                 dataSource={commissions?.data ?? []}
+                                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                tableLayout={tableV2 ? "fixed" : undefined}
+                                stickyActionsColumn={!tableV2}
                                 rowKey="id"
                                 loading={isLoading}
                                 size="middle"

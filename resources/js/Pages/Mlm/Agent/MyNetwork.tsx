@@ -64,6 +64,8 @@ import type { IInvitation, InvitationStatus } from "@/Types/invitations";
 import type { Deal } from "@/Types/api/deals";
 import { OrderedListOutlined, PartitionOutlined } from "@ant-design/icons";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props extends PageProps {
     network: AgentHierarchyNode | null;
@@ -84,7 +86,7 @@ const DownlineDealsSection: React.FC<{ agentId: number }> = ({ agentId }) => {
     const records = (data as any)?.data ?? [];
     const total = (data as any)?.total ?? 0;
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Deal", { source: "en" }),
             key: "deal",
@@ -149,10 +151,88 @@ const DownlineDealsSection: React.FC<{ agentId: number }> = ({ agentId }) => {
         },
     ];
 
+    // Four columns that fit the drawer without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Deal", { source: "en" }),
+            key: "deal",
+            width: "38%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: DownlineDealContribution) => (
+                <div className="min-w-0">
+                    <div className="font-semibold line-clamp-2" style={{ fontSize: 14, color: T.NAVY }}>
+                        {r.deal_name}
+                    </div>
+                    <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>#{r.deal_id}</div>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Value", { source: "en" })}</span>,
+            dataIndex: "deal_value",
+            key: "deal_value",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (val: number) => (
+                <span className="tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                    {currencySymbol}
+                    {val?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                </span>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Commission", { source: "en" })}</span>,
+            key: "commission_amount",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, r: DownlineDealContribution) => (
+                <div className="flex flex-col items-end gap-1">
+                    <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.GREEN }}>
+                        {currencySymbol}
+                        {r.commission_amount?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </span>
+                    <Tag
+                        className="!mr-0"
+                        color={
+                            r.commission_type === "agent"
+                                ? "blue"
+                                : r.commission_type === "upline"
+                                  ? "purple"
+                                  : "default"
+                        }
+                    >
+                        {r.commission_type}
+                    </Tag>
+                </div>
+            ),
+        },
+        {
+            title: td("Date", { source: "en" }),
+            dataIndex: "date",
+            key: "date",
+            width: "18%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (d: string) => (
+                <span style={{ fontSize: 13, color: T.TEXT_MUTED }}>{formatCompanyDate(d, "—")}</span>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     return (
         <DataTable
             dataSource={records}
             columns={columns}
+            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+            tableLayout={tableV2 ? "fixed" : undefined}
             rowKey="deal_id"
             size="small"
             loading={isLoading}
@@ -166,7 +246,7 @@ const DownlineDealsSection: React.FC<{ agentId: number }> = ({ agentId }) => {
                 to: null,
             }}
             onPageChange={(p) => setPage(p)}
-            scroll={{ y: "calc(100vh - 480px)" }}
+            scroll={tableV2 ? undefined : { y: "calc(100vh - 480px)" }}
         />
     );
 };
@@ -207,7 +287,7 @@ const InvitationsTab: React.FC = () => {
     const formatStatus = (s: string) =>
         s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-    const inviteColumns = [
+    const legacyInviteColumns = [
         {
             title: td("Email", { source: "en" }),
             dataIndex: "email",
@@ -248,6 +328,66 @@ const InvitationsTab: React.FC = () => {
             render: (d: string) => (d ? formatCompanyDate(d) : "—"),
         },
     ];
+
+    // Three columns without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Email", { source: "en" }),
+            key: "email",
+            width: "44%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: IInvitation) => {
+                const name = [r.firstName, r.lastName].filter(Boolean).join(" ");
+                return (
+                    <div className="min-w-0">
+                        <div className="font-semibold truncate" style={{ fontSize: 14, color: T.NAVY }}>
+                            {r.email}
+                        </div>
+                        <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {name || "—"}
+                        </div>
+                    </div>
+                );
+            },
+        },
+        {
+            title: td("Status", { source: "en" }),
+            dataIndex: "status",
+            key: "status",
+            width: "26%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (s: InvitationStatus) => (
+                <Tag className="!mr-0" color={statusColor[s] ?? "default"}>
+                    {formatStatus(s)}
+                </Tag>
+            ),
+        },
+        {
+            title: `${td("Sent", { source: "en" })} · ${td("Expires", { source: "en" })}`,
+            key: "sent",
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: IInvitation) => (
+                <div>
+                    <div style={{ fontSize: 13, color: T.TEXT }}>
+                        {r.createdAt ? formatCompanyDate(r.createdAt) : "—"}
+                    </div>
+                    <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {td("Expires", { source: "en" })}:{" "}
+                        {r.tokenExpiresAt ? formatCompanyDate(r.tokenExpiresAt) : "—"}
+                    </div>
+                </div>
+            ),
+        },
+    ];
+
+    const inviteColumns = tableV2 ? columnsV2 : legacyInviteColumns;
 
     return (
         <div className="flex flex-col gap-y-6">
@@ -330,6 +470,8 @@ const InvitationsTab: React.FC = () => {
                     <DataTable
                         dataSource={invitations}
                         columns={inviteColumns}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
                         rowKey="id"
                         size="small"
                         loading={invitesLoading}
@@ -343,7 +485,7 @@ const InvitationsTab: React.FC = () => {
                             to: null,
                         }}
                         onPageChange={(p) => setInvitePage(p)}
-                        scroll={{ y: "calc(100vh - 480px)" }}
+                        scroll={tableV2 ? undefined : { y: "calc(100vh - 480px)" }}
                     />
                 </Card>
             </motion.div>

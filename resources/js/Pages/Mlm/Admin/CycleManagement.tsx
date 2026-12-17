@@ -49,6 +49,8 @@ import type {
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { usePage } from "@inertiajs/react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props extends PageProps {}
 
@@ -271,7 +273,7 @@ const EnrollmentSubTable: React.FC<{ cycleId: number }> = ({ cycleId }) => {
     const { data, isLoading, refetch } = useMlmCycleDetail(cycleId);
     const enrollments = (data as any)?.data?.enrollments ?? [];
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Agent", { source: "en" }),
             key: "agent",
@@ -361,15 +363,103 @@ const EnrollmentSubTable: React.FC<{ cycleId: number }> = ({ cycleId }) => {
         },
     ];
 
+    // Five columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: `${td("Agent", { source: "en" })} · ${td("Level", { source: "en" })}`,
+            key: "agent",
+            width: "24%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: any) => (
+                <div className="min-w-0">
+                    <div className="truncate font-semibold" style={{ fontSize: 14, color: T.NAVY }}>
+                        {r.agent_name}
+                    </div>
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {r.level_achieved ?? r.agent_email}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: `${td("Status", { source: "en" })} · ${td("Period", { source: "en" })}`,
+            key: "status",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: any) => (
+                <div className="flex flex-col items-start gap-1">
+                    <EnrollmentStatusBadge status={r.status as any} />
+                    <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {formatCompanyDate(r.effective_start_date, "-")} → {formatCompanyDate(r.effective_end_date, "-")}
+                    </span>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{`${td("Sales", { source: "en" })} · ${td("Team", { source: "en" })}`}</span>,
+            key: "sales",
+            width: "16%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, r: any) => (
+                <div className="tabular-nums">
+                    <div className="font-semibold" style={{ fontSize: 14, color: T.TEXT }}>{r.metrics?.nsa ?? 0}</div>
+                    <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>{r.metrics?.nsd ?? 0} {td("team", { source: "en" })}</div>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{`${td("Revenue", { source: "en" })} · ${td("Team", { source: "en" })}`}</span>,
+            key: "revenue",
+            width: "20%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, r: any) => (
+                <div className="tabular-nums min-w-0">
+                    <div className="font-semibold truncate" style={{ fontSize: 14, color: T.TEXT }}>
+                        {currencySymbol}{(r.metrics?.vsa ?? 0).toLocaleString()}
+                    </div>
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {currencySymbol}{(r.metrics?.vsd ?? 0).toLocaleString()} {td("team", { source: "en" })}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            ...(legacyColumns[9] as any),
+            title: td("Overflow", { source: "en" }),
+            width: "18%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+        },
+        {
+            ...(legacyColumns[10] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 90,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     return (
         <div className="p-2 bg-gray-50 rounded">
             <DataTable
                 columns={columns}
                 dataSource={enrollments}
+                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                tableLayout={tableV2 ? "fixed" : undefined}
+                stickyActionsColumn={!tableV2}
                 rowKey="id"
                 size="small"
                 loading={isLoading}
-                scroll={{ x: "max-content" }}
+                scroll={tableV2 ? undefined : { x: "max-content" }}
                 emptyState={{ description: "No enrollments in this cycle" }}
             />
         </div>
@@ -411,7 +501,7 @@ const CycleManagement: React.FC<Props> = () => {
         setModalOpen(true);
     };
 
-    const columns = [
+    const legacyColumns = [
         {
             title: "#",
             dataIndex: "cycle_number",
@@ -510,6 +600,80 @@ const CycleManagement: React.FC<Props> = () => {
         },
     ];
 
+    // Four columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Cycle", { source: "en" }),
+            key: "cycle",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmCycle) => (
+                <div className="min-w-0">
+                    <div className="truncate font-semibold" style={{ fontSize: 14, color: T.NAVY }}>
+                        #{record.cycle_number} · {record.name}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: `${td("Start", { source: "en" })} · ${td("Duration", { source: "en" })}`,
+            key: "period",
+            width: "26%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmCycle) => (
+                <div className="min-w-0">
+                    <div className="truncate" style={{ fontSize: 13, color: T.TEXT }}>
+                        {formatCompanyDate(record.start_date, "-")} → {formatCompanyDate(record.end_date, "-")}
+                    </div>
+                    <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>{record.duration_days} {td("days", { source: "en" })}</div>
+                </div>
+            ),
+        },
+        {
+            title: `${td("Status", { source: "en" })} · ${td("Days Left", { source: "en" })}`,
+            key: "status",
+            width: "22%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmCycle) => (
+                <div className="flex flex-col items-start gap-1">
+                    <CycleStatusBadge status={record.status as any} />
+                    {record.status === "active" && (
+                        <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {record.days_remaining} {td("days left", { source: "en" })}
+                        </span>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Enrollments", { source: "en" })}</span>,
+            key: "enrollments_count",
+            width: "14%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, record: MlmCycle) => (
+                <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                    {record.enrollments_count ?? 0}
+                </span>
+            ),
+        },
+        {
+            ...(legacyColumns[legacyColumns.length - 1] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 110,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     return (
         <DashboardLayout>
             <PageLayout
@@ -551,6 +715,9 @@ const CycleManagement: React.FC<Props> = () => {
                             <DataTable
                                 columns={columns}
                                 dataSource={cycles.data ?? []}
+                                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                tableLayout={tableV2 ? "fixed" : undefined}
+                                stickyActionsColumn={!tableV2}
                                 rowKey="id"
                                 loading={isLoading}
                                 size="middle"
@@ -573,7 +740,7 @@ const CycleManagement: React.FC<Props> = () => {
                                         (record.enrollments_count ?? 0) > 0,
                                 }}
                                 emptyState={{ description: "No cycles yet. Click 'New Cycle' to create one." }}
-                                scroll={{ x: "max-content" }}
+                                scroll={tableV2 ? undefined : { x: "max-content" }}
                             />
                         </Card>
                     </motion.div>

@@ -461,5 +461,14 @@ return [
                 '2' => 'Satır işlemleri satır sonundaki menüdedir; takiplerde Katıl bağlantısı görünür kalır.',
             ],
         ],
+        'mlm-tables-v2' => [
+            'title' => 'Yana kaydırmasız MLM tabloları',
+            'summary' => 'Yönetici ve danışman MLM tabloları artık ekranınıza sığıyor.',
+            'body' => 'Yönetici tarafındaki komisyon defteri, danışman ölçümleri, dönemler, seviyeler, seviye kuralları ve seviye geçmişi ile danışman tarafındaki Komisyonlarım, Deallerim, Ağım, davetler ve Seviyem tablolarında artık daha az sütun var, bu yüzden yana kaydırmanız gerekmez. İlgili bilgiler bir arada durur; örneğin tür ve seviye, tutar ve yüzdesi ya da durum ve tarih.',
+            'guide' => [
+                '1' => 'MLM bölümünü açın. Her satır ilgili bilgileri tek hücrede toplar.',
+                '2' => 'Satır işlemleri satırın sonundaki menüdedir ve tutarlar sağa hizalı kalır.',
+            ],
+        ],
     ],
 ];

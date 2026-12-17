@@ -461,5 +461,14 @@ return [
                 '2' => 'Zeilenaktionen finden Sie im Menü am Zeilenende, und der Link zum Beitreten bleibt bei Terminen sichtbar.',
             ],
         ],
+        'mlm-tables-v2' => [
+            'title' => 'MLM-Tabellen ohne seitliches Scrollen',
+            'summary' => 'Die MLM-Tabellen für Admins und Berater passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Provisionsbuch, Berater-Kennzahlen, Zyklen, Stufen, Stufenregeln und Stufenverlauf auf der Admin-Seite sowie Meine Provisionen, Meine Deals, Mein Netzwerk, Einladungen und Meine Stufe auf der Berater-Seite haben jetzt weniger Spalten, sodass Sie nicht mehr seitlich scrollen müssen. Zusammengehörige Angaben stehen beieinander, etwa Art und Stufe, Betrag und Prozentsatz oder Status und Datum.',
+            'guide' => [
+                '1' => 'Öffnen Sie den MLM-Bereich. Jede Zeile bündelt zusammengehörige Angaben in einer Zelle.',
+                '2' => 'Zeilenaktionen finden Sie im Menü am Zeilenende, und Beträge bleiben rechtsbündig.',
+            ],
+        ],
     ],
 ];

@@ -30,6 +30,8 @@ import { usePage } from "@inertiajs/react";
 import { formatNumber } from "@/lib/utils";
 import { DataTable } from "@/Components/DataTable";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props extends PageProps {
     metrics: PaginatedResponse<AgentMetricWithProgress>;
@@ -90,7 +92,7 @@ const MlmAgentMetrics: React.FC<Props> = ({ metrics: initialMetrics }) => {
         assignLevel.mutate({ level_id: selectedLevelId });
     };
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Agent", { source: "en" }),
             key: "agent",
@@ -203,6 +205,93 @@ const MlmAgentMetrics: React.FC<Props> = ({ metrics: initialMetrics }) => {
         },
     ];
 
+    // Four columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: `${td("Agent", { source: "en" })} · ${td("Current Level", { source: "en" })}`,
+            key: "agent",
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: AgentMetricWithProgress) => (
+                <div className="min-w-0">
+                    <button
+                        type="button"
+                        className="block max-w-full truncate font-semibold bg-transparent border-0 p-0 text-left cursor-pointer hover:underline"
+                        style={{ fontSize: 14, color: T.NAVY }}
+                        onClick={() =>
+                            router.visit(`/account/mlm/agents/${record.agent_id}/dashboard`)
+                        }
+                    >
+                        {record.agent?.user?.name ?? "Unknown"}
+                    </button>
+                    <div className="mt-0.5">
+                        {record.current_level ? (
+                            <LevelBadge level={record.current_level} />
+                        ) : (
+                            <Tag className="!mr-0">{td("Unranked", { source: "en" })}</Tag>
+                        )}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{`${td("Sales", { source: "en" })} · ${td("Team", { source: "en" })}`}</span>,
+            key: "sales",
+            width: "16%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, record: AgentMetricWithProgress) => (
+                <div className="tabular-nums">
+                    <div className="font-semibold" style={{ fontSize: 14, color: T.TEXT }}>
+                        {formatNumber(record.nsa ?? 0)}
+                    </div>
+                    <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {formatNumber(record.nsd ?? 0)} {td("team", { source: "en" })}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{`${td("Revenue", { source: "en" })} · ${td("Team", { source: "en" })}`}</span>,
+            key: "revenue",
+            width: "20%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, record: AgentMetricWithProgress) => (
+                <div className="tabular-nums min-w-0">
+                    <div className="font-semibold truncate" style={{ fontSize: 14, color: T.TEXT }}>
+                        {currencySymbol}
+                        {formatNumber(record.vsa ?? 0)}
+                    </div>
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {currencySymbol}
+                        {formatNumber(record.vsd ?? 0)} {td("team", { source: "en" })}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            ...(legacyColumns[6] as any),
+            title: td("Progress to Next", { source: "en" }),
+            width: "20%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+        },
+        {
+            ...(legacyColumns[7] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 140,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     const expandedRowRender = (record: AgentMetricWithProgress) =>
         record.criteria_progress?.length ? (
             <div className="px-4 py-2">
@@ -267,6 +356,9 @@ const MlmAgentMetrics: React.FC<Props> = ({ metrics: initialMetrics }) => {
                             <DataTable
                                 columns={columns}
                                 dataSource={metrics?.data ?? []}
+                                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                tableLayout={tableV2 ? "fixed" : undefined}
+                                stickyActionsColumn={!tableV2}
                                 rowKey="id"
                                 loading={isLoading}
                                 size="middle"
