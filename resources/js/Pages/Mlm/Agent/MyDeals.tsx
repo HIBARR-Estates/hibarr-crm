@@ -18,7 +18,8 @@ import DashboardLayout, { PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import useTranslation from "@/Hooks/useTranslation";
 import { useMyDealContributions, useMyEnrollment } from "@/Features/Mlm/api";
-import type { PaginatedResponse } from "@/Features/Mlm/types";
+import { COMMISSION_TYPE_LABELS } from "@/Features/Mlm/types";
+import type { MlmCommissionType, PaginatedResponse } from "@/Features/Mlm/types";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
@@ -225,7 +226,9 @@ const MyDeals: React.FC<Props> = ({ contributions: initialContributions }) => {
                                   : "default"
                         }
                     >
-                        {r.commission_type}
+                        {COMMISSION_TYPE_LABELS[r.commission_type as MlmCommissionType]
+                            ? td(COMMISSION_TYPE_LABELS[r.commission_type as MlmCommissionType], { source: "en" })
+                            : r.commission_type}
                     </Tag>
                 </div>
             ),

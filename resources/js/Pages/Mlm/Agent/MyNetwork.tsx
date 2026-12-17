@@ -59,7 +59,9 @@ import type {
     AgentLevelHistory,
     DownlineDealContribution,
     DownlineListItem,
+    MlmCommissionType,
 } from "@/Features/Mlm/types";
+import { COMMISSION_TYPE_LABELS } from "@/Features/Mlm/types";
 import type { IInvitation, InvitationStatus } from "@/Types/invitations";
 import type { Deal } from "@/Types/api/deals";
 import { OrderedListOutlined, PartitionOutlined } from "@ant-design/icons";
@@ -207,7 +209,9 @@ const DownlineDealsSection: React.FC<{ agentId: number }> = ({ agentId }) => {
                                   : "default"
                         }
                     >
-                        {r.commission_type}
+                        {COMMISSION_TYPE_LABELS[r.commission_type as MlmCommissionType]
+                            ? td(COMMISSION_TYPE_LABELS[r.commission_type as MlmCommissionType], { source: "en" })
+                            : r.commission_type}
                     </Tag>
                 </div>
             ),

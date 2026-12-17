@@ -281,8 +281,8 @@ const MlmLevels: React.FC<Props> = ({ levels: initialLevels }) => {
             onCell: () => v2BodyCell(),
             render: (_: any, record: MlmLevel) => (
                 <Tag color="blue" className="!mr-0">
-                    {record.criteria?.length ?? 0} rule
-                    {(record.criteria?.length ?? 0) !== 1 ? "s" : ""}
+                    {record.criteria?.length ?? 0}{" "}
+                    {td((record.criteria?.length ?? 0) !== 1 ? "rules" : "rule", { source: "en" })}
                 </Tag>
             ),
         },
