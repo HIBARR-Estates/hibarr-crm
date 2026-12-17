@@ -164,9 +164,11 @@ export default function LifecycleBanner({
                         }}
                     >
                         {td(statusLabel, { source: "en" })} —{" "}
-                        {dealCount > 1
-                            ? td("deals linked from qualification", { source: "en" })
-                            : td("deal linked from qualification", { source: "en" })}
+                        {dealCount === 0
+                            ? td("no deal linked yet", { source: "en" })
+                            : dealCount > 1
+                              ? td("deals linked from qualification", { source: "en" })
+                              : td("deal linked from qualification", { source: "en" })}
                         {dealCount > 0
                             ? ` (${dealCount})`
                             : ""}
@@ -191,7 +193,7 @@ export default function LifecycleBanner({
                         alignItems: "center",
                     }}
                 >
-                    {onSecondary && config.secondaryCta ? (
+                    {onSecondary && config.secondaryCta && dealCount > 0 ? (
                         <button
                             type="button"
                             className="v2-btn v2-btn-ghost"
@@ -205,9 +207,11 @@ export default function LifecycleBanner({
                         className="v2-btn v2-btn-primary"
                         onClick={onPrimary}
                     >
-                        {td(dealCount > 1
-                                ? "Open latest deal"
-                                : config.primaryCta.label, { source: "en" })}
+                        {td(dealCount === 0
+                                ? "Create deal"
+                                : dealCount > 1
+                                  ? "Open latest deal"
+                                  : config.primaryCta.label, { source: "en" })}
                     </button>
                 </div>
             </div>

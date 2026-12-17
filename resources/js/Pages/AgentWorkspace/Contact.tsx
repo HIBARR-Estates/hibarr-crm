@@ -469,6 +469,7 @@ function ContactLead(props: LeadRedesignProps) {
                                 qualification={qualification}
                                 busy={qualification.isStartingFlow || qualification.resumingId != null}
                                 onAction={mission.handleMissionAction}
+                                dealCount={deals.length}
                                 booking={booking}
                                 nowMs={nowMs}
                                 timeZone={timezone}

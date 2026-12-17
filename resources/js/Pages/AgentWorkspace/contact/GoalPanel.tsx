@@ -29,6 +29,8 @@ interface GoalPanelProps {
     /** A qualification call is starting or resuming. */
     busy: boolean;
     onAction: (action: LeadMissionCtaAction) => void;
+    /** Deals linked to the lead. A converted lead with none is pointed at creating one. */
+    dealCount?: number;
     /** Set while a consultation booking from the wrap-up is pending (canvas L7-26). */
     booking?: BookingPending | null;
     nowMs: number;
@@ -47,11 +49,14 @@ interface Step {
  * reactivate. While a qualification runs, its questions are listed with
  * the ones already answered ticked.
  */
-export default function GoalPanel({ lead, lifecycle, qualification, busy, onAction, booking, nowMs, timeZone }: GoalPanelProps) {
+export default function GoalPanel({ lead, lifecycle, qualification, busy, onAction, dealCount = 0, booking, nowMs, timeZone }: GoalPanelProps) {
     const { t, locale } = useTranslation();
     const { td } = useTd();
     const mode = lifecycle.bannerMode;
     const config = LIFECYCLE_BANNER_CONFIG[mode];
+    // Converted with no deal linked: "Open deal" has nothing to open, so the
+    // panel offers creating one instead (useLeadMissionFlow does the same).
+    const convertedWithoutDeal = mode === "converted" && dealCount === 0;
 
     const steps = useMemo((): Step[] => {
         const tree = qualification.templateTree;
@@ -87,6 +92,12 @@ export default function GoalPanel({ lead, lifecycle, qualification, busy, onActi
             case "qualified":
                 return { eyebrow: t("pages.agent_workspace.contact.goal.qualified_eyebrow"), title: t("pages.agent_workspace.contact.goal.qualified_title") };
             case "converted":
+                if (convertedWithoutDeal) {
+                    return {
+                        eyebrow: t("pages.agent_workspace.contact.goal.converted_none_eyebrow"),
+                        title: t("pages.agent_workspace.contact.goal.converted_none_title"),
+                    };
+                }
                 return { eyebrow: t("pages.agent_workspace.contact.goal.converted_eyebrow"), title: t("pages.agent_workspace.contact.goal.converted_title") };
             default:
                 return {
@@ -100,8 +111,13 @@ export default function GoalPanel({ lead, lifecycle, qualification, busy, onActi
         ? t("pages.agent_workspace.contact.goal.starting")
         : mode === "qualify_resume" && nextIndex >= 0
           ? t("pages.agent_workspace.contact.goal.continue_step", { step: nextIndex + 1 })
-          : td(config.primaryCta.label, { source: "en" });
-    const secondary = config.secondaryCta && config.secondaryCta.action !== "view_answers" ? config.secondaryCta : null;
+          : convertedWithoutDeal
+            ? t("pages.leads.status_strip.create_deal")
+            : td(config.primaryCta.label, { source: "en" });
+    const secondary =
+        !convertedWithoutDeal && config.secondaryCta && config.secondaryCta.action !== "view_answers"
+            ? config.secondaryCta
+            : null;
     const description = (lead.lead_lifecycle_status as { description?: string | null } | undefined)?.description?.trim();
 
     if (booking && mode === "qualified") {

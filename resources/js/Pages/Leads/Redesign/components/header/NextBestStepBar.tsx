@@ -54,6 +54,15 @@ export default function NextBestStepBar({
                         : undefined,
                 };
             case "converted":
+                // Converted but no deal linked (e.g. the deal was deleted or the
+                // status was set by hand): point at creating one instead.
+                if (dealCount === 0) {
+                    return {
+                        title: t(`${base}.c_none_title`),
+                        hint: t(`${base}.c_none_hint`),
+                        primary: t(`${base}.create_deal`),
+                    };
+                }
                 return {
                     title: t(`${base}.c_title`),
                     hint:

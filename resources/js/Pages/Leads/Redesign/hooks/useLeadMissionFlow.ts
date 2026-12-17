@@ -93,6 +93,10 @@ export default function useLeadMissionFlow({
                         router.visit(dealHref ? dealHref(primaryDeal.id) : route("deals.show", primaryDeal.id));
                     } else if (deals.length > 0) {
                         onShowDeals?.();
+                    } else {
+                        // Converted with no deal linked: nothing to open, so
+                        // the next step is creating one.
+                        setCreateDealOpen(true);
                     }
                     break;
                 case "reactivate":
