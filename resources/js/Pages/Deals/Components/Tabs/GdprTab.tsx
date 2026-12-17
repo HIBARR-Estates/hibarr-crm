@@ -101,7 +101,9 @@ export default function GdprTab({ deal, consents, gdprSetting }: Props) {
                 return (
                     <div className="flex flex-col items-start gap-1">
                         <Tag color={hasConsent ? "green" : "red"} className="!mr-0">
-                            {hasConsent ? "Consented" : "Not Consented"}
+                            {hasConsent
+                                ? td("Consented", { source: "en" })
+                                : td("Not Consented", { source: "en" })}
                         </Tag>
                         {hasConsent && (
                             <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>

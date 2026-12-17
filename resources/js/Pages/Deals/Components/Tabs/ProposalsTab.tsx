@@ -35,6 +35,7 @@ import AddProposal from "./proposals/AddProposal";
 import EditProposal from "./proposals/EditProposal";
 import DeleteProposal from "./proposals/DeleteProposal";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { useCompanyCurrency } from "@/Pages/Leads/Redesign/adapters/currencyAdapter";
 import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
@@ -47,6 +48,7 @@ interface Props {
 export default function ProposalsTab({ deal, proposals, permissions }: Props) {
     const { td } = useTd();
     const { props } = usePage();
+    const companyCurrency = useCompanyCurrency();
     const user = props.auth.user;
 
     const handleRefresh = () => {
@@ -439,7 +441,7 @@ export default function ProposalsTab({ deal, proposals, permissions }: Props) {
             onCell: () => v2BodyCell({ textAlign: "right" }),
             render: (_, record: Proposal) => (
                 <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
-                    {record.currency?.currency_symbol || "£"}
+                    {record.currency?.currency_symbol || companyCurrency.symbol || "£"}
                     {record.total?.toLocaleString() || "0"}
                 </span>
             ),

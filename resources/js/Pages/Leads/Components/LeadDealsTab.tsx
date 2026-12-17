@@ -29,6 +29,7 @@ import DeleteDeal from "@/Features/Deals/DeleteDeal";
 import dayjs from "dayjs";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { useCompanyCurrency } from "@/Pages/Leads/Redesign/adapters/currencyAdapter";
 import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
@@ -48,6 +49,7 @@ export default function LeadDealsTab({
     const { td } = useTd();
     const { t } = useTranslation();
     const { props } = usePage();
+    const companyCurrency = useCompanyCurrency();
     const user = props.auth.user;
     const [dealsPage, setDealsPage] = useState(1);
 
@@ -318,7 +320,7 @@ export default function LeadDealsTab({
             render: (_, record) =>
                 record.value ? (
                     <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
-                        {record.currency?.currency_symbol || "£"}
+                        {record.currency?.currency_symbol || companyCurrency.symbol || "£"}
                         {record.value.toLocaleString()}
                     </span>
                 ) : (

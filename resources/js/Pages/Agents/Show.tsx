@@ -214,6 +214,7 @@ const Show = ({
                                     render: (_: any, record: any) =>
                                         record.value != null ? (
                                             <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                                                {record.currency?.currency_symbol ?? ""}
                                                 {record.value.toLocaleString()}
                                             </span>
                                         ) : (
