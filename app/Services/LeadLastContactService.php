@@ -374,7 +374,7 @@ class LeadLastContactService
 
         $result['rows'] = $base()
             ->where('m.sent_at', '>=', $since)
-            ->select('l.linkable_type', 'l.linkable_id', 'c.direction', 'm.sent_at')
+            ->select('m.id as message_id', 'l.linkable_type', 'l.linkable_id', 'c.direction', 'm.sent_at')
             ->get()
             ->map(function ($row) use ($toLead, $side, $tz) {
                 $leadId = $toLead((string) $row->linkable_type, (int) $row->linkable_id);
@@ -390,9 +390,13 @@ class LeadLastContactService
                     'slug' => $which === 'in' ? 'email_received' : 'email_sent',
                     'channel' => 'email',
                     'occurred_at' => CarbonImmutable::parse($row->sent_at, $tz)->toIso8601String(),
+                    'message_id' => (int) $row->message_id,
                 ];
             })
             ->filter()
+            // The join fans out: a conversation linked to the lead and to its deal, or a message with several
+            // copies in one direction, comes back once per link and copy. One email is one row.
+            ->unique(fn (array $row) => $row['model_id'].'|'.$row['message_id'].'|'.$row['side'])
             ->values();
 
         return $result;
