@@ -160,6 +160,9 @@ class LeadLastContactService
                 DealAccess::applyOwned($q, $user, Ability::View);
                 $q->orWhere('deals.added_by', $user->id);
             });
+        } elseif ($scope !== 'all') {
+            // Unknown scope value: fail closed.
+            return [];
         }
 
         return $query->pluck('lead_id', 'id')->map(fn ($id) => (int) $id)->all();
