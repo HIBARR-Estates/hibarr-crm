@@ -18,7 +18,7 @@ import {
 import { DataTable } from "@/Components/DataTable";
 import { motion } from "framer-motion";
 import { Plus, Pencil, Trash2, ArrowLeft, AlertTriangle } from "lucide-react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import DashboardLayout, { PageProps } from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import useTranslation from "@/Hooks/useTranslation";
@@ -39,6 +39,8 @@ import type {
 } from "@/Features/Mlm/types";
 import { MLM_METRIC_LABELS } from "@/Features/Mlm/types";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props extends PageProps {
     level: MlmLevel;
@@ -192,7 +194,7 @@ const MlmLevelRules: React.FC<Props> = ({
         ),
     ).sort(([a], [b]) => Number(a) - Number(b));
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Metric", { source: "en" }),
             dataIndex: "metric",
@@ -255,6 +257,53 @@ const MlmLevelRules: React.FC<Props> = ({
             ),
         },
     ];
+
+    // Three columns plus the actions that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Rule", { source: "en" }),
+            key: "metric",
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmLevelCriterion) => (
+                <Tag color="blue" className="!mr-0">
+                    {MLM_METRIC_LABELS[record.metric as MlmMetric] ?? record.metric}
+                </Tag>
+            ),
+        },
+        {
+            title: td("Condition", { source: "en" }),
+            key: "condition",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, record: MlmLevelCriterion) => (
+                <span className="tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                    <code className="bg-gray-100 px-1.5 py-0.5 rounded text-sm mr-2">{record.operator}</code>
+                    <span className="font-semibold">{record.threshold.toLocaleString()}</span>
+                </span>
+            ),
+        },
+        {
+            ...(legacyColumns[3] as any),
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+        },
+        {
+            ...(legacyColumns[4] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 90,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
 
     return (
         <DashboardLayout>
@@ -401,10 +450,12 @@ const MlmLevelRules: React.FC<Props> = ({
                                                     <DataTable
                                                         columns={columns}
                                                         dataSource={items}
+                                                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                                        tableLayout={tableV2 ? "fixed" : undefined}
                                                         rowKey="id"
                                                         size="small"
                                                         showHeader={idx === 0}
-                                                        scroll={{ x: "max-content" }}
+                                                        scroll={tableV2 ? undefined : { x: "max-content" }}
                                                     />
                                                 </Card>
                                             </React.Fragment>

@@ -16,7 +16,9 @@ import LeadAvatarButton from "./LeadAvatarButton";
 import LeadOwnerCard from "./LeadOwnerCard";
 import LeadReferrerCard from "./LeadReferrerCard";
 import LeadRelationshipManagers from "./LeadRelationshipManagers";
+import LeadStatusStrip from "./LeadStatusStrip";
 import LifecycleBanner from "./LifecycleBanner";
+import NextBestStepBar from "./NextBestStepBar";
 import MoreMenu from "./MoreMenu";
 import StatusDropdown, { type LeadStatusOption } from "./StatusDropdown";
 
@@ -38,6 +40,11 @@ interface LeadHeaderRootProps {
     canUploadPhoto?: boolean;
     /** When false, hides the lifecycle/qualification banner and answers chip. */
     showQualification?: boolean;
+    /**
+     * `crm.lead-status-strip`: the status becomes a horizontal strip under the title row, and the lifecycle
+     * banner becomes a single "next best step" bar.
+     */
+    statusStrip?: boolean;
     onStatusChange: (key: string) => void;
     statusSaving?: boolean;
     onMoreAction: (id: MoreMenuActionId) => void;
@@ -63,6 +70,7 @@ export default function LeadHeaderRoot({
     canEdit = false,
     canUploadPhoto = false,
     showQualification = true,
+    statusStrip = false,
     onStatusChange,
     statusSaving = false,
     onMoreAction,
@@ -128,14 +136,16 @@ export default function LeadHeaderRoot({
                                 handleFieldUpdate("client_name", next)
                             }
                         />
-                        <StatusDropdown
-                            statusKey={lifecycle.statusKey}
-                            statusLabel={lifecycle.statusLabel}
-                            tone={lifecycle.tone}
-                            statuses={statuses}
-                            onSelect={onStatusChange}
-                            saving={statusSaving}
-                        />
+                        {!statusStrip && (
+                            <StatusDropdown
+                                statusKey={lifecycle.statusKey}
+                                statusLabel={lifecycle.statusLabel}
+                                tone={lifecycle.tone}
+                                statuses={statuses}
+                                onSelect={onStatusChange}
+                                saving={statusSaving}
+                            />
+                        )}
                         {lead.temperature && (
                             <span
                                 className={`v2-pill v2-pill-${LEAD_TEMPERATURE_TONE[lead.temperature]}`}
@@ -166,10 +176,42 @@ export default function LeadHeaderRoot({
                 <LeadReferrerCard lead={lead} />
             </header>
 
-            {showQualification ? (
+            {statusStrip && (
+                <div
+                    style={{
+                        background: "var(--dr-white)",
+                        border: "1px solid var(--dr-border)",
+                        borderRadius: 12,
+                        padding: 12,
+                    }}
+                >
+                    <LeadStatusStrip
+                        statusKey={lifecycle.statusKey}
+                        statuses={statuses}
+                        onSelect={onStatusChange}
+                        saving={statusSaving}
+                    />
+                    {showQualification && (
+                        <NextBestStepBar
+                            mode={lifecycle.bannerMode}
+                            statusKey={lifecycle.statusKey}
+                            answered={qualificationAnswered}
+                            total={qualificationTotal}
+                            dealCount={dealCount}
+                            busy={bannerBusy}
+                            onPrimary={onBannerPrimary}
+                            onSecondary={onBannerSecondary}
+                            onViewAnswers={onBannerViewAnswers}
+                        />
+                    )}
+                </div>
+            )}
+
+            {showQualification && !statusStrip ? (
                 <div data-tour="lead-lifecycle-banner">
                     <LifecycleBanner
                         mode={lifecycle.bannerMode}
+                        banner={lifecycle.banner}
                         statusLabel={lifecycle.statusLabel}
                         statusKey={lifecycle.statusKey}
                         firstName={firstName}

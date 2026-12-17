@@ -791,3 +791,52 @@
         display: none;
     }
 }
+
+/* v2 tables: the in-row edit pencil (RowEditButton) stays quiet until the row is hovered or focused. */
+.dr-row-edit {
+    opacity: 0;
+    transition:
+        opacity 0.12s ease,
+        background-color 0.12s ease,
+        border-color 0.12s ease;
+}
+
+tr:hover .dr-row-edit,
+tr:focus-within .dr-row-edit,
+.dr-row-edit:focus-visible,
+.dr-row-edit[aria-expanded="true"] {
+    opacity: 1;
+}
+
+.dr-row-edit:hover {
+    background: var(--dr-blue-light, #e8f1fb) !important;
+    border-color: var(--dr-blue-mid, #b8d4f0) !important;
+}
+
+@media (hover: none) {
+    .dr-row-edit {
+        opacity: 1;
+    }
+}
+
+/*
+ * v2 tables (add `dr-table-v2` to the DataTable's containerClassName): DataTable's shared stylesheet
+ * forces the header look with `!important`, so the v2 header recipe (12px / 700 / uppercase, muted on
+ * SURFACE_2) needs the same weight here. The container is flat and bordered, never shadowed.
+ */
+.dr-table-v2 .dt-table {
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+
+.dr-table-v2.dt-container {
+    box-shadow: none;
+}
+
+.dr-table-v2 .dt-table .ant-table-thead > tr > th {
+    background: #f8f9fb !important;
+    color: #5b6472 !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+}

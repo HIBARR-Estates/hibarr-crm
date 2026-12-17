@@ -1,12 +1,18 @@
 import { Icon } from "@/Components/Redesign";
 import ProgressRing from "@/Components/Redesign/primitives/ProgressRing";
 import { useTd } from "@/Hooks/useDynamicTranslation";
-import { LIFECYCLE_BANNER_CONFIG } from "../../config/lifecycleBanners";
+import useTranslation from "@/Hooks/useTranslation";
+import {
+    LIFECYCLE_BANNER_CONFIG,
+    type LifecycleBannerConfig,
+} from "../../config/lifecycleBanners";
 import type { LeadBannerMode } from "../../types";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface LifecycleBannerProps {
     mode: LeadBannerMode;
+    /** The resolved banner (`lifecycle.banner`); falls back to the mode's default config. */
+    banner?: LifecycleBannerConfig;
     statusLabel: string;
     statusKey: string;
     firstName: string;
@@ -24,6 +30,7 @@ interface LifecycleBannerProps {
 
 export default function LifecycleBanner({
     mode,
+    banner,
     statusLabel,
     statusKey,
     firstName,
@@ -38,7 +45,8 @@ export default function LifecycleBanner({
     onViewAnswers,
 }: LifecycleBannerProps) {
     const { td } = useTd();
-    const config = LIFECYCLE_BANNER_CONFIG[mode];
+    const { t } = useTranslation();
+    const config = banner ?? LIFECYCLE_BANNER_CONFIG[mode];
     const hint = description ?? "";
     const primaryLabel = busy
         ? td("Starting…", { source: "en" })
@@ -164,12 +172,11 @@ export default function LifecycleBanner({
                         }}
                     >
                         {td(statusLabel, { source: "en" })} —{" "}
-                        {dealCount > 1
-                            ? td("deals linked from qualification", { source: "en" })
-                            : td("deal linked from qualification", { source: "en" })}
-                        {dealCount > 0
-                            ? ` (${dealCount})`
-                            : ""}
+                        {dealCount === 0
+                            ? t("pages.leads.status_strip.c0_inline")
+                            : dealCount > 1
+                              ? t("pages.leads.status_strip.c_hint_many", { count: dealCount })
+                              : t("pages.leads.status_strip.c_hint_one")}
                     </div>
                     {hint ? (
                         <div

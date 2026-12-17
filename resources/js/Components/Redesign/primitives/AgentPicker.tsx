@@ -32,6 +32,8 @@ interface AgentPickerProps {
     /** User ids to leave out of the list (e.g. people already picked). */
     excludeUserIds?: number[];
     onPick: (agent: AgentOption) => void;
+    /** Lead-agent id of the current agent: its row is ticked. */
+    selectedId?: number | null;
     autoFocus?: boolean;
     /** Id of the agent currently being assigned — shows a spinner on their row. */
     pendingId?: number | null;
@@ -49,6 +51,7 @@ export default function AgentPicker({
     exclude = [],
     excludeUserIds = [],
     onPick,
+    selectedId,
     autoFocus,
     pendingId,
     searchPlaceholder: searchPlaceholderProp,
@@ -159,6 +162,15 @@ export default function AgentPicker({
                                         </span>
                                     )}
                                 </span>
+                                {option.id === selectedId && !isPending && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="shrink-0"
+                                        style={{ color: T.BLUE, fontWeight: 700 }}
+                                    >
+                                        ✓
+                                    </span>
+                                )}
                                 {isPending && (
                                     <span
                                         aria-hidden="true"

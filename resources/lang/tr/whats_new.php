@@ -140,6 +140,26 @@ return [
     ],
 
     'entries' => [
+        'lead-last-contacted' => [
+            'title' => 'Bir potansiyel müşteriyle son iletişimi gör',
+            'summary' => 'Potansiyel müşteri sayfasındaki yeni kart, son 30 günün aramalarını, WhatsApp mesajlarını, e-postalarını ve toplantılarını gösterir.',
+            'body' => 'Kart, en son ne zaman ulaştığınızı ve son 30 günün her biri için bir blok gösterir: siz ulaştıysanız koyu, müşteri yanıt verdiyse mavi. Bir toplantı, sonucu katıldı, kısmen katıldı veya ertelendi olarak kaydedildiğinde sayılır. Notlar, görevler ve durum değişiklikleri sayılmaz. Boşluklar bir bakışta fark edilir.',
+            'guide' => [
+                '1' => 'Bir potansiyel müşteri açın.',
+                '2' => 'Özetin altındaki İletişim ritmi kartını bulun.',
+                '3' => 'Bugün ulaşıp ulaşmayacağınıza karar vermek için süreye ve bloklara bakın.',
+            ],
+        ],
+        'lead-status-strip' => [
+            'title' => 'Potansiyel müşteri sayfasında daha net durum',
+            'summary' => 'Durum artık adımlardan oluşan bir şerit, hemen altında en iyi sonraki adım yer alıyor.',
+            'body' => 'Durum başlıktan çıkıp bir şeride taşındı: Yeni, İletişime geçildi, Nitelendiriliyor, Nitelikli ve Dönüştürüldü; diğer durumlar Diğer altında. Geçerli adım kendi renginde dolu, tamamlanan adımlar soluk görünür. Altındaki çubuk, Nitelendirmeyi başlat veya Anlaşma oluştur gibi sıradaki işi gösterir.',
+            'guide' => [
+                '1' => 'Bir potansiyel müşteri açın.',
+                '2' => 'Durumu değiştirmek için durum şeridinde bir adıma tıklayın ya da Geri ara veya Kaybedildi gibi durumlar için Diğer\'i açın.',
+                '3' => 'Sıradaki adım için şeridin altındaki çubuktaki düğmeyi kullanın.',
+            ],
+        ],
         'lead-rm-scope-pill' => [
             'title' => 'İlişki yöneticisi olduğunuz lead\'ler',
             'summary' => 'Lead listesinin üstündeki yeni seçenek, yalnızca ilişki yöneticisi olarak ilgilendiğiniz lead\'leri gösterir.',
@@ -337,6 +357,117 @@ return [
                 '1' => 'Temas zamanlayıcısı çalışan bir lead\'i açın. Yetkiniz varsa Zamanlayıcıyı duraklat\'a tıklayın, isterseniz bir neden yazın ve Duraklat\'a tıklayın.',
                 '2' => 'Duraklatılmışken banner, kimin ve neden duraklattığını gösterir. Hazır olduğunuzda Zamanlayıcıyı sürdür\'e tıklayın; kalan süre yeniden işlemeye başlar.',
                 '3' => 'Mesai dışı gelen bir lead için banner, zamanlayıcının ne zaman başlayacağını gösterir. O zamana kadar geri sayım yapılmaz.',
+            ],
+        ],
+        'leads-table-v2' => [
+            'title' => 'Yana kaydırmadan Potansiyel müşteri listesi',
+            'summary' => 'Potansiyel müşteri listesi artık ekranınıza sığıyor; ihtiyacınız olan bilgiler her satırda bir arada.',
+            'body' => 'Potansiyel müşteri listesi on bir yerine altı sütundan oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. Ad, sıcaklık, e-posta ve telefon bir arada duruyor, sonraki adım iletişime geçme süresini gösteriyor, Kategori ve Kaynak ise tek sütunu paylaşıyor. Birden fazla kategorisi olan kayıtta ilk kategori ve bir +N düğmesi görünür.',
+            'guide' => [
+                '1' => 'Potansiyel müşteriler sayfasını açın. Her satır kaydı sıcaklığı, e-postası ve telefonuyla, ardından sonraki adımı ve varsa Ara düğmesiyle iletişime geçme süresini gösterir.',
+                '2' => 'Kategori ve Kaynak sütununda, bir kaydın tüm kategorilerini görmek için +N düğmesine tıklayın.',
+                '3' => 'Eklenme tarihine göre sıralamak için Müşteri başlığında Eklenme yanındaki sıralama oklarını kullanın. Tarih, bir kaydın üzerine geldiğinizde de görünür.',
+            ],
+        ],
+        'deals-table-v2' => [
+            'title' => 'Yana kaydırmadan Fırsat listesi',
+            'summary' => 'Fırsat listesi artık ekranınıza sığıyor ve bir fırsatın danışmanını doğrudan satırdan değiştirebilirsiniz.',
+            'body' => 'Fırsat listesi sekiz yerine beş sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. Fırsat, kişi ve telefon bir arada duruyor, Aşama ve Kaynak tek sütunu, Güncellenme ve Oluşturulma da başka bir sütunu paylaşıyor. Danışman düz metin ve küçük bir kalem olarak görünür: kalemi tıklayarak başka bir danışman seçin, satır hemen güncellenir.',
+            'guide' => [
+                '1' => 'Fırsatlar sayfasını açın. Her satır fırsatı kişisi ve telefonuyla, ardından aşamayı kaynakla birlikte, değeri, danışmanı izleyicilerle ve son güncellenme zamanını gösterir.',
+                '2' => 'Danışmanı değiştirmek için satırın üzerine gelin ve danışmanın yanındaki küçük kaleme tıklayın. Arayın, bir danışman ya da Atanmamış seçin; değişiklik hemen kaydedilir. Yanlışlıkla olduysa mesajdaki Geri al düğmesine tıklayın.',
+                '3' => 'Kalem yalnızca fırsatı yeniden atama yetkisi olan kişilere görünür ve kilitli fırsatlarda görünmez.',
+            ],
+        ],
+        'tasks-table-v2' => [
+            'title' => 'Yana kaydırmadan Görev listesi',
+            'summary' => 'Görev listesi artık ekranınıza sığıyor; durumu ve atananları doğrudan satırdan değiştirebilirsiniz.',
+            'body' => 'Görev listesi yedi yerine dört sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. İlgili potansiyel müşteri veya fırsat başlığın altında kalıyor, oluşturulma tarihi son tarihin altında, atayan kişi ise atananların altında duruyor. Durum satırda bir açılır listedir; atananların yanındaki küçük kalemle aynı anda birden fazla kişi seçebilirsiniz.',
+            'guide' => [
+                '1' => 'Görevleri liste görünümünde açın. Her satır görevi ilgili potansiyel müşteri veya fırsatıyla, durumuyla, son tarihiyle ve atananlarla gösterir.',
+                '2' => 'Durumu değiştirmek için üzerine tıklayıp başka bir durum seçin. Değişiklik hemen kaydedilir ve mesajda Geri al düğmesi bulunur.',
+                '3' => 'Atananları değiştirmek için satırın üzerine gelin ve atananların yanındaki küçük kaleme tıklayın. Kişileri işaretleyip Tamam\'a tıklayın. Bir görevde her zaman en az bir atanan kalır. Kalem yalnızca görevi düzenleme yetkisi olan kişilere görünür.',
+            ],
+        ],
+        'properties-table-v2' => [
+            'title' => 'Yana kaydırmadan Mülk listesi',
+            'summary' => 'Mülk listesi artık ekranınıza sığıyor; tür, satış türü, durum ve görünürlük bir arada.',
+            'body' => 'Mülk listesi (liste görünümü) on yerine altı sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. Tür ve satış türü tek sütunu, durum ve görünürlük başka bir sütunu paylaşıyor; proje ise mülkün altında görünüyor. Kart görünümü değişmedi.',
+            'guide' => [
+                '1' => 'Mülkler sayfasını açın ve liste görünümünü seçin. Her satır mülkü referansı ve projesiyle, türü satış türüyle, konumu, fiyatı ve durumu görünürlüğüyle gösterir.',
+                '2' => 'Mülk, Fiyat ve Oluşturulma başlıklarındaki sıralama oklarını kullanın. Satır işlemleri her satırın sonundaki menüdedir.',
+            ],
+        ],
+        'agents-table-v2' => [
+            'title' => 'Yana kaydırmadan Danışman listesi',
+            'summary' => 'Danışman listesi artık ekranınıza sığıyor; iletişim bilgileri adın altında.',
+            'body' => 'Danışman listesi yedi yerine beş sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. E-posta ve telefon numarası danışmanın adının altında, kategori ise etiket olarak görünüyor.',
+            'guide' => [
+                '1' => 'Danışmanlar sayfasını açın. Her satır danışmanı e-postası ve telefonuyla, kategoriyi, durumu, fırsat sayısını ve oluşturulma tarihini gösterir.',
+                '2' => 'Danışman ve Oluşturulma yanındaki sıralama oklarını kullanın. Satır işlemleri her satırın sonundaki menüdedir.',
+            ],
+        ],
+        'offers-table-v2' => [
+            'title' => 'Yatay kaydırmasız teklif listesi',
+            'summary' => 'Teklif listesi artık ekranınıza sığıyor; geliştirici, değer ve kullanım bir arada.',
+            'body' => 'Teklif listesi dokuz yerine beş sütun ve bir menüden oluşuyor, bu nedenle yana kaydırmanız gerekmiyor. Geliştirici teklif adının altında, değer ve üst sınır türün altında yer alır; birim tipleri ve uygulamalar Kullanım sütununu paylaşır. Görüntüle, düzenle ve sil işlemleri her satırın sonundaki menüdedir.',
+            'guide' => [
+                '1' => 'Teklifler sayfasını açın. Her satırda teklif ve geliştiricisi, tür ile değer ve üst sınır, kullanım, tarih aralığı ve Aktif anahtarı görünür.',
+                '2' => 'Anahtarla bir teklifi açıp kapatabilirsiniz. Satır sonundaki menüden Görüntüle, Düzenle ve Sil işlemlerine ulaşırsınız (Sil yalnızca pasif tekliflerde görünür).',
+            ],
+        ],
+        'developers-table-v2' => [
+            'title' => 'Yatay kaydırmasız geliştirici ve proje tabloları',
+            'summary' => 'İnşaat projeleri ile bir geliştiricinin projeleri ve teklifleri artık ekranınıza sığıyor.',
+            'body' => 'İnşaat Projeleri listesi sekiz yerine dört sütun ve bir menüden oluşuyor; bir geliştiricinin proje tablosu dört, teklif tablosu üç sütundan oluşuyor. Konum, durum ve fiyat projenin altında toplanır, işlemler her satırın sonundaki menüdedir.',
+            'guide' => [
+                '1' => 'Mülkler sayfasında İnşaat Projeleri sekmesini veya bir geliştiriciyi açın. Her proje satırında ad ve referans, konum, durum ile başlangıç fiyatı ve stok görünür.',
+                '2' => 'Satır sonundaki menüden projeyi görüntüleyebilir, düzenleyebilir veya expose ayarını yapabilirsiniz. Projeler İnşaat Projeleri listesinden silinir.',
+            ],
+        ],
+        'requests-table-v2' => [
+            'title' => 'Yatay kaydırmasız talep listeleri',
+            'summary' => 'Müsaitlik, düzenleme erişimi ve yayın talepleri artık ekranınıza sığıyor; Onayla ve Reddet düğme olarak duruyor.',
+            'body' => 'Üç talep listesi yedi yerine dört sütun ve işlem düğmelerinden oluşuyor. Talep eden ve sorumlu danışman tek hücreyi, durum ve tarih de başka bir hücreyi paylaşır; ayrıntıları görüntüle seçeneği satır sonundaki menüdedir. Onayla ve Reddet (yayın taleplerinde Reddet) yanıtlayabildiğiniz satırlarda düğme olarak kalır.',
+            'guide' => [
+                '1' => 'Mülkler altından Müsaitlik talepleri, Düzenleme erişimi talepleri veya Yayın taleplerini açın. Her satırda mülk, danışmanlar, mesaj ile durum ve tarih görünür.',
+                '2' => 'Bekleyen bir satırda Onayla veya Reddet düğmesine tıklayın. Talebin tamamını görmek için satır sonundaki menüyü kullanın.',
+            ],
+        ],
+        'crm-events-table-v2' => [
+            'title' => 'Yatay kaydırmasız CRM olay kaydı',
+            'summary' => 'CRM olay kaydı artık ekranınıza sığıyor; ilgili bilgiler bir arada okunuyor.',
+            'body' => 'CRM olay kaydı dokuz yerine beş sütundan oluşuyor. Olay adı mesajıyla, köken kaynağıyla, yön durumuyla, kullanıcı da etkilediği kayıtla birlikte okunur. Gerçekleşme tarihine göre sıralama çalışmaya devam eder.',
+            'guide' => [
+                '1' => 'CRM olayları sayfasını açın. Her satırda olay ve mesajı, köken ve kaynak, yön ve durum, kullanıcı ve kayıt ile zamanı görünür.',
+                '2' => 'Sıralamak için Gerçekleşme başlığına tıklayın, kesin tarihi görmek için zamanın üzerine gelin.',
+            ],
+        ],
+        'reports-table-v2' => [
+            'title' => 'Yatay kaydırmasız kayıtlı özetler ve konumlar',
+            'summary' => 'Kayıtlı yapay zeka özetleri ve proje konumları artık ekranınıza sığıyor.',
+            'body' => 'Kayıtlı yapay zeka özetleri beş yerine üç sütun ve bir menüden oluşuyor; yazar ve tarih bir arada, Görüntüle ve Sil menüde. Proje konumları yedi yerine üç sütun ve bir menüden oluşuyor: ülke kendi sütununu korur, gezilecek yer, altyapı ve havalimanı sayıları konum adının altında yer alır.',
+            'guide' => [
+                '1' => 'Raporlar altında Kayıtlı Yapay Zeka Özetleri sayfasını veya Proje Konumları sayfasını açın. Her satırda ana bilgiler bir arada görünür.',
+                '2' => 'Satır sonundaki menüde özetler için Görüntüle ve Sil, konumlar için Düzenle ve Sil işlemleri bulunur.',
+            ],
+        ],
+        'tab-tables-v2' => [
+            'title' => 'Yatay kaydırmasız fırsat ve potansiyel müşteri sekmeleri',
+            'summary' => 'Fırsat, potansiyel müşteri ve danışman sayfalarındaki tablolar artık ekranınıza sığıyor.',
+            'body' => 'Bir fırsatın Takipler, Teklifler, Geçmiş, KVKK, Öneriler ve İndirimler sekmelerindeki, bir potansiyel müşterinin Takipler ve Fırsatlar sekmelerindeki ve bir danışmanın Fırsatlar sekmesindeki tablolar artık daha az sütundan oluşuyor; yana kaydırmanız gerekmiyor. İlgili bilgiler bir arada durur: tarihin altında toplantı türü, teklif numarasının altında düzenleme tarihi, geçmişte kullanıcı ve tarih gibi.',
+            'guide' => [
+                '1' => 'Bir fırsat, potansiyel müşteri veya danışman açıp sekmelerden birine gidin. Her satır ilgili bilgileri tek hücrede toplar.',
+                '2' => 'Satır işlemleri satır sonundaki menüdedir; takiplerde Katıl bağlantısı görünür kalır.',
+            ],
+        ],
+        'mlm-tables-v2' => [
+            'title' => 'Yana kaydırmasız MLM tabloları',
+            'summary' => 'Yönetici ve danışman MLM tabloları artık ekranınıza sığıyor.',
+            'body' => 'Yönetici tarafındaki komisyon defteri, danışman ölçümleri, dönemler, seviyeler, seviye kuralları ve seviye geçmişi ile danışman tarafındaki Komisyonlarım, Deallerim, Ağım, davetler ve Seviyem tablolarında artık daha az sütun var, bu yüzden yana kaydırmanız gerekmez. İlgili bilgiler bir arada durur; örneğin tür ve seviye, tutar ve yüzdesi ya da durum ve tarih.',
+            'guide' => [
+                '1' => 'MLM bölümünü açın. Her satır ilgili bilgileri tek hücrede toplar.',
+                '2' => 'Satır işlemleri satırın sonundaki menüdedir ve tutarlar sağa hizalı kalır.',
             ],
         ],
     ],

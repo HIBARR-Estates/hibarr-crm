@@ -14,7 +14,7 @@ import {
     EyeOutlined,
     ReloadOutlined,
 } from "@ant-design/icons";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import { Button, Tag, Select, Space, Switch, App } from "antd";
 import { DataTable } from "@/Components/DataTable";
 import type { LaravelPaginationMeta } from "@/Components/DataTable";
@@ -24,6 +24,7 @@ import usePageRefresh from "@/Hooks/usePageRefresh";
 import dayjs from "dayjs";
 import { formatCompanyDate, formatCompanyDateTime } from "@/lib/companyDateTime";
 import OfferDetailDrawer from "@/Features/Offers/OfferDetailDrawer";
+import { OFFER_TABLE_COLUMNS_V2 } from "@/Features/Offers/Columns/v2";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 
 interface OffersIndexProps {
@@ -112,8 +113,20 @@ const Index = ({
         });
     };
 
+    // Five columns that fit without sideways scrolling (crm.offers-table-v2).
+    const tableV2 =
+        usePage<any>().props.featureFlags?.["crm.offers-table-v2"] === true;
+
     const columns: TableColumnsType<Offer> = useMemo(
-        () => [
+        () =>
+            tableV2
+                ? OFFER_TABLE_COLUMNS_V2({
+                      onAction: handleAction,
+                      onToggleActive: handleToggleActive,
+                      togglingId,
+                      td,
+                  })
+                : [
             {
                 title: td("Name", { source: "en" }),
                 dataIndex: "name",
@@ -266,7 +279,7 @@ const Index = ({
                 ),
             },
         ],
-        [handleAction, togglingId],
+        [tableV2, handleAction, togglingId],
     );
 
     return (
@@ -345,6 +358,9 @@ const Index = ({
                     <DataTable
                         columns={columns}
                         dataSource={offers.data}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
+                        stickyActionsColumn={!tableV2}
                         rowKey="id"
                         paginationData={{
                             current_page: offers.current_page,
@@ -361,7 +377,11 @@ const Index = ({
                                 { preserveState: true, preserveScroll: true },
                             );
                         }}
-                        scroll={{ x: 1000, y: "calc(100vh - 280px)" }}
+                        scroll={
+                            tableV2
+                                ? { y: "calc(100vh - 280px)" }
+                                : { x: 1000, y: "calc(100vh - 280px)" }
+                        }
                         size="small"
                     />
                 </div>

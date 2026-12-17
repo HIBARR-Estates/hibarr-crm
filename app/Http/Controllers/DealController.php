@@ -258,6 +258,8 @@ class DealController extends AccountBaseController
     {
         $dealsQuery = Deal::with([
             'leadAgent.user:id,name,email,image',
+            // Watchers under the agent in the v2 deals table (crm.deals-table-v2); one extra query per page.
+            'dealWatchers:users.id,users.name,users.email,users.image',
             'contact:id,client_name,client_email,mobile,company_name,source_id,salutation,client_id,image',
             'contact.leadSource',
             'leadStage:id,name,label_color,slug',

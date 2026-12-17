@@ -28,6 +28,7 @@ import type { ApiSuccessResponse } from "@/lib/api/types";
 import { generatePropertySubtitle } from "@/lib/utils";
 import { formatCompanyDateTime } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { REQUEST_TABLE_COLUMNS_V2 } from "@/Features/Requests/Columns/v2";
 
 interface PublishRequest {
     id: number;
@@ -174,7 +175,7 @@ const Index = () => {
         }
     };
 
-    const columns: TableColumnsType<PublishRequest> = [
+    const legacyColumns: TableColumnsType<PublishRequest> = [
         {
             title: td("Property", { source: "en" }),
             key: "property",
@@ -292,6 +293,26 @@ const Index = () => {
         },
     ];
 
+    // Five columns that fit without sideways scrolling (crm.requests-table-v2).
+    const tableV2 =
+        usePage<any>().props.featureFlags?.["crm.requests-table-v2"] === true;
+
+    const columns: TableColumnsType<PublishRequest> = tableV2
+        ? REQUEST_TABLE_COLUMNS_V2<PublishRequest & any>({
+              kind: "publish",
+              statusColors,
+              getPropertyTitle: (record) =>
+                  (record.property && generatePropertySubtitle(record.property as any)) || record.property?.display_title || record.property?.title || "N/A",
+              canRespond: (record) => isSalesManager && record.status === "pending",
+              negativeAction: { key: "reject", label: td("Reject", { source: "en" }) },
+              onRespond: (record, action) =>
+                  handleRespond(record, action as any),
+              onView: (record) => setDetailModal({ open: true, request: record }),
+              dateLabel: td("Submitted", { source: "en" }),
+              td,
+          })
+        : legacyColumns;
+
     return (
         <DashboardLayout>
             <PageLayout
@@ -345,6 +366,9 @@ const Index = () => {
                     <DataTable
                         dataSource={requests}
                         columns={columns}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
+                        stickyActionsColumn={!tableV2}
                         rowKey="id"
                         loading={isLoading}
                         paginationData={
@@ -361,7 +385,7 @@ const Index = () => {
                         }
                         onPageChange={(p) => setPage(p)}
                         emptyState={{ description: "No publish requests yet" }}
-                        scroll={{ x: 1000, y: "calc(100vh - 280px)" }}
+                        scroll={tableV2 ? { y: "calc(100vh - 280px)" } : { x: 1000, y: "calc(100vh - 280px)" }}
                     />
                 </div>
 

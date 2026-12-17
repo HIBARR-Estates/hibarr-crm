@@ -37,6 +37,8 @@ import { taskApi } from "@/lib/api/tasks";
 import { DataTable } from "@/Components/DataTable";
 import type { LaravelPaginationMeta } from "@/Components/DataTable";
 import { useTasksTableColumns } from "@/Features/Tasks/Columns";
+import { useTasksTableColumnsV2 } from "@/Features/Tasks/Columns/v2";
+import useTaskRowChanges from "@/Features/Tasks/Hooks/useTaskRowChanges";
 import { Task } from "@/Types/Task";
 import { SaveTaskModal, TaskDetailsModal } from "@/Features/Tasks/SaveTask";
 import TasksKanban from "@/Features/Tasks/Components/TasksKanban";
@@ -224,7 +226,23 @@ const TasksTableView: React.FC<TasksTableViewProps> = ({
     onDuplicate,
     onStatusChange,
 }) => {
-    const tableColumns = useTasksTableColumns({
+    // Four columns that fit without sideways scrolling, status and assignees changeable from the row
+    // (crm.tasks-table-v2). Both column hooks are always called; only one is used.
+    const { props: pageProps } = usePage();
+    const tableV2 = pageProps.featureFlags?.["crm.tasks-table-v2"] === true;
+    const { td } = useTd();
+    const { changeStatus, changeAssignees, withPatches } = useTaskRowChanges(
+        tasks,
+        {
+            status: td("Failed to update task status", { source: "en" }),
+            assignees: td("Failed to update assignees", { source: "en" }),
+        },
+    );
+    const tableRows = useMemo(
+        () => (tableV2 ? tasks.map(withPatches) : tasks),
+        [tableV2, tasks, withPatches],
+    );
+    const legacyColumns = useTasksTableColumns({
         columns,
         permissions,
         onEdit,
@@ -233,6 +251,17 @@ const TasksTableView: React.FC<TasksTableViewProps> = ({
         onDelete,
         onStatusChange,
     });
+    const v2Columns = useTasksTableColumnsV2({
+        columns,
+        permissions,
+        onEdit,
+        onView,
+        onDuplicate,
+        onDelete,
+        onStatusChange: changeStatus,
+        onAssigneesChange: changeAssignees,
+    });
+    const tableColumns = tableV2 ? v2Columns : legacyColumns;
 
     const paginationData: LaravelPaginationMeta = {
         current_page: tableTasks?.current_page || 1,
@@ -246,9 +275,12 @@ const TasksTableView: React.FC<TasksTableViewProps> = ({
     return (
         <DataTable
             columns={tableColumns}
-            dataSource={tasks}
+            dataSource={tableRows}
             rowKey="id"
             rowSelection={rowSelection}
+            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+            tableLayout={tableV2 ? "fixed" : undefined}
+            stickyActionsColumn={!tableV2}
             paginationData={paginationData}
             onPageChange={(page) => {
                 router.get(route("tasks.index"), mergeQueryParams({ page }), {
@@ -256,7 +288,11 @@ const TasksTableView: React.FC<TasksTableViewProps> = ({
                     preserveScroll: true,
                 });
             }}
-            scroll={{ x: 1000, y: "calc(100vh - 380px)" }}
+            scroll={
+                tableV2
+                    ? { y: "calc(100vh - 380px)" }
+                    : { x: 1000, y: "calc(100vh - 380px)" }
+            }
             size="small"
         />
     );

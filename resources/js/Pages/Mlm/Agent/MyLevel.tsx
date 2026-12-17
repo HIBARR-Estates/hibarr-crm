@@ -36,6 +36,8 @@ import type {
 } from "@/Features/Mlm/types";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props extends PageProps {
     levelData: LevelData;
@@ -49,7 +51,7 @@ const MyLevel: React.FC<Props> = ({ levelData: initialData }) => {
     const { data, isLoading } = useMyLevel();
     const levelData: LevelData = (data as any)?.data ?? initialData;
 
-    const historyColumns = [
+    const legacyColumns = [
         {
             title: td("Level", { source: "en" }),
             key: "level",
@@ -85,6 +87,55 @@ const MyLevel: React.FC<Props> = ({ levelData: initialData }) => {
             render: (d: string) => formatCompanyDate(d, "—"),
         },
     ];
+
+    // Three columns without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Level", { source: "en" }),
+            key: "level",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: AgentLevelHistory) =>
+                r.level ? <LevelBadge level={r.level} /> : "—",
+        },
+        {
+            title: `${td("Method", { source: "en" })} · ${td("Trigger Deal", { source: "en" })}`,
+            key: "method",
+            width: "44%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: AgentLevelHistory) => (
+                <div className="flex flex-col items-start gap-1 min-w-0">
+                    <Tag className="!mr-0" color={r.system_assigned ? "blue" : "gold"}>
+                        {td(r.system_assigned ? "Automatic" : "Manual", { source: "en" })}
+                    </Tag>
+                    {r.trigger_deal && (
+                        <span className="line-clamp-2" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {r.trigger_deal.name} ({currencySymbol}
+                            {r.trigger_deal.value?.toLocaleString()})
+                        </span>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: td("Date", { source: "en" }),
+            dataIndex: "assigned_at",
+            key: "assigned_at",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (d: string) => (
+                <span style={{ fontSize: 13, color: T.TEXT_MUTED }}>{formatCompanyDate(d, "—")}</span>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
 
     return (
         <DashboardLayout>
@@ -276,11 +327,13 @@ const MyLevel: React.FC<Props> = ({ levelData: initialData }) => {
                                 className="shadow-sm"
                             >
                                 <DataTable
-                                    columns={historyColumns}
+                                    columns={columns}
                                     dataSource={levelData?.level_history ?? []}
+                                    containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                    tableLayout={tableV2 ? "fixed" : undefined}
                                     rowKey="id"
                                     size="small"
-                                    scroll={{ y: "calc(100vh - 520px)" }}
+                                    scroll={tableV2 ? undefined : { y: "calc(100vh - 520px)" }}
                                     emptyState={{ description: "No level changes yet" }}
                                 />
                             </Card>

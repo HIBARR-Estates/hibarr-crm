@@ -1942,6 +1942,35 @@ class TaskController extends AccountBaseController
         ]);
     }
 
+    /**
+     * Replace a task's assignees and nothing else.
+     *
+     * The v2 Tasks list changes assignees from a row (pencil + popover). Like reschedule(), it has its own
+     * narrow endpoint instead of update(), which would resend the whole task from a possibly stale row; the
+     * permission check is the shared canEditTask(). A task keeps at least one assignee.
+     */
+    public function updateAssignees(Request $request, $id)
+    {
+        $request->validate([
+            'user_ids' => 'required|array|min:1',
+            'user_ids.*' => 'integer|exists:users,id',
+        ]);
+
+        $task = Task::with('users', 'project')->findOrFail($id);
+
+        if (! $this->canEditTask($task) || $this->isWatcherOnlyOnTaskDeals($task)) {
+            return Reply::error(__('messages.permissionDenied'));
+        }
+
+        $this->taskService->syncAssignees($task, $request->input('user_ids'), user());
+
+        $task->load(TaskPresenter::RELATIONS)->loadCount(TaskPresenter::COUNTS);
+
+        return Reply::successWithData(__('messages.taskUpdateSuccess'), [
+            'data' => $this->presentTask($task),
+        ]);
+    }
+
     public function update(UpdateTask $request, $id)
     {
         $task = Task::with('users', 'label', 'project')->findOrFail($id);

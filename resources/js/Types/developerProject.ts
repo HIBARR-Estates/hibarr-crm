@@ -206,6 +206,7 @@ export interface DeveloperProject {
     offers_count?: number;
     // Computed
     properties_count?: number;
+    unit_types_count?: number;
     sold_properties_count?: number;
 }
 
