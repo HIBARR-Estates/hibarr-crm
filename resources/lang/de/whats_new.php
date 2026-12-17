@@ -339,5 +339,15 @@ return [
                 '3' => 'Bei einem Lead, der außerhalb der Arbeitszeiten eingegangen ist, zeigt das Banner, wann der Timer startet. Vorher läuft nichts ab.',
             ],
         ],
+        'leads-table-v2' => [
+            'title' => 'Leads-Liste ohne seitliches Scrollen',
+            'summary' => 'Die Leads-Liste passt jetzt auf Ihren Bildschirm, mit den wichtigsten Angaben gebündelt in jeder Zeile.',
+            'body' => 'Die Leads-Liste hat sechs statt elf Spalten, sodass Sie nicht mehr seitlich scrollen müssen. Name, Temperatur, E-Mail und Telefon stehen zusammen, der nächste Schritt zeigt die Zeit bis zum Kontakt, und Kategorie und Quelle teilen sich eine Spalte. Hat ein Lead mehrere Kategorien, sehen Sie die erste und eine +N-Schaltfläche.',
+            'guide' => [
+                '1' => 'Öffnen Sie Leads. Jede Zeile zeigt den Lead mit Temperatur, E-Mail und Telefon, dann den nächsten Schritt und, falls vorhanden, die Zeit bis zum Kontakt mit der Schaltfläche Anrufen.',
+                '2' => 'Klicken Sie in der Spalte Kategorie und Quelle auf +N, um alle Kategorien eines Leads zu sehen.',
+                '3' => 'Um nach dem Hinzufügedatum zu sortieren, nutzen Sie die Sortierpfeile neben Hinzugefügt in der Spalte Lead. Das Datum erscheint auch, wenn Sie mit der Maus über einen Lead fahren.',
+            ],
+        ],
     ],
 ];

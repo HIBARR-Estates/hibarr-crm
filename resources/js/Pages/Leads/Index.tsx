@@ -46,6 +46,7 @@ import {
 import { Deferred, Link, router, usePage } from "@inertiajs/react";
 import { MenuProps } from "antd";
 import { DataTable, withMobileResponsiveColumns } from "@/Components/DataTable";
+import { LEAD_TABLE_COLUMNS_V2 } from "@/Features/Leads/Columns/v2";
 import useMobileResponsiveLayoutFlag from "@/Hooks/useMobileResponsiveLayoutFlag";
 import ChangeToClient from "@/Features/Leads/ChangeToClient";
 import useTranslation from "@/Hooks/useTranslation";
@@ -501,10 +502,13 @@ const Index = ({
 
     const isMobileResponsive = useMobileResponsiveLayoutFlag();
 
+    // Six-column table that fits without sideways scrolling (crm.leads-table-v2).
+    const tableV2 = pageProps.featureFlags?.["crm.leads-table-v2"] === true;
+
     const columns = useMemo(
         () =>
             withMobileResponsiveColumns(
-                LEAD_TABLE_COLUMNS({
+                (tableV2 ? LEAD_TABLE_COLUMNS_V2 : LEAD_TABLE_COLUMNS)({
                     actionItems: getActionItems,
                     t,
                     td,
@@ -516,10 +520,13 @@ const Index = ({
                     showContactSla: contactSlaEnabled,
                     showFinancial,
                 }),
-                ["category", "source", "temperature", "created_at"],
+                tableV2
+                    ? []
+                    : ["category", "source", "temperature", "created_at"],
                 isMobileResponsive,
             ),
         [
+            tableV2,
             getActionItems,
             t,
             td,
@@ -767,7 +774,7 @@ const Index = ({
                             rowKey="id"
                             rowSelection={rowSelection}
                             stripe={false}
-                            containerClassName="leads-table"
+                            containerClassName={tableV2 ? "leads-table leads-table-v2" : "leads-table"}
                             paginationData={{
                                 current_page: leads.current_page,
                                 last_page: leads.last_page,
@@ -806,10 +813,16 @@ const Index = ({
                                     },
                                 );
                             }}
-                            scroll={{
-                                x: "max-content",
-                                y: "calc(100vh - 220px)",
-                            }}
+                            scroll={
+                                tableV2
+                                    ? { y: "calc(100vh - 220px)" }
+                                    : {
+                                          x: "max-content",
+                                          y: "calc(100vh - 220px)",
+                                      }
+                            }
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            stickyActionsColumn={!tableV2}
                             size="small"
                         />
                     </div>

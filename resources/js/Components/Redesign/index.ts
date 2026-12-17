@@ -106,3 +106,7 @@ export type {
 } from "./modals/ItineraryModal";
 export { default as ItineraryOcrScanner } from "./modals/ItineraryOcrScanner";
 export { default as useFlightItineraryOcr } from "./hooks/useFlightItineraryOcr";
+
+export { v2HeaderCell, v2BodyCell } from "./table/tableCells";
+export { default as TagOverflow } from "./table/TagOverflow";
+export { default as RowEditButton } from "./table/RowEditButton";
