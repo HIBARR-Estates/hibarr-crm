@@ -422,7 +422,7 @@ return [
             'body' => 'Die Liste der Bauprojekte hat vier Spalten plus Menü statt acht, die Projekttabelle eines Bauträgers vier und seine Angebotstabelle drei. Standort, Status und Preis stehen gebündelt beim Projekt, die Aktionen im Menü am Ende jeder Zeile.',
             'guide' => [
                 '1' => 'Öffnen Sie Objekte und den Reiter Bauprojekte oder öffnen Sie einen Bauträger. Jede Projektzeile zeigt den Namen mit Referenz, den Standort, den Status mit dem Startpreis und den Bestand.',
-                '2' => 'Im Menü am Zeilenende können Sie ein Projekt anzeigen, bearbeiten, das Exposé einrichten oder löschen.',
+                '2' => 'Im Menü am Zeilenende können Sie ein Projekt anzeigen, bearbeiten oder das Exposé einrichten. Projekte werden in der Liste der Bauprojekte gelöscht.',
             ],
         ],
         'requests-table-v2' => [

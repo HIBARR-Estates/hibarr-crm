@@ -431,7 +431,7 @@ return [
             'body' => 'The Construction Projects list has four columns plus a menu instead of eight, a developer\'s project table has four, and its offers table has three. The location, status and price are grouped under the project, and the actions are in the menu at the end of each row.',
             'guide' => [
                 '1' => 'Open Properties and the Construction Projects tab, or open a developer. Each project row shows the name with its reference, the location, the status with the starting price, and the inventory.',
-                '2' => 'Use the menu at the end of the row to view, edit, set up the expose or delete a project.',
+                '2' => 'Use the menu at the end of the row to view, edit or set up the expose for a project. Projects are deleted from the Construction Projects list.',
             ],
         ],
         'requests-table-v2' => [

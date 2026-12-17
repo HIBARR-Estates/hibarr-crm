@@ -422,7 +422,7 @@ return [
             'body' => 'İnşaat Projeleri listesi sekiz yerine dört sütun ve bir menüden oluşuyor; bir geliştiricinin proje tablosu dört, teklif tablosu üç sütundan oluşuyor. Konum, durum ve fiyat projenin altında toplanır, işlemler her satırın sonundaki menüdedir.',
             'guide' => [
                 '1' => 'Mülkler sayfasında İnşaat Projeleri sekmesini veya bir geliştiriciyi açın. Her proje satırında ad ve referans, konum, durum ile başlangıç fiyatı ve stok görünür.',
-                '2' => 'Satır sonundaki menüden projeyi görüntüleyebilir, düzenleyebilir, expose ayarını yapabilir veya silebilirsiniz.',
+                '2' => 'Satır sonundaki menüden projeyi görüntüleyebilir, düzenleyebilir veya expose ayarını yapabilirsiniz. Projeler İnşaat Projeleri listesinden silinir.',
             ],
         ],
         'requests-table-v2' => [
