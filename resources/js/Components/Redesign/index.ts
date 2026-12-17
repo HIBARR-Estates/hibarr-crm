@@ -18,6 +18,8 @@ export {
 export { initialsFromName } from "./adapters/initials";
 export { default as useFloatingMenuPosition } from "./hooks/useFloatingMenuPosition";
 
+export { default as ContactRhythmStrip } from "./ContactRhythmStrip";
+export type { RhythmCell } from "./ContactRhythmStrip";
 export { default as Button } from "./primitives/Button";
 export { default as Badge } from "./primitives/Badge";
 export { default as Icon } from "./primitives/Icon";

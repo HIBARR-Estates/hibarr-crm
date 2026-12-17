@@ -52,6 +52,7 @@ import LeadHeaderRoot from "./components/header/LeadHeaderRoot";
 import AiSummaryCard from "./components/workspace/AiSummaryCard";
 import ContactSlaBanner from "./components/workspace/ContactSlaBanner";
 import DuplicateLeadsCard from "./components/workspace/DuplicateLeadsCard";
+import ContactRhythmSection from "./components/workspace/ContactRhythmCard";
 import QuickStats from "./components/workspace/QuickStats";
 import WorkspaceCard from "./components/workspace/WorkspaceCard";
 import LeadDossier from "./components/dossier/LeadDossier";
@@ -143,6 +144,8 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     const showQuickStats = featureFlags?.["crm.lead-quick-stats"] === true;
     const showQualification =
         featureFlags?.["crm.lead-qualification-tab"] === true;
+    const showStatusStrip = featureFlags?.["crm.lead-status-strip"] === true;
+    const showLastContact = featureFlags?.["crm.lead-last-contacted"] === true;
     const showProductTour = featureFlags?.["crm.leads-product-tour"] === true;
     const sallyInsightsEnabled =
         featureFlags?.["crm.sally-insights-tab"] === true;
@@ -774,6 +777,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                             page.props.auth?.user?.id,
                         )}
                         showQualification={showQualification}
+                        statusStrip={showStatusStrip}
                         onStatusChange={(key) => void changeStatus(key)}
                         statusSaving={statusSaving}
                         onMoreAction={handleMoreAction}
@@ -852,6 +856,15 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                                         }}
                                     />
                                 </div>
+                            )}
+
+                            {showLastContact && (
+                                <ContactRhythmSection
+                                    closed={
+                                        lifecycle.statusKey === "lost" ||
+                                        lifecycle.statusKey === "not_fit"
+                                    }
+                                />
                             )}
 
                             {showQuickStats && (

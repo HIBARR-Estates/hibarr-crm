@@ -140,6 +140,26 @@ return [
     ],
 
     'entries' => [
+        'lead-last-contacted' => [
+            'title' => 'Bir potansiyel müşteriyle son iletişimi gör',
+            'summary' => 'Potansiyel müşteri sayfasındaki yeni kart, son 30 günün aramalarını, WhatsApp mesajlarını ve e-postalarını gösterir.',
+            'body' => 'Kart, en son ne zaman ulaştığınızı ve son 30 günün her biri için bir blok gösterir: siz ulaştıysanız koyu, müşteri yanıt verdiyse mavi. Notlar, görevler ve durum değişiklikleri sayılmaz. Boşluklar bir bakışta fark edilir.',
+            'guide' => [
+                '1' => 'Bir potansiyel müşteri açın.',
+                '2' => 'Özetin altındaki İletişim ritmi kartını bulun.',
+                '3' => 'Bugün ulaşıp ulaşmayacağınıza karar vermek için süreye ve bloklara bakın.',
+            ],
+        ],
+        'lead-status-strip' => [
+            'title' => 'Potansiyel müşteri sayfasında daha net durum',
+            'summary' => 'Durum artık adımlardan oluşan bir şerit, hemen altında en iyi sonraki adım yer alıyor.',
+            'body' => 'Durum başlıktan çıkıp bir şeride taşındı: Yeni, İletişime geçildi, Nitelendiriliyor, Nitelikli ve Dönüştürüldü; diğer durumlar Diğer altında. Geçerli adım kendi renginde dolu, tamamlanan adımlar soluk görünür. Altındaki çubuk, Nitelendirmeyi başlat veya Anlaşma oluştur gibi sıradaki işi gösterir.',
+            'guide' => [
+                '1' => 'Bir potansiyel müşteri açın.',
+                '2' => 'Durumu değiştirmek için durum şeridinde bir adıma tıklayın ya da Geri ara veya Kaybedildi gibi durumlar için Diğer\'i açın.',
+                '3' => 'Sıradaki adım için şeridin altındaki çubuktaki düğmeyi kullanın.',
+            ],
+        ],
         'lead-rm-scope-pill' => [
             'title' => 'İlişki yöneticisi olduğunuz lead\'ler',
             'summary' => 'Lead listesinin üstündeki yeni seçenek, yalnızca ilişki yöneticisi olarak ilgilendiğiniz lead\'leri gösterir.',

@@ -42,6 +42,8 @@ export interface LeadShowProps {
     hasLeadExposes?: boolean;
     /** What the viewer may do with this lead's financial assessment (all false while the feature is off). */
     financialAccess?: { view: boolean; edit: boolean; finalise: boolean };
+    /** Deferred: when the lead was last really contacted (behind `crm.lead-last-contacted`); null when off. */
+    lastContact?: import("./Redesign/types").LeadLastContact | null;
     /** Deferred: the lead's call totals (Calls tab count); null when calls are off. */
     callSummary?: import("@/Components/Redesign/calls/types").CallLogSummary | null;
     notePermissions: Record<string, string>;

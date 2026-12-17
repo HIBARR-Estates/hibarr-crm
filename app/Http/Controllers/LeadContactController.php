@@ -195,6 +195,16 @@ class LeadContactController extends AccountBaseController
             $props['savedViews'] = Inertia::defer(fn () => $this->savedViewsForUser());
         }
 
+        // Last contacted per row (call / email / WhatsApp events), keyed by lead id, for the Last contacted
+        // column's 14-day strip. Deferred: the rows paint without it. Absent while crm.lead-last-contacted is off.
+        if (\App\Services\LeadLastContactService::enabled()) {
+            $props['lastContacts'] = Inertia::defer(
+                fn () => app(\App\Services\LeadLastContactService::class)
+                    ->forLeads(collect($leads->items())->pluck('id')->map(fn ($id) => (int) $id)->all()),
+                'lastContacts'
+            );
+        }
+
         return Inertia::render('Leads/Index', $props);
     }
 
@@ -350,6 +360,7 @@ class LeadContactController extends AccountBaseController
      * rather than loaded and ignored (leadContacts alone is every lead).
      */
     public const AGENT_CONTACT_UNUSED_PROPS = [
+        'lastContact',
         'utmTouches',
         'leadEntries',
         'contactSla',
@@ -615,6 +626,13 @@ class LeadContactController extends AccountBaseController
                 fn () => $leadContact->utmTouches()->reorder('id', 'desc')->get(),
                 'marketing'
             ),
+            // Last contacted (30-day rhythm, last outreach, their last reply). Null while crm.lead-last-contacted is off.
+            'lastContact' => \App\Services\LeadLastContactService::enabled()
+                ? Inertia::defer(
+                    fn () => app(\App\Services\LeadLastContactService::class)->forLead((int) $leadContact->id),
+                    'lastContact'
+                )
+                : null,
             // Relationship managers (RMs) of this lead: same access as the owner. Empty when the feature is off.
             'relationshipManagers' => Inertia::defer(
                 fn () => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled()

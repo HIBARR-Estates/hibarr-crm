@@ -1,0 +1,310 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\CrmEvent;
+use App\Models\CrmEventType;
+use App\Models\Deal;
+use App\Models\Lead;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * When a lead was last really contacted, read from the call / email / WhatsApp events already on the CRM
+ * timeline (no second source of truth). Notes, tasks, follow-ups, status edits and system events never count.
+ *
+ * Two clocks, because direction matters:
+ *  - "out": the last time someone on our side reached out (a call placed, an email or WhatsApp message sent);
+ *  - "in": the last time the lead reached us (an inbound call, email or WhatsApp message).
+ * A lead is "waiting on us" when its last contact from them is newer than our last outreach.
+ *
+ * Events on the lead and on its deals both count (a call logged against a deal is still a call to the person).
+ * Behind crm.lead-last-contacted: callers check the flag.
+ */
+class LeadLastContactService
+{
+    public const FLAG = 'crm.lead-last-contacted';
+
+    /** Days shown in the Leads list strip and on the lead page card. */
+    public const LIST_DAYS = 14;
+
+    public const PAGE_DAYS = 30;
+
+    private const OUT_SLUGS = ['email_sent' => 'email', 'whatsapp_message_sent' => 'whatsapp'];
+
+    private const IN_SLUGS = ['email_received' => 'email', 'whatsapp_message_received' => 'whatsapp'];
+
+    /** Call outcomes; the direction column says who placed the call. Only call_ended is a conversation. */
+    private const CALL_SLUGS = ['call_ended', 'call_missed', 'call_declined', 'call_voicemail', 'call_busy', 'call_failed'];
+
+    /** Outcomes that are an attempt with no conversation. */
+    private const CALL_TRIES = ['call_missed', 'call_declined', 'call_voicemail', 'call_busy', 'call_failed'];
+
+    /**
+     * @param  array<int, int>  $leadIds
+     * @return array<int, array{at: ?string, age_days: ?int, channel: ?string, direction: ?string, last_out_at: ?string, last_in_at: ?string, waiting_on_us: bool, tries_since: int, rhythm: array<int, int>}>
+     *                                                                                                                                                                         keyed by lead id; every id asked for is present
+     */
+    public function forLeads(array $leadIds, int $days = self::LIST_DAYS, ?CarbonImmutable $now = null): array
+    {
+        $leadIds = array_values(array_unique(array_map('intval', $leadIds)));
+        $now ??= CarbonImmutable::now();
+        $out = [];
+        foreach ($leadIds as $id) {
+            $out[$id] = $this->empty($days);
+        }
+        if ($leadIds === []) {
+            return $out;
+        }
+
+        // model id => lead id, for the lead itself and for each of its deals.
+        $dealToLead = Deal::withoutGlobalScopes()->whereIn('lead_id', $leadIds)->pluck('lead_id', 'id')
+            ->map(fn ($v) => (int) $v)->all();
+
+        $since = $now->startOfDay()->subDays($days - 1);
+        $rows = $this->rows(Lead::class, $leadIds, $since)
+            ->merge($dealToLead === [] ? [] : $this->rows(Deal::class, array_keys($dealToLead), $since));
+
+        $lastOut = $this->latest(Lead::class, $leadIds, 'out', $dealToLead);
+        $lastIn = $this->latest(Lead::class, $leadIds, 'in', $dealToLead);
+
+        foreach ($out as $leadId => &$row) {
+            $row['last_out_at'] = $lastOut[$leadId] ?? null;
+            $row['last_in_at'] = $lastIn[$leadId] ?? null;
+            $row['waiting_on_us'] = $row['last_in_at'] !== null
+                && ($row['last_out_at'] === null || strtotime($row['last_in_at']) > strtotime($row['last_out_at']));
+            // The headline "Last contacted" is our own last outreach; with none, nothing yet.
+            $row['at'] = $row['last_out_at'];
+            // Whole calendar days in the app timezone, the same one the rhythm cells are bucketed in, so the
+            // age can't disagree with the cells for a viewer in another timezone.
+            $tz = config('app.timezone');
+            $row['age_days'] = $row['at'] === null ? null : max(0, (int) CarbonImmutable::parse($row['at'])
+                ->setTimezone($tz)->startOfDay()->diffInDays($now->setTimezone($tz)->startOfDay(), false));
+        }
+        unset($row);
+
+        $byLead = [];
+        foreach ($rows as $event) {
+            $leadId = $event['model_type'] === Lead::class
+                ? (int) $event['model_id']
+                : ($dealToLead[(int) $event['model_id']] ?? null);
+            if ($leadId === null || ! isset($out[$leadId])) {
+                continue;
+            }
+            $byLead[$leadId][] = $event;
+        }
+
+        foreach ($byLead as $leadId => $events) {
+            usort($events, fn ($a, $b) => strcmp($b['occurred_at'], $a['occurred_at']));
+            $out[$leadId] = $this->fold($out[$leadId], $events, $since, $days);
+        }
+
+        return $out;
+    }
+
+    public static function enabled(): bool
+    {
+        return \App\Support\FeatureFlags::enabled(self::FLAG);
+    }
+
+    /** One lead, for the lead page: a 30-day rhythm and the last outreach with its channel and direction. */
+    public function forLead(int $leadId, int $days = self::PAGE_DAYS, ?CarbonImmutable $now = null): array
+    {
+        $row = $this->forLeads([$leadId], $days, $now)[$leadId];
+
+        // The last outreach can be older than the rhythm window: look up its channel on its own.
+        if ($row['at'] !== null && $row['channel'] === null) {
+            $dealIds = Deal::withoutGlobalScopes()->where('lead_id', $leadId)->pluck('id')->all();
+            $types = $this->typeSlugs();
+            $query = CrmEvent::query()
+                ->whereIn('event_type_id', array_keys($types) ?: [0])
+                ->where(fn ($q) => $q->where(fn ($q) => $q->where('model_type', Lead::class)->where('model_id', $leadId))
+                    ->orWhere(fn ($q) => $q->where('model_type', Deal::class)->whereIn('model_id', $dealIds ?: [0])));
+            $this->whereSide($query, 'out');
+            $latest = $query->orderByDesc('occurred_at')->first(['event_type_id']);
+            if ($latest) {
+                $row['channel'] = $this->channel($types[(int) $latest->event_type_id]);
+                $row['direction'] = 'outbound';
+            }
+        }
+
+        return $row;
+    }
+
+    private function empty(int $days): array
+    {
+        return [
+            'at' => null, 'age_days' => null, 'channel' => null, 'direction' => null,
+            'last_out_at' => null, 'last_in_at' => null,
+            'waiting_on_us' => false, 'tries_since' => 0,
+            'rhythm' => array_fill(0, $days, 0),
+        ];
+    }
+
+    /**
+     * Recent contact events for rhythm, channel and tries, as plain arrays.
+     *
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function rows(string $modelType, array $modelIds, CarbonImmutable $since)
+    {
+        $types = $this->typeSlugs();
+        if ($types === []) {
+            return collect();
+        }
+
+        return CrmEvent::query()
+            ->where('model_type', $modelType)
+            ->whereIn('model_id', $modelIds)
+            ->where('occurred_at', '>=', $since)
+            ->whereIn('event_type_id', array_keys($types))
+            ->get(['model_type', 'model_id', 'event_type_id', 'direction', 'occurred_at'])
+            ->map(function ($e) use ($types) {
+                $slug = $types[(int) $e->event_type_id];
+                $direction = $e->direction instanceof \BackedEnum ? $e->direction->value : $e->direction;
+
+                return [
+                    'model_type' => $e->model_type,
+                    'model_id' => (int) $e->model_id,
+                    'side' => $this->side($slug, $direction),
+                    'slug' => $slug,
+                    'channel' => $this->channel($slug),
+                    'occurred_at' => $e->occurred_at->toIso8601String(),
+                ];
+            })
+            ->filter(fn ($e) => $e['side'] !== null)
+            ->values();
+    }
+
+    /** @return array<int, string> contact event type id => slug, for the current company */
+    private function typeSlugs(): array
+    {
+        return CrmEventType::query()->whereIn('slug', $this->allSlugs())->pluck('slug', 'id')
+            ->mapWithKeys(fn ($slug, $id) => [(int) $id => $slug])->all();
+    }
+
+    /**
+     * Latest event per lead on one side, over all time (so "last contacted 90 days ago" is still known).
+     *
+     * @return array<int, string> lead id => ISO time
+     */
+    private function latest(string $modelType, array $leadIds, string $side, array $dealToLead): array
+    {
+        $result = [];
+        $take = function (string $type, array $ids, callable $toLead) use ($side, &$result) {
+            if ($ids === []) {
+                return;
+            }
+            $query = CrmEvent::query()
+                ->where('model_type', $type)
+                ->whereIn('model_id', $ids);
+            $this->whereSide($query, $side)
+                ->groupBy('model_id')
+                ->select('model_id', DB::raw('MAX(occurred_at) as last_at'))
+                ->get()
+                ->each(function ($row) use ($toLead, &$result) {
+                    $leadId = $toLead((int) $row->model_id);
+                    $at = CarbonImmutable::parse($row->last_at, config('app.timezone'))->toIso8601String();
+                    if ($leadId !== null && (! isset($result[$leadId]) || strtotime($at) > strtotime($result[$leadId]))) {
+                        $result[$leadId] = $at;
+                    }
+                });
+        };
+        $take(Lead::class, $leadIds, fn (int $id) => $id);
+        $take(Deal::class, array_keys($dealToLead), fn (int $id) => $dealToLead[$id] ?? null);
+
+        return $result;
+    }
+
+    private function whereSide($query, string $side)
+    {
+        $types = array_flip($this->typeSlugs());
+        $direct = array_values(array_filter(array_map(
+            fn ($slug) => $types[$slug] ?? null,
+            $side === 'out' ? array_keys(self::OUT_SLUGS) : array_keys(self::IN_SLUGS),
+        )));
+        $calls = array_values(array_filter(array_map(fn ($slug) => $types[$slug] ?? null, self::CALL_SLUGS)));
+        $callDirection = $side === 'out' ? 'outbound' : 'inbound';
+
+        // No matching event type yet: match nothing rather than everything.
+        return $query->where(function ($q) use ($direct, $calls, $callDirection, $side) {
+            $q->whereIn('event_type_id', $direct)
+                ->orWhere(fn ($q) => $q->whereIn('event_type_id', $calls)
+                    ->where(fn ($q) => $side === 'out'
+                        // Same rule as side(): a call with no direction counts as ours.
+                        ? $q->where('direction', $callDirection)->orWhereNull('direction')
+                        : $q->where('direction', $callDirection)));
+        });
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function fold(array $row, array $events, CarbonImmutable $since, int $days): array
+    {
+        $tz = config('app.timezone');
+        foreach ($events as $event) {
+            $day = CarbonImmutable::parse($event['occurred_at'])->setTimezone($tz)->startOfDay();
+            $index = (int) $since->setTimezone($tz)->startOfDay()->diffInDays($day, false);
+            if ($index < 0 || $index >= $days) {
+                continue;
+            }
+            // 1 = we reached out, 2 = they reached us; our outreach wins when both happen on one day.
+            $value = $event['side'] === 'out' ? 1 : 2;
+            if ($row['rhythm'][$index] === 0 || $value === 1) {
+                $row['rhythm'][$index] = $value;
+            }
+        }
+
+        // Channel and direction of our latest outreach (events are newest first).
+        foreach ($events as $event) {
+            if ($event['side'] === 'out' && $row['channel'] === null) {
+                $row['channel'] = $event['channel'];
+                $row['direction'] = 'outbound';
+            }
+        }
+
+        // Unanswered call tries since the last real conversation (an answered call, or any inbound contact).
+        $tries = 0;
+        foreach ($events as $event) {
+            // Only a conversation ends the run: an answered call, or anything inbound. An email or WhatsApp
+            // message we sent is not a conversation, so it neither counts as a try nor resets the count.
+            if ($event['side'] === 'in' || $event['slug'] === 'call_ended') {
+                break;
+            }
+            if (in_array($event['slug'], self::CALL_TRIES, true) && $event['side'] === 'out') {
+                $tries++;
+            }
+        }
+        $row['tries_since'] = $tries;
+
+        return $row;
+    }
+
+    /** 'out' or 'in' for the contact an event represents, null when it is not a contact. */
+    private function side(string $slug, ?string $direction): ?string
+    {
+        if (isset(self::OUT_SLUGS[$slug])) {
+            return 'out';
+        }
+        if (isset(self::IN_SLUGS[$slug])) {
+            return 'in';
+        }
+        if (in_array($slug, self::CALL_SLUGS, true)) {
+            // A call logged without a direction (the call provider sometimes omits it) is treated as ours:
+            // dropping it would show a lead with recent calls as "never contacted".
+            return $direction === 'inbound' ? 'in' : 'out';
+        }
+
+        return null;
+    }
+
+    private function channel(string $slug): string
+    {
+        return self::OUT_SLUGS[$slug] ?? self::IN_SLUGS[$slug] ?? 'call';
+    }
+
+    /** @return array<int, string> */
+    private function allSlugs(): array
+    {
+        return array_merge(array_keys(self::OUT_SLUGS), array_keys(self::IN_SLUGS), self::CALL_SLUGS);
+    }
+}

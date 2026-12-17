@@ -140,6 +140,26 @@ return [
     ],
 
     'entries' => [
+        'lead-last-contacted' => [
+            'title' => 'Sehen Sie, wann ein Lead zuletzt kontaktiert wurde',
+            'summary' => 'Eine neue Karte auf der Lead-Seite zeigt die letzten 30 Tage mit Anrufen, WhatsApp-Nachrichten und E-Mails.',
+            'body' => 'Die Karte zeigt, wie lange Ihr letzter Kontakt her ist, und einen Block für jeden der letzten 30 Tage: dunkel, wenn Sie sich gemeldet haben, blau, wenn der Lead geantwortet hat. Notizen, Aufgaben und Statusänderungen zählen nicht. Lücken sieht man auf einen Blick.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead.',
+                '2' => 'Suchen Sie die Karte Kontaktrhythmus unter der Zusammenfassung.',
+                '3' => 'Sehen Sie sich das Alter und die Blöcke an, um zu entscheiden, ob Sie sich heute melden sollten.',
+            ],
+        ],
+        'lead-status-strip' => [
+            'title' => 'Klarerer Status auf der Lead-Seite',
+            'summary' => 'Der Status des Leads ist jetzt eine Leiste mit Schritten, darunter steht der nächste beste Schritt.',
+            'body' => 'Der Status ist aus dem Titel in eine Leiste gewandert: Neu, Kontaktiert, In Qualifizierung, Qualifiziert und Konvertiert, die übrigen Status finden Sie unter Weitere. Der aktuelle Schritt ist in seiner Farbe gefüllt, abgeschlossene Schritte sind blass. Darunter zeigt ein Balken, was als Nächstes zu tun ist, etwa Qualifizierung starten oder Deal erstellen.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead.',
+                '2' => 'Klicken Sie in der Statusleiste auf einen Schritt, um den Status zu ändern, oder öffnen Sie Weitere für Status wie Rückruf oder Verloren.',
+                '3' => 'Nutzen Sie den Button im Balken unter der Leiste für den nächsten Schritt.',
+            ],
+        ],
         'lead-rm-scope-pill' => [
             'title' => 'Leads, die Sie als Beziehungsmanager betreuen',
             'summary' => 'Ein neuer Filter über der Lead-Liste zeigt nur die Leads, die Sie als Beziehungsmanager betreuen.',
