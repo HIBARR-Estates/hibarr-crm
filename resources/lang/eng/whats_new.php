@@ -398,5 +398,23 @@ return [
                 '3' => 'To change the assignees, hover over the row and click the small pencil next to the assignees. Tick the people, then click Done. A task always keeps at least one assignee. The pencil only shows for people who may edit the task.',
             ],
         ],
+        'properties-table-v2' => [
+            'title' => 'Properties list without sideways scrolling',
+            'summary' => 'The Properties list now fits your screen, with type, sale type, status and visibility grouped.',
+            'body' => 'The Properties list (list view) has six columns plus a menu instead of ten, so you no longer scroll sideways. Type and sale type share a column, status and visibility share another, and the project shows under the property. The grid view is unchanged.',
+            'guide' => [
+                '1' => 'Open Properties and choose the list view. Each row shows the property with its reference and project, the type with the sale type, the location, the price, and the status with its visibility.',
+                '2' => 'Use the sort arrows in the Property, Price and Created headers. Row actions are in the menu at the end of each row.',
+            ],
+        ],
+        'agents-table-v2' => [
+            'title' => 'Agents list without sideways scrolling',
+            'summary' => 'The Agents list now fits your screen, with each agent\'s contact details under their name.',
+            'body' => 'The Agents list has five columns plus a menu instead of seven, so you no longer scroll sideways. The email and phone number sit under the agent\'s name, and the category shows as a tag.',
+            'guide' => [
+                '1' => 'Open Agents. Each row shows the agent with their email and phone, the category, the status, the number of deals and when the agent was created.',
+                '2' => 'Use the sort arrows next to Agent and Created. Row actions are in the menu at the end of each row.',
+            ],
+        ],
     ],
 ];
