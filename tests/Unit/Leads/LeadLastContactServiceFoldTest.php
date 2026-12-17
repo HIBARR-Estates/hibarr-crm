@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\Unit\Leads;
+
+use App\Services\LeadLastContactService;
+use Carbon\CarbonImmutable;
+use ReflectionMethod;
+use Tests\TestCase;
+
+/**
+ * The counting rules of "last contacted" that need no database: which side an event is on, how events fold
+ * into the day-by-day rhythm, and what resets the unanswered-call count. (forLeads/forLead are the thin
+ * query layer on top of these.)
+ */
+class LeadLastContactServiceFoldTest extends TestCase
+{
+    private function fold(array $events, CarbonImmutable $since, int $days): array
+    {
+        $service = new LeadLastContactService;
+        $empty = new ReflectionMethod($service, 'empty');
+        $empty->setAccessible(true);
+        $fold = new ReflectionMethod($service, 'fold');
+        $fold->setAccessible(true);
+
+        // fold() expects events newest first, like forLeads() sorts them.
+        usort($events, fn ($a, $b) => strcmp($b['occurred_at'], $a['occurred_at']));
+
+        return $fold->invoke($service, $empty->invoke($service, $days), $events, $since, $days);
+    }
+
+    private function event(string $slug, string $side, string $at, string $channel = 'call'): array
+    {
+        return [
+            'model_type' => 'App\Models\Lead', 'model_id' => 1, 'slug' => $slug,
+            'side' => $side, 'channel' => $channel, 'occurred_at' => $at,
+        ];
+    }
+
+    public function test_side_of_events(): void
+    {
+        $service = new LeadLastContactService;
+        $side = new ReflectionMethod($service, 'side');
+        $side->setAccessible(true);
+
+        $this->assertSame('out', $side->invoke($service, 'email_sent', null));
+        $this->assertSame('in', $side->invoke($service, 'whatsapp_message_received', null));
+        $this->assertSame('out', $side->invoke($service, 'call_ended', 'outbound'));
+        $this->assertSame('in', $side->invoke($service, 'call_ended', 'inbound'));
+        // A call logged with no direction counts as ours instead of vanishing.
+        $this->assertSame('out', $side->invoke($service, 'call_ended', null));
+        // Notes, tasks and the like are not contact at all.
+        $this->assertNull($side->invoke($service, 'note_added', null));
+    }
+
+    public function test_window_edges_and_day_buckets(): void
+    {
+        $tz = config('app.timezone');
+        $today = CarbonImmutable::now($tz)->startOfDay();
+        $since = $today->subDays(13);
+
+        $row = $this->fold([
+            $this->event('email_sent', 'out', $today->setTime(10, 0)->toIso8601String(), 'email'),
+            $this->event('email_sent', 'out', $since->setTime(9, 0)->toIso8601String(), 'email'),
+            // One day before the window: ignored.
+            $this->event('email_sent', 'out', $since->subDay()->setTime(23, 0)->toIso8601String(), 'email'),
+        ], $since, 14);
+
+        $this->assertCount(14, $row['rhythm']);
+        $this->assertSame(1, $row['rhythm'][13], 'today is the last cell');
+        $this->assertSame(1, $row['rhythm'][0], 'the first day of the window is the first cell');
+        $this->assertSame(2, array_sum(array_map(fn ($c) => $c === 0 ? 0 : 1, $row['rhythm'])));
+    }
+
+    public function test_our_outreach_wins_over_their_reply_on_the_same_day(): void
+    {
+        $tz = config('app.timezone');
+        $today = CarbonImmutable::now($tz)->startOfDay();
+        $since = $today->subDays(13);
+
+        $row = $this->fold([
+            $this->event('whatsapp_message_received', 'in', $today->setTime(9, 0)->toIso8601String(), 'whatsapp'),
+            $this->event('whatsapp_message_sent', 'out', $today->setTime(11, 0)->toIso8601String(), 'whatsapp'),
+            $this->event('email_received', 'in', $today->subDay()->setTime(9, 0)->toIso8601String(), 'email'),
+        ], $since, 14);
+
+        $this->assertSame(1, $row['rhythm'][13]);
+        $this->assertSame(2, $row['rhythm'][12]);
+        $this->assertSame('whatsapp', $row['channel']);
+    }
+
+    public function test_unanswered_call_tries_reset_only_by_a_conversation(): void
+    {
+        $tz = config('app.timezone');
+        $today = CarbonImmutable::now($tz)->startOfDay();
+        $since = $today->subDays(13);
+
+        // Missed call yesterday, email today: the email is not a conversation, so the try still counts.
+        $row = $this->fold([
+            $this->event('call_missed', 'out', $today->subDay()->setTime(9, 0)->toIso8601String()),
+            $this->event('email_sent', 'out', $today->setTime(9, 0)->toIso8601String(), 'email'),
+        ], $since, 14);
+        $this->assertSame(1, $row['tries_since']);
+
+        // An answered call after the tries starts the count again.
+        $row = $this->fold([
+            $this->event('call_busy', 'out', $today->subDays(2)->setTime(9, 0)->toIso8601String()),
+            $this->event('call_voicemail', 'out', $today->subDay()->setTime(9, 0)->toIso8601String()),
+            $this->event('call_ended', 'out', $today->setTime(9, 0)->toIso8601String()),
+        ], $since, 14);
+        $this->assertSame(0, $row['tries_since']);
+
+        // So does anything they send.
+        $row = $this->fold([
+            $this->event('call_missed', 'out', $today->subDays(2)->setTime(9, 0)->toIso8601String()),
+            $this->event('email_received', 'in', $today->subDay()->setTime(9, 0)->toIso8601String(), 'email'),
+            $this->event('call_declined', 'out', $today->setTime(9, 0)->toIso8601String()),
+        ], $since, 14);
+        $this->assertSame(1, $row['tries_since']);
+    }
+}

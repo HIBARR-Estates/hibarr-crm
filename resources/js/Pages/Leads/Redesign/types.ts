@@ -73,6 +73,8 @@ export interface LeadTabCount {
 
 /** Last contacted on a lead (App\Services\LeadLastContactService), behind crm.lead-last-contacted. */
 export interface LeadLastContact {
+    /** Whole days since the last outreach, in the server's timezone (same one the rhythm cells use). */
+    age_days?: number | null;
     /** Our last outreach (call placed, email or WhatsApp message sent), ISO; null when never. */
     at: string | null;
     channel: "call" | "email" | "whatsapp" | null;
