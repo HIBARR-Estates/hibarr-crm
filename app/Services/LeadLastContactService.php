@@ -42,7 +42,7 @@ class LeadLastContactService
 
     /**
      * @param  array<int, int>  $leadIds
-     * @return array<int, array{at: ?string, channel: ?string, direction: ?string, last_out_at: ?string, last_in_at: ?string, waiting_on_us: bool, tries_since: int, rhythm: array<int, int>}>
+     * @return array<int, array{at: ?string, age_days: ?int, channel: ?string, direction: ?string, last_out_at: ?string, last_in_at: ?string, waiting_on_us: bool, tries_since: int, rhythm: array<int, int>}>
      *                                                                                                                                                                         keyed by lead id; every id asked for is present
      */
     public function forLeads(array $leadIds, int $days = self::LIST_DAYS, ?CarbonImmutable $now = null): array
@@ -75,6 +75,11 @@ class LeadLastContactService
                 && ($row['last_out_at'] === null || strtotime($row['last_in_at']) > strtotime($row['last_out_at']));
             // The headline "Last contacted" is our own last outreach; with none, nothing yet.
             $row['at'] = $row['last_out_at'];
+            // Whole calendar days in the app timezone, the same one the rhythm cells are bucketed in, so the
+            // age can't disagree with the cells for a viewer in another timezone.
+            $tz = config('app.timezone');
+            $row['age_days'] = $row['at'] === null ? null : max(0, (int) CarbonImmutable::parse($row['at'])
+                ->setTimezone($tz)->startOfDay()->diffInDays($now->setTimezone($tz)->startOfDay(), false));
         }
         unset($row);
 
@@ -129,7 +134,7 @@ class LeadLastContactService
     private function empty(int $days): array
     {
         return [
-            'at' => null, 'channel' => null, 'direction' => null,
+            'at' => null, 'age_days' => null, 'channel' => null, 'direction' => null,
             'last_out_at' => null, 'last_in_at' => null,
             'waiting_on_us' => false, 'tries_since' => 0,
             'rhythm' => array_fill(0, $days, 0),
@@ -222,9 +227,13 @@ class LeadLastContactService
         $callDirection = $side === 'out' ? 'outbound' : 'inbound';
 
         // No matching event type yet: match nothing rather than everything.
-        return $query->where(function ($q) use ($direct, $calls, $callDirection) {
+        return $query->where(function ($q) use ($direct, $calls, $callDirection, $side) {
             $q->whereIn('event_type_id', $direct)
-                ->orWhere(fn ($q) => $q->whereIn('event_type_id', $calls)->where('direction', $callDirection));
+                ->orWhere(fn ($q) => $q->whereIn('event_type_id', $calls)
+                    ->where(fn ($q) => $side === 'out'
+                        // Same rule as side(): a call with no direction counts as ours.
+                        ? $q->where('direction', $callDirection)->orWhereNull('direction')
+                        : $q->where('direction', $callDirection)));
         });
     }
 
@@ -256,7 +265,9 @@ class LeadLastContactService
         // Unanswered call tries since the last real conversation (an answered call, or any inbound contact).
         $tries = 0;
         foreach ($events as $event) {
-            if ($event['side'] === 'in' || $event['slug'] === 'call_ended' || $event['slug'] === 'email_sent' || $event['slug'] === 'whatsapp_message_sent') {
+            // Only a conversation ends the run: an answered call, or anything inbound. An email or WhatsApp
+            // message we sent is not a conversation, so it neither counts as a try nor resets the count.
+            if ($event['side'] === 'in' || $event['slug'] === 'call_ended') {
                 break;
             }
             if (in_array($event['slug'], self::CALL_TRIES, true) && $event['side'] === 'out') {
@@ -278,11 +289,9 @@ class LeadLastContactService
             return 'in';
         }
         if (in_array($slug, self::CALL_SLUGS, true)) {
-            return match ($direction) {
-                'outbound' => 'out',
-                'inbound' => 'in',
-                default => null,
-            };
+            // A call logged without a direction (the call provider sometimes omits it) is treated as ours:
+            // dropping it would show a lead with recent calls as "never contacted".
+            return $direction === 'inbound' ? 'in' : 'out';
         }
 
         return null;

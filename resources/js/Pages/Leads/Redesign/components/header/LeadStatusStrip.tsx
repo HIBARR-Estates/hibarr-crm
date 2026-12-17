@@ -91,11 +91,11 @@ export default function LeadStatusStrip({
             data-tour="lead-status-strip"
             role="group"
             aria-label={t("pages.leads.status_strip.aria")}
-            style={{ display: "flex", alignItems: "center", gap: 10 }}
+            style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}
         >
             <div
                 style={{
-                    flex: 1,
+                    flex: "1 1 320px",
                     minWidth: 0,
                     display: "flex",
                     gap: 2,
@@ -152,7 +152,8 @@ export default function LeadStatusStrip({
                             style={{
                                 position: "relative",
                                 flex: "1 1 0",
-                                minWidth: 72,
+                                minWidth: 0,
+                                padding: "0 6px",
                                 height: 34,
                                 border: 0,
                                 borderRadius: 9,
@@ -200,7 +201,15 @@ export default function LeadStatusStrip({
                                 }
                                 size={done ? 13 : 15}
                             />
-                            {label}
+                            <span
+                                style={{
+                                    minWidth: 0,
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                }}
+                            >
+                                {label}
+                            </span>
                             {current && saving && (
                                 <span
                                     className="v2-pill-status-spinner"

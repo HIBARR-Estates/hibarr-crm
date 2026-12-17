@@ -32,7 +32,7 @@ export function ContactRhythmCard({
 }: ContactRhythmCardProps) {
     const { t } = useTranslation();
     const rhythm = lastContact?.rhythm ?? [];
-    const days = contactAgeDays(lastContact?.at);
+    const days = lastContact?.age_days ?? contactAgeDays(lastContact?.at);
     const never = !lastContact?.at;
     const tone = contactAgeTone(never ? null : days, closed);
     const touches = rhythm.filter((cell) => cell !== 0).length;

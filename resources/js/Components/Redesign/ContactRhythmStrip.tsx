@@ -53,6 +53,8 @@ interface ContactRhythmStripProps {
     /** One entry per day, oldest first. */
     rhythm: RhythmCell[];
     lastContactedAt: string | null;
+    /** Server-computed age in whole days (`lastContacts[id].age_days`); beats the browser's own count, which can be a day off in another timezone. */
+    ageDays?: number | null;
     /** Lost / not fit: the age chip is grey whatever the age. */
     closed?: boolean;
     neverContacted?: boolean;
@@ -67,12 +69,13 @@ interface ContactRhythmStripProps {
 export default function ContactRhythmStrip({
     rhythm,
     lastContactedAt,
+    ageDays,
     closed = false,
     neverContacted,
     hideChip = false,
 }: ContactRhythmStripProps) {
     const { t } = useTranslation();
-    const days = contactAgeDays(lastContactedAt);
+    const days = ageDays ?? contactAgeDays(lastContactedAt);
     const never = neverContacted ?? lastContactedAt == null;
     const tone = contactAgeTone(never ? null : days, closed);
     const colors = CONTACT_AGE_COLORS[tone];
