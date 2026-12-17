@@ -123,7 +123,9 @@ export default function LeadStatusStrip({
                         // Finished: a pale tint of its own colour that sits back behind the current step.
                         style = {
                             background: lighten(colors.soft, 0.55),
-                            color: lighten(colors.solid, 0.38),
+                            // Faded by the pale tint and the lighter weight; the label keeps the status colour
+                            // itself so it stays above the 4.5:1 text contrast on that tint.
+                            color: colors.solid,
                             fontWeight: 500,
                         };
                     } else {

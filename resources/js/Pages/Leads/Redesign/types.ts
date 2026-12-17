@@ -75,9 +75,9 @@ export interface LeadTabCount {
 export interface LeadLastContact {
     /** Whole days since the last outreach, in the server's timezone (same one the rhythm cells use). */
     age_days?: number | null;
-    /** Our last outreach (call placed, email or WhatsApp message sent), ISO; null when never. */
+    /** Our last outreach (call placed, email or WhatsApp message sent, meeting held or rescheduled), ISO; null when never. */
     at: string | null;
-    channel: "call" | "email" | "whatsapp" | null;
+    channel: "call" | "email" | "whatsapp" | "meeting" | null;
     direction: "outbound" | "inbound" | null;
     last_out_at: string | null;
     last_in_at: string | null;

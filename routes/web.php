@@ -466,6 +466,8 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::post('tasks/change-milestone', [TaskController::class, 'milestoneChange'])->name('tasks.change_milestone');
     // Due date only. Deliberately not tasks.update — see TaskController@reschedule.
     Route::post('tasks/{id}/reschedule', [TaskController::class, 'reschedule'])->name('tasks.reschedule');
+    // Assignees only (the pencil on the v2 Tasks list). Deliberately not tasks.update — see TaskController@updateAssignees.
+    Route::post('tasks/{id}/assignees', [TaskController::class, 'updateAssignees'])->name('tasks.assignees');
 
     Route::post('tasks/apply-quick-action', [TaskController::class, 'applyQuickAction'])->name('tasks.apply_quick_action');
     Route::post('tasks/store-pin', [TaskController::class, 'storePin'])->name('tasks.store_pin');

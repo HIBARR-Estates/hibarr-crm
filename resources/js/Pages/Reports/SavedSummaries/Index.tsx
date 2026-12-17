@@ -26,6 +26,7 @@ import DeleteSummary from "../components/DeleteSummary";
 import { DataTable } from "@/Components/DataTable";
 import type { LaravelPaginationMeta } from "@/Components/DataTable";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { SAVED_SUMMARY_COLUMNS_V2 } from "@/Features/Reports/Columns/savedSummariesV2";
 
 interface PaginationData<T> {
     data: T[];
@@ -77,8 +78,18 @@ const Index: React.FC = () => {
         );
     };
 
+    // Three columns that fit without sideways scrolling (crm.reports-table-v2).
+    const tableV2 = props.featureFlags?.["crm.reports-table-v2"] === true;
+
     const columns = useMemo(
-        () => [
+        () =>
+            tableV2
+                ? SAVED_SUMMARY_COLUMNS_V2({
+                      onView: setViewing,
+                      onDelete: setDeleting,
+                      td,
+                  })
+                : [
             {
                 title: td("Title", { source: "en" }),
                 dataIndex: "title",
@@ -155,7 +166,7 @@ const Index: React.FC = () => {
                 ),
             },
         ],
-        [],
+        [tableV2],
     );
 
     return (
@@ -205,6 +216,9 @@ const Index: React.FC = () => {
                     <DataTable
                         rowKey="id"
                         dataSource={summaries.data}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
+                        stickyActionsColumn={!tableV2}
                         columns={columns as any}
                         paginationData={{
                             current_page: summaries.current_page,
@@ -215,7 +229,11 @@ const Index: React.FC = () => {
                             to: null,
                         } as LaravelPaginationMeta}
                         onPageChange={(page) => applyFilters({ page })}
-                        scroll={{ x: 1000, y: "calc(100vh - 280px)" }}
+                        scroll={
+                            tableV2
+                                ? { y: "calc(100vh - 280px)" }
+                                : { x: 1000, y: "calc(100vh - 280px)" }
+                        }
                     />
                 </Card>
 

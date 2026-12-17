@@ -16,7 +16,7 @@ return [
         'crm.lead-quick-stats',
         // Last contacted on a lead: the contact-rhythm card on the lead page and the Last contacted column
         // (14-day strip) in the Leads list, read from the call / email / WhatsApp events already on the
-        // timeline (App\Services\LeadLastContactService). Off: nothing is computed or shown.
+        // timeline and from meetings logged as attended, partial or rescheduled (App\Services\LeadLastContactService). Off: nothing is computed or shown.
         'crm.lead-last-contacted',
         // Lead page status as a horizontal strip (replaces the status dropdown) with one next-best-step bar
         // in place of the lifecycle banner. Off: the dropdown and banner stay.
@@ -49,6 +49,31 @@ return [
         // Leads list in the v2 table style: six columns that fit without sideways scrolling (Lead with
         // temperature, Next step with time to contact, Category · Source, Status, Owner).
         'crm.leads-table-v2',
+        // Deals list in the v2 table style: five columns plus the menu, no sideways scrolling, and the agent
+        // changeable from the row (pencil + popover, Undo toast).
+        'crm.deals-table-v2',
+        // Tasks list in the v2 table style: four columns plus the menu, no sideways scrolling, status as an inline
+        // dropdown and assignees changeable from the row (pencil + popover, Undo toast). Classic list view only.
+        'crm.tasks-table-v2',
+        // Properties list (list view; the grid is unchanged) and Agents list in the v2 table style: six / five
+        // columns plus the menu, no sideways scrolling.
+        'crm.properties-table-v2',
+        'crm.agents-table-v2',
+        // Offers list and the Developers area (construction projects, a developer's projects and offers) in the v2
+        // table style: no sideways scrolling.
+        'crm.offers-table-v2',
+        'crm.developers-table-v2',
+        // Request queues (availability, edit access, publish), the CRM events log, saved AI summaries and project
+        // locations in the v2 table style: no sideways scrolling.
+        'crm.requests-table-v2',
+        'crm.crm-events-table-v2',
+        'crm.reports-table-v2',
+        // Tables inside the deal, lead and agent pages (follow-ups, proposals, history, GDPR, recommendations, offers,
+        // deals) in the v2 table style: no sideways scrolling.
+        'crm.tab-tables-v2',
+        // MLM admin and agent tables (commissions, levels, cycles, network, invitations) in the v2 table style: no
+        // sideways scrolling.
+        'crm.mlm-tables-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
         'crm.expose-share-links',
@@ -151,5 +176,16 @@ return [
         'crm.deal-view-redesign' => true,
         'crm.whats-new' => true,
         'crm.leads-table-v2' => true,
+        'crm.deals-table-v2' => true,
+        'crm.tasks-table-v2' => true,
+        'crm.properties-table-v2' => true,
+        'crm.agents-table-v2' => true,
+        'crm.offers-table-v2' => true,
+        'crm.developers-table-v2' => true,
+        'crm.requests-table-v2' => true,
+        'crm.crm-events-table-v2' => true,
+        'crm.reports-table-v2' => true,
+        'crm.tab-tables-v2' => true,
+        'crm.mlm-tables-v2' => true,
     ],
 ];
