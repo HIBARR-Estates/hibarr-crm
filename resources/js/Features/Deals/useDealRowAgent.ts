@@ -30,9 +30,14 @@ export default function useDealRowAgent(rows: Deal[], failedText: string) {
                     return false;
                 }
                 const saved: Deal | undefined = data?.deal;
+                if (!saved || !("lead_agent" in saved)) {
+                    // 200 without the saved agent: do not paint the row as "Unassigned".
+                    message.error(failedText);
+                    return false;
+                }
                 setOverrides((current) => ({
                     ...current,
-                    [deal.id]: saved?.lead_agent ?? null,
+                    [deal.id]: saved.lead_agent ?? null,
                 }));
                 return true;
             } catch (error) {

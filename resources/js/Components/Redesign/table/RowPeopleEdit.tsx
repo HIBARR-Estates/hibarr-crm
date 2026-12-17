@@ -1,5 +1,5 @@
 import { Checkbox, Popover } from "antd";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import AvatarStack from "../primitives/AvatarStack";
 import Avatar from "../primitives/Avatar";
 import Button from "../primitives/Button";
@@ -68,6 +68,8 @@ export default function RowPeopleEdit({
     const [query, setQuery] = useState("");
     const [draft, setDraft] = useState<number[]>([]);
     const [saving, setSaving] = useState(false);
+    // One save at a time, Undo included: an older answer must not decide what the row shows.
+    const inFlight = useRef(false);
 
     useEffect(() => {
         onQueryChange?.(query);
@@ -100,18 +102,33 @@ export default function RowPeopleEdit({
             setOpen(false);
             return;
         }
+        if (inFlight.current) return;
         dismissUndoToast(toastKey);
+        inFlight.current = true;
         setSaving(true);
-        const ok = await onSave(draft);
-        setSaving(false);
-        setOpen(false);
+        let ok = false;
+        try {
+            ok = await onSave(draft);
+        } finally {
+            inFlight.current = false;
+            setSaving(false);
+            setOpen(false);
+        }
         if (!ok) return;
         showUndoToast({
             key: toastKey,
             text: labels.updated,
             undoLabel: labels.undo,
             onUndo: async () => {
-                await onSave(previous);
+                if (inFlight.current) return;
+                inFlight.current = true;
+                setSaving(true);
+                try {
+                    await onSave(previous);
+                } finally {
+                    inFlight.current = false;
+                    setSaving(false);
+                }
             },
         });
     };
