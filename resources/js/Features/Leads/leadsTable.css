@@ -55,3 +55,13 @@
     color: #1a6bb5 !important;
     text-decoration: underline;
 }
+
+/*
+ * Last contacted cell (v2 table): the strip with its age chip underneath, not beside it.
+ * ContactRhythmStrip renders them in one row; the column is too narrow for that.
+ */
+.leads-table .leads-rhythm > [role="img"] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px !important;
+}

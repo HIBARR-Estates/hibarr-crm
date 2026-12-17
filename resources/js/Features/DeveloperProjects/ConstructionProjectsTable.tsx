@@ -6,7 +6,7 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
-import { Link, router } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import {
     Button,
     Tag,
@@ -36,6 +36,7 @@ import { DataTable } from "@/Components/DataTable";
 import type { LaravelPaginationMeta } from "@/Components/DataTable";
 import { currencySymbolForCode, formatLocationNameForDisplay } from "@/lib/utils";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { CONSTRUCTION_PROJECT_COLUMNS_V2 } from "./Columns/v2";
 
 const { Text } = Typography;
 
@@ -136,8 +137,15 @@ const ConstructionProjectsTable: React.FC<ConstructionProjectsTableProps> = ({
         [],
     );
 
+    // Four columns that fit without sideways scrolling (crm.developers-table-v2).
+    const tableV2 =
+        usePage<any>().props.featureFlags?.["crm.developers-table-v2"] === true;
+
     const columns: TableColumnsType<DeveloperProject> = useMemo(
-        () => [
+        () =>
+            tableV2
+                ? CONSTRUCTION_PROJECT_COLUMNS_V2({ onEdit, onDelete: handleDelete, td })
+                : [
             {
                 title: td("Name", { source: "en" }),
                 dataIndex: "name",
@@ -308,7 +316,7 @@ const ConstructionProjectsTable: React.FC<ConstructionProjectsTableProps> = ({
                 },
             },
         ],
-        [onEdit, handleDelete],
+        [tableV2, onEdit, handleDelete],
     );
 
     const paginationMeta: LaravelPaginationMeta | null = projects
@@ -345,6 +353,9 @@ const ConstructionProjectsTable: React.FC<ConstructionProjectsTableProps> = ({
             <DataTable<DeveloperProject>
                 columns={columns}
                 dataSource={projects?.data ?? []}
+                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                tableLayout={tableV2 ? "fixed" : undefined}
+                stickyActionsColumn={!tableV2}
                 rowKey="id"
                 loading={loading}
                 paginationData={paginationMeta}
@@ -361,7 +372,11 @@ const ConstructionProjectsTable: React.FC<ConstructionProjectsTableProps> = ({
                     description:
                         "Try adjusting your search or add a new project.",
                 }}
-                scroll={{ x: 1200, y: "calc(100vh - 320px)" }}
+                scroll={
+                    tableV2
+                        ? { y: "calc(100vh - 320px)" }
+                        : { x: 1200, y: "calc(100vh - 320px)" }
+                }
                 size="small"
             />
         </div>

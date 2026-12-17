@@ -15,7 +15,6 @@ import {
 } from "@/Pages/Leads/Components/Qualification/qualificationUtils";
 import { useTranslatedScriptLabel } from "@/Pages/Leads/Components/Qualification/useTranslatedScriptLabel";
 import type { ResolvedLifecycle } from "@/Pages/Leads/Redesign/adapters/lifecycleAdapter";
-import { LIFECYCLE_BANNER_CONFIG } from "@/Pages/Leads/Redesign/config/lifecycleBanners";
 import type useLeadQualificationWorkspace from "@/Pages/Leads/Redesign/hooks/useLeadQualificationWorkspace";
 import type { LeadMissionCtaAction } from "@/Pages/Leads/Redesign/types";
 import type { Lead } from "@/Types/api/leads";
@@ -25,6 +24,8 @@ import { firstNameOf, stampIn, type BookingPending } from "./bookingPending";
 interface GoalPanelProps {
     lead: Lead;
     lifecycle: ResolvedLifecycle;
+    /** Deals linked to the lead; a converted lead with none is asked to create one. */
+    dealCount: number;
     qualification: ReturnType<typeof useLeadQualificationWorkspace>;
     /** A qualification call is starting or resuming. */
     busy: boolean;
@@ -42,16 +43,17 @@ interface Step {
 
 /**
  * The lead's next goal and the one action that moves it, from the lifecycle
- * banner the lead page already has (LIFECYCLE_BANNER_CONFIG): start or
+ * banner the lead page already has (`lifecycle.banner`): start or
  * finish the qualification, create a deal once qualified, open the deal, or
  * reactivate. While a qualification runs, its questions are listed with
  * the ones already answered ticked.
  */
-export default function GoalPanel({ lead, lifecycle, qualification, busy, onAction, booking, nowMs, timeZone }: GoalPanelProps) {
+export default function GoalPanel({ lead, lifecycle, dealCount, qualification, busy, onAction, booking, nowMs, timeZone }: GoalPanelProps) {
     const { t, locale } = useTranslation();
     const { td } = useTd();
     const mode = lifecycle.bannerMode;
-    const config = LIFECYCLE_BANNER_CONFIG[mode];
+    // Resolved from what the lead has, so the action is never one with nothing behind it.
+    const config = lifecycle.banner;
 
     const steps = useMemo((): Step[] => {
         const tree = qualification.templateTree;
@@ -87,7 +89,9 @@ export default function GoalPanel({ lead, lifecycle, qualification, busy, onActi
             case "qualified":
                 return { eyebrow: t("pages.agent_workspace.contact.goal.qualified_eyebrow"), title: t("pages.agent_workspace.contact.goal.qualified_title") };
             case "converted":
-                return { eyebrow: t("pages.agent_workspace.contact.goal.converted_eyebrow"), title: t("pages.agent_workspace.contact.goal.converted_title") };
+                return dealCount === 0
+                    ? { eyebrow: t("pages.agent_workspace.contact.goal.converted_no_deal_eyebrow"), title: t("pages.agent_workspace.contact.goal.qualified_title") }
+                    : { eyebrow: t("pages.agent_workspace.contact.goal.converted_eyebrow"), title: t("pages.agent_workspace.contact.goal.converted_title") };
             default:
                 return {
                     eyebrow: t("pages.agent_workspace.contact.goal.closed_eyebrow"),

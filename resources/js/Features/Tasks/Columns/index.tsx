@@ -31,11 +31,102 @@ import TaskEntityLink from "@/Features/Tasks/Components/TaskEntityLink";
 import { withMobileResponsiveColumns } from "@/Components/DataTable";
 import useMobileResponsiveLayoutFlag from "@/Hooks/useMobileResponsiveLayoutFlag";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import type { TdFn } from "@/lib/dynamicTranslation";
 
 /** Lower-priority columns hidden below 1024px so the primary fields stay visible. */
 const HIDDEN_ON_MOBILE = ["assigner", "created_at"];
 
 // Types based on Laravel Task model
+
+type TaskPermissions = {
+    change_status?: string;
+    edit_tasks?: string;
+    delete_tasks?: string;
+    view_tasks?: string;
+};
+
+const ownsOrAdded = (
+    scope: string | undefined,
+    record: Task,
+    userId: number,
+): boolean =>
+    scope === "all" ||
+    (scope === "added" && record.added_by === userId) ||
+    (scope === "owned" && !!record.users?.some((u) => u.id === userId)) ||
+    (scope === "both" &&
+        (record.added_by === userId ||
+            !!record.users?.some((u) => u.id === userId)));
+
+/** The row's ⋮ menu: view, edit, duplicate, delete. Shared by the legacy and v2 tables. */
+export const taskActionItems = ({
+    td,
+    canEdit,
+    canDelete,
+    onView,
+    onEdit,
+    onDuplicate,
+    onDelete,
+}: {
+    td: TdFn;
+    canEdit: boolean;
+    canDelete: boolean;
+    onView: () => void;
+    onEdit: () => void;
+    onDuplicate: () => void;
+    onDelete: () => void;
+}): MenuProps["items"] =>
+    [
+        {
+            key: "view",
+            icon: <EyeOutlined />,
+            label: td("View Details", { source: "en" }),
+            onClick: onView,
+        },
+        {
+            key: "edit",
+            icon: <EditOutlined />,
+            label: td("Edit Task", { source: "en" }),
+            onClick: onEdit,
+            disabled: !canEdit,
+        },
+        {
+            key: "duplicate",
+            icon: <CheckSquareOutlined />,
+            label: td("Duplicate", { source: "en" }),
+            onClick: onDuplicate,
+        },
+        {
+            type: "divider",
+        },
+        {
+            key: "delete",
+            icon: <DeleteOutlined />,
+            label: td("Delete", { source: "en" }),
+            danger: true,
+            onClick: onDelete,
+            disabled: !canDelete,
+        },
+    ].filter(Boolean) as MenuProps["items"];
+
+/** Whether the viewer may edit this task, by their edit_tasks scope. Shared by the legacy and v2 tables. */
+export const canEditTaskRow = (
+    permissions: TaskPermissions | undefined,
+    record: Task,
+    userId: number,
+): boolean => ownsOrAdded(permissions?.edit_tasks, record, userId);
+
+/** Whether the viewer may change this task's status, by their change_status scope. */
+export const canChangeStatusRow = (
+    permissions: TaskPermissions | undefined,
+    record: Task,
+    userId: number,
+): boolean => ownsOrAdded(permissions?.change_status, record, userId);
+
+export const canDeleteTaskRow = (
+    permissions: TaskPermissions | undefined,
+    record: Task,
+    userId: number,
+): boolean => ownsOrAdded(permissions?.delete_tasks, record, userId);
 
 interface TaskboardColumn {
     id: number;
@@ -281,59 +372,19 @@ export const useTasksTableColumns = ({
             key: "actions",
             width: 40,
             render: (_: string, record: Task) => {
-                const canEdit =
-                    permissions?.edit_tasks === "all" ||
-                    (permissions?.edit_tasks === "added" &&
-                        record.added_by === userId) ||
-                    (permissions?.edit_tasks === "owned" &&
-                        record.users?.some((u) => u.id === userId)) ||
-                    (permissions?.edit_tasks === "both" &&
-                        (record.added_by === userId ||
-                            record.users?.some((u) => u.id === userId)));
+                const canEdit = canEditTaskRow(permissions, record, userId);
                 // Check permission before displaying the ability to delete a task
-                const canDelete =
-                    permissions?.delete_tasks === "all" ||
-                    (permissions?.delete_tasks === "added" &&
-                        record.added_by === userId) ||
-                    (permissions?.delete_tasks === "owned" &&
-                        record.users?.some((u) => u.id === userId)) ||
-                    (permissions?.delete_tasks === "both" &&
-                        (record.added_by === userId ||
-                            record.users?.some((u) => u.id === userId)));
+                const canDelete = canDeleteTaskRow(permissions, record, userId);
 
-                const actionItems: MenuProps["items"] = [
-                    {
-                        key: "view",
-                        icon: <EyeOutlined />,
-                        label: td("View Details", { source: "en" }),
-                        onClick: () => onView(record),
-                    },
-                    {
-                        key: "edit",
-                        icon: <EditOutlined />,
-                        label: td("Edit Task", { source: "en" }),
-                        onClick: () => onEdit(record),
-                        disabled: !canEdit,
-                    },
-                    {
-                        key: "duplicate",
-                        icon: <CheckSquareOutlined />,
-                        label: td("Duplicate", { source: "en" }),
-                        onClick: () => onDuplicate(record),
-                    },
-
-                    {
-                        type: "divider",
-                    },
-                    {
-                        key: "delete",
-                        icon: <DeleteOutlined />,
-                        label: td("Delete", { source: "en" }),
-                        danger: true,
-                        onClick: () => onDelete(record),
-                        disabled: !canDelete,
-                    },
-                ].filter(Boolean) as MenuProps["items"];
+                const actionItems = taskActionItems({
+                    td,
+                    canEdit: !!canEdit,
+                    canDelete: !!canDelete,
+                    onView: () => onView(record),
+                    onEdit: () => onEdit(record),
+                    onDuplicate: () => onDuplicate(record),
+                    onDelete: () => onDelete(record),
+                });
 
                 return (
                     <Dropdown

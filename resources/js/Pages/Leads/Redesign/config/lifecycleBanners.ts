@@ -1,3 +1,4 @@
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import type { LeadBannerMode, LeadMissionCtaAction } from "../types";
 
 /**
@@ -66,4 +67,49 @@ export const LIFECYCLE_BANNER_CONFIG: Record<LeadBannerMode, LifecycleBannerConf
         primaryCta: { label: "Reactivate", action: "reactivate" },
         secondaryCta: { label: "view answers", action: "view_answers" },
     },
+};
+
+/**
+ * Solid / soft / mid colours of each lifecycle status tone (the same tones the status pills use). The status
+ * strip fills the current step with `solid`, fades finished steps with `soft`, and tints the next-best-step bar
+ * with `soft` and `mid`.
+ */
+export const LIFECYCLE_TONE_COLORS: Record<
+    string,
+    { solid: string; soft: string; mid: string }
+> = {
+    blue: { solid: T.BLUE, soft: T.BLUE_LIGHT, mid: T.BLUE_MID },
+    pink: { solid: T.PINK, soft: T.PINK_SOFT, mid: T.PINK_MID },
+    amber: { solid: T.AMBER_TEXT, soft: T.AMBER_SOFT, mid: T.AMBER_MID },
+    green: { solid: T.GREEN, soft: T.GREEN_LIGHT, mid: T.GREEN_MID },
+    teal: { solid: T.TEAL, soft: T.TEAL_SOFT, mid: T.TEAL_MID },
+    gray: { solid: T.TEXT_MUTED, soft: T.SURFACE_2, mid: T.BORDER },
+    orange: { solid: T.ORANGE, soft: T.AMBER_SOFT, mid: T.ORANGE_MID },
+    purple: { solid: T.PURPLE, soft: T.PURPLE_SOFT, mid: T.PURPLE_MID },
+    black: { solid: T.TEXT, soft: T.SURFACE_2, mid: T.BORDER },
+    red: { solid: T.RED, soft: T.RED_SOFT, mid: T.RED_MID },
+};
+
+export function lifecycleToneColors(statusKey: string) {
+    return (
+        LIFECYCLE_TONE_COLORS[LIFECYCLE_STATUS_TONE[statusKey] ?? "gray"] ??
+        LIFECYCLE_TONE_COLORS.gray
+    );
+}
+
+/** The path a lead normally follows; every other status sits behind "Other" on the strip. */
+export const LIFECYCLE_PATH_KEYS = [
+    "new",
+    "contacted",
+    "qualifying",
+    "qualified",
+    "converted",
+] as const;
+
+export const LIFECYCLE_PATH_ICONS: Record<string, string> = {
+    new: "plus",
+    contacted: "phone",
+    qualifying: "list",
+    qualified: "award",
+    converted: "briefcase",
 };

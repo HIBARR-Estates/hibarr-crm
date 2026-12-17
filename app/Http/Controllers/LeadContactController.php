@@ -195,6 +195,16 @@ class LeadContactController extends AccountBaseController
             $props['savedViews'] = Inertia::defer(fn () => $this->savedViewsForUser());
         }
 
+        // Last contacted per row (call / email / WhatsApp events), keyed by lead id, for the Last contacted
+        // column's 14-day strip. Deferred: the rows paint without it. Absent while crm.lead-last-contacted is off.
+        if (\App\Services\LeadLastContactService::enabled()) {
+            $props['lastContacts'] = Inertia::defer(
+                fn () => app(\App\Services\LeadLastContactService::class)
+                    ->forLeads(collect($leads->items())->pluck('id')->map(fn ($id) => (int) $id)->all()),
+                'lastContacts'
+            );
+        }
+
         return Inertia::render('Leads/Index', $props);
     }
 
@@ -350,6 +360,7 @@ class LeadContactController extends AccountBaseController
      * rather than loaded and ignored (leadContacts alone is every lead).
      */
     public const AGENT_CONTACT_UNUSED_PROPS = [
+        'lastContact',
         'utmTouches',
         'leadEntries',
         'contactSla',
@@ -615,6 +626,13 @@ class LeadContactController extends AccountBaseController
                 fn () => $leadContact->utmTouches()->reorder('id', 'desc')->get(),
                 'marketing'
             ),
+            // Last contacted (30-day rhythm, last outreach, their last reply). Null while crm.lead-last-contacted is off.
+            'lastContact' => \App\Services\LeadLastContactService::enabled()
+                ? Inertia::defer(
+                    fn () => app(\App\Services\LeadLastContactService::class)->forLead((int) $leadContact->id),
+                    'lastContact'
+                )
+                : null,
             // Relationship managers (RMs) of this lead: same access as the owner. Empty when the feature is off.
             'relationshipManagers' => Inertia::defer(
                 fn () => app(\App\Services\Visibility\RecordVisibility::class)->rmEnabled()
@@ -2606,6 +2624,26 @@ class LeadContactController extends AccountBaseController
         }
 
         return response()->download($sampleFilePath, 'lead-contact-sample.xlsx');
+    }
+
+    /**
+     * What counted as contact on one day (the rhythm cell tooltip): channel, side, outcome and time, never
+     * content. Anyone who can see the lead may ask. Behind crm.lead-last-contacted.
+     */
+    public function lastContactDay(Request $request, $leadId, string $date)
+    {
+        abort_if(! \App\Services\LeadLastContactService::enabled(), 404);
+        $lead = Lead::findOrFail($leadId);
+        $access = PermissionService::checkAccess(user(), 'view_lead', $lead, [
+            'added' => 'added_by',
+            'owned' => 'lead_owner',
+        ]);
+        abort_403(! $access['canAccess']);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => app(\App\Services\LeadLastContactService::class)->dayEvents((int) $lead->id, $date),
+        ]);
     }
 
     /**

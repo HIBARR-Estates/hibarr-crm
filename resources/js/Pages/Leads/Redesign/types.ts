@@ -70,3 +70,23 @@ export interface LeadTabCount {
     sally?: number;
     qualification?: number;
 }
+
+/** Last contacted on a lead (App\Services\LeadLastContactService), behind crm.lead-last-contacted. */
+export interface LeadLastContact {
+    /** Whole days since the last outreach, in the server's timezone (same one the rhythm cells use). */
+    age_days?: number | null;
+    /** Our last outreach (call placed, email or WhatsApp message sent, meeting held or rescheduled), ISO; null when never. */
+    at: string | null;
+    channel: "call" | "email" | "whatsapp" | "meeting" | null;
+    direction: "outbound" | "inbound" | null;
+    last_out_at: string | null;
+    last_in_at: string | null;
+    /** Their last contact is newer than our last outreach. */
+    waiting_on_us: boolean;
+    /** Unanswered call tries since the last real conversation. */
+    tries_since: number;
+    /** One entry per day, oldest first: 0 none, 1 we reached out, 2 they reached us. */
+    rhythm: Array<0 | 1 | 2>;
+    /** Calendar date (YYYY-MM-DD, server timezone) of the first rhythm cell. */
+    rhythm_from?: string;
+}

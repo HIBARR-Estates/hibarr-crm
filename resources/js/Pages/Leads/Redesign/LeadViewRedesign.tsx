@@ -21,7 +21,10 @@ import {
     LEAD_TOUR_ID,
     LEAD_TOUR_LABELS,
 } from "./config/leadTourSteps";
-import { resolveLifecycle } from "./adapters/lifecycleAdapter";
+import {
+    lifecycleFactsFrom,
+    resolveLifecycle,
+} from "./adapters/lifecycleAdapter";
 import { canEditLead } from "./adapters/leadEditAccess";
 import useRecordAccess from "@/Hooks/useRecordAccess";
 import { getDossierFieldValue } from "./adapters/dossierAdapter";
@@ -52,6 +55,9 @@ import LeadHeaderRoot from "./components/header/LeadHeaderRoot";
 import AiSummaryCard from "./components/workspace/AiSummaryCard";
 import ContactSlaBanner from "./components/workspace/ContactSlaBanner";
 import DuplicateLeadsCard from "./components/workspace/DuplicateLeadsCard";
+import ContactRhythmSection, {
+    LAST_CONTACT_STALE_EVENT,
+} from "./components/workspace/ContactRhythmCard";
 import QuickStats from "./components/workspace/QuickStats";
 import WorkspaceCard from "./components/workspace/WorkspaceCard";
 import LeadDossier from "./components/dossier/LeadDossier";
@@ -143,6 +149,8 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     const showQuickStats = featureFlags?.["crm.lead-quick-stats"] === true;
     const showQualification =
         featureFlags?.["crm.lead-qualification-tab"] === true;
+    const showStatusStrip = featureFlags?.["crm.lead-status-strip"] === true;
+    const showLastContact = featureFlags?.["crm.lead-last-contacted"] === true;
     const showProductTour = featureFlags?.["crm.leads-product-tour"] === true;
     const sallyInsightsEnabled =
         featureFlags?.["crm.sally-insights-tab"] === true;
@@ -239,11 +247,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         [nav.setTab],
     );
 
-    const lifecycle = useMemo(
-        () => resolveLifecycle(lead, props.leadLifecycleStatuses),
-        [lead, props.leadLifecycleStatuses],
-    );
-
     const lifecycleStatuses = useMemo(
         () =>
             (props.leadLifecycleStatuses ?? []).map((status) => ({
@@ -276,6 +279,25 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         enabled: showQualification,
         seed: props.leadQualification ?? null,
     });
+
+    // The banner follows what the lead has, not only its status: no "Resume" without a run in progress, no
+    // "Open deal" without a deal, no "View answers" without answers.
+    const lifecycle = useMemo(
+        () =>
+            resolveLifecycle(
+                lead,
+                props.leadLifecycleStatuses,
+                lifecycleFactsFrom(deals.length, qualification),
+            ),
+        [
+            deals.length,
+            lead,
+            props.leadLifecycleStatuses,
+            qualification.phase,
+            qualification.current,
+            qualification.history,
+        ],
+    );
 
     // undefined until the tab is opened, so the pill stays hidden rather than
     // reading 0 for a lead whose exposes have never been loaded.
@@ -316,6 +338,14 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     const closeCommunication = () => {
         setCommunicationOpen(false);
         setEmailFocusMessageId(null);
+        // Take `email_message` out of the address right now, not on the next render: the refresh below
+        // re-requests the current URL and must not find it there and reopen the composer.
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("email_message")) {
+            url.searchParams.delete("email_message");
+            replaceUrlKeepingHistoryState(url);
+        }
+        window.dispatchEvent(new Event(LAST_CONTACT_STALE_EVENT));
     };
 
     useEffect(() => {
@@ -774,6 +804,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                             page.props.auth?.user?.id,
                         )}
                         showQualification={showQualification}
+                        statusStrip={showStatusStrip}
                         onStatusChange={(key) => void changeStatus(key)}
                         statusSaving={statusSaving}
                         onMoreAction={handleMoreAction}
@@ -852,6 +883,16 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                                         }}
                                     />
                                 </div>
+                            )}
+
+                            {showLastContact && (
+                                <ContactRhythmSection
+                                    leadId={props.lead.id}
+                                    closed={
+                                        lifecycle.statusKey === "lost" ||
+                                        lifecycle.statusKey === "not_fit"
+                                    }
+                                />
                             )}
 
                             {showQuickStats && (

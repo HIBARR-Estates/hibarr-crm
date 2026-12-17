@@ -466,6 +466,8 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::post('tasks/change-milestone', [TaskController::class, 'milestoneChange'])->name('tasks.change_milestone');
     // Due date only. Deliberately not tasks.update — see TaskController@reschedule.
     Route::post('tasks/{id}/reschedule', [TaskController::class, 'reschedule'])->name('tasks.reschedule');
+    // Assignees only (the pencil on the v2 Tasks list). Deliberately not tasks.update — see TaskController@updateAssignees.
+    Route::post('tasks/{id}/assignees', [TaskController::class, 'updateAssignees'])->name('tasks.assignees');
 
     Route::post('tasks/apply-quick-action', [TaskController::class, 'applyQuickAction'])->name('tasks.apply_quick_action');
     Route::post('tasks/store-pin', [TaskController::class, 'storePin'])->name('tasks.store_pin');
@@ -547,6 +549,7 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::delete('lead-contact-files/{lead_contact_file}', [LeadContactFileController::class, 'destroy'])->name('lead-contact-files.destroy');
     Route::get('lead-contact/{leadId}/files', [LeadContactFileController::class, 'index'])->name('lead-contact.files.index');
     Route::get('lead-contact/{leadId}/sally-insights', [LeadContactController::class, 'leadSallyInsights'])->name('lead-contact.sally-insights.index');
+    Route::get('lead-contact/{leadId}/last-contact/{date}', [LeadContactController::class, 'lastContactDay'])->name('lead-contact.last-contact-day')->whereNumber('leadId')->where('date', '[0-9]{4}-[0-9]{2}-[0-9]{2}');
     Route::get('lead-contact/{leadId}/contact-sla', [LeadContactController::class, 'contactSla'])->name('lead-contact.contact-sla')->whereNumber('leadId');
     Route::post('lead-contact/{leadId}/contact-sla/{slaId}/pause', [LeadContactController::class, 'pauseContactSla'])->name('lead-contact.contact-sla.pause')->whereNumber(['leadId', 'slaId']);
     Route::post('lead-contact/{leadId}/contact-sla/{slaId}/resume', [LeadContactController::class, 'resumeContactSla'])->name('lead-contact.contact-sla.resume')->whereNumber(['leadId', 'slaId']);

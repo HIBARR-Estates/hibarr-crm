@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import DashboardLayout from "../../Components/DashboardLayout";
 import PageLayout from "../../Components/PageLayout";
 import useTranslation from "@/Hooks/useTranslation";
@@ -71,6 +71,7 @@ import type { CityLookupValue, PropertyEnumValues } from "@/Types";
 import HtmlEditor from "@/Components/HtmlEditor";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import { formatLocationNameForDisplay } from "@/lib/utils";
+import { PROJECT_LOCATION_COLUMNS_V2 } from "@/Features/ProjectLocations/Columns/v2";
 import dayjs from "dayjs";
 import { formatCompanyDate, formatCompanyDateTime } from "@/lib/companyDateTime";
 
@@ -1749,9 +1750,20 @@ const Index = ({ pageTitle, locations, filters }: IndexProps) => {
         );
     }, []);
 
+    // Three columns that fit without sideways scrolling (crm.reports-table-v2).
+    const tableV2 =
+        usePage<any>().props.featureFlags?.["crm.reports-table-v2"] === true;
+
     // Table columns
     const columns: TableColumnsType<ProjectLocation> = useMemo(
-        () => [
+        () =>
+            tableV2
+                ? PROJECT_LOCATION_COLUMNS_V2({
+                      onEdit: handleEdit,
+                      onDelete: handleDelete,
+                      td,
+                  })
+                : [
             {
                 title: td("Location", { source: "en" }),
                 dataIndex: "name",
@@ -1934,7 +1946,7 @@ const Index = ({ pageTitle, locations, filters }: IndexProps) => {
                 },
             },
         ],
-        [handleEdit, handleDelete, td],
+        [tableV2, handleEdit, handleDelete, td],
     );
 
     return (
@@ -2018,6 +2030,9 @@ const Index = ({ pageTitle, locations, filters }: IndexProps) => {
                         <DataTable
                             columns={columns}
                             dataSource={locations.data}
+                            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            stickyActionsColumn={!tableV2}
                             rowKey="id"
                             onRow={(record) => ({
                                 onClick: () => handleEdit(record),
@@ -2042,7 +2057,11 @@ const Index = ({ pageTitle, locations, filters }: IndexProps) => {
                                 );
                             }}
                             size="middle"
-                            scroll={{ x: 800, y: "calc(100vh - 320px)" }}
+                            scroll={
+                                tableV2
+                                    ? { y: "calc(100vh - 320px)" }
+                                    : { x: 800, y: "calc(100vh - 320px)" }
+                            }
                         />
                     )}
                 </div>
