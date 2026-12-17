@@ -43,6 +43,8 @@ import { MenuProps, Spin } from "antd";
 import { DataTable, withMobileResponsiveColumns } from "@/Components/DataTable";
 import type { LaravelPaginationMeta } from "@/Components/DataTable";
 import { DEAL_TABLE_COLUMNS } from "@/Features/Deals/Columns/index";
+import { DEAL_TABLE_COLUMNS_V2 } from "@/Features/Deals/Columns/v2";
+import useDealRowAgent from "@/Features/Deals/useDealRowAgent";
 import useMobileResponsiveLayoutFlag from "@/Hooks/useMobileResponsiveLayoutFlag";
 import { Deal, PaginatedDealResponse } from "@/Types/api/deals";
 import DeleteDeal from "@/Features/Deals/DeleteDeal";
@@ -566,19 +568,44 @@ const Index = ({
         ];
     };
 
-    const columns = withMobileResponsiveColumns(
-        DEAL_TABLE_COLUMNS({
-            actionItems: getActionItems,
-            onAgentChange: handleAgentChange,
-            canEdit: canEditDeal,
-            t,
-            td,
-            companyCurrency,
-            canCallPhone,
-        }),
-        ["created_at", "lead_source", "updated_at"],
-        isMobileResponsive,
+    // Five columns that fit without sideways scrolling, agent changeable from the row (crm.deals-table-v2).
+    const tableV2 = pageProps.featureFlags?.["crm.deals-table-v2"] === true;
+    const { changeAgent: changeRowAgent, withOverrides: withAgentOverrides } =
+        useDealRowAgent(
+            deals.data,
+            td("Failed to change agent", { source: "en" }),
+        );
+    const tableRows = useMemo(
+        () => (tableV2 ? deals.data.map(withAgentOverrides) : deals.data),
+        [tableV2, deals.data, withAgentOverrides],
     );
+
+    const columns = tableV2
+        ? DEAL_TABLE_COLUMNS_V2({
+              actionItems: getActionItems,
+              onAgentChange: (deal, agentId) =>
+                  deal.commission_locked
+                      ? Promise.resolve(false)
+                      : changeRowAgent(deal, agentId),
+              canEdit: canEditDeal,
+              td,
+              companyCurrency,
+              canCallPhone,
+              currentUserId: currentUser?.id,
+          })
+        : withMobileResponsiveColumns(
+              DEAL_TABLE_COLUMNS({
+                  actionItems: getActionItems,
+                  onAgentChange: handleAgentChange,
+                  canEdit: canEditDeal,
+                  t,
+                  td,
+                  companyCurrency,
+                  canCallPhone,
+              }),
+              ["created_at", "lead_source", "updated_at"],
+              isMobileResponsive,
+          );
 
     const valueLeadPipelineId = activePipelineId;
     // Paging rewrites the pipeline param from the page's own state. Under an
@@ -784,10 +811,12 @@ const Index = ({
                         <div data-tour="deals-list-table">
                         <DataTable<Deal>
                             columns={columns}
-                            dataSource={deals.data}
+                            dataSource={tableRows}
                             rowKey="id"
                             rowSelection={rowSelection}
-                            containerClassName="deals-table"
+                            containerClassName={
+                                tableV2 ? "deals-table dr-table-v2" : "deals-table"
+                            }
                             paginationData={{
                                 current_page: deals.current_page,
                                 last_page: deals.last_page,
@@ -830,7 +859,13 @@ const Index = ({
                                     },
                                 );
                             }}
-                            scroll={{ x: "max-content", y: "calc(100vh - 220px)" }}
+                            scroll={
+                                tableV2
+                                    ? { y: "calc(100vh - 220px)" }
+                                    : { x: "max-content", y: "calc(100vh - 220px)" }
+                            }
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            stickyActionsColumn={!tableV2}
                             size="small"
                         />
                         </div>

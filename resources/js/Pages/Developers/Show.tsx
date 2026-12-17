@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { Link, router } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import DashboardLayout from "../../Components/DashboardLayout";
 import PageLayout from "../../Components/PageLayout";
 import useTranslation from "@/Hooks/useTranslation";
@@ -46,6 +46,8 @@ import OfferDetailDrawer from "@/Features/Offers/OfferDetailDrawer";
 import { formatLocationNameForDisplay } from "@/lib/utils";
 import HiddenBadge from "../DeveloperProjects/components/HiddenBadge";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { DEVELOPER_PROJECT_COLUMNS_V2 } from "@/Features/DeveloperProjects/Columns/v2";
+import { DEVELOPER_OFFER_COLUMNS_V2 } from "@/Features/Offers/Columns/v2";
 
 const { Title, Text, Paragraph } = Typography;
 
@@ -129,8 +131,12 @@ const Show = ({
         [developer.id],
     );
 
+    // Compact tables that fit without sideways scrolling (crm.developers-table-v2).
+    const tableV2 =
+        usePage<any>().props.featureFlags?.["crm.developers-table-v2"] === true;
+
     // Table columns for projects
-    const columns: TableColumnsType<DeveloperProject> = [
+    const legacyColumns: TableColumnsType<DeveloperProject> = [
         {
             title: td("Project Name", { source: "en" }),
             dataIndex: "name",
@@ -287,6 +293,20 @@ const Show = ({
         },
     ];
 
+    const columns: TableColumnsType<DeveloperProject> = tableV2
+        ? DEVELOPER_PROJECT_COLUMNS_V2({
+              onEdit: setEditProject,
+              td,
+              renderHiddenBadge: (record) =>
+                  showProjectHiddenBadge &&
+                  (record.is_hidden || developer.is_hidden) ? (
+                      <HiddenBadge
+                          inherited={!!developer.is_hidden && !record.is_hidden}
+                      />
+                  ) : null,
+          })
+        : legacyColumns;
+
     return (
         <PageLayout
             title={pageTitle}
@@ -422,6 +442,9 @@ const Show = ({
                         <DataTable<DeveloperProject>
                             columns={columns}
                             dataSource={projects.data}
+                            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            stickyActionsColumn={!tableV2}
                             rowKey="id"
                             paginationData={{
                                 current_page: projects.current_page,
@@ -438,7 +461,11 @@ const Show = ({
                                     { preserveState: true },
                                 );
                             }}
-                            scroll={{ x: 1000, y: "calc(100vh - 280px)" }}
+                            scroll={
+                                tableV2
+                                    ? { y: "calc(100vh - 280px)" }
+                                    : { x: 1000, y: "calc(100vh - 280px)" }
+                            }
                         />
                     )}
                 </Card>
@@ -483,9 +510,19 @@ const Show = ({
                     ) : (
                         <DataTable<Offer>
                             dataSource={offers}
+                            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            stickyActionsColumn={!tableV2}
                             rowKey="id"
                             size="small"
-                            columns={[
+                            columns={tableV2 ? DEVELOPER_OFFER_COLUMNS_V2({
+                                onView: (o) => setDrawerOfferId(o.id),
+                                onEdit: (o) => {
+                                    setEditOffer(o);
+                                    setOfferModalOpen(true);
+                                },
+                                td,
+                            }) : [
                                 {
                                     title: td("Name", { source: "en" }),
                                     dataIndex: "name",

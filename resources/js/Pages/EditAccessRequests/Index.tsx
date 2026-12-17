@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePage } from "@inertiajs/react";
 import DashboardLayout from "../../Components/DashboardLayout";
 import PageLayout from "../../Components/PageLayout";
 import useTranslation from "@/Hooks/useTranslation";
@@ -25,6 +26,7 @@ import type { ApiSuccessResponse } from "@/lib/api/types";
 import { generatePropertySubtitle } from "@/lib/utils";
 import { formatCompanyDateTime } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { REQUEST_TABLE_COLUMNS_V2 } from "@/Features/Requests/Columns/v2";
 
 interface EditAccessRequest {
     id: number;
@@ -164,7 +166,7 @@ const Index = () => {
         }
     };
 
-    const columns: TableColumnsType<EditAccessRequest> = [
+    const legacyColumns: TableColumnsType<EditAccessRequest> = [
         {
             title: td("Property", { source: "en" }),
             key: "property",
@@ -275,6 +277,26 @@ const Index = () => {
         },
     ];
 
+    // Five columns that fit without sideways scrolling (crm.requests-table-v2).
+    const tableV2 =
+        usePage<any>().props.featureFlags?.["crm.requests-table-v2"] === true;
+
+    const columns: TableColumnsType<EditAccessRequest> = tableV2
+        ? REQUEST_TABLE_COLUMNS_V2<EditAccessRequest & any>({
+              kind: "edit",
+              statusColors,
+              getPropertyTitle: (record) =>
+                  (record.property && generatePropertySubtitle(record.property)) || record.property?.display_title || record.property?.title || "N/A",
+              canRespond: (record) => record.status === "pending",
+              negativeAction: { key: "deny", label: td("Deny", { source: "en" }) },
+              onRespond: (record, action) =>
+                  handleRespond(record, action as any),
+              onView: (record) => setDetailModal({ open: true, request: record }),
+              dateLabel: td("Requested", { source: "en" }),
+              td,
+          })
+        : legacyColumns;
+
     return (
         <DashboardLayout>
             <PageLayout
@@ -319,6 +341,9 @@ const Index = () => {
                     <DataTable
                         dataSource={requests}
                         columns={columns}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
+                        stickyActionsColumn={!tableV2}
                         rowKey="id"
                         loading={isLoading}
                         paginationData={
@@ -337,7 +362,7 @@ const Index = () => {
                         emptyState={{
                             description: "No edit access requests yet",
                         }}
-                        scroll={{ x: 1000, y: "calc(100vh - 320px)" }}
+                        scroll={tableV2 ? { y: "calc(100vh - 320px)" } : { x: 1000, y: "calc(100vh - 320px)" }}
                     />
                 </div>
 

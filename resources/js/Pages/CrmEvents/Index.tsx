@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import DashboardLayout from "@/Components/DashboardLayout";
 import PageLayout from "@/Components/PageLayout";
 import useTranslation from "@/Hooks/useTranslation";
@@ -44,6 +44,7 @@ import type {
     CrmEventGenerationType,
 } from "@/Types/api/crm-event";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { CRM_EVENT_COLUMNS_V2 } from "@/Features/CrmEvents/Columns/v2";
 
 dayjs.extend(relativeTime);
 
@@ -193,7 +194,7 @@ function Index({
     );
 
     // Table columns
-    const columns: TableColumnsType<CrmEvent> = [
+    const legacyColumns: TableColumnsType<CrmEvent> = [
         {
             title: td("Event", { source: "en" }),
             dataIndex: ["event_type", "name"],
@@ -344,6 +345,20 @@ function Index({
         },
     ];
 
+    // Five columns that fit without sideways scrolling (crm.crm-events-table-v2).
+    const tableV2 =
+        usePage<any>().props.featureFlags?.["crm.crm-events-table-v2"] === true;
+
+    const columns: TableColumnsType<CrmEvent> = tableV2
+        ? CRM_EVENT_COLUMNS_V2({
+              generationConfig: GENERATION_CONFIG,
+              statusConfig: STATUS_CONFIG,
+              directionConfig: DIRECTION_CONFIG,
+              t,
+              td,
+          })
+        : legacyColumns;
+
     const hasActiveFilters = Object.values(filters).some((v) => v);
 
     return (
@@ -397,7 +412,13 @@ function Index({
                     columns={columns}
                     rowKey="uuid"
                     size="small"
-                    scroll={{ x: 1200, y: "calc(100vh - 280px)" }}
+                    containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                    tableLayout={tableV2 ? "fixed" : undefined}
+                    scroll={
+                        tableV2
+                            ? { y: "calc(100vh - 280px)" }
+                            : { x: 1200, y: "calc(100vh - 280px)" }
+                    }
                     paginationData={{
                         current_page: events.current_page,
                         last_page: events.last_page,
