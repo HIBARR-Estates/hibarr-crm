@@ -42,6 +42,8 @@ import {
 export interface LeadLastContact {
     at: string | null;
     rhythm: RhythmCell[];
+    /** Whole days since the last contact in the server's timezone, so the chip agrees with the cells. */
+    age_days?: number | null;
 }
 
 export interface LeadColumnOptionsV2 extends LeadColumnOptions {
@@ -327,6 +329,7 @@ export const LEAD_TABLE_COLUMNS_V2 = (
                                   <ContactRhythmStrip
                                       rhythm={last.rhythm}
                                       lastContactedAt={last.at}
+                                      ageDays={last.age_days}
                                       closed={key === "lost" || key === "not_fit"}
                                   />
                               </div>
