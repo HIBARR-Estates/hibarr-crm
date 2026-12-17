@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Email\EmailFeature;
+use App\Email\Enums\ReviewStatus;
 use App\Enums\MeetingAttendanceOutcome;
 use App\Models\CrmEvent;
 use App\Models\CrmEventType;
@@ -18,6 +20,12 @@ use Illuminate\Support\Facades\DB;
  * timeline (no second source of truth), plus meetings whose logged outcome shows we spoke with the lead
  * (attended, partially attended, or rescheduled, which takes a conversation to arrange). Notes, tasks,
  * unconfirmed / no-show / cancelled meetings, status edits and system events never count.
+ *
+ * Email comes from the Email module's own projection (mail linked to the lead or one of its deals, with the
+ * sending or receiving mailbox's direction), not from crm_events: sending mail writes no CRM event, and
+ * recording one would also end the first-contact SLA clocks and fire automations. Only the time and direction
+ * are read, never a subject or body, and only mail already out of review counts. Needs the Email module for
+ * the viewer (crm.email + pilot allowlist); without it email is simply not counted.
  *
  * Two clocks, because direction matters:
  *  - "out": the last time someone on our side reached out (a call placed, an email or WhatsApp message sent,
@@ -86,14 +94,29 @@ class LeadLastContactService
         $lastOut = $this->latest(Lead::class, $leadIds, 'out', $dealToLead);
         $lastIn = $this->latest(Lead::class, $leadIds, 'in', $dealToLead);
 
-        // A meeting newer than every call / email / WhatsApp outreach is the last contact; remember which
-        // leads that is true for, so their channel reads "meeting" even when it falls outside the rhythm window.
-        $meetingIsLast = [];
+        // Mail from the Email module: its window rows join the rhythm, its newest times join both clocks.
+        $mail = $this->mail($leadIds, $dealToLead, $since);
+        $rows = $rows->merge($mail['rows']);
+        foreach ($mail['in'] as $leadId => $at) {
+            if (! isset($lastIn[$leadId]) || strtotime($at) > strtotime($lastIn[$leadId])) {
+                $lastIn[$leadId] = $at;
+            }
+        }
+
+        // A meeting or an email newer than every call / WhatsApp outreach is the last contact; remember which
+        // channel that is for each lead, so it reads right even when it falls outside the rhythm window.
+        $sourceChannel = [];
         foreach ($meetings as $meeting) {
             $leadId = (int) $meeting['model_id'];
             if (! isset($lastOut[$leadId]) || strtotime($meeting['occurred_at']) > strtotime($lastOut[$leadId])) {
                 $lastOut[$leadId] = $meeting['occurred_at'];
-                $meetingIsLast[$leadId] = true;
+                $sourceChannel[$leadId] = ['at' => $meeting['occurred_at'], 'channel' => 'meeting'];
+            }
+        }
+        foreach ($mail['out'] as $leadId => $at) {
+            if (! isset($lastOut[$leadId]) || strtotime($at) > strtotime($lastOut[$leadId])) {
+                $lastOut[$leadId] = $at;
+                $sourceChannel[$leadId] = ['at' => $at, 'channel' => 'email'];
             }
         }
 
@@ -129,9 +152,9 @@ class LeadLastContactService
             $out[$leadId] = $this->fold($out[$leadId], $events, $since, $days);
         }
 
-        foreach ($meetingIsLast as $leadId => $_) {
+        foreach ($sourceChannel as $leadId => $source) {
             if (isset($out[$leadId]) && $out[$leadId]['channel'] === null) {
-                $out[$leadId]['channel'] = 'meeting';
+                $out[$leadId]['channel'] = $source['channel'];
                 $out[$leadId]['direction'] = 'outbound';
             }
         }
@@ -293,6 +316,86 @@ class LeadLastContactService
             })
             ->filter()
             ->values();
+    }
+
+    /**
+     * Mail on these leads (or their visible deals) from the Email module, as window rows for the rhythm plus
+     * the newest time per lead on each side over all time. One join over record links, messages and mailbox
+     * copies; only time and direction leave the database. Copies still in review (or dismissed) are not
+     * projected onto the record, so they do not count either.
+     *
+     * @param  array<int, int>  $leadIds
+     * @param  array<int, int>  $dealToLead
+     * @return array{rows: \Illuminate\Support\Collection<int, array<string, mixed>>, out: array<int, string>, in: array<int, string>}
+     */
+    private function mail(array $leadIds, array $dealToLead, CarbonImmutable $since): array
+    {
+        $none = ['rows' => collect(), 'out' => [], 'in' => []];
+        $user = user();
+        if ($user === null || $user->company_id === null || ! EmailFeature::enabledFor($user)) {
+            return $none;
+        }
+
+        $dealIds = array_keys($dealToLead);
+        $base = fn () => DB::table('email_record_links as l')
+            ->join('email_messages as m', 'm.conversation_id', '=', 'l.conversation_id')
+            ->join('email_mailbox_copies as c', 'c.message_id', '=', 'm.id')
+            ->where('l.company_id', $user->company_id)
+            ->where('m.company_id', $user->company_id)
+            ->where('c.company_id', $user->company_id)
+            ->where('c.review_status', ReviewStatus::None->value)
+            ->whereNotNull('m.sent_at')
+            ->where('m.sent_at', '<=', now())
+            ->where(fn ($q) => $q
+                ->where(fn ($q) => $q->where('l.linkable_type', 'lead')->whereIn('l.linkable_id', $leadIds))
+                ->when($dealIds !== [], fn ($q) => $q->orWhere(fn ($q) => $q
+                    ->where('l.linkable_type', 'deal')->whereIn('l.linkable_id', $dealIds))));
+
+        $toLead = fn (string $type, int $id): ?int => $type === 'lead' ? $id : ($dealToLead[$id] ?? null);
+        $side = fn (string $direction): string => $direction === 'inbound' ? 'in' : 'out';
+        $tz = config('app.timezone');
+
+        $result = $none;
+        $base()
+            ->groupBy('l.linkable_type', 'l.linkable_id', 'c.direction')
+            ->select('l.linkable_type', 'l.linkable_id', 'c.direction', DB::raw('MAX(m.sent_at) as last_at'))
+            ->get()
+            ->each(function ($row) use ($toLead, $side, $tz, &$result) {
+                $leadId = $toLead((string) $row->linkable_type, (int) $row->linkable_id);
+                if ($leadId === null) {
+                    return;
+                }
+                $key = $side((string) $row->direction);
+                $at = CarbonImmutable::parse($row->last_at, $tz)->toIso8601String();
+                if (! isset($result[$key][$leadId]) || strtotime($at) > strtotime($result[$key][$leadId])) {
+                    $result[$key][$leadId] = $at;
+                }
+            });
+
+        $result['rows'] = $base()
+            ->where('m.sent_at', '>=', $since)
+            ->select('l.linkable_type', 'l.linkable_id', 'c.direction', 'm.sent_at')
+            ->get()
+            ->map(function ($row) use ($toLead, $side, $tz) {
+                $leadId = $toLead((string) $row->linkable_type, (int) $row->linkable_id);
+                if ($leadId === null) {
+                    return null;
+                }
+                $which = $side((string) $row->direction);
+
+                return [
+                    'model_type' => Lead::class,
+                    'model_id' => $leadId,
+                    'side' => $which,
+                    'slug' => $which === 'in' ? 'email_received' : 'email_sent',
+                    'channel' => 'email',
+                    'occurred_at' => CarbonImmutable::parse($row->sent_at, $tz)->toIso8601String(),
+                ];
+            })
+            ->filter()
+            ->values();
+
+        return $result;
     }
 
     /** When a counted meeting was contact with the lead; null when that is unknown or still in the future. */
