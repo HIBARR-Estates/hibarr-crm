@@ -175,11 +175,8 @@ export default function LifecycleBanner({
                         {dealCount === 0
                             ? t("pages.leads.status_strip.c0_inline")
                             : dealCount > 1
-                              ? td("deals linked from qualification", { source: "en" })
-                              : td("deal linked from qualification", { source: "en" })}
-                        {dealCount > 0
-                            ? ` (${dealCount})`
-                            : ""}
+                              ? t("pages.leads.status_strip.c_hint_many", { count: dealCount })
+                              : t("pages.leads.status_strip.c_hint_one")}
                     </div>
                     {hint ? (
                         <div
