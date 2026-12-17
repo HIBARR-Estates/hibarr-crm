@@ -242,11 +242,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         [nav.setTab],
     );
 
-    const lifecycle = useMemo(
-        () => resolveLifecycle(lead, props.leadLifecycleStatuses),
-        [lead, props.leadLifecycleStatuses],
-    );
-
     const lifecycleStatuses = useMemo(
         () =>
             (props.leadLifecycleStatuses ?? []).map((status) => ({
@@ -279,6 +274,32 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         enabled: showQualification,
         seed: props.leadQualification ?? null,
     });
+
+    // The banner follows what the lead has, not only its status: no "Resume" without a run in progress, no
+    // "Open deal" without a deal, no "View answers" without answers. Qualification facts stay unknown while
+    // the runs are still loading, so the banner does not flash to another step.
+    const qualificationRuns = useMemo(
+        () =>
+            qualification.current
+                ? [qualification.current, ...qualification.history]
+                : qualification.history,
+        [qualification.current, qualification.history],
+    );
+    const qualificationKnown =
+        qualification.phase !== "loading" || qualificationRuns.length > 0;
+    const lifecycle = useMemo(
+        () =>
+            resolveLifecycle(lead, props.leadLifecycleStatuses, {
+                dealCount: deals.length,
+                hasActiveQualification: qualificationKnown
+                    ? qualificationRuns.some((run) => run.status === "inProgress")
+                    : undefined,
+                hasQualificationAnswers: qualificationKnown
+                    ? qualificationRuns.some((run) => (run.answers?.length ?? 0) > 0)
+                    : undefined,
+            }),
+        [deals.length, lead, props.leadLifecycleStatuses, qualificationKnown, qualificationRuns],
+    );
 
     // undefined until the tab is opened, so the pill stays hidden rather than
     // reading 0 for a lead whose exposes have never been loaded.

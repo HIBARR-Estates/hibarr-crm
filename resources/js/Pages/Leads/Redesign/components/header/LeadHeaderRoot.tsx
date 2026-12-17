@@ -211,6 +211,7 @@ export default function LeadHeaderRoot({
                 <div data-tour="lead-lifecycle-banner">
                     <LifecycleBanner
                         mode={lifecycle.bannerMode}
+                        banner={lifecycle.banner}
                         statusLabel={lifecycle.statusLabel}
                         statusKey={lifecycle.statusKey}
                         firstName={firstName}

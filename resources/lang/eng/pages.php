@@ -545,6 +545,8 @@ return [
             'c_title' => 'Deal in progress',
             'c_hint_one' => '1 deal linked from qualification',
             'c_hint_many' => '{{count}} deals linked from qualification',
+            'c0_title' => 'Create the deal',
+            'c0_hint' => 'Converted, but no deal is linked yet.',
             'n_title' => 'Start the qualification',
             'n_hint' => 'Parked for later. Start when they are ready to talk.',
             'x_title' => 'Lead closed',
