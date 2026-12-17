@@ -503,6 +503,8 @@ return [
 
     'leads' => [
         // Last contacted on a lead (crm.lead-last-contacted).
+        // Shown instead of the owner's name on the lead page when the owner is the signed-in user.
+        'owner_you' => 'Sie',
         'last_contact' => [
             'title' => 'Kontaktrhythmus · {{days}} Tage',
             'last' => 'Zuletzt kontaktiert {{age}}',
