@@ -75,7 +75,7 @@ class LeadLastContactService
         $now ??= CarbonImmutable::now();
         $out = [];
         foreach ($leadIds as $id) {
-            $out[$id] = $this->empty($days);
+            $out[$id] = $this->empty($days, $now);
         }
         if ($leadIds === []) {
             return $out;
@@ -251,7 +251,7 @@ class LeadLastContactService
             ->map(fn ($id) => (int) $id)->all();
     }
 
-    private function empty(int $days): array
+    private function empty(int $days, ?CarbonImmutable $now = null): array
     {
         return [
             'at' => null, 'age_days' => null, 'channel' => null, 'direction' => null,
@@ -259,7 +259,7 @@ class LeadLastContactService
             'waiting_on_us' => false, 'tries_since' => 0,
             'rhythm' => array_fill(0, $days, 0),
             // Calendar date (app timezone) of the first rhythm cell, so a day can be asked for by date.
-            'rhythm_from' => CarbonImmutable::now(config('app.timezone'))->startOfDay()->subDays($days - 1)->toDateString(),
+            'rhythm_from' => ($now ?? CarbonImmutable::now())->setTimezone(config('app.timezone'))->startOfDay()->subDays($days - 1)->toDateString(),
         ];
     }
 
