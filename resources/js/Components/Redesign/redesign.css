@@ -791,3 +791,30 @@
         display: none;
     }
 }
+
+/* v2 tables: the in-row edit pencil (RowEditButton) stays quiet until the row is hovered or focused. */
+.dr-row-edit {
+    opacity: 0;
+    transition:
+        opacity 0.12s ease,
+        background-color 0.12s ease,
+        border-color 0.12s ease;
+}
+
+tr:hover .dr-row-edit,
+tr:focus-within .dr-row-edit,
+.dr-row-edit:focus-visible,
+.dr-row-edit[aria-expanded="true"] {
+    opacity: 1;
+}
+
+.dr-row-edit:hover {
+    background: var(--dr-blue-light, #e8f1fb) !important;
+    border-color: var(--dr-blue-mid, #b8d4f0) !important;
+}
+
+@media (hover: none) {
+    .dr-row-edit {
+        opacity: 1;
+    }
+}

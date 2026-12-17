@@ -24,7 +24,7 @@ import type { ContactSla } from "@/Pages/Leads/Redesign/adapters/contactSla";
 import FinancialCell from "./FinancialCell";
 
 /** Soft-fill triplets — same recipe as the Next Action urgency pills. */
-const LEAD_TEMPERATURE_STYLE: Record<string, { bg: string; fg: string; bd: string }> = {
+export const LEAD_TEMPERATURE_STYLE: Record<string, { bg: string; fg: string; bd: string }> = {
     cold: { bg: T.BLUE_LIGHT, fg: T.BLUE_DARK, bd: T.BLUE_MID },
     warm: { bg: T.AMBER_BG, fg: T.AMBER_TEXT, bd: T.AMBER_BORDER },
     hot: { bg: T.RED_SOFT, fg: T.RED, bd: T.RED_MID },
@@ -37,7 +37,7 @@ const LEAD_TEMPERATURE_STYLE: Record<string, { bg: string; fg: string; bd: strin
  * shared DataTable stylesheet sets those `!important`, which beats inline
  * `style` — the class carries the real override, this is belt-and-braces.
  */
-function headerCell(
+export function headerCell(
     overrides?: CSSProperties,
     className?: string,
 ): { style: CSSProperties; className?: string } {
@@ -58,7 +58,7 @@ function headerCell(
     };
 }
 
-function bodyCell(overrides?: CSSProperties): { style: CSSProperties } {
+export function bodyCell(overrides?: CSSProperties): { style: CSSProperties } {
     return {
         style: {
             padding: "12px 14px",
@@ -92,12 +92,12 @@ export function nextActionUrgency(dueAt: string): Urgency {
     return "later";
 }
 
-const NEXT_ACTION_TYPE = {
+export const NEXT_ACTION_TYPE = {
     meeting: { bg: T.BLUE_LIGHT, fg: T.BLUE_DARK, bd: T.BLUE_MID, icon: "calendar" as const, label: "Meeting" },
     task: { bg: T.TEAL_SOFT, fg: T.TEAL, bd: T.TEAL_MID, icon: "check-square" as const, label: "Task" },
 };
 
-const NEXT_ACTION_DUE: Record<Urgency, { bg: string; fg: string; bd: string }> = {
+export const NEXT_ACTION_DUE: Record<Urgency, { bg: string; fg: string; bd: string }> = {
     overdue: { bg: T.RED_SOFT, fg: T.RED, bd: T.RED_MID },
     today: { bg: T.AMBER_BANNER, fg: T.AMBER, bd: T.AMBER_MID },
     urgent: { bg: T.AMBER_SOFT, fg: T.AMBER_TEXT, bd: T.AMBER_MID },
@@ -117,7 +117,7 @@ const NEXT_ACTION_DUE: Record<Urgency, { bg: string; fg: string; bd: string }> =
  *
  * `urgency` supplies the day maths; the value is only ever compared to now.
  */
-function dueLabel(dueAt: string, urgency: Urgency): string {
+export function dueLabel(dueAt: string, urgency: Urgency): string {
     const due = dayjs(dueAt);
     const now = dayjs();
     const time = formatTaskCompanyTime(dueAt);
@@ -226,7 +226,7 @@ interface LeadLifecycleStatusOption {
 }
 
 /** Inline-editable lifecycle status cell for the Leads table. */
-function LeadLifecycleStatusCell({ record }: { record: Lead }) {
+export function LeadLifecycleStatusCell({ record }: { record: Lead }) {
     const { td } = useTd();
     const { props } = usePage();
     const statuses =
@@ -284,7 +284,7 @@ function LeadLifecycleStatusCell({ record }: { record: Lead }) {
     );
 }
 
-interface LeadColumnOptions {
+export interface LeadColumnOptions {
     actionItems?: (item: Lead) => MenuProps["items"];
     t?: (key: string) => string;
     td?: TdFn;

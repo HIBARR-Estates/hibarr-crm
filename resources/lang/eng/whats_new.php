@@ -368,5 +368,15 @@ return [
                 '3' => 'For a lead that arrived out of hours, the banner shows when the timer starts. Nothing counts down until then.',
             ],
         ],
+        'leads-table-v2' => [
+            'title' => 'Leads list without sideways scrolling',
+            'summary' => 'The Leads list now fits your screen, with the facts you need together in each row.',
+            'body' => 'The Leads list has six columns instead of eleven, so you no longer scroll sideways. The name, temperature, email and phone sit together, the next step shows its time to contact, and Category and Source share a column. A lead with several categories shows the first one and a +N button.',
+            'guide' => [
+                '1' => 'Open Leads. Each row shows the lead with its temperature, email and phone, then the next step and, if it has one, the time to contact with its Call button.',
+                '2' => 'In the Category and Source column, click +N to see every category of a lead.',
+                '3' => 'To sort by when a lead was added, use the sort arrows next to Added in the Lead header. The added date also shows when you hover over a lead.',
+            ],
+        ],
     ],
 ];

@@ -46,6 +46,10 @@ import {
 import { Deferred, Link, router, usePage } from "@inertiajs/react";
 import { MenuProps } from "antd";
 import { DataTable, withMobileResponsiveColumns } from "@/Components/DataTable";
+import {
+    LEAD_TABLE_COLUMNS_V2,
+    type LeadLastContact,
+} from "@/Features/Leads/Columns/v2";
 import useMobileResponsiveLayoutFlag from "@/Hooks/useMobileResponsiveLayoutFlag";
 import ChangeToClient from "@/Features/Leads/ChangeToClient";
 import useTranslation from "@/Hooks/useTranslation";
@@ -152,6 +156,8 @@ const Index = ({
     const scopePills = useRecordScope("leads", recordScope, {
         only: [
             "leads",
+            // Last contacted strips of the new rows (absent unless crm.lead-last-contacted is on).
+            "lastContacts",
             "recordScope",
             "nextActionDueThisWeekCount",
             "nextActionOverdueCount",
@@ -188,6 +194,29 @@ const Index = ({
         td,
     ]);
     const { props: pageProps } = usePage<PageProps>();
+    // Six-column table that fits without sideways scrolling (crm.leads-table-v2).
+    const tableV2 = pageProps.featureFlags?.["crm.leads-table-v2"] === true;
+    // Last contacted column (crm.lead-last-contacted): the server sends `lastContacts` for the rows of the
+    // current page only, so every reload that changes the rows asks for it again alongside `leads`.
+    const showLastContacted =
+        tableV2 &&
+        pageProps.featureFlags?.["crm.lead-last-contacted"] === true;
+    const lastContacts = (
+        pageProps as { lastContacts?: Record<number, LeadLastContact> }
+    ).lastContacts;
+    const leadsOnly = showLastContacted ? ["leads", "lastContacts"] : ["leads"];
+    // Safety net for any reload that changes the rows without asking for `lastContacts` (search, filters,
+    // saving a lead): when a row has no entry once the first load has landed, fetch it once for these rows.
+    const askedLastContacts = useRef<string>("");
+    useEffect(() => {
+        if (!showLastContacted || !lastContacts) return;
+        const missing = leads.data.filter((row) => !lastContacts[row.id]);
+        if (missing.length === 0) return;
+        const signature = leads.data.map((row) => row.id).join(",");
+        if (askedLastContacts.current === signature) return;
+        askedLastContacts.current = signature;
+        router.reload({ only: ["lastContacts"] });
+    }, [showLastContacted, lastContacts, leads.data]);
     const useFilterV2 =
         pageProps.featureFlags?.["crm.leads-filter-v2"] === true;
     const showProductTour =
@@ -369,7 +398,7 @@ const Index = ({
                 route("lead-contact.index"),
                 mergeQueryParams({ page: 1, per_page: perPage }),
                 {
-                    only: ["leads"],
+                    only: leadsOnly,
                     preserveState: true,
                     preserveScroll: true,
                     // Restoring the saved page size on load isn't a user
@@ -501,25 +530,33 @@ const Index = ({
 
     const isMobileResponsive = useMobileResponsiveLayoutFlag();
 
+
     const columns = useMemo(
         () =>
             withMobileResponsiveColumns(
-                LEAD_TABLE_COLUMNS({
+                (tableV2 ? LEAD_TABLE_COLUMNS_V2 : LEAD_TABLE_COLUMNS)({
                     actionItems: getActionItems,
                     t,
                     td,
                     onScheduleNextStep: setScheduleNextStepLead,
                     onOpenNextAction: setOpenNextAction,
                     contactSlas: rowContactSlas,
+                    showLastContacted,
+                    lastContacts,
                     contactCtaActions,
                     canPlaceCall,
                     showContactSla: contactSlaEnabled,
                     showFinancial,
                 }),
-                ["category", "source", "temperature", "created_at"],
+                tableV2
+                    ? []
+                    : ["category", "source", "temperature", "created_at"],
                 isMobileResponsive,
             ),
         [
+            tableV2,
+            showLastContacted,
+            lastContacts,
             getActionItems,
             t,
             td,
@@ -539,7 +576,7 @@ const Index = ({
         onRefresh: async () => {
             await new Promise<void>((resolve, reject) => {
                 router.reload({
-                    only: ["leads"],
+                    only: leadsOnly,
                     onSuccess: () => resolve(),
                     onError: (errors) => reject(errors),
                 });
@@ -767,7 +804,7 @@ const Index = ({
                             rowKey="id"
                             rowSelection={rowSelection}
                             stripe={false}
-                            containerClassName="leads-table"
+                            containerClassName={tableV2 ? "leads-table leads-table-v2" : "leads-table"}
                             paginationData={{
                                 current_page: leads.current_page,
                                 last_page: leads.last_page,
@@ -785,7 +822,7 @@ const Index = ({
                                         per_page: leads.per_page,
                                     }),
                                     {
-                                        only: ["leads"],
+                                        only: leadsOnly,
                                         preserveState: true,
                                         preserveScroll: true,
                                     },
@@ -800,16 +837,22 @@ const Index = ({
                                         per_page: pageSize,
                                     }),
                                     {
-                                        only: ["leads"],
+                                        only: leadsOnly,
                                         preserveState: true,
                                         preserveScroll: true,
                                     },
                                 );
                             }}
-                            scroll={{
-                                x: "max-content",
-                                y: "calc(100vh - 220px)",
-                            }}
+                            scroll={
+                                tableV2
+                                    ? { y: "calc(100vh - 220px)" }
+                                    : {
+                                          x: "max-content",
+                                          y: "calc(100vh - 220px)",
+                                      }
+                            }
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            stickyActionsColumn={!tableV2}
                             size="small"
                         />
                     </div>
@@ -820,7 +863,7 @@ const Index = ({
             <SaveLeadModal
                 open={["add", "edit"].includes(action ?? "")}
                 onClose={handleClose}
-                reloadKeys={["leads"]}
+                reloadKeys={leadsOnly}
                 lead={lead}
                 setLead={(lead) => {
                     if (lead) handleEditLead(lead);
@@ -870,7 +913,7 @@ const Index = ({
                         // One partial reload after the run, not one per lead saved.
                         if (marketingSavedRef.current > 0) {
                             marketingSavedRef.current = 0;
-                            router.reload({ only: ["leads"] });
+                            router.reload({ only: leadsOnly });
                         }
                     }}
                 />

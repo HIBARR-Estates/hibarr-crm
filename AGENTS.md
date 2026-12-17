@@ -42,6 +42,16 @@ Every new or changed feature a CRM user can see ships with a **What's New entry 
   - `tests/Feature/WhatsNew/WhatsNewLangTest.php`: missing or TODO copy;
   - `tests/Feature/WhatsNew/TourRegistryTest.php`: unregistered or unannounced tours.
 
+## Tables
+
+**Every new or changed list table uses the v2 table style.** The full rules are in `.claude/briefs/table-style.md`; read them before touching or creating any table. In short:
+
+- **Never scroll sideways.** Columns must fit 1,132 px (a 1,440 px laptop with the menu open): fixed layout with percentage widths, no `scroll.x: "max-content"`.
+- **Related facts share a column** (name + contact, stage + source, due + created); several tags show the first plus a "+N" popover (`TagOverflow`); numbers are right-aligned; names wrap to two lines then truncate.
+- **One main action per row is a real button**; the rest lives in the ⋮ menu. Status is an inline dropdown; agent and assignees are plain text with a small edit pencil (`RowEditButton`) that saves in place with an Undo toast (no reload).
+- **Reuse** `Components/Redesign/table/` (`tableCells`, `TagOverflow`, `RowEditButton`); add new shared table pieces there, not inside a page. Reference implementation: `Features/Leads/Columns/v2.tsx`.
+- **Ship behind a feature flag** (`crm.<table>-table-v2` in `config/features.php`) and add a What's New entry. Old look stays until the flag is on.
+
 ## Record visibility (leads, deals, tasks, meetings, calls)
 
 Who may see or edit a record is decided in one place. Do not hand-roll `lead_owner` / agent checks.

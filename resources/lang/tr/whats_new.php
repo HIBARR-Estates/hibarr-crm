@@ -359,5 +359,15 @@ return [
                 '3' => 'Mesai dışı gelen bir lead için banner, zamanlayıcının ne zaman başlayacağını gösterir. O zamana kadar geri sayım yapılmaz.',
             ],
         ],
+        'leads-table-v2' => [
+            'title' => 'Yana kaydırmadan Potansiyel müşteri listesi',
+            'summary' => 'Potansiyel müşteri listesi artık ekranınıza sığıyor; ihtiyacınız olan bilgiler her satırda bir arada.',
+            'body' => 'Potansiyel müşteri listesi on bir yerine altı sütundan oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. Ad, sıcaklık, e-posta ve telefon bir arada duruyor, sonraki adım iletişime geçme süresini gösteriyor, Kategori ve Kaynak ise tek sütunu paylaşıyor. Birden fazla kategorisi olan kayıtta ilk kategori ve bir +N düğmesi görünür.',
+            'guide' => [
+                '1' => 'Potansiyel müşteriler sayfasını açın. Her satır kaydı sıcaklığı, e-postası ve telefonuyla, ardından sonraki adımı ve varsa Ara düğmesiyle iletişime geçme süresini gösterir.',
+                '2' => 'Kategori ve Kaynak sütununda, bir kaydın tüm kategorilerini görmek için +N düğmesine tıklayın.',
+                '3' => 'Eklenme tarihine göre sıralamak için Müşteri başlığında Eklenme yanındaki sıralama oklarını kullanın. Tarih, bir kaydın üzerine geldiğinizde de görünür.',
+            ],
+        ],
     ],
 ];

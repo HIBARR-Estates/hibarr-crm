@@ -55,6 +55,16 @@ Every design version has **one shared library** plus **page-local components**. 
 
 **Rules:** If Deal and Lead (or two tabs) need the same UI, add or extend `Components/Redesign/` first. Page files wire data, permissions, and navigation; they should not restate dashed empty states, column chrome, or button/modal markup. Import shared pieces from `@/Components/Redesign` (or a direct path under that tree), not from another page’s folder — except temporary bridges called out in code review.
 
+## Tables
+
+**Every new or changed list table uses the v2 table style.** The full rules are in `.claude/briefs/table-style.md`; read them before touching or creating any table. In short:
+
+- **Never scroll sideways.** Columns must fit 1,132 px (a 1,440 px laptop with the menu open): fixed layout with percentage widths, no `scroll.x: "max-content"`.
+- **Related facts share a column** (name + contact, stage + source, due + created); several tags show the first plus a "+N" popover (`TagOverflow`); numbers are right-aligned; names wrap to two lines then truncate.
+- **One main action per row is a real button**; the rest lives in the ⋮ menu. Status is an inline dropdown; agent and assignees are plain text with a small edit pencil (`RowEditButton`) that saves in place with an Undo toast (no reload).
+- **Reuse** `Components/Redesign/table/` (`tableCells`, `TagOverflow`, `RowEditButton`); add new shared table pieces there, not inside a page. Reference implementation: `Features/Leads/Columns/v2.tsx`.
+- **Ship behind a feature flag** (`crm.<table>-table-v2` in `config/features.php`) and add a What's New entry. Old look stays until the flag is on.
+
 ## Product tours
 
 Spotlight walkthroughs use the shared engine in `resources/js/Components/ProductTour/` (`ProductTour` + `useProductTour` + `product-tours.seen`). Do not add a second tour library.
