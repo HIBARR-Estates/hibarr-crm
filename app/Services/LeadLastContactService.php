@@ -265,7 +265,8 @@ class LeadLastContactService
         $logged = $meeting->attendance_outcome_logged_at?->toImmutable();
 
         $at = $meeting->attendance_outcome === MeetingAttendanceOutcome::Rescheduled->value
-            ? ($logged ?? $start)
+            // Only the log time: the start may be the new slot, so with no log time it does not count.
+            ? $logged
             // Attended or partial: the meeting itself. An outcome logged before the slot (an edit made early)
             // falls back to when it was logged.
             : ($start !== null && $start->lessThanOrEqualTo($now) ? $start : $logged);
