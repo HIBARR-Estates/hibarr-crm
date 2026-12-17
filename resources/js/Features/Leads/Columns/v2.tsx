@@ -18,9 +18,9 @@ import ContactSlaCell from "@/Features/Leads/ContactSla/ContactSlaCell";
 import ContactRhythmStrip from "@/Components/Redesign/ContactRhythmStrip";
 import type { RhythmCell } from "@/Components/Redesign/ContactRhythmStrip";
 import FinancialCell from "./FinancialCell";
+import LeadStatusCellV2 from "./LeadStatusCellV2";
 import {
     LEAD_TEMPERATURE_STYLE,
-    LeadLifecycleStatusCell,
     NEXT_ACTION_DUE,
     dueLabel,
     nextActionUrgency,
@@ -280,9 +280,17 @@ export const LEAD_TABLE_COLUMNS_V2 = (
             onHeaderCell: () => v2HeaderCell(),
             onCell: () => v2BodyCell(),
             render: (_, record) => {
+                // The primary category (leads.category_id) comes first: it is what the Category sort orders by.
+                const ordered = Array.isArray(record.categories)
+                    ? [...record.categories].sort(
+                          (x, y) =>
+                              Number(y.id === record.category_id) -
+                              Number(x.id === record.category_id),
+                      )
+                    : [];
                 const names =
-                    Array.isArray(record.categories) && record.categories.length
-                        ? record.categories.map((c) => c.category_name).filter(Boolean)
+                    ordered.length
+                        ? ordered.map((c) => c.category_name).filter(Boolean)
                         : record.category?.category_name
                           ? [record.category.category_name]
                           : [];
@@ -346,7 +354,7 @@ export const LEAD_TABLE_COLUMNS_V2 = (
             onCell: () => v2BodyCell(),
             render: (_, record) => (
                 <div className="min-w-0">
-                    <LeadLifecycleStatusCell record={record} />
+                    <LeadStatusCellV2 record={record} />
                     {/* Below 1024 px the Owner column folds under Status. */}
                     {record.lead_owner && (
                         <div
@@ -413,11 +421,15 @@ export const LEAD_TABLE_COLUMNS_V2 = (
             },
         },
         {
-            title: translate("pages.leads.contacts_table.columns.actions"),
+            title: (
+                <span className="sr-only">
+                    {translate("pages.leads.contacts_table.columns.actions")}
+                </span>
+            ),
             key: "actions",
             width: 48,
             fixed: false,
-            onHeaderCell: () => v2HeaderCell({ fontSize: 0 }),
+            onHeaderCell: () => v2HeaderCell(),
             onCell: () => v2BodyCell({ textAlign: "center", padding: "10px 4px" }),
             render: (_, record) => (
                 <Dropdown

@@ -206,17 +206,33 @@ const Index = ({
     ).lastContacts;
     const leadsOnly = showLastContacted ? ["leads", "lastContacts"] : ["leads"];
     // Safety net for any reload that changes the rows without asking for `lastContacts` (search, filters,
-    // saving a lead): when a row has no entry once the first load has landed, fetch it once for these rows.
-    const askedLastContacts = useRef<string>("");
+    // saving a lead): when a row has no entry once the first load has landed, fetch it for the current
+    // rows. One request at a time; a response for older rows can overwrite the map, so after each one the
+    // check runs again (at most 3 tries per set of rows, so a failing request cannot loop).
+    const [lastContactsCheck, setLastContactsCheck] = useState(0);
+    const lastContactsAsk = useRef({ signature: "", tries: 0, inFlight: false });
     useEffect(() => {
         if (!showLastContacted || !lastContacts) return;
-        const missing = leads.data.filter((row) => !lastContacts[row.id]);
-        if (missing.length === 0) return;
+        if (!leads.data.some((row) => !lastContacts[row.id])) return;
+        const ask = lastContactsAsk.current;
+        if (ask.inFlight) return;
         const signature = leads.data.map((row) => row.id).join(",");
-        if (askedLastContacts.current === signature) return;
-        askedLastContacts.current = signature;
-        router.reload({ only: ["lastContacts"] });
-    }, [showLastContacted, lastContacts, leads.data]);
+        if (ask.signature !== signature) {
+            ask.signature = signature;
+            ask.tries = 0;
+        }
+        if (ask.tries >= 3) return;
+        ask.tries += 1;
+        ask.inFlight = true;
+        router.reload({
+            only: ["lastContacts"],
+            onFinish: () => {
+                ask.inFlight = false;
+                // The map may have been replaced by an older response: look again.
+                setLastContactsCheck((n) => n + 1);
+            },
+        });
+    }, [showLastContacted, lastContacts, leads.data, lastContactsCheck]);
     const useFilterV2 =
         pageProps.featureFlags?.["crm.leads-filter-v2"] === true;
     const showProductTour =
