@@ -16,7 +16,7 @@ return [
         'crm.lead-quick-stats',
         // Last contacted on a lead: the contact-rhythm card on the lead page and the Last contacted column
         // (14-day strip) in the Leads list, read from the call / email / WhatsApp events already on the
-        // timeline (App\Services\LeadLastContactService). Off: nothing is computed or shown.
+        // timeline and from meetings logged as attended, partial or rescheduled (App\Services\LeadLastContactService). Off: nothing is computed or shown.
         'crm.lead-last-contacted',
         // Lead page status as a horizontal strip (replaces the status dropdown) with one next-best-step bar
         // in place of the lifecycle banner. Off: the dropdown and banner stay.

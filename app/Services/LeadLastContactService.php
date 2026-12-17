@@ -2,19 +2,24 @@
 
 namespace App\Services;
 
+use App\Enums\MeetingAttendanceOutcome;
 use App\Models\CrmEvent;
 use App\Models\CrmEventType;
 use App\Models\Deal;
+use App\Models\DealFollowUp;
 use App\Models\Lead;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * When a lead was last really contacted, read from the call / email / WhatsApp events already on the CRM
- * timeline (no second source of truth). Notes, tasks, follow-ups, status edits and system events never count.
+ * timeline (no second source of truth), plus meetings whose logged outcome shows we spoke with the lead
+ * (attended, partially attended, or rescheduled, which takes a conversation to arrange). Notes, tasks,
+ * unconfirmed / no-show / cancelled meetings, status edits and system events never count.
  *
  * Two clocks, because direction matters:
- *  - "out": the last time someone on our side reached out (a call placed, an email or WhatsApp message sent);
+ *  - "out": the last time someone on our side reached out (a call placed, an email or WhatsApp message sent,
+ *    a meeting held or rescheduled);
  *  - "in": the last time the lead reached us (an inbound call, email or WhatsApp message).
  * A lead is "waiting on us" when its last contact from them is newer than our last outreach.
  *
@@ -40,6 +45,16 @@ class LeadLastContactService
     /** Outcomes that are an attempt with no conversation. */
     private const CALL_TRIES = ['call_missed', 'call_declined', 'call_voicemail', 'call_busy', 'call_failed'];
 
+    /** Slug given to a meeting that counts as contact; like call_ended, it is a conversation. */
+    private const MEETING_SLUG = 'meeting_held';
+
+    /** Logged meeting outcomes that mean we spoke with the lead. */
+    private const MEETING_OUTCOMES = [
+        MeetingAttendanceOutcome::Attended,
+        MeetingAttendanceOutcome::Partial,
+        MeetingAttendanceOutcome::Rescheduled,
+    ];
+
     /**
      * @param  array<int, int>  $leadIds
      * @return array<int, array{at: ?string, age_days: ?int, channel: ?string, direction: ?string, last_out_at: ?string, last_in_at: ?string, waiting_on_us: bool, tries_since: int, rhythm: array<int, int>}>
@@ -62,11 +77,24 @@ class LeadLastContactService
             ->map(fn ($v) => (int) $v)->all();
 
         $since = $now->startOfDay()->subDays($days - 1);
+        $meetings = $this->meetings($leadIds, $dealToLead, $now);
         $rows = $this->rows(Lead::class, $leadIds, $since)
-            ->merge($dealToLead === [] ? [] : $this->rows(Deal::class, array_keys($dealToLead), $since));
+            ->merge($dealToLead === [] ? [] : $this->rows(Deal::class, array_keys($dealToLead), $since))
+            ->merge($meetings->filter(fn ($m) => strtotime($m['occurred_at']) >= $since->getTimestamp())->values());
 
         $lastOut = $this->latest(Lead::class, $leadIds, 'out', $dealToLead);
         $lastIn = $this->latest(Lead::class, $leadIds, 'in', $dealToLead);
+
+        // A meeting newer than every call / email / WhatsApp outreach is the last contact; remember which
+        // leads that is true for, so their channel reads "meeting" even when it falls outside the rhythm window.
+        $meetingIsLast = [];
+        foreach ($meetings as $meeting) {
+            $leadId = (int) $meeting['model_id'];
+            if (! isset($lastOut[$leadId]) || strtotime($meeting['occurred_at']) > strtotime($lastOut[$leadId])) {
+                $lastOut[$leadId] = $meeting['occurred_at'];
+                $meetingIsLast[$leadId] = true;
+            }
+        }
 
         foreach ($out as $leadId => &$row) {
             $row['last_out_at'] = $lastOut[$leadId] ?? null;
@@ -95,8 +123,16 @@ class LeadLastContactService
         }
 
         foreach ($byLead as $leadId => $events) {
-            usort($events, fn ($a, $b) => strcmp($b['occurred_at'], $a['occurred_at']));
+            // By time, not by string: meetings and timeline events can carry different UTC offsets.
+            usort($events, fn ($a, $b) => strtotime($b['occurred_at']) <=> strtotime($a['occurred_at']));
             $out[$leadId] = $this->fold($out[$leadId], $events, $since, $days);
+        }
+
+        foreach ($meetingIsLast as $leadId => $_) {
+            if (isset($out[$leadId]) && $out[$leadId]['channel'] === null) {
+                $out[$leadId]['channel'] = 'meeting';
+                $out[$leadId]['direction'] = 'outbound';
+            }
         }
 
         return $out;
@@ -174,6 +210,67 @@ class LeadLastContactService
             })
             ->filter(fn ($e) => $e['side'] !== null)
             ->values();
+    }
+
+    /**
+     * Meetings on these leads (or their deals) whose logged outcome means we spoke with the lead, over all
+     * time, shaped like the rows of rows(). Attended and partial meetings count at their start time. A
+     * rescheduled meeting counts when the outcome was logged: the row's own date may since have moved to the
+     * new slot, and the conversation that moved it happened no later than that. Nothing counts in the future.
+     *
+     * @param  array<int, int>  $leadIds
+     * @param  array<int, int>  $dealToLead
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function meetings(array $leadIds, array $dealToLead, CarbonImmutable $now)
+    {
+        $outcomes = array_map(fn (MeetingAttendanceOutcome $o) => $o->value, self::MEETING_OUTCOMES);
+        $leadSet = array_flip($leadIds);
+
+        return DealFollowUp::query()
+            ->whereIn('attendance_outcome', $outcomes)
+            ->where(fn ($q) => $q->whereIn('lead_id', $leadIds)
+                ->when($dealToLead !== [], fn ($q) => $q->orWhereIn('deal_id', array_keys($dealToLead))))
+            ->get(['lead_id', 'deal_id', 'next_follow_up_date', 'attendance_outcome', 'attendance_outcome_logged_at'])
+            ->map(function (DealFollowUp $meeting) use ($leadSet, $dealToLead, $now) {
+                $leadId = $meeting->lead_id !== null && isset($leadSet[(int) $meeting->lead_id])
+                    ? (int) $meeting->lead_id
+                    : ($dealToLead[(int) $meeting->deal_id] ?? null);
+                $at = $this->meetingContactAt($meeting, $now);
+                if ($leadId === null || $at === null) {
+                    return null;
+                }
+
+                return [
+                    'model_type' => Lead::class,
+                    'model_id' => $leadId,
+                    'side' => 'out',
+                    'slug' => self::MEETING_SLUG,
+                    'channel' => 'meeting',
+                    'occurred_at' => $at->toIso8601String(),
+                ];
+            })
+            ->filter()
+            ->values();
+    }
+
+    /** When a counted meeting was contact with the lead; null when that is unknown or still in the future. */
+    private function meetingContactAt(DealFollowUp $meeting, CarbonImmutable $now): ?CarbonImmutable
+    {
+        $start = $meeting->next_follow_up_date?->toImmutable();
+        $logged = $meeting->attendance_outcome_logged_at?->toImmutable();
+
+        $at = $meeting->attendance_outcome === MeetingAttendanceOutcome::Rescheduled->value
+            ? ($logged ?? $start)
+            // Attended or partial: the meeting itself. An outcome logged before the slot (an edit made early)
+            // falls back to when it was logged.
+            : ($start !== null && $start->lessThanOrEqualTo($now) ? $start : $logged);
+
+        if ($at === null) {
+            return null;
+        }
+
+        return $at->greaterThan($now) ? null : $at;
     }
 
     /** @return array<int, string> contact event type id => slug, for the current company */
@@ -265,9 +362,10 @@ class LeadLastContactService
         // Unanswered call tries since the last real conversation (an answered call, or any inbound contact).
         $tries = 0;
         foreach ($events as $event) {
-            // Only a conversation ends the run: an answered call, or anything inbound. An email or WhatsApp
-            // message we sent is not a conversation, so it neither counts as a try nor resets the count.
-            if ($event['side'] === 'in' || $event['slug'] === 'call_ended') {
+            // Only a conversation ends the run: an answered call, a meeting that counts, or anything inbound.
+            // An email or WhatsApp message we sent is not a conversation, so it neither counts as a try nor
+            // resets the count.
+            if ($event['side'] === 'in' || $event['slug'] === 'call_ended' || $event['slug'] === self::MEETING_SLUG) {
                 break;
             }
             if (in_array($event['slug'], self::CALL_TRIES, true) && $event['side'] === 'out') {

@@ -142,8 +142,8 @@ return [
     'entries' => [
         'lead-last-contacted' => [
             'title' => 'Bir potansiyel müşteriyle son iletişimi gör',
-            'summary' => 'Potansiyel müşteri sayfasındaki yeni kart, son 30 günün aramalarını, WhatsApp mesajlarını ve e-postalarını gösterir.',
-            'body' => 'Kart, en son ne zaman ulaştığınızı ve son 30 günün her biri için bir blok gösterir: siz ulaştıysanız koyu, müşteri yanıt verdiyse mavi. Notlar, görevler ve durum değişiklikleri sayılmaz. Boşluklar bir bakışta fark edilir.',
+            'summary' => 'Potansiyel müşteri sayfasındaki yeni kart, son 30 günün aramalarını, WhatsApp mesajlarını, e-postalarını ve toplantılarını gösterir.',
+            'body' => 'Kart, en son ne zaman ulaştığınızı ve son 30 günün her biri için bir blok gösterir: siz ulaştıysanız koyu, müşteri yanıt verdiyse mavi. Bir toplantı, sonucu katıldı, kısmen katıldı veya ertelendi olarak kaydedildiğinde sayılır. Notlar, görevler ve durum değişiklikleri sayılmaz. Boşluklar bir bakışta fark edilir.',
             'guide' => [
                 '1' => 'Bir potansiyel müşteri açın.',
                 '2' => 'Özetin altındaki İletişim ritmi kartını bulun.',

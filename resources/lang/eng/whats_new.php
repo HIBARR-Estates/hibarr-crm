@@ -151,8 +151,8 @@ return [
     'entries' => [
         'lead-last-contacted' => [
             'title' => 'See when a lead was last contacted',
-            'summary' => 'A new card on the lead page shows the last 30 days of calls, WhatsApp messages and emails with the lead.',
-            'body' => 'The card shows how long ago you last reached out and a block for each of the last 30 days: dark when you reached out, blue when the lead replied. Notes, tasks and status changes do not count. Gaps are easy to spot at a glance.',
+            'summary' => 'A new card on the lead page shows the last 30 days of calls, WhatsApp messages, emails and meetings with the lead.',
+            'body' => 'The card shows how long ago you last reached out and a block for each of the last 30 days: dark when you reached out, blue when the lead replied. A meeting counts once its outcome is logged as attended, partially attended or rescheduled. Notes, tasks and status changes do not count. Gaps are easy to spot at a glance.',
             'guide' => [
                 '1' => 'Open a lead.',
                 '2' => 'Find the Contact rhythm card under the summary.',
