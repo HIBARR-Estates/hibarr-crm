@@ -24,9 +24,13 @@ interface RowPeopleEditLabels {
     done: string;
     updated: string;
     undo: string;
+    /** Shown instead of the name when the person is the viewer ("You"). */
+    you?: string;
 }
 
 interface RowPeopleEditProps {
+    /** The logged-in user: their name reads `labels.you`. */
+    currentUserId?: number | null;
     toastKey: string;
     people: RowPerson[];
     /** Only people who may edit this record get the pencil; everyone else sees plain names. */
@@ -53,6 +57,7 @@ interface RowPeopleEditProps {
  */
 export default function RowPeopleEdit({
     toastKey,
+    currentUserId,
     people,
     editable,
     options,
@@ -134,6 +139,10 @@ export default function RowPeopleEdit({
     };
 
     const first = people[0];
+    const personName = (person: RowPerson) =>
+        labels.you && currentUserId != null && person.id === currentUserId
+            ? labels.you
+            : person.name;
 
     return (
         <div className="min-w-0">
@@ -154,10 +163,10 @@ export default function RowPeopleEdit({
                         />
                         <span
                             className="truncate"
-                            title={people.map((person) => person.name).join(", ")}
+                            title={people.map(personName).join(", ")}
                             style={{ fontSize: 13, color: T.TEXT }}
                         >
-                            {first.name.split(" ")[0]}
+                            {personName(first).split(" ")[0]}
                             {people.length > 1 ? ` +${people.length - 1}` : ""}
                         </span>
                     </>
@@ -251,7 +260,7 @@ export default function RowPeopleEdit({
                             </div>
                         }
                     >
-                        <RowEditButton label={labels.edit} />
+                        <RowEditButton label={labels.edit} aria-expanded={open} />
                     </Popover>
                 )}
             </div>

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **"You" for your own name in the v2 tables.** When the agent or owner is the logged-in user, the Leads owner column, the Deals agent, the Tasks assignees and assigner, and the saved summaries author read "You" instead of the name. Only with `crm.leads-table-v2`, `crm.deals-table-v2`, `crm.tasks-table-v2` or `crm.reports-table-v2` on.
+
 ### Added
 - **Last contacted: hover a day to see what happened (flag `crm.lead-last-contacted`).** Hovering a day in the rhythm card or the Leads list strip opens a popover with that day's calls (answered or not), emails, WhatsApp messages and meetings, each with its time and whether we reached out or they did. Only time, channel and outcome, never content; loaded on first hover through `GET lead-contact/{id}/last-contact/{date}` (`LeadLastContactService::dayEvents`, same sources and visibility as the cells). `I18N_DICT_VERSION` 219.
 - **Last contacted counts email (flag `crm.lead-last-contacted`).** Emails sent from or received in the CRM Email module now count as contact on the lead page rhythm card and the Leads list column, read from the mail linked to the lead and its deals (only time and direction, never subject or body; copies still in review do not count). Needs the Email module for the viewer (`crm.email` and pilot). Contact is now shown to everyone who can open the lead, including calls, emails and meetings logged on its deals (time, direction and channel only), no longer limited by the viewer's deal access. No `email_sent` CRM event is written on send, on purpose: it would also end first-contact SLA clocks and fire automations.
