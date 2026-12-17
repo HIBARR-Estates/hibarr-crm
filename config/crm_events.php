@@ -633,6 +633,33 @@ return [
                 'due_at' => ['type' => 'string', 'label' => 'Due at'],
                 'limit_seconds' => ['type' => 'number', 'label' => 'Limit (seconds)'],
                 'recommended_method' => ['type' => 'string', 'label' => 'Recommended method'],
+                'after_hours' => ['type' => 'boolean', 'label' => 'Arrived outside working hours'],
+                'clock_starts_at' => ['type' => 'string', 'label' => 'Clock starts at'],
+            ],
+        ],
+        [
+            'slug' => 'lead_contact_sla_paused',
+            'name' => 'Contact Clock Paused',
+            'category' => 'lead',
+            'model_type' => 'App\\Models\\Lead',
+            'description' => 'A person stopped the time limit to reach a new lead.',
+            'sync_processing' => true,
+            'metadata_schema' => [
+                'comment' => ['type' => 'string', 'label' => 'Description'],
+                'reason' => ['type' => 'string', 'label' => 'Reason'],
+                'remaining_working_seconds' => ['type' => 'number', 'label' => 'Time left (seconds)'],
+            ],
+        ],
+        [
+            'slug' => 'lead_contact_sla_resumed',
+            'name' => 'Contact Clock Resumed',
+            'category' => 'lead',
+            'model_type' => 'App\\Models\\Lead',
+            'description' => 'A person restarted a time limit they had stopped.',
+            'sync_processing' => true,
+            'metadata_schema' => [
+                'comment' => ['type' => 'string', 'label' => 'Description'],
+                'due_at' => ['type' => 'string', 'label' => 'Due at'],
             ],
         ],
         [

@@ -57,6 +57,36 @@ class RecordScopeTest extends TestCase
         $this->assertSame(['mine'], RecordScope::options($this->user(7, 'owned'), Entity::Deals)['pills']);
     }
 
+    public function test_leads_offer_referred_and_rm_pills_only_when_they_have_leads(): void
+    {
+        $this->enable();
+        $this->setFeatureFlag('crm.lead-referrer-access', true);
+        $this->app->forgetInstance(RecordVisibility::class);
+
+        // A lead agent with no referred leads, and no RM links: no extra pills.
+        DB::table('lead_agents')->insert(['id' => 40, 'company_id' => 1, 'user_id' => 7]);
+        $this->assertSame(['mine'], RecordScope::options($this->user(7, 'owned'), Entity::Leads)['pills']);
+
+        DB::table('leads')->insert(['id' => 1, 'company_id' => 1, 'lead_owner' => 5, 'added_by' => 5, 'referred_by_agent_id' => 40]);
+        DB::table('leads')->insert(['id' => 2, 'company_id' => 1, 'lead_owner' => 5, 'added_by' => 5]);
+        DB::table('lead_relationship_managers')->insert([
+            'id' => 1, 'company_id' => 1, 'lead_id' => 2, 'user_id' => 7, 'source' => 'manual', 'can_see_commission' => 1,
+        ]);
+        $this->app->forgetInstance(RecordVisibility::class);
+
+        $this->assertSame(['mine', 'referred', 'managed'], RecordScope::options($this->user(7, 'owned'), Entity::Leads)['pills']);
+        $this->assertSame(['mine', 'referred', 'managed', 'all'], RecordScope::options($this->user(7, 'all'), Entity::Leads)['pills']);
+        // An added role scope never lists RM leads, so it gets no RM pill.
+        $this->assertSame(['mine', 'referred'], RecordScope::options($this->user(7, 'added'), Entity::Leads)['pills']);
+        // Leads only.
+        $this->assertSame(['mine'], RecordScope::options($this->user(7, 'owned'), Entity::Deals)['pills']);
+
+        $this->setFeatureFlag('crm.lead-referrer-access', false);
+        $this->setFeatureFlag('crm.lead-relationship-managers', false);
+        $this->app->forgetInstance(RecordVisibility::class);
+        $this->assertSame(['mine'], RecordScope::options($this->user(7, 'owned'), Entity::Leads)['pills']);
+    }
+
     public function test_page_opens_on_the_asked_then_remembered_then_mine(): void
     {
         $this->enable();

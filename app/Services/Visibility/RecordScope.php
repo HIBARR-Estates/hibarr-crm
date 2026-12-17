@@ -15,6 +15,10 @@ use Illuminate\Http\Request;
  * is also the viewer's, e.g. a lead they manage as relationship manager, stays under Mine).
  * "All" exists only for a role whose view scope is `all`.
  *
+ * Leads add two narrower pills, each shown only when it has something in it: "Referred by me"
+ * (leads whose referrer is the viewer's lead agent, crm.lead-referrer-access) and "As
+ * relationship manager" (leads the viewer is an active RM of, crm.lead-relationship-managers).
+ *
  * The last pill the viewer picked is remembered per page in a cookie the browser writes
  * (`hibarr_scope_<page>` = `<userId>:<pill>`, see EncryptCookies); no cookie → Mine.
  *
@@ -30,6 +34,12 @@ final class RecordScope
     public const TEAM = 'team';
 
     public const ALL = 'all';
+
+    /** Leads only: the leads the viewer referred. */
+    public const REFERRED = 'referred';
+
+    /** Leads only: the leads the viewer is relationship manager of. */
+    public const MANAGED = 'managed';
 
     /** The role permission whose `all` value means "may list everyone's records". */
     private const VIEW_PERMISSION = [
@@ -57,6 +67,19 @@ final class RecordScope
         $rv = app(RecordVisibility::class);
         $pills = [self::MINE];
         $team = null;
+
+        if ($entity === Entity::Leads) {
+            $me = (int) $user->id;
+            if (LeadAccess::referrerAccessEnabled() && $rv->hasReferredLeads($me)) {
+                $pills[] = self::REFERRED;
+            }
+            // An `added` role scope never shows RM leads, so the pill would always be empty.
+            if ($rv->rmEnabled()
+                && in_array((string) $user->permission('view_lead'), ['owned', 'both', 'all'], true)
+                && $rv->managedLeadIdList($me) !== []) {
+                $pills[] = self::MANAGED;
+            }
+        }
 
         $mates = $entity === Entity::Calls
             ? CallAccess::teamCallUserIds($user)

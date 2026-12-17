@@ -160,4 +160,11 @@ return [
     'meetingContactNoPhone' => ':name için telefon numarası yok, bu yüzden telefon görüşmesi kurulamıyor. Potansiyel müşteriye bir tane ekleyin veya başka bir görüşme yöntemi seçin.',
     'meetingContactNoWay' => ':name için ne e-posta adresi ne de telefon numarası var, bu yüzden ulaşmanın bir yolu yok. Toplantı planlamadan önce potansiyel müşteriye bir tane ekleyin.',
 
+    'leadContactSla' => [
+        'disabled' => 'İlk temas zamanlayıcısı kapalı.',
+        'not_running' => 'Bu zamanlayıcı çalışmıyor.',
+        'already_paused' => 'Bu zamanlayıcı zaten duraklatılmış.',
+        'overdue' => 'Bu zamanlayıcının süresi zaten doldu, bu yüzden duraklatılamaz.',
+    ],
+
 ];

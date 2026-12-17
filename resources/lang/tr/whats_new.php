@@ -140,6 +140,26 @@ return [
     ],
 
     'entries' => [
+        'lead-rm-scope-pill' => [
+            'title' => 'İlişki yöneticisi olduğunuz lead\'ler',
+            'summary' => 'Lead listesinin üstündeki yeni seçenek, yalnızca ilişki yöneticisi olarak ilgilendiğiniz lead\'leri gösterir.',
+            'body' => 'Başkasına ait lead\'lerin ilişki yöneticisiyseniz, yalnızca bu lead\'leri görmek için Lead listesinin üstünden Benim yönettiklerim seçeneğini seçin. Seçenek, en az bir lead\'in ilişki yöneticisi olduğunuzda ve rolünüz eklediğiniz lead\'lerden fazlasını gösterdiğinde görünür. Listenizin üstünde hiç seçenek yoksa, bunlar hesabınız için henüz açılmamıştır.',
+            'guide' => [
+                '1' => 'Lead\'leri açın.',
+                '2' => 'Listenin üstünden Benim yönettiklerim seçeneğini seçin.',
+                '3' => 'Durumunu görmek için bir lead\'i açın.',
+            ],
+        ],
+        'lead-referrer-access' => [
+            'title' => 'Yönlendirdiğiniz lead\'ler, Lead listenizde',
+            'summary' => 'Yönlendirdiğiniz lead\'ler artık başkasına ait olsalar bile Lead listenizde görünüyor.',
+            'body' => 'Sizin yönlendirdiğiniz bir lead artık Lead listenizde Benim yönlendirdiklerim altında, Benim yönlendirdiğim etiketiyle görünür. İlerlemesini takip etmek için açabilirsiniz. Düzenleme yine lead sahibinde kalır.',
+            'guide' => [
+                '1' => 'Lead\'leri açın.',
+                '2' => 'Yalnızca yönlendirdiğiniz lead\'leri görmek için listenin üstünden Benim yönlendirdiklerim seçeneğini seçin. Listenin üstünde hiç seçenek yoksa, yönlendirdiğiniz lead\'ler diğerleriyle birlikte listededir.',
+                '3' => 'Benim yönlendirdiğim etiketli bir lead\'i açın.',
+            ],
+        ],
         'whats-new' => [
             'title' => 'Yenilikler sayfasıyla tanışın',
             'summary' => 'CRM\'e neyin eklendiğini, nasıl kullanılacağını ve her özellik için rehberli turu görebileceğiniz tek yer.',
@@ -307,6 +327,16 @@ return [
                 '1' => 'Ayarlar, ardından Call Bridge ve Ses sekmesini açın.',
                 '2' => 'Tüm hatlar bölümünde bir profil seçin, kazancı ve anahtarları ayarlayın, ardından Kaydet\'e tıklayın. Bir hattı farklı yapmak için Bir hattı özelleştir\'e tıklayın ve yalnızca farklı olacakları değiştirin.',
                 '3' => 'Test kaydı bölümünde Tüm hatlar veya bir hat seçin, 10 sn kaydet\'e tıklayıp konuşun, ardından İşlenmiş sesi çal ve İşlenmemiş mikrofonu çal ile karşılaştırın. Kayıt tarayıcınızda kalır.',
+            ],
+        ],
+        'lead-contact-timer-hold-after-hours' => [
+            'title' => 'Temas zamanlayıcısını duraklatın ve mesai dışı yanıt süreleri',
+            'summary' => 'Müşteriden yanıt beklerken bir lead\'in temas zamanlayıcısını duraklatın ve mesai dışı gelen lead\'lerde başlangıç zamanını görün.',
+            'body' => 'Bir kanalın mesai saatleri dışında gelen lead\'ler artık kendi başlangıç saatine ve yanıt süresine sahip olabilir. Zamanlayıcı, geliş anından değil, sonraki iş gününde belirlenen saatte başlar. Yetkisi olanlar çalışan bir zamanlayıcıyı isteğe bağlı bir nedenle duraklatıp daha sonra sürdürebilir. Duraklatılan zamanlayıcı kalan süresini korur ve gecikmiş sayılmaz.',
+            'guide' => [
+                '1' => 'Temas zamanlayıcısı çalışan bir lead\'i açın. Yetkiniz varsa Zamanlayıcıyı duraklat\'a tıklayın, isterseniz bir neden yazın ve Duraklat\'a tıklayın.',
+                '2' => 'Duraklatılmışken banner, kimin ve neden duraklattığını gösterir. Hazır olduğunuzda Zamanlayıcıyı sürdür\'e tıklayın; kalan süre yeniden işlemeye başlar.',
+                '3' => 'Mesai dışı gelen bir lead için banner, zamanlayıcının ne zaman başlayacağını gösterir. O zamana kadar geri sayım yapılmaz.',
             ],
         ],
     ],

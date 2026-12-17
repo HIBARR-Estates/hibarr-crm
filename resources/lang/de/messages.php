@@ -160,4 +160,11 @@ return [
     'meetingContactNoPhone' => ':name hat keine Telefonnummer, daher kann kein Telefonat eingerichtet werden. Tragen Sie beim Lead eine ein oder wählen Sie eine andere Art des Treffens.',
     'meetingContactNoWay' => ':name hat weder eine E-Mail-Adresse noch eine Telefonnummer, es gibt also keine Möglichkeit, die Person zu erreichen. Tragen Sie beim Lead eine ein, bevor Sie ein Meeting planen.',
 
+    'leadContactSla' => [
+        'disabled' => 'Der Erstkontakt-Timer ist ausgeschaltet.',
+        'not_running' => 'Dieser Timer läuft nicht.',
+        'already_paused' => 'Dieser Timer ist bereits pausiert.',
+        'overdue' => 'Dieser Timer ist bereits abgelaufen und kann nicht mehr pausiert werden.',
+    ],
+
 ];

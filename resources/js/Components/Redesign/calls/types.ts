@@ -1,3 +1,4 @@
+import type { RecordScopeKey } from "@/Hooks/useRecordScope";
 export type CallRecordingState = "playable" | "processing" | "expired" | "restricted" | "failed" | "none";
 
 /** One call, as App\Services\CallLog\CallLogService serialises it. */
@@ -98,5 +99,6 @@ export interface CallLogFilters {
     has_recording?: boolean;
     unlinked?: boolean;
     /** Mine / Team / All pill (crm.record-scope-pills); the server falls back to its own default. */
-    scope?: "mine" | "team" | "all";
+    /** The record scope pill; calls are only offered mine / team / all (the server checks). */
+    scope?: RecordScopeKey;
 }

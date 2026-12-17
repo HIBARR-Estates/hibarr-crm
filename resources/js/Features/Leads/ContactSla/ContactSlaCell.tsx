@@ -5,6 +5,7 @@ import { Icon } from "@/Components/Redesign";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import ClickToCallButton from "@/Components/ClickToCallButton";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import { leadCallPhones } from "@/lib/leadCallPhones";
 import type { Lead } from "@/Types/api/leads";
 import {
@@ -34,6 +35,8 @@ const PHASE_STYLE: Record<
     due_soon: { bg: T.AMBER_SOFT, border: T.AMBER_MID, color: T.AMBER },
     overdue: { bg: T.RED_SOFT, border: T.RED, color: T.RED },
     paused: { bg: T.SURFACE_2, border: T.BORDER, color: T.TEXT_MUTED },
+    manual_pause: { bg: T.SURFACE_2, border: T.BORDER, color: T.TEXT_MUTED },
+    scheduled: { bg: T.SURFACE_2, border: T.BORDER, color: T.TEXT_MUTED },
     met: { bg: T.GREEN_LIGHT, border: T.GREEN_MID, color: T.GREEN },
     met_late: { bg: T.AMBER_SOFT, border: T.AMBER_MID, color: T.AMBER },
 };
@@ -69,6 +72,7 @@ export default function ContactSlaCell({
     canCall,
 }: ContactSlaCellProps) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const sharedNow = useSharedNow();
     // The browser's clock may differ from the server's; the countdown follows the server's.
     const offset = useRef(0);
@@ -99,6 +103,8 @@ export default function ContactSlaCell({
         due_soon: formatClock(view.seconds),
         overdue: `${td("Overdue", { source: "en" })} ${formatClock(view.seconds)}`,
         paused: td("Paused", { source: "en" }),
+        manual_pause: `${t("pages.leads.sla.cell_on_hold")} ${formatClock(view.seconds)}`,
+        scheduled: t("pages.leads.sla.cell_starts_later"),
         met: `${td("Contacted in", { source: "en" })} ${formatDurationShort(view.seconds)}`,
         met_late: `${td("Contacted late", { source: "en" })} (${formatDurationShort(view.seconds)})`,
     }[view.phase];

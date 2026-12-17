@@ -994,6 +994,7 @@ return [
     'default' => 'По умолчанию',
     'designation' => 'Должность',
     'impersonation' => [
+        'oldEmployees' => 'Старая страница сотрудников',
         'allDepartments' => 'Все отделы',
         'allDesignations' => 'Все должности',
         'allRoles' => 'Все роли',
@@ -1021,6 +1022,7 @@ return [
     'pushNotification' => 'Push-уведомление',
     'remove' => 'Удалить',
     'settingsHub' => [
+        'oldSettings' => 'Старая страница настроек',
         'automationDesc' => 'Управление шаблонами писем и автоматизациями, которые запускаются по лидам, сделкам и встречам.',
         'comingSoon' => 'Скоро',
         'connected' => 'Подключено',

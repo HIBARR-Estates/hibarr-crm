@@ -149,6 +149,26 @@ return [
     ],
 
     'entries' => [
+        'lead-rm-scope-pill' => [
+            'title' => 'See the leads you\'re relationship manager for',
+            'summary' => 'A new pill above the Leads list shows only the leads you look after as relationship manager.',
+            'body' => 'When you are relationship manager for leads that someone else owns, choose Managed by me above the Leads list to see just those leads. The pill appears once you are relationship manager for at least one lead and your role lets you see more than the leads you added. If there are no pills above your list, they are not switched on for your account yet.',
+            'guide' => [
+                '1' => 'Open Leads.',
+                '2' => 'Choose Managed by me above the list.',
+                '3' => 'Open a lead to see how it is going.',
+            ],
+        ],
+        'lead-referrer-access' => [
+            'title' => 'Leads you referred, in your Leads list',
+            'summary' => 'Leads you referred now show in your Leads list, even when someone else owns them.',
+            'body' => 'When a lead is referred by you, it now appears in your Leads list under Referred by me, and is marked Referred by me in the list. You can open it to follow its progress. Editing it stays with its owner.',
+            'guide' => [
+                '1' => 'Open Leads.',
+                '2' => 'Choose Referred by me above the list to see only the leads you referred. If there are no pills above the list, your referred leads are in the list with the rest.',
+                '3' => 'Open a lead marked Referred by me.',
+            ],
+        ],
         'whats-new' => [
             'title' => "Introducing What's New",
             'summary' => 'One place to see what has been added to the CRM, how to use it, and a guided tour for each feature.',
@@ -316,6 +336,16 @@ return [
                 '1' => 'Open Settings, then Call Bridge, then the Audio tab.',
                 '2' => 'In All lines, pick a profile, set the gain and the switches, then click Save. To treat one line differently, click Override a line and change only what should differ.',
                 '3' => 'In Test recording, choose All lines or a line, click Record 10 s and speak, then use Play processed and Play raw microphone to compare. The recording stays in your browser.',
+            ],
+        ],
+        'lead-contact-timer-hold-after-hours' => [
+            'title' => 'Hold the contact timer, and out-of-hours response times',
+            'summary' => 'Pause a lead\'s contact timer when you are waiting on the client, and see when it starts for leads that arrive out of hours.',
+            'body' => 'Leads that arrive outside a channel\'s working hours can now have their own start time and response time, so the timer starts at a set time on the next working day instead of counting from the moment they came in. People with permission can also pause a running timer, with an optional reason, and resume it later. A paused timer keeps the time it had left and is not marked late.',
+            'guide' => [
+                '1' => 'Open a lead whose contact timer is running. If you are allowed to, click Pause timer, add a reason if you like, and click Pause.',
+                '2' => 'While it is paused, the banner shows who paused it and why. Click Resume timer when you are ready and the remaining time starts counting again.',
+                '3' => 'For a lead that arrived out of hours, the banner shows when the timer starts. Nothing counts down until then.',
             ],
         ],
     ],

@@ -45,6 +45,7 @@ trait BuildsVisibilitySchema
             $table->unsignedInteger('lead_owner')->nullable();
             $table->unsignedInteger('added_by')->nullable();
             $table->string('client_name')->nullable();
+            $table->unsignedInteger('referred_by_agent_id')->nullable();
             $table->softDeletes(); // Lead uses SoftDeletes; append-only for T03 queries
         });
 

@@ -140,6 +140,26 @@ return [
     ],
 
     'entries' => [
+        'lead-rm-scope-pill' => [
+            'title' => 'Leads, die Sie als Beziehungsmanager betreuen',
+            'summary' => 'Ein neuer Filter über der Lead-Liste zeigt nur die Leads, die Sie als Beziehungsmanager betreuen.',
+            'body' => 'Wenn Sie Beziehungsmanager für Leads sind, die jemand anderem gehören, wählen Sie über der Lead-Liste Von mir betreut, um nur diese Leads zu sehen. Der Filter erscheint, sobald Sie für mindestens einen Lead Beziehungsmanager sind und Ihre Rolle mehr als die von Ihnen angelegten Leads zeigt. Sehen Sie über Ihrer Liste keine Filter, sind sie für Ihr Konto noch nicht eingeschaltet.',
+            'guide' => [
+                '1' => 'Öffnen Sie Leads.',
+                '2' => 'Wählen Sie über der Liste Von mir betreut.',
+                '3' => 'Öffnen Sie einen Lead, um den Stand zu sehen.',
+            ],
+        ],
+        'lead-referrer-access' => [
+            'title' => 'Von Ihnen empfohlene Leads in Ihrer Lead-Liste',
+            'summary' => 'Von Ihnen empfohlene Leads erscheinen jetzt in Ihrer Lead-Liste, auch wenn sie jemand anderem gehören.',
+            'body' => 'Wenn ein Lead von Ihnen empfohlen wurde, erscheint er jetzt in Ihrer Lead-Liste unter Von mir empfohlen und ist dort entsprechend markiert. Sie können ihn öffnen und seinen Fortschritt verfolgen. Bearbeiten kann ihn weiterhin der Besitzer.',
+            'guide' => [
+                '1' => 'Öffnen Sie Leads.',
+                '2' => 'Wählen Sie über der Liste Von mir empfohlen, um nur die von Ihnen empfohlenen Leads zu sehen. Gibt es über der Liste keine Filter, stehen Ihre empfohlenen Leads mit den übrigen in der Liste.',
+                '3' => 'Öffnen Sie einen Lead, der mit Von mir empfohlen markiert ist.',
+            ],
+        ],
         'whats-new' => [
             'title' => 'Neu: die Seite „Neuigkeiten“',
             'summary' => 'Ein Ort, an dem Sie sehen, was im CRM neu ist, wie man es nutzt, und zu jeder Funktion eine geführte Tour.',
@@ -307,6 +327,16 @@ return [
                 '1' => 'Öffnen Sie Einstellungen, dann Call Bridge und den Tab Audio.',
                 '2' => 'Wählen Sie unter Alle Leitungen ein Profil, stellen Sie Verstärkung und Schalter ein und klicken Sie auf Speichern. Für eine abweichende Leitung klicken Sie auf Leitung überschreiben und ändern nur, was abweichen soll.',
                 '3' => 'Wählen Sie unter Testaufnahme Alle Leitungen oder eine Leitung, klicken Sie auf 10 s aufnehmen und sprechen Sie. Mit Bearbeitet abspielen und Unbearbeitetes Mikrofon abspielen vergleichen Sie. Die Aufnahme bleibt in Ihrem Browser.',
+            ],
+        ],
+        'lead-contact-timer-hold-after-hours' => [
+            'title' => 'Kontakt-Timer anhalten und Reaktionszeiten außerhalb der Arbeitszeiten',
+            'summary' => 'Halten Sie den Kontakt-Timer eines Leads an, wenn Sie auf den Kunden warten, und sehen Sie, wann er bei Leads außerhalb der Arbeitszeiten startet.',
+            'body' => 'Leads, die außerhalb der Arbeitszeiten eines Kanals eingehen, können jetzt eine eigene Startzeit und Reaktionszeit haben. Der Timer startet dann zu einer festen Uhrzeit am nächsten Arbeitstag und zählt nicht ab dem Eingang. Mit der nötigen Berechtigung können Sie einen laufenden Timer außerdem anhalten, optional mit Grund, und später fortsetzen. Ein angehaltener Timer behält seine Restzeit und gilt nicht als verspätet.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead mit laufendem Kontakt-Timer. Wenn Sie berechtigt sind, klicken Sie auf Timer anhalten, geben Sie optional einen Grund an und klicken Sie auf Anhalten.',
+                '2' => 'Solange der Timer angehalten ist, zeigt das Banner, wer ihn angehalten hat und warum. Klicken Sie auf Timer fortsetzen, dann läuft die Restzeit weiter.',
+                '3' => 'Bei einem Lead, der außerhalb der Arbeitszeiten eingegangen ist, zeigt das Banner, wann der Timer startet. Vorher läuft nichts ab.',
             ],
         ],
     ],
