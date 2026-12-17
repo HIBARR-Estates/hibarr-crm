@@ -21,7 +21,10 @@ import {
     LEAD_TOUR_ID,
     LEAD_TOUR_LABELS,
 } from "./config/leadTourSteps";
-import { resolveLifecycle } from "./adapters/lifecycleAdapter";
+import {
+    lifecycleFactsFrom,
+    resolveLifecycle,
+} from "./adapters/lifecycleAdapter";
 import { canEditLead } from "./adapters/leadEditAccess";
 import useRecordAccess from "@/Hooks/useRecordAccess";
 import { getDossierFieldValue } from "./adapters/dossierAdapter";
@@ -244,11 +247,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         [nav.setTab],
     );
 
-    const lifecycle = useMemo(
-        () => resolveLifecycle(lead, props.leadLifecycleStatuses),
-        [lead, props.leadLifecycleStatuses],
-    );
-
     const lifecycleStatuses = useMemo(
         () =>
             (props.leadLifecycleStatuses ?? []).map((status) => ({
@@ -281,6 +279,25 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         enabled: showQualification,
         seed: props.leadQualification ?? null,
     });
+
+    // The banner follows what the lead has, not only its status: no "Resume" without a run in progress, no
+    // "Open deal" without a deal, no "View answers" without answers.
+    const lifecycle = useMemo(
+        () =>
+            resolveLifecycle(
+                lead,
+                props.leadLifecycleStatuses,
+                lifecycleFactsFrom(deals.length, qualification),
+            ),
+        [
+            deals.length,
+            lead,
+            props.leadLifecycleStatuses,
+            qualification.phase,
+            qualification.current,
+            qualification.history,
+        ],
+    );
 
     // undefined until the tab is opened, so the pill stays hidden rather than
     // reading 0 for a lead whose exposes have never been loaded.

@@ -1,12 +1,17 @@
 import { Icon } from "@/Components/Redesign";
 import ProgressRing from "@/Components/Redesign/primitives/ProgressRing";
 import { useTd } from "@/Hooks/useDynamicTranslation";
-import { LIFECYCLE_BANNER_CONFIG } from "../../config/lifecycleBanners";
+import {
+    LIFECYCLE_BANNER_CONFIG,
+    type LifecycleBannerConfig,
+} from "../../config/lifecycleBanners";
 import type { LeadBannerMode } from "../../types";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface LifecycleBannerProps {
     mode: LeadBannerMode;
+    /** The resolved banner (`lifecycle.banner`); falls back to the mode's default config. */
+    banner?: LifecycleBannerConfig;
     statusLabel: string;
     statusKey: string;
     firstName: string;
@@ -24,6 +29,7 @@ interface LifecycleBannerProps {
 
 export default function LifecycleBanner({
     mode,
+    banner,
     statusLabel,
     statusKey,
     firstName,
@@ -38,7 +44,7 @@ export default function LifecycleBanner({
     onViewAnswers,
 }: LifecycleBannerProps) {
     const { td } = useTd();
-    const config = LIFECYCLE_BANNER_CONFIG[mode];
+    const config = banner ?? LIFECYCLE_BANNER_CONFIG[mode];
     const hint = description ?? "";
     const primaryLabel = busy
         ? td("Starting…", { source: "en" })
@@ -164,9 +170,11 @@ export default function LifecycleBanner({
                         }}
                     >
                         {td(statusLabel, { source: "en" })} —{" "}
-                        {dealCount > 1
-                            ? td("deals linked from qualification", { source: "en" })
-                            : td("deal linked from qualification", { source: "en" })}
+                        {dealCount === 0
+                            ? td("no deal linked yet", { source: "en" })
+                            : dealCount > 1
+                              ? td("deals linked from qualification", { source: "en" })
+                              : td("deal linked from qualification", { source: "en" })}
                         {dealCount > 0
                             ? ` (${dealCount})`
                             : ""}

@@ -54,6 +54,13 @@ export default function NextBestStepBar({
                         : undefined,
                 };
             case "converted":
+                if (dealCount === 0) {
+                    return {
+                        title: t(`${base}.c0_title`),
+                        hint: t(`${base}.c0_hint`),
+                        primary: t(`${base}.create_deal`),
+                    };
+                }
                 return {
                     title: t(`${base}.c_title`),
                     hint:
