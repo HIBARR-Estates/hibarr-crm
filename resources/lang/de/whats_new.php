@@ -407,5 +407,23 @@ return [
                 '2' => 'Nutzen Sie die Sortierpfeile neben Berater und Erstellt. Zeilenaktionen finden Sie im Menü am Ende jeder Zeile.',
             ],
         ],
+        'offers-table-v2' => [
+            'title' => 'Angebotsliste ohne seitliches Scrollen',
+            'summary' => 'Die Angebotsliste passt jetzt auf Ihren Bildschirm, mit gebündelten Angaben zu Bauträger, Wert und Nutzung.',
+            'body' => 'Die Angebotsliste hat fünf Spalten plus Menü statt neun, sodass Sie nicht mehr seitlich scrollen müssen. Der Bauträger steht unter dem Angebotsnamen, Wert und Obergrenze unter dem Typ, und Einheitentypen und Anwendungen teilen sich die Spalte Nutzung. Anzeigen, Bearbeiten und Löschen finden Sie im Menü am Ende jeder Zeile.',
+            'guide' => [
+                '1' => 'Öffnen Sie Angebote. Jede Zeile zeigt das Angebot mit Bauträger, den Typ mit Wert und Obergrenze, die Nutzung, den Zeitraum und einen Schalter für Aktiv.',
+                '2' => 'Mit dem Schalter schalten Sie ein Angebot ein oder aus. Im Menü am Zeilenende finden Sie Anzeigen, Bearbeiten und Löschen (Löschen nur bei inaktiven Angeboten).',
+            ],
+        ],
+        'developers-table-v2' => [
+            'title' => 'Bauträger- und Projekttabellen ohne seitliches Scrollen',
+            'summary' => 'Bauprojekte sowie die Projekte und Angebote eines Bauträgers passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Die Liste der Bauprojekte hat vier Spalten plus Menü statt acht, die Projekttabelle eines Bauträgers vier und seine Angebotstabelle drei. Standort, Status und Preis stehen gebündelt beim Projekt, die Aktionen im Menü am Ende jeder Zeile.',
+            'guide' => [
+                '1' => 'Öffnen Sie Objekte und den Reiter Bauprojekte oder öffnen Sie einen Bauträger. Jede Projektzeile zeigt den Namen mit Referenz, den Standort, den Status mit dem Startpreis und den Bestand.',
+                '2' => 'Im Menü am Zeilenende können Sie ein Projekt anzeigen, bearbeiten, das Exposé einrichten oder löschen.',
+            ],
+        ],
     ],
 ];

@@ -59,6 +59,10 @@ return [
         // columns plus the menu, no sideways scrolling.
         'crm.properties-table-v2',
         'crm.agents-table-v2',
+        // Offers list and the Developers area (construction projects, a developer's projects and offers) in the v2
+        // table style: no sideways scrolling.
+        'crm.offers-table-v2',
+        'crm.developers-table-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
         'crm.expose-share-links',
@@ -165,5 +169,7 @@ return [
         'crm.tasks-table-v2' => true,
         'crm.properties-table-v2' => true,
         'crm.agents-table-v2' => true,
+        'crm.offers-table-v2' => true,
+        'crm.developers-table-v2' => true,
     ],
 ];
