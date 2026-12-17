@@ -322,6 +322,35 @@ class TaskService
     }
 
     /**
+     * Replace a task's assignees and nothing else (the assignee pencil on the v2 Tasks list).
+     *
+     * Same side effects as an assignee change through updateTask(): activity log entry, "task updated"
+     * notification and reminder sync, but no other column is rewritten, so it cannot revert a concurrent
+     * edit made elsewhere. Returns whether the set of assignees actually changed.
+     *
+     * @param  list<int>  $assigneeIds
+     */
+    public function syncAssignees(Task $task, array $assigneeIds, ?User $user = null): bool
+    {
+        $user = $user ?? auth()->user();
+        $assigneeIds = collect($assigneeIds)->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+
+        $previous = $task->users()->pluck('users.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+
+        if ($previous === $assigneeIds) {
+            return false;
+        }
+
+        $task->users()->sync($assigneeIds);
+        $this->logTaskActivity($task->id, $user ? $user->id : user()->id, 'assigneeActivity', $task->board_column_id);
+
+        app(TaskLifecycleNotificationService::class)->notifyUpdated($task, $user?->id);
+        app(TaskReminderSync::class)->syncFromTask($task->fresh(['users', 'boardColumn', 'createBy', 'addedByUser']));
+
+        return true;
+    }
+
+    /**
      * Delete a task.
      * 
      * @param Task $task

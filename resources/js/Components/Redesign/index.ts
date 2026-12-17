@@ -114,4 +114,6 @@ export { default as TagOverflow } from "./table/TagOverflow";
 export { default as RowEditButton } from "./table/RowEditButton";
 export { default as RowAgentEdit } from "./table/RowAgentEdit";
 export type { RowAgent } from "./table/RowAgentEdit";
+export { default as RowPeopleEdit } from "./table/RowPeopleEdit";
+export type { RowPerson } from "./table/RowPeopleEdit";
 export { showUndoToast, dismissUndoToast } from "./table/undoToast";

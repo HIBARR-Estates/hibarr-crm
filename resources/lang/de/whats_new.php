@@ -379,5 +379,15 @@ return [
                 '3' => 'Der Stift erscheint nur für Personen, die den Deal neu zuweisen dürfen, und nicht bei gesperrten Deals.',
             ],
         ],
+        'tasks-table-v2' => [
+            'title' => 'Aufgabenliste ohne seitliches Scrollen',
+            'summary' => 'Die Aufgabenliste passt jetzt auf Ihren Bildschirm, und Sie ändern Status und Zuständige direkt in der Zeile.',
+            'body' => 'Die Aufgabenliste hat vier Spalten plus Menü statt sieben, sodass Sie nicht mehr seitlich scrollen müssen. Der zugehörige Lead oder Deal bleibt unter dem Titel, das Erstellungsdatum steht unter dem Fälligkeitsdatum und die zuweisende Person unter den Zuständigen. Der Status ist ein Dropdown in der Zeile, und mit dem kleinen Stift neben den Zuständigen wählen Sie mehrere Personen auf einmal.',
+            'guide' => [
+                '1' => 'Öffnen Sie Aufgaben in der Listenansicht. Jede Zeile zeigt die Aufgabe mit Lead oder Deal, den Status, das Fälligkeitsdatum und die Zuständigen.',
+                '2' => 'Um den Status zu ändern, klicken Sie darauf und wählen einen anderen. Die Änderung wird sofort gespeichert, und die Meldung hat eine Schaltfläche Rückgängig.',
+                '3' => 'Um die Zuständigen zu ändern, fahren Sie mit der Maus über die Zeile und klicken auf den kleinen Stift neben den Zuständigen. Haken Sie die Personen an und klicken Sie auf Fertig. Eine Aufgabe behält immer mindestens eine zuständige Person. Der Stift erscheint nur für Personen, die die Aufgabe bearbeiten dürfen.',
+            ],
+        ],
     ],
 ];
