@@ -30,7 +30,7 @@ interface GoalPanelProps {
     busy: boolean;
     onAction: (action: LeadMissionCtaAction) => void;
     /** Deals linked to the lead. A converted lead with none is pointed at creating one. */
-    dealCount?: number;
+    dealCount: number;
     /** Set while a consultation booking from the wrap-up is pending (canvas L7-26). */
     booking?: BookingPending | null;
     nowMs: number;
@@ -49,7 +49,7 @@ interface Step {
  * reactivate. While a qualification runs, its questions are listed with
  * the ones already answered ticked.
  */
-export default function GoalPanel({ lead, lifecycle, qualification, busy, onAction, dealCount = 0, booking, nowMs, timeZone }: GoalPanelProps) {
+export default function GoalPanel({ lead, lifecycle, qualification, busy, onAction, dealCount, booking, nowMs, timeZone }: GoalPanelProps) {
     const { t, locale } = useTranslation();
     const { td } = useTd();
     const mode = lifecycle.bannerMode;

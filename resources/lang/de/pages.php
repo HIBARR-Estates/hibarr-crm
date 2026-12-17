@@ -538,7 +538,7 @@ return [
             'c_hint_one' => '1 Deal aus der Qualifizierung verknüpft',
             'c_hint_many' => '{{count}} Deals aus der Qualifizierung verknüpft',
             'c_none_title' => 'Noch kein Deal',
-            'c_none_hint' => 'Dieser Lead ist konvertiert, hat aber keinen verknüpften Deal. Erstelle einen, um weiterzumachen.',
+            'c_none_hint' => 'Dieser Lead ist konvertiert, hat aber keinen verknüpften Deal. Erstellen Sie einen, um weiterzumachen.',
             'n_title' => 'Qualifizierung starten',
             'n_hint' => 'Zurückgestellt. Starten Sie, sobald der Lead sprechen möchte.',
             'x_title' => 'Lead abgeschlossen',
