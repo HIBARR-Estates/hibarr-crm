@@ -200,7 +200,9 @@ export default function LeadOwnerCard({
                 aria-expanded={open}
                 aria-label={
                     ownerName
-                        ? `${td("Lead owner", { source: "en" })}: ${ownerName}`
+                        ? `${td("Lead owner", { source: "en" })}: ${
+                              ownerIsYou ? t("pages.leads.owner_you") : ownerName
+                          }`
                         : td("Assign owner", { source: "en" })
                 }
                 onClick={() => setOpen((value) => !value)}
