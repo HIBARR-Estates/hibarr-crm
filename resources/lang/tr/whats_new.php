@@ -389,5 +389,23 @@ return [
                 '3' => 'Atananları değiştirmek için satırın üzerine gelin ve atananların yanındaki küçük kaleme tıklayın. Kişileri işaretleyip Tamam\'a tıklayın. Bir görevde her zaman en az bir atanan kalır. Kalem yalnızca görevi düzenleme yetkisi olan kişilere görünür.',
             ],
         ],
+        'properties-table-v2' => [
+            'title' => 'Yana kaydırmadan Mülk listesi',
+            'summary' => 'Mülk listesi artık ekranınıza sığıyor; tür, satış türü, durum ve görünürlük bir arada.',
+            'body' => 'Mülk listesi (liste görünümü) on yerine altı sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. Tür ve satış türü tek sütunu, durum ve görünürlük başka bir sütunu paylaşıyor; proje ise mülkün altında görünüyor. Kart görünümü değişmedi.',
+            'guide' => [
+                '1' => 'Mülkler sayfasını açın ve liste görünümünü seçin. Her satır mülkü referansı ve projesiyle, türü satış türüyle, konumu, fiyatı ve durumu görünürlüğüyle gösterir.',
+                '2' => 'Mülk, Fiyat ve Oluşturulma başlıklarındaki sıralama oklarını kullanın. Satır işlemleri her satırın sonundaki menüdedir.',
+            ],
+        ],
+        'agents-table-v2' => [
+            'title' => 'Yana kaydırmadan Danışman listesi',
+            'summary' => 'Danışman listesi artık ekranınıza sığıyor; iletişim bilgileri adın altında.',
+            'body' => 'Danışman listesi yedi yerine beş sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. E-posta ve telefon numarası danışmanın adının altında, kategori ise etiket olarak görünüyor.',
+            'guide' => [
+                '1' => 'Danışmanlar sayfasını açın. Her satır danışmanı e-postası ve telefonuyla, kategoriyi, durumu, fırsat sayısını ve oluşturulma tarihini gösterir.',
+                '2' => 'Danışman ve Oluşturulma yanındaki sıralama oklarını kullanın. Satır işlemleri her satırın sonundaki menüdedir.',
+            ],
+        ],
     ],
 ];

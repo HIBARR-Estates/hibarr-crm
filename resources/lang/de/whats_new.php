@@ -389,5 +389,23 @@ return [
                 '3' => 'Um die Zuständigen zu ändern, fahren Sie mit der Maus über die Zeile und klicken auf den kleinen Stift neben den Zuständigen. Haken Sie die Personen an und klicken Sie auf Fertig. Eine Aufgabe behält immer mindestens eine zuständige Person. Der Stift erscheint nur für Personen, die die Aufgabe bearbeiten dürfen.',
             ],
         ],
+        'properties-table-v2' => [
+            'title' => 'Objektliste ohne seitliches Scrollen',
+            'summary' => 'Die Objektliste passt jetzt auf Ihren Bildschirm, mit gebündelten Angaben zu Typ, Vermarktung, Status und Sichtbarkeit.',
+            'body' => 'Die Objektliste (Listenansicht) hat sechs Spalten plus Menü statt zehn, sodass Sie nicht mehr seitlich scrollen müssen. Typ und Vermarktungsart teilen sich eine Spalte, Status und Sichtbarkeit eine weitere, und das Projekt steht unter dem Objekt. Die Kachelansicht bleibt unverändert.',
+            'guide' => [
+                '1' => 'Öffnen Sie Objekte und wählen Sie die Listenansicht. Jede Zeile zeigt das Objekt mit Referenz und Projekt, den Typ mit der Vermarktungsart, den Standort, den Preis sowie den Status mit der Sichtbarkeit.',
+                '2' => 'Nutzen Sie die Sortierpfeile in den Spalten Objekt, Preis und Erstellt. Zeilenaktionen finden Sie im Menü am Ende jeder Zeile.',
+            ],
+        ],
+        'agents-table-v2' => [
+            'title' => 'Berater-Liste ohne seitliches Scrollen',
+            'summary' => 'Die Beraterliste passt jetzt auf Ihren Bildschirm, mit den Kontaktdaten unter dem Namen.',
+            'body' => 'Die Beraterliste hat fünf Spalten plus Menü statt sieben, sodass Sie nicht mehr seitlich scrollen müssen. E-Mail und Telefonnummer stehen unter dem Namen des Beraters, und die Kategorie erscheint als Tag.',
+            'guide' => [
+                '1' => 'Öffnen Sie Berater. Jede Zeile zeigt den Berater mit E-Mail und Telefon, die Kategorie, den Status, die Anzahl der Deals und das Erstellungsdatum.',
+                '2' => 'Nutzen Sie die Sortierpfeile neben Berater und Erstellt. Zeilenaktionen finden Sie im Menü am Ende jeder Zeile.',
+            ],
+        ],
     ],
 ];

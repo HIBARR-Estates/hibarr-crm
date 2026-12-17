@@ -19,7 +19,28 @@ import CompletionDot from "@/Components/Redesign/primitives/CompletionDot";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 
 /** Helper: is this row a virtual unit type (not a real property)? */
-const isUnitType = (record: Property) => record._source === "unit_type";
+export const isUnitType = (record: Property) => record._source === "unit_type";
+
+/** The price of a property as text with its currency symbol ("€185,000"). Shared by the legacy and v2 tables. */
+export const formatPropertyPrice = (
+    record: Property,
+    price: unknown,
+    currencies: any[],
+    defaultCurrencyCode: string | null | undefined,
+    defaultCurrencySymbol: string | null | undefined,
+): string => {
+    const storedCurrency = storedPriceCurrency(record);
+    const { amount, currency } = parsePropertyPrice(
+        price as never,
+        storedCurrency || defaultCurrencyCode || "TRY",
+    );
+    const displayCurrency = storedCurrency || currency;
+    const symbol =
+        currencies.find((c: any) => c?.currency_code === displayCurrency)
+            ?.currency_symbol ||
+        currencySymbolForCode(displayCurrency, defaultCurrencySymbol || "");
+    return formatCurrencyWithSymbol(amount, symbol);
+};
 
 export const PROPERTY_TABLE_COLUMNS = (
     actionItems?: (item: Property) => MenuProps["items"],
@@ -149,32 +170,22 @@ export const PROPERTY_TABLE_COLUMNS = (
         dataIndex: "price",
         key: "price",
         width: 120,
-        render: (price: any, record: Property) => {
-            const storedCurrency = storedPriceCurrency(record);
-            const { amount, currency } = parsePropertyPrice(
-                price,
-                storedCurrency || defaultCurrencyCode || "TRY",
-            );
-            const displayCurrency = storedCurrency || currency;
-            const symbol =
-                currencies.find((c: any) => c?.currency_code === displayCurrency)
-                    ?.currency_symbol ||
-                currencySymbolForCode(
-                    displayCurrency,
-                    defaultCurrencySymbol || "",
-                );
-
-            return (
-                <div className="font-medium">
-                    {formatCurrencyWithSymbol(amount, symbol)}
-                    {record.sale_type === "rent" && (
-                        <span className="text-xs text-gray-500">
-                            {t("pages.properties.table.per_month")}
-                        </span>
-                    )}
-                </div>
-            );
-        },
+        render: (price: any, record: Property) => (
+            <div className="font-medium">
+                {formatPropertyPrice(
+                    record,
+                    price,
+                    currencies,
+                    defaultCurrencyCode,
+                    defaultCurrencySymbol,
+                )}
+                {record.sale_type === "rent" && (
+                    <span className="text-xs text-gray-500">
+                        {t("pages.properties.table.per_month")}
+                    </span>
+                )}
+            </div>
+        ),
     },
     // {
     //     title: "Project",
