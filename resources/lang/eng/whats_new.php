@@ -378,5 +378,15 @@ return [
                 '3' => 'To sort by when a lead was added, use the sort arrows next to Added in the Lead header. The added date also shows when you hover over a lead.',
             ],
         ],
+        'deals-table-v2' => [
+            'title' => 'Deals list without sideways scrolling',
+            'summary' => 'The Deals list now fits your screen, and you can change a deal\'s agent right from the row.',
+            'body' => 'The Deals list has five columns plus a menu instead of eight, so you no longer scroll sideways. The deal, its contact and phone sit together, Stage and Source share a column, and Updated and Created share another. The agent shows as plain text with a small pencil: click it to pick another agent, and the row updates at once.',
+            'guide' => [
+                '1' => 'Open Deals. Each row shows the deal with its contact and phone, then the stage with the source, the value, the agent with the deal watchers, and when it was updated.',
+                '2' => 'To change the agent, hover over the row and click the small pencil next to the agent. Search, pick an agent or Unassigned, and the change saves at once. Click Undo in the message if it was a mistake.',
+                '3' => 'The pencil only shows for people who may reassign the deal, and not for locked deals.',
+            ],
+        ],
     ],
 ];

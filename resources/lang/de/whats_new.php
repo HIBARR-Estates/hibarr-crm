@@ -369,5 +369,15 @@ return [
                 '3' => 'Um nach dem Hinzufügedatum zu sortieren, nutzen Sie die Sortierpfeile neben Hinzugefügt in der Spalte Lead. Das Datum erscheint auch, wenn Sie mit der Maus über einen Lead fahren.',
             ],
         ],
+        'deals-table-v2' => [
+            'title' => 'Deals-Liste ohne seitliches Scrollen',
+            'summary' => 'Die Deals-Liste passt jetzt auf Ihren Bildschirm, und Sie können den Berater eines Deals direkt in der Zeile ändern.',
+            'body' => 'Die Deals-Liste hat fünf Spalten plus Menü statt acht, sodass Sie nicht mehr seitlich scrollen müssen. Deal, Kontakt und Telefon stehen zusammen, Phase und Quelle teilen sich eine Spalte, ebenso Aktualisiert und Erstellt. Der Berater erscheint als Text mit einem kleinen Stift: Klicken Sie darauf, um einen anderen Berater zu wählen, die Zeile aktualisiert sich sofort.',
+            'guide' => [
+                '1' => 'Öffnen Sie Deals. Jede Zeile zeigt den Deal mit Kontakt und Telefon, dann die Phase mit der Quelle, den Wert, den Berater mit den Beobachtern und wann der Deal zuletzt aktualisiert wurde.',
+                '2' => 'Um den Berater zu ändern, fahren Sie mit der Maus über die Zeile und klicken Sie auf den kleinen Stift neben dem Berater. Suchen Sie, wählen Sie einen Berater oder Nicht zugewiesen, die Änderung wird sofort gespeichert. Klicken Sie in der Meldung auf Rückgängig, falls es ein Versehen war.',
+                '3' => 'Der Stift erscheint nur für Personen, die den Deal neu zuweisen dürfen, und nicht bei gesperrten Deals.',
+            ],
+        ],
     ],
 ];

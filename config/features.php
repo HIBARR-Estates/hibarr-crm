@@ -49,6 +49,9 @@ return [
         // Leads list in the v2 table style: six columns that fit without sideways scrolling (Lead with
         // temperature, Next step with time to contact, Category · Source, Status, Owner).
         'crm.leads-table-v2',
+        // Deals list in the v2 table style: five columns plus the menu, no sideways scrolling, and the agent
+        // changeable from the row (pencil + popover, Undo toast).
+        'crm.deals-table-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
         'crm.expose-share-links',
@@ -151,5 +154,6 @@ return [
         'crm.deal-view-redesign' => true,
         'crm.whats-new' => true,
         'crm.leads-table-v2' => true,
+        'crm.deals-table-v2' => true,
     ],
 ];

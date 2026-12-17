@@ -369,5 +369,15 @@ return [
                 '3' => 'Eklenme tarihine göre sıralamak için Müşteri başlığında Eklenme yanındaki sıralama oklarını kullanın. Tarih, bir kaydın üzerine geldiğinizde de görünür.',
             ],
         ],
+        'deals-table-v2' => [
+            'title' => 'Yana kaydırmadan Fırsat listesi',
+            'summary' => 'Fırsat listesi artık ekranınıza sığıyor ve bir fırsatın danışmanını doğrudan satırdan değiştirebilirsiniz.',
+            'body' => 'Fırsat listesi sekiz yerine beş sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. Fırsat, kişi ve telefon bir arada duruyor, Aşama ve Kaynak tek sütunu, Güncellenme ve Oluşturulma da başka bir sütunu paylaşıyor. Danışman düz metin ve küçük bir kalem olarak görünür: kalemi tıklayarak başka bir danışman seçin, satır hemen güncellenir.',
+            'guide' => [
+                '1' => 'Fırsatlar sayfasını açın. Her satır fırsatı kişisi ve telefonuyla, ardından aşamayı kaynakla birlikte, değeri, danışmanı izleyicilerle ve son güncellenme zamanını gösterir.',
+                '2' => 'Danışmanı değiştirmek için satırın üzerine gelin ve danışmanın yanındaki küçük kaleme tıklayın. Arayın, bir danışman ya da Atanmamış seçin; değişiklik hemen kaydedilir. Yanlışlıkla olduysa mesajdaki Geri al düğmesine tıklayın.',
+                '3' => 'Kalem yalnızca fırsatı yeniden atama yetkisi olan kişilere görünür ve kilitli fırsatlarda görünmez.',
+            ],
+        ],
     ],
 ];
