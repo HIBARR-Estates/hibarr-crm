@@ -416,5 +416,23 @@ return [
                 '2' => 'Use the sort arrows next to Agent and Created. Row actions are in the menu at the end of each row.',
             ],
         ],
+        'offers-table-v2' => [
+            'title' => 'Offers list without sideways scrolling',
+            'summary' => 'The Offers list now fits your screen, with the developer, value and usage grouped.',
+            'body' => 'The Offers list has five columns plus a menu instead of nine, so you no longer scroll sideways. The developer sits under the offer name, the value and cap under the type, and the unit types and applications share a Usage column. View, edit and delete are in the menu at the end of each row.',
+            'guide' => [
+                '1' => 'Open Offers. Each row shows the offer with its developer, the type with its value and cap, the usage, the date range and an Active switch.',
+                '2' => 'Use the switch to turn an offer on or off. Click the menu at the end of the row for View, Edit and Delete (Delete only shows for inactive offers).',
+            ],
+        ],
+        'developers-table-v2' => [
+            'title' => 'Developer and project tables without sideways scrolling',
+            'summary' => 'Construction projects and a developer\'s projects and offers now fit your screen.',
+            'body' => 'The Construction Projects list has four columns plus a menu instead of eight, a developer\'s project table has four, and its offers table has three. The location, status and price are grouped under the project, and the actions are in the menu at the end of each row.',
+            'guide' => [
+                '1' => 'Open Properties and the Construction Projects tab, or open a developer. Each project row shows the name with its reference, the location, the status with the starting price, and the inventory.',
+                '2' => 'Use the menu at the end of the row to view, edit, set up the expose or delete a project.',
+            ],
+        ],
     ],
 ];

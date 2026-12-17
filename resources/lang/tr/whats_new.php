@@ -407,5 +407,23 @@ return [
                 '2' => 'Danışman ve Oluşturulma yanındaki sıralama oklarını kullanın. Satır işlemleri her satırın sonundaki menüdedir.',
             ],
         ],
+        'offers-table-v2' => [
+            'title' => 'Yatay kaydırmasız teklif listesi',
+            'summary' => 'Teklif listesi artık ekranınıza sığıyor; geliştirici, değer ve kullanım bir arada.',
+            'body' => 'Teklif listesi dokuz yerine beş sütun ve bir menüden oluşuyor, bu nedenle yana kaydırmanız gerekmiyor. Geliştirici teklif adının altında, değer ve üst sınır türün altında yer alır; birim tipleri ve uygulamalar Kullanım sütununu paylaşır. Görüntüle, düzenle ve sil işlemleri her satırın sonundaki menüdedir.',
+            'guide' => [
+                '1' => 'Teklifler sayfasını açın. Her satırda teklif ve geliştiricisi, tür ile değer ve üst sınır, kullanım, tarih aralığı ve Aktif anahtarı görünür.',
+                '2' => 'Anahtarla bir teklifi açıp kapatabilirsiniz. Satır sonundaki menüden Görüntüle, Düzenle ve Sil işlemlerine ulaşırsınız (Sil yalnızca pasif tekliflerde görünür).',
+            ],
+        ],
+        'developers-table-v2' => [
+            'title' => 'Yatay kaydırmasız geliştirici ve proje tabloları',
+            'summary' => 'İnşaat projeleri ile bir geliştiricinin projeleri ve teklifleri artık ekranınıza sığıyor.',
+            'body' => 'İnşaat Projeleri listesi sekiz yerine dört sütun ve bir menüden oluşuyor; bir geliştiricinin proje tablosu dört, teklif tablosu üç sütundan oluşuyor. Konum, durum ve fiyat projenin altında toplanır, işlemler her satırın sonundaki menüdedir.',
+            'guide' => [
+                '1' => 'Mülkler sayfasında İnşaat Projeleri sekmesini veya bir geliştiriciyi açın. Her proje satırında ad ve referans, konum, durum ile başlangıç fiyatı ve stok görünür.',
+                '2' => 'Satır sonundaki menüden projeyi görüntüleyebilir, düzenleyebilir, expose ayarını yapabilir veya silebilirsiniz.',
+            ],
+        ],
     ],
 ];
