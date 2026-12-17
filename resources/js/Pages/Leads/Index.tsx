@@ -205,6 +205,18 @@ const Index = ({
         pageProps as { lastContacts?: Record<number, LeadLastContact> }
     ).lastContacts;
     const leadsOnly = showLastContacted ? ["leads", "lastContacts"] : ["leads"];
+    // Safety net for any reload that changes the rows without asking for `lastContacts` (search, filters,
+    // saving a lead): when a row has no entry once the first load has landed, fetch it once for these rows.
+    const askedLastContacts = useRef<string>("");
+    useEffect(() => {
+        if (!showLastContacted || !lastContacts) return;
+        const missing = leads.data.filter((row) => !lastContacts[row.id]);
+        if (missing.length === 0) return;
+        const signature = leads.data.map((row) => row.id).join(",");
+        if (askedLastContacts.current === signature) return;
+        askedLastContacts.current = signature;
+        router.reload({ only: ["lastContacts"] });
+    }, [showLastContacted, lastContacts, leads.data]);
     const useFilterV2 =
         pageProps.featureFlags?.["crm.leads-filter-v2"] === true;
     const showProductTour =
@@ -851,7 +863,7 @@ const Index = ({
             <SaveLeadModal
                 open={["add", "edit"].includes(action ?? "")}
                 onClose={handleClose}
-                reloadKeys={["leads"]}
+                reloadKeys={leadsOnly}
                 lead={lead}
                 setLead={(lead) => {
                     if (lead) handleEditLead(lead);
