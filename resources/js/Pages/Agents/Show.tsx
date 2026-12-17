@@ -18,7 +18,7 @@ import {
     MailOutlined,
     PhoneOutlined,
 } from "@ant-design/icons";
-import { Link, router } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import useTranslation from "@/Hooks/useTranslation";
 import usePartnerReferralCommissionFlag from "@/Hooks/usePartnerReferralCommissionFlag";
 import { useCompanyCurrency } from "@/Pages/Leads/Redesign/adapters/currencyAdapter";
@@ -30,6 +30,8 @@ import UserIndicator from "@/Components/UserIndicator";
 import SaveAgentModal from "@/Features/Agents/SaveAgentModal";
 import DeleteAgent from "@/Features/Agents/DeleteAgent";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 const Show = ({
     pageTitle,
@@ -40,6 +42,8 @@ const Show = ({
 }: AgentShowProps) => {
     const { t } = useTranslation();
     const { td } = useTd();
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.tab-tables-v2"] === true;
     const referralCommissionEnabled = usePartnerReferralCommissionFlag();
     const currency = useCompanyCurrency();
     const referralTerms = describeReferralTerms(
@@ -163,8 +167,75 @@ const Show = ({
                             dataSource={deals}
                             rowKey="id"
                             size="small"
-                            scroll={{ x: "max-content" }}
-                            columns={[
+                            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            scroll={tableV2 ? undefined : { x: "max-content" }}
+                            columns={tableV2 ? [
+                                {
+                                    title: td("Deal Name", { source: "en" }),
+                                    key: "name",
+                                    width: "34%",
+                                    onHeaderCell: () => v2HeaderCell(),
+                                    onCell: () => v2BodyCell(),
+                                    render: (_: any, record: any) => (
+                                        <Link
+                                            href={route("deals.show", record.id)}
+                                            className="block font-semibold line-clamp-2"
+                                            style={{ fontSize: 14, color: T.NAVY }}
+                                            title={record.name}
+                                        >
+                                            {record.name}
+                                        </Link>
+                                    ),
+                                },
+                                {
+                                    title: `${td("Stage", { source: "en" })} · ${td("Pipeline", { source: "en" })}`,
+                                    key: "stage",
+                                    width: "28%",
+                                    onHeaderCell: () => v2HeaderCell(),
+                                    onCell: () => v2BodyCell(),
+                                    render: (_: any, record: any) => (
+                                        <div className="min-w-0">
+                                            <div className="truncate" style={{ fontSize: 13, color: T.TEXT }}>
+                                                {record.lead_stage?.name ?? "—"}
+                                            </div>
+                                            <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                                                {record.pipeline?.name ?? "—"}
+                                            </div>
+                                        </div>
+                                    ),
+                                },
+                                {
+                                    title: <span className="flex justify-end">{td("Value", { source: "en" })}</span>,
+                                    key: "value",
+                                    width: "20%",
+                                    onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+                                    onCell: () => v2BodyCell({ textAlign: "right" }),
+                                    render: (_: any, record: any) =>
+                                        record.value != null ? (
+                                            <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                                                {record.value.toLocaleString()}
+                                            </span>
+                                        ) : (
+                                            <span style={{ color: T.TEXT_HINT }}>—</span>
+                                        ),
+                                },
+                                {
+                                    title: td("Created", { source: "en" }),
+                                    key: "created_at",
+                                    width: "18%",
+                                    onHeaderCell: () => v2HeaderCell(),
+                                    onCell: () => v2BodyCell(),
+                                    render: (_: any, record: any) =>
+                                        record.created_at ? (
+                                            <span style={{ fontSize: 13, color: T.TEXT }}>
+                                                {formatCompanyDate(record.created_at)}
+                                            </span>
+                                        ) : (
+                                            <span style={{ color: T.TEXT_HINT }}>—</span>
+                                        ),
+                                },
+                            ] : [
                                 {
                                     title: td("Deal Name", { source: "en" }),
                                     dataIndex: "name",

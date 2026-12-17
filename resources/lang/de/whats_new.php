@@ -452,5 +452,14 @@ return [
                 '2' => 'Im Menü am Zeilenende finden Sie Anzeigen, Bearbeiten und Löschen.',
             ],
         ],
+        'tab-tables-v2' => [
+            'title' => 'Deal- und Lead-Reiter ohne seitliches Scrollen',
+            'summary' => 'Die Tabellen in den Deal-, Lead- und Berater-Seiten passen jetzt auf Ihren Bildschirm.',
+            'body' => 'Die Tabellen in den Reitern Nachfassen, Angebote, Verlauf, DSGVO, Empfehlungen und Rabatte eines Deals, den Reitern Nachfassen und Deals eines Leads sowie dem Reiter Deals eines Beraters haben jetzt weniger Spalten, sodass Sie nicht mehr seitlich scrollen müssen. Zusammengehörige Angaben stehen beieinander, etwa die Terminart unter dem Datum, das Ausstellungsdatum unter der Angebotsnummer und der Benutzer mit dem Datum im Verlauf.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Deal, Lead oder Berater und wechseln Sie in einen der Reiter. Jede Zeile bündelt zusammengehörige Angaben in einer Zelle.',
+                '2' => 'Zeilenaktionen finden Sie im Menü am Zeilenende, und der Link zum Beitreten bleibt bei Terminen sichtbar.',
+            ],
+        ],
     ],
 ];

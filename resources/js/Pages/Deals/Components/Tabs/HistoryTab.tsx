@@ -8,6 +8,9 @@ import dayjs from "dayjs";
 import { formatCompanyDate, formatCompanyTime } from "@/lib/companyDateTime";
 import UserIndicator from "@/Components/UserIndicator";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { usePage } from "@inertiajs/react";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props {
     deal: Deal;
@@ -18,6 +21,8 @@ const HISTORY_PAGE_SIZE = 15;
 
 export default function HistoryTab({ deal, histories }: Props) {
     const { td } = useTd();
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.tab-tables-v2"] === true;
     const [page, setPage] = useState(1);
 
     const pagedHistories = useMemo(
@@ -34,7 +39,7 @@ export default function HistoryTab({ deal, histories }: Props) {
         to: Math.min(page * HISTORY_PAGE_SIZE, histories.length),
     } : null;
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Activity", { source: "en" }),
             dataIndex: "event_type",
@@ -80,6 +85,47 @@ export default function HistoryTab({ deal, histories }: Props) {
         },
     ];
 
+    // Two columns that fit without sideways scrolling (crm.tab-tables-v2).
+    const columnsV2 = [
+        {
+            title: td("Activity", { source: "en" }),
+            dataIndex: "event_type",
+            key: "event_type",
+            width: "55%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (event_type: string) => (
+                <div className="capitalize line-clamp-2" style={{ fontSize: 14, color: T.NAVY }}>
+                    {event_type.split("-").join(" ")}
+                </div>
+            ),
+        },
+        {
+            title: `${td("User", { source: "en" })} · ${td("Date & Time", { source: "en" })}`,
+            dataIndex: "created_at",
+            key: "created_at",
+            width: "45%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (date: string, record: any) => (
+                <div className="min-w-0">
+                    <UserIndicator
+                        data={{
+                            image_url: record.added_by?.image,
+                            name: record.added_by?.name || "System",
+                        }}
+                        size="xs"
+                    />
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {formatCompanyDate(date)} · {formatCompanyTime(date)}
+                    </div>
+                </div>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     if (histories.length === 0) {
         return (
             <div className="p-8">
@@ -93,9 +139,11 @@ export default function HistoryTab({ deal, histories }: Props) {
             <DataTable
                 columns={columns}
                 dataSource={pagedHistories}
+                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                tableLayout={tableV2 ? "fixed" : undefined}
                 rowKey="id"
                 size="small"
-                scroll={{ x: "max-content" }}
+                scroll={tableV2 ? undefined : { x: "max-content" }}
                 paginationData={paginationMeta}
                 onPageChange={setPage}
             />

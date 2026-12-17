@@ -35,6 +35,8 @@ import AddProposal from "./proposals/AddProposal";
 import EditProposal from "./proposals/EditProposal";
 import DeleteProposal from "./proposals/DeleteProposal";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props {
     deal: Deal;
@@ -137,7 +139,7 @@ export default function ProposalsTab({ deal, proposals, permissions }: Props) {
         );
     };
 
-    const columns: TableColumnsType<Proposal> = [
+    const legacyColumns: TableColumnsType<Proposal> = [
         {
             title: td("Proposal Number", { source: "en" }),
             dataIndex: "proposal_number",
@@ -395,6 +397,82 @@ export default function ProposalsTab({ deal, proposals, permissions }: Props) {
         },
     ];
 
+    // Four columns that fit without sideways scrolling (crm.tab-tables-v2).
+    const tableV2 =
+        (props as any).featureFlags?.["crm.tab-tables-v2"] === true;
+
+    const columnsV2: TableColumnsType<Proposal> = [
+        {
+            title: td("Proposal", { source: "en" }),
+            key: "proposal_number",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record: Proposal) => (
+                <div className="min-w-0">
+                    {canViewProposal(record) ? (
+                        <a
+                            href={route("proposals.show", record.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block font-semibold truncate"
+                            style={{ fontSize: 14, color: T.NAVY }}
+                        >
+                            {record.proposal_number}
+                        </a>
+                    ) : (
+                        <span className="block font-semibold truncate" style={{ fontSize: 14, color: T.NAVY }}>
+                            {record.proposal_number}
+                        </span>
+                    )}
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {td("Issued", { source: "en" })} {formatCompanyDate(record.created_at)}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Total", { source: "en" })}</span>,
+            key: "total",
+            width: "20%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_, record: Proposal) => (
+                <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                    {record.currency?.currency_symbol || "£"}
+                    {record.total?.toLocaleString() || "0"}
+                </span>
+            ),
+        },
+        {
+            title: td("Valid Till", { source: "en" }),
+            dataIndex: "valid_till",
+            key: "valid_till",
+            width: "18%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (date: string) => (
+                <span style={{ fontSize: 13, color: T.TEXT }}>{formatCompanyDate(date)}</span>
+            ),
+        },
+        {
+            ...(legacyColumns[4] as any),
+            width: "24%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+        },
+        {
+            ...(legacyColumns[5] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 56,
+            fixed: false,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "center", padding: "10px 4px" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     return (
         <>
             {proposals.length === 0 && (
@@ -457,9 +535,12 @@ export default function ProposalsTab({ deal, proposals, permissions }: Props) {
                     <DataTable
                         columns={columns}
                         dataSource={proposals}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
+                        stickyActionsColumn={!tableV2}
                         rowKey="id"
                         className="proposals-table"
-                        scroll={{ x: "max-content" }}
+                        scroll={tableV2 ? undefined : { x: "max-content" }}
                     />
                 </div>
             )}

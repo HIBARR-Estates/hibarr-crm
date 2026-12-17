@@ -29,6 +29,8 @@ import DeleteDeal from "@/Features/Deals/DeleteDeal";
 import dayjs from "dayjs";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props {
     lead: Lead;
@@ -70,7 +72,7 @@ export default function LeadDealsTab({
         selected: deal,
     } = useGenericEntityAction<Deal>();
 
-    const columns: TableColumnsType<Deal> = [
+    const legacyColumns: TableColumnsType<Deal> = [
         {
             title: t("pages.leads.deals.column_name"),
             dataIndex: "name",
@@ -278,6 +280,103 @@ export default function LeadDealsTab({
         },
     ];
 
+    // Four columns that fit without sideways scrolling (crm.tab-tables-v2).
+    const tableV2 =
+        (props as any).featureFlags?.["crm.tab-tables-v2"] === true;
+
+    const columnsV2: TableColumnsType<Deal> = [
+        {
+            title: t("pages.leads.deals.column_name"),
+            key: "name",
+            width: "32%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="min-w-0">
+                    <Link
+                        href={route("deals.show", record.id)}
+                        className="block font-semibold line-clamp-2"
+                        style={{ fontSize: 14, color: T.NAVY }}
+                        title={record.name}
+                    >
+                        {record.name}
+                    </Link>
+                    {record.category?.category_name && (
+                        <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {td(record.category.category_name, { source: "en" })}
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{t("pages.leads.deals.column_value")}</span>,
+            key: "value",
+            width: "17%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_, record) =>
+                record.value ? (
+                    <span className="font-semibold tabular-nums" style={{ fontSize: 14, color: T.TEXT }}>
+                        {record.currency?.currency_symbol || "£"}
+                        {record.value.toLocaleString()}
+                    </span>
+                ) : (
+                    <span style={{ color: T.TEXT_HINT }}>—</span>
+                ),
+        },
+        {
+            title: `${t("pages.leads.deals.column_stage")} · ${t("pages.leads.deals.column_agent")}`,
+            key: "stage",
+            width: "30%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="min-w-0">
+                    {record.lead_stage ? (
+                        <div className="flex items-center gap-2 min-w-0">
+                            <span
+                                className="w-2 h-2 rounded-full flex-shrink-0"
+                                style={{ backgroundColor: record.lead_stage.label_color || T.BLUE }}
+                            />
+                            <span className="truncate" style={{ fontSize: 13, color: T.TEXT }}>
+                                {td(record.lead_stage.name, { source: "en" })}
+                            </span>
+                        </div>
+                    ) : (
+                        <span style={{ color: T.TEXT_HINT }}>—</span>
+                    )}
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {record.lead_agent?.user?.name ?? "—"}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: t("pages.leads.deals.column_close_date"),
+            key: "close_date",
+            width: "15%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) =>
+                record.close_date ? (
+                    <span style={{ fontSize: 13, color: T.TEXT }}>{formatCompanyDate(record.close_date)}</span>
+                ) : (
+                    <span style={{ color: T.TEXT_HINT }}>—</span>
+                ),
+        },
+        {
+            ...(legacyColumns[legacyColumns.length - 1] as any),
+            title: <span className="sr-only">{t("pages.leads.deals.column_actions")}</span>,
+            width: 56,
+            fixed: false,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "center", padding: "10px 4px" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     console.log(deals, "----------");
 
     return (
@@ -329,8 +428,11 @@ export default function LeadDealsTab({
                     <DataTable
                         columns={columns}
                         dataSource={pagedDeals}
+                        containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                        tableLayout={tableV2 ? "fixed" : undefined}
+                        stickyActionsColumn={!tableV2}
                         rowKey="id"
-                        scroll={{ x: 800 }}
+                        scroll={tableV2 ? undefined : { x: 800 }}
                         paginationData={dealsPaginationMeta}
                         onPageChange={setDealsPage}
                     />

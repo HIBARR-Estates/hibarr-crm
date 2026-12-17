@@ -67,14 +67,23 @@ export function REQUEST_TABLE_COLUMNS_V2<R extends RequestRowBase>({
             onCell: () => v2BodyCell(),
             render: (_, record) => (
                 <div className="min-w-0">
-                    <a
-                        href={`/account/properties/${record.property?.id}`}
-                        className="block font-semibold line-clamp-2"
-                        style={{ fontSize: 14, color: T.NAVY }}
-                        title={getPropertyTitle(record)}
-                    >
-                        {getPropertyTitle(record)}
-                    </a>
+                    {record.property?.id ? (
+                        <a
+                            href={`/account/properties/${record.property.id}`}
+                            className="block font-semibold line-clamp-2"
+                            style={{ fontSize: 14, color: T.NAVY }}
+                            title={getPropertyTitle(record)}
+                        >
+                            {getPropertyTitle(record)}
+                        </a>
+                    ) : (
+                        <span
+                            className="block font-semibold line-clamp-2"
+                            style={{ fontSize: 14, color: T.TEXT_MUTED }}
+                        >
+                            {getPropertyTitle(record)}
+                        </span>
+                    )}
                     {record.property?.reference_code && (
                         <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
                             {record.property.reference_code}

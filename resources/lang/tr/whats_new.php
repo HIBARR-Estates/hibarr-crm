@@ -452,5 +452,14 @@ return [
                 '2' => 'Satır sonundaki menüden Görüntüle, Düzenle veya Sil işlemlerini kullanın.',
             ],
         ],
+        'tab-tables-v2' => [
+            'title' => 'Yatay kaydırmasız fırsat ve potansiyel müşteri sekmeleri',
+            'summary' => 'Fırsat, potansiyel müşteri ve danışman sayfalarındaki tablolar artık ekranınıza sığıyor.',
+            'body' => 'Bir fırsatın Takipler, Teklifler, Geçmiş, KVKK, Öneriler ve İndirimler sekmelerindeki, bir potansiyel müşterinin Takipler ve Fırsatlar sekmelerindeki ve bir danışmanın Fırsatlar sekmesindeki tablolar artık daha az sütundan oluşuyor; yana kaydırmanız gerekmiyor. İlgili bilgiler bir arada durur: tarihin altında toplantı türü, teklif numarasının altında düzenleme tarihi, geçmişte kullanıcı ve tarih gibi.',
+            'guide' => [
+                '1' => 'Bir fırsat, potansiyel müşteri veya danışman açıp sekmelerden birine gidin. Her satır ilgili bilgileri tek hücrede toplar.',
+                '2' => 'Satır işlemleri satır sonundaki menüdedir; takiplerde Katıl bağlantısı görünür kalır.',
+            ],
+        ],
     ],
 ];
