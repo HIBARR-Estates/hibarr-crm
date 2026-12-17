@@ -537,7 +537,7 @@ return [
             'set_status_to' => 'Set status to {{status}}',
             'next_label' => 'Next best step',
             'qs_title' => 'Start the qualification',
-            'qs_hint' => 'Open the buyer script and run it on the call.',
+            'qs_hint' => 'Open a qualification script and run it on the call.',
             'qr_title' => 'Finish the qualification',
             'qr_hint' => '{{answered}} of {{total}} questions answered',
             'q_title' => 'Qualified · create the deal',

@@ -510,7 +510,7 @@ return [
             'set_status_to' => 'Durumu {{status}} yap',
             'next_label' => 'Sonraki en iyi adım',
             'qs_title' => 'Nitelendirmeyi başlatın',
-            'qs_hint' => 'Alıcı senaryosunu açın ve görüşme sırasında uygulayın.',
+            'qs_hint' => 'Bir nitelendirme senaryosu açın ve görüşme sırasında uygulayın.',
             'qr_title' => 'Nitelendirmeyi tamamlayın',
             'qr_hint' => '{{total}} sorudan {{answered}} tanesi yanıtlandı',
             'q_title' => 'Nitelikli · anlaşma oluşturun',

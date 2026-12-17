@@ -529,7 +529,7 @@ return [
             'set_status_to' => 'Status auf {{status}} setzen',
             'next_label' => 'Nächster bester Schritt',
             'qs_title' => 'Qualifizierung starten',
-            'qs_hint' => 'Öffnen Sie das Käuferskript und gehen Sie es im Gespräch durch.',
+            'qs_hint' => 'Öffnen Sie ein Qualifizierungsskript und gehen Sie es im Gespräch durch.',
             'qr_title' => 'Qualifizierung abschließen',
             'qr_hint' => '{{answered}} von {{total}} Fragen beantwortet',
             'q_title' => 'Qualifiziert · Deal erstellen',
