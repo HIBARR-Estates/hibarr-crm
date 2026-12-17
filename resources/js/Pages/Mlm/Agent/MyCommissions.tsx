@@ -32,6 +32,8 @@ import {
 } from "@/Features/Mlm/types";
 import { formatCompanyDate } from "@/lib/companyDateTime";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 const { RangePicker } = DatePicker;
 
@@ -85,7 +87,7 @@ const MyCommissions: React.FC<Props> = ({
 
     const records = commissions?.data ?? [];
 
-    const columns = [
+    const legacyColumns = [
         {
             title: td("Deal", { source: "en" }),
             key: "deal",
@@ -177,6 +179,96 @@ const MyCommissions: React.FC<Props> = ({
             render: (d: string) => formatCompanyDate(d, "—"),
         },
     ];
+
+    // Five columns that fit without sideways scrolling (crm.mlm-tables-v2).
+    const tableV2 =
+        (usePage().props as any).featureFlags?.["crm.mlm-tables-v2"] === true;
+
+    const columnsV2 = [
+        {
+            title: td("Deal", { source: "en" }),
+            key: "deal",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: MlmCommission) => (
+                <div className="min-w-0">
+                    <div className="font-semibold line-clamp-2" style={{ fontSize: 14, color: T.NAVY }}>
+                        {r.deal?.name ?? `Deal #${r.deal_id}`}
+                    </div>
+                    {r.deal?.total_value != null && (
+                        <div className="truncate tabular-nums" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {td("Deal value", { source: "en" })}: {currencySymbol}
+                            {r.deal.total_value.toLocaleString()}
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: td("Source Agent", { source: "en" }),
+            key: "source",
+            width: "20%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: MlmCommission) => (
+                <span className="truncate block" style={{ fontSize: 13, color: T.TEXT }}>
+                    {r.source_agent?.user?.name ?? td("Direct", { source: "en" })}
+                </span>
+            ),
+        },
+        {
+            title: `${td("Type", { source: "en" })} · ${td("Level", { source: "en" })}`,
+            key: "type",
+            width: "18%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: MlmCommission) => (
+                <div className="flex flex-col items-start gap-1">
+                    <Tag
+                        className="!mr-0"
+                        color={r.type === "agent" ? "blue" : r.type === "upline" ? "purple" : "default"}
+                    >
+                        {COMMISSION_TYPE_LABELS[r.type as MlmCommissionType] ?? r.type}
+                    </Tag>
+                    {r.level ? <LevelBadge level={r.level} /> : null}
+                </div>
+            ),
+        },
+        {
+            title: <span className="flex justify-end">{td("Amount", { source: "en" })}</span>,
+            key: "amount",
+            width: "16%",
+            onHeaderCell: () => v2HeaderCell({ textAlign: "right" }),
+            onCell: () => v2BodyCell({ textAlign: "right" }),
+            render: (_: any, r: MlmCommission) => (
+                <div className="min-w-0">
+                    <div className="font-semibold tabular-nums truncate" style={{ fontSize: 14, color: T.GREEN }}>
+                        {currencySymbol}
+                        {r.amount?.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    </div>
+                    {r.percentage !== null && r.percentage !== undefined && (
+                        <div style={{ fontSize: 12, color: T.TEXT_MUTED }}>{r.percentage}%</div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            title: `${td("Status", { source: "en" })} · ${td("Date", { source: "en" })}`,
+            key: "status",
+            width: "18%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_: any, r: MlmCommission) => (
+                <div className="flex flex-col items-start gap-1">
+                    <CommissionStatusBadge status={r.status as any} />
+                    <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>{formatCompanyDate(r.created_at, "—")}</span>
+                </div>
+            ),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
 
     return (
         <DashboardLayout>
@@ -363,6 +455,8 @@ const MyCommissions: React.FC<Props> = ({
                             <DataTable
                                 columns={columns}
                                 dataSource={records}
+                                containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                                tableLayout={tableV2 ? "fixed" : undefined}
                                 rowKey="id"
                                 loading={isLoading}
                                 size="middle"

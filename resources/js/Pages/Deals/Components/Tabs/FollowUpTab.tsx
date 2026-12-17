@@ -35,6 +35,8 @@ import BulkFollowupActionSelector from "./followups/bulk/BulkFollowupActionSelec
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import useGenericTableRowSelection from "@/Hooks/useGenericTableRowSelection";
 import { getStatusColor } from "@/lib/utils";
+import { v2BodyCell, v2HeaderCell } from "@/Components/Redesign/table/tableCells";
+import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 
 interface Props {
     deal: Deal;
@@ -151,7 +153,7 @@ export default function FollowUpTab({ deal, followUps, permissions }: Props) {
             }
     }
 
-    const columns: TableColumnsType<DealFollowup> = [
+    const legacyColumns: TableColumnsType<DealFollowup> = [
         {
             title: td("Meeting Date", { source: "en" }),
             dataIndex: "next_follow_up_date",
@@ -299,6 +301,65 @@ export default function FollowUpTab({ deal, followUps, permissions }: Props) {
         },
     ];
 
+    // Three columns that fit without sideways scrolling (crm.tab-tables-v2).
+    const tableV2 =
+        (props as any).featureFlags?.["crm.tab-tables-v2"] === true;
+
+    const columnsV2: TableColumnsType<DealFollowup> = [
+        {
+            title: td("Meeting", { source: "en" }),
+            key: "next_follow_up_date",
+            width: "34%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="cursor-pointer min-w-0" onClick={() => handleAction("view", record)}>
+                    <div className="font-semibold whitespace-nowrap" style={{ fontSize: 14, color: T.NAVY }}>
+                        {formatDate(record.next_follow_up_date)} · {formatTime(record.next_follow_up_date)}
+                    </div>
+                    <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                        {record.meeting_type?.name
+                            ? td(record.meeting_type.name, { source: "en" })
+                            : "—"}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            title: td("Link", { source: "en" }),
+            key: "meeting_link",
+            width: "28%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => renderMeetingLink(record),
+        },
+        {
+            title: `${td("Status", { source: "en" })} · ${td("Summary", { source: "en" })}`,
+            key: "status",
+            width: "26%",
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell(),
+            render: (_, record) => (
+                <div className="flex flex-col items-start gap-1">
+                    <Tag color={getStatusColor(record.status)} className="capitalize !mr-0">
+                        {record.status}
+                    </Tag>
+                    {renderSummaryLink(record)}
+                </div>
+            ),
+        },
+        {
+            ...(legacyColumns[legacyColumns.length - 1] as any),
+            title: <span className="sr-only">{td("Actions", { source: "en" })}</span>,
+            width: 56,
+            fixed: false,
+            onHeaderCell: () => v2HeaderCell(),
+            onCell: () => v2BodyCell({ textAlign: "center", padding: "10px 4px" }),
+        },
+    ];
+
+    const columns = tableV2 ? columnsV2 : legacyColumns;
+
     // Table row selection
     const { selectedEntities, rowSelection, clearSelected } =
         useGenericTableRowSelection<DealFollowup>();
@@ -348,11 +409,14 @@ export default function FollowUpTab({ deal, followUps, permissions }: Props) {
                         <DataTable
                             columns={columns}
                             dataSource={followUps}
+                            containerClassName={tableV2 ? "dr-table-v2" : undefined}
+                            tableLayout={tableV2 ? "fixed" : undefined}
+                            stickyActionsColumn={!tableV2}
                             rowKey="id"
                             className="follow-ups-table"
                             size="small"
                             rowSelection={isWatcherOnly ? undefined : rowSelection}
-                            scroll={{ x: "max-content" }}
+                            scroll={tableV2 ? undefined : { x: "max-content" }}
                         />
                     </div>
                 </div>

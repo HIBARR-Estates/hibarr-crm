@@ -458,7 +458,25 @@ return [
             'body' => 'Saved AI summaries have three columns plus a menu instead of five, with the author and date together and View and Delete in the menu. Project locations have three columns plus a menu instead of seven: the country keeps its own column, and the attraction, infrastructure and airport counts sit under the location name.',
             'guide' => [
                 '1' => 'Open Reports, then Saved AI Summaries, or open Project Locations. Each row shows the main details together.',
-                '2' => 'Use the menu at the end of the row for View, Edit or Delete.',
+                '2' => 'Use the menu at the end of the row: View or Delete on a summary, Edit or Delete on a location.',
+            ],
+        ],
+        'tab-tables-v2' => [
+            'title' => 'Deal and lead tabs without sideways scrolling',
+            'summary' => 'The tables inside the deal, lead and agent pages now fit your screen.',
+            'body' => 'The tables in the Follow-ups, Proposals, History, GDPR, Recommendations and Offers tabs of a deal, the Follow-ups and Deals tabs of a lead, and the Deals tab of an agent now have fewer columns, so you no longer scroll sideways. Related details sit together, such as the meeting type under the date, the proposal issue date under its number, and the user with the date in the history.',
+            'guide' => [
+                '1' => 'Open a deal, lead or agent and go to one of the tabs. Each row now groups its related details in one cell.',
+                '2' => 'Row actions are in the menu at the end of the row, and the Join call link stays visible on follow-ups.',
+            ],
+        ],
+        'mlm-tables-v2' => [
+            'title' => 'MLM tables without sideways scrolling',
+            'summary' => 'The MLM admin and agent tables now fit your screen.',
+            'body' => 'The commission ledger, agent metrics, cycles, levels, level rules and level history on the admin side, and My commissions, My deals, My network, invitations and My level on the agent side now have fewer columns, so you no longer scroll sideways. Related details sit together, such as the type and level, the amount and its percentage, or the status and date.',
+            'guide' => [
+                '1' => 'Open the MLM section. Each row now groups its related details in one cell.',
+                '2' => 'Row actions are in the menu at the end of the row, and amounts stay right-aligned.',
             ],
         ],
     ],

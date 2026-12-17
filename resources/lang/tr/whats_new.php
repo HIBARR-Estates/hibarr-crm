@@ -449,7 +449,25 @@ return [
             'body' => 'Kayıtlı yapay zeka özetleri beş yerine üç sütun ve bir menüden oluşuyor; yazar ve tarih bir arada, Görüntüle ve Sil menüde. Proje konumları yedi yerine üç sütun ve bir menüden oluşuyor: ülke kendi sütununu korur, gezilecek yer, altyapı ve havalimanı sayıları konum adının altında yer alır.',
             'guide' => [
                 '1' => 'Raporlar altında Kayıtlı Yapay Zeka Özetleri sayfasını veya Proje Konumları sayfasını açın. Her satırda ana bilgiler bir arada görünür.',
-                '2' => 'Satır sonundaki menüden Görüntüle, Düzenle veya Sil işlemlerini kullanın.',
+                '2' => 'Satır sonundaki menüde özetler için Görüntüle ve Sil, konumlar için Düzenle ve Sil işlemleri bulunur.',
+            ],
+        ],
+        'tab-tables-v2' => [
+            'title' => 'Yatay kaydırmasız fırsat ve potansiyel müşteri sekmeleri',
+            'summary' => 'Fırsat, potansiyel müşteri ve danışman sayfalarındaki tablolar artık ekranınıza sığıyor.',
+            'body' => 'Bir fırsatın Takipler, Teklifler, Geçmiş, KVKK, Öneriler ve İndirimler sekmelerindeki, bir potansiyel müşterinin Takipler ve Fırsatlar sekmelerindeki ve bir danışmanın Fırsatlar sekmesindeki tablolar artık daha az sütundan oluşuyor; yana kaydırmanız gerekmiyor. İlgili bilgiler bir arada durur: tarihin altında toplantı türü, teklif numarasının altında düzenleme tarihi, geçmişte kullanıcı ve tarih gibi.',
+            'guide' => [
+                '1' => 'Bir fırsat, potansiyel müşteri veya danışman açıp sekmelerden birine gidin. Her satır ilgili bilgileri tek hücrede toplar.',
+                '2' => 'Satır işlemleri satır sonundaki menüdedir; takiplerde Katıl bağlantısı görünür kalır.',
+            ],
+        ],
+        'mlm-tables-v2' => [
+            'title' => 'Yana kaydırmasız MLM tabloları',
+            'summary' => 'Yönetici ve danışman MLM tabloları artık ekranınıza sığıyor.',
+            'body' => 'Yönetici tarafındaki komisyon defteri, danışman ölçümleri, dönemler, seviyeler, seviye kuralları ve seviye geçmişi ile danışman tarafındaki Komisyonlarım, Deallerim, Ağım, davetler ve Seviyem tablolarında artık daha az sütun var, bu yüzden yana kaydırmanız gerekmez. İlgili bilgiler bir arada durur; örneğin tür ve seviye, tutar ve yüzdesi ya da durum ve tarih.',
+            'guide' => [
+                '1' => 'MLM bölümünü açın. Her satır ilgili bilgileri tek hücrede toplar.',
+                '2' => 'Satır işlemleri satırın sonundaki menüdedir ve tutarlar sağa hizalı kalır.',
             ],
         ],
     ],
