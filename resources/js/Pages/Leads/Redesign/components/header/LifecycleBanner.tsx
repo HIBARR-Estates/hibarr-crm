@@ -1,6 +1,7 @@
 import { Icon } from "@/Components/Redesign";
 import ProgressRing from "@/Components/Redesign/primitives/ProgressRing";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import {
     LIFECYCLE_BANNER_CONFIG,
     type LifecycleBannerConfig,
@@ -44,6 +45,7 @@ export default function LifecycleBanner({
     onViewAnswers,
 }: LifecycleBannerProps) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const config = banner ?? LIFECYCLE_BANNER_CONFIG[mode];
     const hint = description ?? "";
     const primaryLabel = busy
@@ -171,13 +173,10 @@ export default function LifecycleBanner({
                     >
                         {td(statusLabel, { source: "en" })} —{" "}
                         {dealCount === 0
-                            ? td("no deal linked yet", { source: "en" })
+                            ? t("pages.leads.status_strip.c0_inline")
                             : dealCount > 1
-                              ? td("deals linked from qualification", { source: "en" })
-                              : td("deal linked from qualification", { source: "en" })}
-                        {dealCount > 0
-                            ? ` (${dealCount})`
-                            : ""}
+                              ? t("pages.leads.status_strip.c_hint_many", { count: dealCount })
+                              : t("pages.leads.status_strip.c_hint_one")}
                     </div>
                     {hint ? (
                         <div

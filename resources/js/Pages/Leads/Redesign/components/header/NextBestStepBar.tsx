@@ -84,7 +84,8 @@ export default function NextBestStepBar({
             case "closed":
                 return {
                     title: t(`${base}.x_title`),
-                    hint: t(`${base}.x_hint`),
+                    // No saved answers means the adapter dropped View answers, so "answers are kept" would be untrue.
+                    hint: onViewAnswers ? t(`${base}.x_hint`) : t(`${base}.x_hint_none`),
                     primary: t(`${base}.reactivate`),
                     secondary: onViewAnswers
                         ? { label: t(`${base}.view_answers`), run: onViewAnswers }
