@@ -52,7 +52,9 @@ import LeadHeaderRoot from "./components/header/LeadHeaderRoot";
 import AiSummaryCard from "./components/workspace/AiSummaryCard";
 import ContactSlaBanner from "./components/workspace/ContactSlaBanner";
 import DuplicateLeadsCard from "./components/workspace/DuplicateLeadsCard";
-import ContactRhythmSection from "./components/workspace/ContactRhythmCard";
+import ContactRhythmSection, {
+    LAST_CONTACT_STALE_EVENT,
+} from "./components/workspace/ContactRhythmCard";
 import QuickStats from "./components/workspace/QuickStats";
 import WorkspaceCard from "./components/workspace/WorkspaceCard";
 import LeadDossier from "./components/dossier/LeadDossier";
@@ -319,6 +321,14 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     const closeCommunication = () => {
         setCommunicationOpen(false);
         setEmailFocusMessageId(null);
+        // Take `email_message` out of the address right now, not on the next render: the refresh below
+        // re-requests the current URL and must not find it there and reopen the composer.
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("email_message")) {
+            url.searchParams.delete("email_message");
+            replaceUrlKeepingHistoryState(url);
+        }
+        window.dispatchEvent(new Event(LAST_CONTACT_STALE_EVENT));
     };
 
     useEffect(() => {

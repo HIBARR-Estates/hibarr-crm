@@ -1,4 +1,5 @@
-import { Deferred, usePage } from "@inertiajs/react";
+import { useEffect } from "react";
+import { Deferred, router, usePage } from "@inertiajs/react";
 import useTranslation from "@/Hooks/useTranslation";
 import {
     CONTACT_AGE_COLORS,
@@ -35,7 +36,7 @@ export function ContactRhythmCard({
     const days = lastContact?.age_days ?? contactAgeDays(lastContact?.at);
     const never = !lastContact?.at;
     const tone = contactAgeTone(never ? null : days, closed);
-    const touches = rhythm.filter((cell) => cell !== 0).length;
+    const activeDays = rhythm.filter((cell) => cell !== 0).length;
 
     const age =
         days === 0
@@ -79,8 +80,8 @@ export function ContactRhythmCard({
                         : t("pages.leads.last_contact.last", { age })}
                 </span>
                 <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>
-                    {t("pages.leads.last_contact.touches", {
-                        count: touches,
+                    {t("pages.leads.last_contact.active_days", {
+                        count: activeDays,
                     })}
                 </span>
             </div>
@@ -162,6 +163,8 @@ function ContactRhythmContent({ closed }: { closed: boolean }) {
  * prop), so it never holds up the page.
  */
 export default function ContactRhythmSection({ closed = false }: { closed?: boolean }) {
+    useLastContactRefresh();
+
     return (
         <Deferred
             data="lastContact"
@@ -179,4 +182,38 @@ export default function ContactRhythmSection({ closed = false }: { closed?: bool
             <ContactRhythmContent closed={closed} />
         </Deferred>
     );
+}
+
+/** Fired by the lead page when something that may count as contact just happened (an email composer closed). */
+export const LAST_CONTACT_STALE_EVENT = "lead:last-contact-stale";
+
+const REFRESH_MIN_GAP_MS = 20_000;
+
+/**
+ * Keeps the card current without a page reload: re-fetches only `lastContact` when the tab comes back into
+ * view (a call placed from the softphone or another window) and when the page says contact may have happened.
+ * Throttled so switching tabs back and forth does not hammer the server.
+ */
+function useLastContactRefresh() {
+    useEffect(() => {
+        let last = Date.now();
+        const refresh = (force = false) => {
+            if (!force && Date.now() - last < REFRESH_MIN_GAP_MS) return;
+            last = Date.now();
+            // router.reload() already keeps scroll position and component state.
+            router.reload({ only: ["lastContact"] });
+        };
+        const onVisible = () => {
+            if (document.visibilityState === "visible") refresh();
+        };
+        const onStale = () => refresh(true);
+        document.addEventListener("visibilitychange", onVisible);
+        window.addEventListener("focus", onVisible);
+        window.addEventListener(LAST_CONTACT_STALE_EVENT, onStale);
+        return () => {
+            document.removeEventListener("visibilitychange", onVisible);
+            window.removeEventListener("focus", onVisible);
+            window.removeEventListener(LAST_CONTACT_STALE_EVENT, onStale);
+        };
+    }, []);
 }
