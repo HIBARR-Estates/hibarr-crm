@@ -58,8 +58,7 @@ class LeadLastContactService
         }
 
         // model id => lead id, for the lead itself and for each of its deals.
-        $dealToLead = Deal::withoutGlobalScopes()->whereIn('lead_id', $leadIds)->pluck('lead_id', 'id')
-            ->map(fn ($v) => (int) $v)->all();
+        $dealToLead = $this->visibleDeals($leadIds);
 
         $since = $now->startOfDay()->subDays($days - 1);
         $rows = $this->rows(Lead::class, $leadIds, $since)
@@ -114,7 +113,7 @@ class LeadLastContactService
 
         // The last outreach can be older than the rhythm window: look up its channel on its own.
         if ($row['at'] !== null && $row['channel'] === null) {
-            $dealIds = Deal::withoutGlobalScopes()->where('lead_id', $leadId)->pluck('id')->all();
+            $dealIds = array_keys($this->visibleDeals([$leadId]));
             $types = $this->typeSlugs();
             $query = CrmEvent::query()
                 ->whereIn('event_type_id', array_keys($types) ?: [0])
@@ -129,6 +128,35 @@ class LeadLastContactService
         }
 
         return $row;
+    }
+
+    /**
+     * deal id => lead id for the lead's deals the viewer may see. A deal's calls and emails count for its
+     * lead, but not for someone who could not open the deal themselves (same rule as the lead page's deals).
+     *
+     * @param  array<int, int>  $leadIds
+     * @return array<int, int>
+     */
+    private function visibleDeals(array $leadIds): array
+    {
+        $user = user();
+        $scope = $user?->permission('view_deals');
+        if ($user === null || $scope === null || $scope === 'none') {
+            return [];
+        }
+
+        $rules = [
+            'added' => 'added_by',
+            'owned' => fn ($user, $deal) => $deal->isVisibleToUser($user->id),
+        ];
+        $map = [];
+        foreach (Deal::query()->whereIn('lead_id', $leadIds)->get() as $deal) {
+            if ($scope === 'all' || PermissionService::checkAccess($user, 'view_deals', $deal, $rules)['canAccess']) {
+                $map[(int) $deal->id] = (int) $deal->lead_id;
+            }
+        }
+
+        return $map;
     }
 
     private function empty(int $days): array
@@ -179,8 +207,17 @@ class LeadLastContactService
     /** @return array<int, string> contact event type id => slug, for the current company */
     private function typeSlugs(): array
     {
-        return CrmEventType::query()->whereIn('slug', $this->allSlugs())->pluck('slug', 'id')
-            ->mapWithKeys(fn ($slug, $id) => [(int) $id => $slug])->all();
+        // Event types are seeded once with no company (company_id NULL) and a company may add its own rows, as
+        // CrmEventService::resolveEventType() reads them. The company scope alone would drop the shared ones
+        // and show every lead as never contacted. Events may point at either row, so both count.
+        $companyId = company()?->id;
+
+        return CrmEventType::withoutGlobalScopes()
+            ->whereIn('slug', $this->allSlugs())
+            ->where(fn ($q) => $q->whereNull('company_id')->when($companyId, fn ($q) => $q->orWhere('company_id', $companyId)))
+            ->pluck('slug', 'id')
+            ->mapWithKeys(fn ($slug, $id) => [(int) $id => $slug])
+            ->all();
     }
 
     /**
@@ -218,12 +255,10 @@ class LeadLastContactService
 
     private function whereSide($query, string $side)
     {
-        $types = array_flip($this->typeSlugs());
-        $direct = array_values(array_filter(array_map(
-            fn ($slug) => $types[$slug] ?? null,
-            $side === 'out' ? array_keys(self::OUT_SLUGS) : array_keys(self::IN_SLUGS),
-        )));
-        $calls = array_values(array_filter(array_map(fn ($slug) => $types[$slug] ?? null, self::CALL_SLUGS)));
+        $types = $this->typeSlugs();
+        $idsFor = fn (array $slugs) => array_map('intval', array_keys(array_filter($types, fn ($slug) => in_array($slug, $slugs, true))));
+        $direct = $idsFor($side === 'out' ? array_keys(self::OUT_SLUGS) : array_keys(self::IN_SLUGS));
+        $calls = $idsFor(self::CALL_SLUGS);
         $callDirection = $side === 'out' ? 'outbound' : 'inbound';
 
         // No matching event type yet: match nothing rather than everything.

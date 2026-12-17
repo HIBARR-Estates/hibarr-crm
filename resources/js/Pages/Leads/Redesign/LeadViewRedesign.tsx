@@ -52,7 +52,9 @@ import LeadHeaderRoot from "./components/header/LeadHeaderRoot";
 import AiSummaryCard from "./components/workspace/AiSummaryCard";
 import ContactSlaBanner from "./components/workspace/ContactSlaBanner";
 import DuplicateLeadsCard from "./components/workspace/DuplicateLeadsCard";
-import ContactRhythmSection from "./components/workspace/ContactRhythmCard";
+import ContactRhythmSection, {
+    LAST_CONTACT_STALE_EVENT,
+} from "./components/workspace/ContactRhythmCard";
 import QuickStats from "./components/workspace/QuickStats";
 import WorkspaceCard from "./components/workspace/WorkspaceCard";
 import LeadDossier from "./components/dossier/LeadDossier";
@@ -319,6 +321,7 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
     const closeCommunication = () => {
         setCommunicationOpen(false);
         setEmailFocusMessageId(null);
+        window.dispatchEvent(new Event(LAST_CONTACT_STALE_EVENT));
     };
 
     useEffect(() => {
