@@ -146,9 +146,7 @@ export default function RowAgentEdit({
                             </div>
                         }
                     >
-                        <span className="inline-flex">
-                            <RowEditButton label={labels.edit} />
-                        </span>
+                        <RowEditButton label={labels.edit} />
                     </Popover>
                 )}
             </div>
