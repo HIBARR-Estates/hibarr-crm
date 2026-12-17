@@ -1,3 +1,4 @@
+import { usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Lead } from "@/Types/api/leads";
@@ -5,6 +6,7 @@ import { Icon, initialsFromName } from "@/Components/Redesign";
 import AgentPicker from "@/Components/Redesign/primitives/AgentPicker";
 import useFloatingMenuPosition from "@/Components/Redesign/hooks/useFloatingMenuPosition";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
 import useLeadOwnerReassign from "../../hooks/useLeadOwnerReassign";
 
@@ -22,6 +24,9 @@ export default function LeadOwnerCard({
     canEdit = true,
 }: LeadOwnerCardProps) {
     const { td } = useTd();
+    const { t } = useTranslation();
+    const authUserId = (usePage().props as { auth?: { user?: { id?: number } } })
+        .auth?.user?.id;
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState<{
         kind: "assign" | "unassign";
@@ -37,6 +42,9 @@ export default function LeadOwnerCard({
 
     const owner = lead.lead_owner ?? null;
     const ownerName = owner?.name ?? null;
+    // The signed-in user's own leads read "You", not their name.
+    const ownerIsYou =
+        owner != null && authUserId != null && Number(owner.id) === Number(authUserId);
     const ownerInitials = initialsFromName(ownerName);
 
     useEffect(() => {
@@ -143,7 +151,9 @@ export default function LeadOwnerCard({
                         whiteSpace: "nowrap",
                     }}
                 >
-                    {ownerName ?? td("Assign owner", { source: "en" })}
+                    {ownerIsYou
+                        ? t("pages.leads.owner_you")
+                        : (ownerName ?? td("Assign owner", { source: "en" }))}
                 </span>
             </span>
         </>
