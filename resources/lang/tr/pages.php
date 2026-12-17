@@ -520,6 +520,7 @@ return [
             'c_hint_many' => 'Nitelendirmeden {{count}} anlaşma bağlandı',
             'c0_title' => 'Anlaşmayı oluşturun',
             'c0_hint' => 'Dönüştürüldü, ancak henüz bağlı bir anlaşma yok.',
+            'c0_inline' => 'henüz bağlı anlaşma yok',
             'n_title' => 'Nitelendirmeyi başlatın',
             'n_hint' => 'Ertelendi. Konuşmaya hazır olduğunda başlatın.',
             'x_title' => 'Aday kapatıldı',

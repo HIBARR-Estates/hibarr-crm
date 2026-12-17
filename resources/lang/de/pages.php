@@ -539,6 +539,7 @@ return [
             'c_hint_many' => '{{count}} Deals aus der Qualifizierung verknüpft',
             'c0_title' => 'Deal anlegen',
             'c0_hint' => 'Konvertiert, aber noch kein Deal verknüpft.',
+            'c0_inline' => 'noch kein Deal verknüpft',
             'n_title' => 'Qualifizierung starten',
             'n_hint' => 'Zurückgestellt. Starten Sie, sobald der Lead sprechen möchte.',
             'x_title' => 'Lead abgeschlossen',
