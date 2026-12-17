@@ -388,5 +388,15 @@ return [
                 '3' => 'The pencil only shows for people who may reassign the deal, and not for locked deals.',
             ],
         ],
+        'tasks-table-v2' => [
+            'title' => 'Tasks list without sideways scrolling',
+            'summary' => 'The Tasks list now fits your screen, and you can change status and assignees right from the row.',
+            'body' => 'The Tasks list has four columns plus a menu instead of seven, so you no longer scroll sideways. The related lead or deal stays under the title, the created date sits under the due date, and the assigner sits under the assignees. Status is a dropdown in the row, and a small pencil next to the assignees lets you pick several people at once.',
+            'guide' => [
+                '1' => 'Open Tasks in the list view. Each row shows the task with its lead or deal, the status, the due date, and who it is assigned to.',
+                '2' => 'To change the status, click it and pick another one. It saves at once, and the message has an Undo button.',
+                '3' => 'To change the assignees, hover over the row and click the small pencil next to the assignees. Tick the people, then click Done. A task always keeps at least one assignee. The pencil only shows for people who may edit the task.',
+            ],
+        ],
     ],
 ];

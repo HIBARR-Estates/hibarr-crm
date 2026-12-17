@@ -379,5 +379,15 @@ return [
                 '3' => 'Kalem yalnızca fırsatı yeniden atama yetkisi olan kişilere görünür ve kilitli fırsatlarda görünmez.',
             ],
         ],
+        'tasks-table-v2' => [
+            'title' => 'Yana kaydırmadan Görev listesi',
+            'summary' => 'Görev listesi artık ekranınıza sığıyor; durumu ve atananları doğrudan satırdan değiştirebilirsiniz.',
+            'body' => 'Görev listesi yedi yerine dört sütun ve bir menüden oluşuyor, bu yüzden artık yana kaydırmanız gerekmiyor. İlgili potansiyel müşteri veya fırsat başlığın altında kalıyor, oluşturulma tarihi son tarihin altında, atayan kişi ise atananların altında duruyor. Durum satırda bir açılır listedir; atananların yanındaki küçük kalemle aynı anda birden fazla kişi seçebilirsiniz.',
+            'guide' => [
+                '1' => 'Görevleri liste görünümünde açın. Her satır görevi ilgili potansiyel müşteri veya fırsatıyla, durumuyla, son tarihiyle ve atananlarla gösterir.',
+                '2' => 'Durumu değiştirmek için üzerine tıklayıp başka bir durum seçin. Değişiklik hemen kaydedilir ve mesajda Geri al düğmesi bulunur.',
+                '3' => 'Atananları değiştirmek için satırın üzerine gelin ve atananların yanındaki küçük kaleme tıklayın. Kişileri işaretleyip Tamam\'a tıklayın. Bir görevde her zaman en az bir atanan kalır. Kalem yalnızca görevi düzenleme yetkisi olan kişilere görünür.',
+            ],
+        ],
     ],
 ];

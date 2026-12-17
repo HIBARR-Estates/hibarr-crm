@@ -1,5 +1,5 @@
 import { Popover } from "antd";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import AgentPicker from "../primitives/AgentPicker";
 import Avatar from "../primitives/Avatar";
 import { REDESIGN_TOKENS as T } from "../tokens";
@@ -50,8 +50,12 @@ export default function RowAgentEdit({
 }: RowAgentEditProps) {
     const [open, setOpen] = useState(false);
     const [pendingId, setPendingId] = useState<number | null>(null);
+    // One save at a time: a second pick or an Undo click that races an in-flight save could clear the
+    // spinner early and let an older answer decide what the row shows.
+    const inFlight = useRef(false);
 
     const change = async (nextId: number | null) => {
+        if (inFlight.current) return;
         if (nextId === (agent?.id ?? null)) {
             setOpen(false);
             return;
@@ -59,17 +63,29 @@ export default function RowAgentEdit({
         const previousId = agent?.id ?? null;
         // A pending Undo describes a superseded change: close it so it cannot race this save.
         dismissUndoToast(toastKey);
+        inFlight.current = true;
         setPendingId(nextId ?? 0);
-        const ok = await onSave(nextId);
-        setPendingId(null);
-        setOpen(false);
+        let ok = false;
+        try {
+            ok = await onSave(nextId);
+        } finally {
+            inFlight.current = false;
+            setPendingId(null);
+            setOpen(false);
+        }
         if (!ok) return;
         showUndoToast({
             key: toastKey,
             text: labels.updated,
             undoLabel: labels.undo,
             onUndo: async () => {
-                await onSave(previousId);
+                if (inFlight.current) return;
+                inFlight.current = true;
+                try {
+                    await onSave(previousId);
+                } finally {
+                    inFlight.current = false;
+                }
             },
         });
     };
@@ -103,7 +119,7 @@ export default function RowAgentEdit({
                         trigger="click"
                         placement="bottomLeft"
                         open={open}
-                        onOpenChange={(next) => pendingId === null && setOpen(next)}
+                        onOpenChange={setOpen}
                         destroyTooltipOnHide
                         content={
                             <div style={{ width: 240 }}>

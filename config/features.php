@@ -52,6 +52,9 @@ return [
         // Deals list in the v2 table style: five columns plus the menu, no sideways scrolling, and the agent
         // changeable from the row (pencil + popover, Undo toast).
         'crm.deals-table-v2',
+        // Tasks list in the v2 table style: four columns plus the menu, no sideways scrolling, status as an inline
+        // dropdown and assignees changeable from the row (pencil + popover, Undo toast). Classic list view only.
+        'crm.tasks-table-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
         'crm.expose-share-links',
@@ -155,5 +158,6 @@ return [
         'crm.whats-new' => true,
         'crm.leads-table-v2' => true,
         'crm.deals-table-v2' => true,
+        'crm.tasks-table-v2' => true,
     ],
 ];
