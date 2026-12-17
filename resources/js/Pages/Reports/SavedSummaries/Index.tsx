@@ -88,6 +88,7 @@ const Index: React.FC = () => {
                       onView: setViewing,
                       onDelete: setDeleting,
                       td,
+                      currentUserId: (props as any).auth?.user?.id,
                   })
                 : [
             {

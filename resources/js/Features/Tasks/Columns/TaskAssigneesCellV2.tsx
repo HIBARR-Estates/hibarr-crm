@@ -4,6 +4,7 @@ import RowPeopleEdit from "@/Components/Redesign/table/RowPeopleEdit";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign/tokens";
 import { useFormData } from "@/Hooks/useFormData";
 import { useDebounce } from "@/Hooks/useDebounce";
+import { usePage } from "@inertiajs/react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 
 interface EmployeeRecord {
@@ -28,6 +29,9 @@ export default function TaskAssigneesCellV2({
     onSave,
 }: TaskAssigneesCellV2Props) {
     const { td } = useTd();
+    const currentUserId = (usePage().props as any).auth?.user?.id as
+        | number
+        | undefined;
     const [opened, setOpened] = useState(false);
     const [query, setQuery] = useState("");
     const debounced = useDebounce(query, 300);
@@ -51,6 +55,7 @@ export default function TaskAssigneesCellV2({
     return (
         <RowPeopleEdit
             toastKey={`task-assignees-${task.id}`}
+            currentUserId={currentUserId}
             people={(task.users ?? []).map((user) => ({
                 id: user.id,
                 name: user.name,
@@ -72,6 +77,7 @@ export default function TaskAssigneesCellV2({
                 done: label("Done"),
                 updated: label("Assignees updated"),
                 undo: label("Undo"),
+                you: label("You"),
             }}
             below={
                 assigner && (
@@ -79,7 +85,10 @@ export default function TaskAssigneesCellV2({
                         className="block truncate"
                         style={{ fontSize: 12, color: T.TEXT_MUTED }}
                     >
-                        {label("by")} {assigner.name}
+                        {label("by")}{" "}
+                        {currentUserId != null && assigner.id === currentUserId
+                            ? label("You")
+                            : assigner.name}
                     </span>
                 )
             }

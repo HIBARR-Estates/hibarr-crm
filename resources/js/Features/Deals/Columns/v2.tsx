@@ -246,6 +246,10 @@ export const DEAL_TABLE_COLUMNS_V2 = (
                 return (
                     <RowAgentEdit
                         toastKey={`deal-agent-${deal.id}`}
+                        isYou={
+                            currentUserId != null &&
+                            (user?.id ?? deal.lead_agent?.user_id) === currentUserId
+                        }
                         agent={
                             deal.lead_agent
                                 ? {
@@ -271,6 +275,7 @@ export const DEAL_TABLE_COLUMNS_V2 = (
                             unassigned: label("Unassigned"),
                             updated: label("Agent updated"),
                             undo: label("Undo"),
+                            you: label("You"),
                         }}
                         below={
                             watchers.length > 0 && (

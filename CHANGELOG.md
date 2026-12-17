@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **"You" for your own name in the v2 tables.** When the agent or owner is the logged-in user, the Leads owner column, the Deals agent, the Tasks assignees and assigner, and the saved summaries author read "You" instead of the name. Only with `crm.leads-table-v2`, `crm.deals-table-v2`, `crm.tasks-table-v2` or `crm.reports-table-v2` on.
+
 ### Added
 - **Lead page: your own leads show "You".** The Lead owner chip in the lead header reads "You" instead of your name when you are the owner (translated in en/de/tr/ru). The tables are handled separately. `I18N_DICT_VERSION` 220.
 - **Last contacted: hover a day to see what happened (flag `crm.lead-last-contacted`).** Hovering a day in the rhythm card or the Leads list strip opens a popover with that day's calls (answered or not), emails, WhatsApp messages and meetings, each with its time and whether we reached out or they did. Only time, channel and outcome, never content; loaded on first hover through `GET lead-contact/{id}/last-contact/{date}` (`LeadLastContactService::dayEvents`, same sources and visibility as the cells). `I18N_DICT_VERSION` 219.

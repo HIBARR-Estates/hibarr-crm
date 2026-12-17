@@ -14,6 +14,8 @@ interface SavedSummaryColumnsV2Options {
     onView: (row: AgentReportSummary) => void;
     onDelete: (row: AgentReportSummary) => void;
     td?: TdFn;
+    /** The logged-in user: their own summaries say "You". */
+    currentUserId?: number | null;
 }
 
 /**
@@ -26,6 +28,7 @@ export const SAVED_SUMMARY_COLUMNS_V2 = ({
     onView,
     onDelete,
     td = identityTd,
+    currentUserId,
 }: SavedSummaryColumnsV2Options): TableColumnsType<AgentReportSummary> => {
     const label = (text: string) => td(text, { source: "en" });
 
@@ -62,7 +65,9 @@ export const SAVED_SUMMARY_COLUMNS_V2 = ({
             render: (_, row) => (
                 <div className="min-w-0">
                     <div className="truncate" style={{ fontSize: 13, color: T.TEXT }}>
-                        {row.added_by?.name || label("Unknown")}
+                        {currentUserId != null && row.added_by?.id === currentUserId
+                            ? label("You")
+                            : row.added_by?.name || label("Unknown")}
                     </div>
                     <div className="truncate" style={{ fontSize: 12, color: T.TEXT_MUTED }}>
                         {formatCompanyDateTime(row.created_at, { fallback: "-" })}

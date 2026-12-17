@@ -20,12 +20,16 @@ interface RowAgentEditLabels {
     updated: string;
     undo: string;
     searchPlaceholder?: string;
+    /** Shown instead of the name when the agent is the viewer ("You"). */
+    you?: string;
 }
 
 interface RowAgentEditProps {
     /** Cache key of the Undo toast: one per record. */
     toastKey: string;
     agent: RowAgent | null;
+    /** The agent is the logged-in user: the row says `labels.you` instead of their name. */
+    isYou?: boolean;
     /** Only people who may reassign this record get the pencil; everyone else sees plain text. */
     editable: boolean;
     /** Saves the new agent (null = unassigned); resolves false when the save failed. */
@@ -43,6 +47,7 @@ interface RowAgentEditProps {
 export default function RowAgentEdit({
     toastKey,
     agent,
+    isYou = false,
     editable,
     onSave,
     labels,
@@ -106,7 +111,7 @@ export default function RowAgentEdit({
                             title={agent.name}
                             style={{ fontSize: 13, color: T.TEXT }}
                         >
-                            {agent.name}
+                            {isYou && labels.you ? labels.you : agent.name}
                         </span>
                     </>
                 ) : (
@@ -146,7 +151,7 @@ export default function RowAgentEdit({
                             </div>
                         }
                     >
-                        <RowEditButton label={labels.edit} />
+                        <RowEditButton label={labels.edit} aria-expanded={open} />
                     </Popover>
                 )}
             </div>
