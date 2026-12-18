@@ -46,7 +46,9 @@ class UpdateRequest extends CoreRequest
             Rule::in(DateTimeZone::listIdentifiers()),
         ];
 
-        $videoPlatformsRequiringLink = ['zoom', 'zoho_meet', 'google_meet', 'teams', 'meet', 'skype', 'other'];
+        // Zoom: optional — without a link the meeting is created through the
+        // organizer's connected Zoom account (CalendarSyncService::platformFor).
+        $videoPlatformsRequiringLink = ['zoho_meet', 'google_meet', 'teams', 'meet', 'skype', 'other'];
 
         if (in_array($this->location, $videoPlatformsRequiringLink, true)) {
             $rules['meeting_link'] = 'required|url';

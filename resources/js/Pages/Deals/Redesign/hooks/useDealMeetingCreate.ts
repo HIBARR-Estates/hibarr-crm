@@ -19,6 +19,7 @@ import {
     locationForPayload,
     meetingLinkForPayload,
     requiresManualMeetingLink,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     usesAutoMeetingLink,
@@ -139,7 +140,7 @@ export default function useDealMeetingCreate(deal: Deal) {
             }
 
             if (
-                requiresManualMeetingLink(input.platform) &&
+                requiresPastedMeetingLink(input.platform) &&
                 !input.meetingLink.trim()
             ) {
                 validationErrors.push(

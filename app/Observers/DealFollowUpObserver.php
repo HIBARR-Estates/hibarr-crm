@@ -11,6 +11,7 @@ use App\Services\DealActivityEventService;
 use App\Services\DealAutomationService;
 use App\Services\DealNotificationService;
 use App\Services\Reminders\MeetingReminderSync;
+use App\Services\CalendarSyncService;
 use App\Support\FeatureFlags;
 use Illuminate\Support\Facades\Log;
 
@@ -87,6 +88,7 @@ class DealFollowUpObserver
         if ($dealFollowUp->wasChanged('status') && $dealFollowUp->status === 'cancelled') {
             $this->meetingReminderSync->cancelForFollowUp($dealFollowUp);
             $this->notifyMeetingActivity($dealFollowUp, DealActivityType::MEETING_CANCELLED);
+            $this->deleteZoomMeeting($dealFollowUp);
 
             return;
         }
@@ -123,6 +125,31 @@ class DealFollowUpObserver
             (int) $creatorUserId,
             $dealFollowUp->id
         );
+    }
+
+    /**
+     * A cancelled meeting OL created in Zoom is removed from Zoom (and its
+     * Zoho Calendar mirror), so guests are told it is off. Pasted links and
+     * Zoho events keep their current behaviour.
+     */
+    private function deleteZoomMeeting(DealFollowUp $dealFollowUp): void
+    {
+        if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')
+            || ! CalendarSyncService::isZoomManaged($dealFollowUp)) {
+            return;
+        }
+
+        $eventUid = $dealFollowUp->zoho_calendar_event_uid;
+        $creatorUserId = $dealFollowUp->added_by;
+
+        if (! $eventUid || ! $creatorUserId) {
+            return;
+        }
+
+        DeleteCalendarSyncEventJob::dispatch((string) $eventUid, (int) $creatorUserId, $dealFollowUp->id);
+
+        // Already removed: a later delete of the CRM meeting must not try again.
+        $dealFollowUp->updateQuietly(['zoho_calendar_event_uid' => null]);
     }
 
     /**

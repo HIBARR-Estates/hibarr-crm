@@ -6,6 +6,7 @@ import useMeetingAttendanceConfirmationFlag from "@/Hooks/useMeetingAttendanceCo
 import {
     buildMeetingFormFromFollowup,
     requiresManualMeetingLink,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     type MeetingFormState,
@@ -130,7 +131,7 @@ export default function MeetingsEditDialog({
             );
         }
         if (
-            requiresManualMeetingLink(form.platform) &&
+            requiresPastedMeetingLink(form.platform) &&
             !form.meetingLink.trim()
         ) {
             validationErrors.push(

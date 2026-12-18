@@ -808,7 +808,11 @@ export default function MeetingFormFields({
                                 <input
                                     type="url"
                                     inputMode="url"
-                                    placeholder={t("pages.meetings.ui.paste_your_meeting_link")}
+                                    placeholder={
+                                        form.platform === "zoom"
+                                            ? t("pages.meetings.ui.zoom_link_optional_placeholder")
+                                            : t("pages.meetings.ui.paste_your_meeting_link")
+                                    }
                                     value={form.meetingLink}
                                     disabled={disabled}
                                     onChange={(event) =>

@@ -85,6 +85,46 @@ class StatusEndpointTest extends TestCase
         $this->assertEquals('zoho-event-uid-1', $followUp->zoho_calendar_event_uid);
     }
 
+    public function test_it_stores_the_zoom_join_link_and_meeting_id_for_zoom_jobs(): void
+    {
+        config()->set('services.ol.base_url', 'https://ol.test/v1');
+        config()->set('services.ol.api_key', 'ol-test-key');
+        config()->set('services.ol.timeout', 5);
+
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
+
+        Http::fake([
+            'https://ol.test/v1/crm/events/jobs/job-abc/status' => Http::response([
+                'success' => true,
+                'data' => [
+                    'jobId' => 'job-abc',
+                    'meetingId' => (string) $followUp->id,
+                    'status' => 'completed',
+                    'platform' => 'zoom',
+                    'zohoEventId' => 'zoho-mirror-uid',
+                    'externalMeetingId' => '81234567890',
+                    'joinUrl' => 'https://us06web.zoom.us/j/81234567890?pwd=abc',
+                    'error' => null,
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($creator);
+
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))
+            ->assertStatus(200)
+            ->assertJsonPath('data.syncStatus', DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED);
+
+        $followUp->refresh();
+        $this->assertSame('https://us06web.zoom.us/j/81234567890?pwd=abc', $followUp->meeting_link);
+        $this->assertSame('81234567890', (string) $followUp->meeting_id);
+        $this->assertSame('zoho-mirror-uid', $followUp->zoho_calendar_event_uid);
+        $this->assertTrue(\App\Services\CalendarSyncService::isZoomManaged($followUp));
+    }
+
     public function test_it_persists_failed_when_ol_status_is_failed(): void
     {
         config()->set('services.ol.base_url', 'https://ol.test/v1');

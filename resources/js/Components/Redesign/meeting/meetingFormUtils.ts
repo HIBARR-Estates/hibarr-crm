@@ -146,6 +146,17 @@ export function requiresManualMeetingLink(
 }
 
 /**
+ * Whether the user must paste a join link before saving. Zoom is optional:
+ * left empty, the CRM creates the meeting through the organizer's connected
+ * Zoom account (Integrations Hub) and fills the link in once it exists.
+ */
+export function requiresPastedMeetingLink(
+    platform: MeetingPlatform | string,
+): boolean {
+    return requiresManualMeetingLink(platform) && platform !== "zoom";
+}
+
+/**
  * Providers that can open an external "create meeting" page from the CRM form.
  * Zoho is excluded (auto-link). Zoom has no query-prefill schedule URL, so we
  * still open its schedule UI without form params.

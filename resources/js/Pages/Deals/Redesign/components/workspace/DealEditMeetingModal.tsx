@@ -8,6 +8,7 @@ import type { PersonOption } from "@/Components/Redesign/primitives/PeoplePicker
 import type { MeetingFormState } from "@/Components/Redesign/meeting/meetingFormUtils";
 import {
     requiresManualMeetingLink,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     usesAutoMeetingLink,
@@ -124,7 +125,7 @@ export default function DealEditMeetingModal({
         }
 
         if (
-            requiresManualMeetingLink(form.platform) &&
+            requiresPastedMeetingLink(form.platform) &&
             !form.meetingLink.trim()
         ) {
             validationErrors.push(

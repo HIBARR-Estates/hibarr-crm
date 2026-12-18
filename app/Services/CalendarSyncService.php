@@ -16,6 +16,35 @@ use Illuminate\Support\Facades\Log;
 class CalendarSyncService
 {
     public const PLATFORM_ZOHO = 'zoho';
+    public const PLATFORM_ZOOM = 'zoom';
+
+    /**
+     * Which OL platform syncs this meeting. A Zoom meeting with no pasted link,
+     * or with the link OL created earlier (its Zoom meeting id is stored in
+     * meeting_id), is created and kept up to date through the organizer's
+     * connected Zoom account. Everything else, a pasted Zoom link included,
+     * is a Zoho Calendar event as before.
+     */
+    public static function platformFor(DealFollowUp $followUp): string
+    {
+        return self::isZoomManaged($followUp) ? self::PLATFORM_ZOOM : self::PLATFORM_ZOHO;
+    }
+
+    public static function isZoomManaged(DealFollowUp $followUp): bool
+    {
+        if ($followUp->location !== 'zoom') {
+            return false;
+        }
+
+        $link = trim((string) ($followUp->meeting_link ?? ''));
+        if ($link === '') {
+            return true;
+        }
+
+        $zoomMeetingId = trim((string) ($followUp->meeting_id ?? ''));
+
+        return $zoomMeetingId !== '' && str_contains($link, $zoomMeetingId);
+    }
 
     /**
      * Why the last enqueue/retry returned null — OL's own message when it

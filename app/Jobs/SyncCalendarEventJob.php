@@ -51,7 +51,7 @@ class SyncCalendarEventJob implements ShouldQueue
         }
 
         try {
-            $jobId = $syncService->enqueueEvent($followUp, CalendarSyncService::PLATFORM_ZOHO);
+            $jobId = $syncService->enqueueEvent($followUp, CalendarSyncService::platformFor($followUp));
 
             if ($jobId) {
                 $followUp->updateQuietly([

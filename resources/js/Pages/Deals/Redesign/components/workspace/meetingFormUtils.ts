@@ -23,6 +23,7 @@ export {
     canUseZohoMeeting,
     defaultVideoProvider,
     requiresManualMeetingLink,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     modeFromPlatform,

@@ -104,13 +104,13 @@ class CalendarSyncController extends AccountBaseController
 
         if ($olStatus === 'completed') {
             $eventUid = $data['zohoEventId'] ?? null;
-            $followUp->updateQuietly([
+            $followUp->updateQuietly(array_merge([
                 'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED,
                 'zoho_calendar_sync_error' => null,
                 'zoho_calendar_event_uid' => is_string($eventUid) && $eventUid !== ''
                     ? $eventUid
                     : $followUp->zoho_calendar_event_uid,
-            ]);
+            ], $this->zoomMeetingFields($data)));
 
             return $this->statusResponse($followUp, null);
         }
@@ -204,6 +204,27 @@ class CalendarSyncController extends AccountBaseController
     /**
      * @param  array{code: string, message: string}|null  $error
      */
+    /**
+     * A Zoom meeting OL created: keep its join link and Zoom meeting id, so
+     * the meeting shows "Join" and later saves keep syncing through Zoom.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, string>
+     */
+    private function zoomMeetingFields(array $data): array
+    {
+        $joinUrl = $data['joinUrl'] ?? null;
+        $zoomMeetingId = $data['externalMeetingId'] ?? null;
+
+        if (($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
+            || ! is_string($joinUrl) || $joinUrl === ''
+            || ! is_scalar($zoomMeetingId) || (string) $zoomMeetingId === '') {
+            return [];
+        }
+
+        return ['meeting_link' => $joinUrl, 'meeting_id' => (string) $zoomMeetingId];
+    }
+
     private function statusResponse(DealFollowUp $followUp, ?array $error, ?string $syncStatus = null): JsonResponse
     {
         $data = $this->syncData($followUp, $error);
