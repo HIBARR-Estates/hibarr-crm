@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\DealFollowUp;
 use App\Services\CalendarSyncService;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -19,7 +20,7 @@ use Throwable;
  * a meeting cancelled mid-creation is not left live in Zoom. The event uid is
  * cleared only once OL confirms the delete; a failed delete is retried.
  */
-class CleanupCancelledZoomMeetingJob implements ShouldQueue
+class CleanupCancelledZoomMeetingJob implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -29,8 +30,17 @@ class CleanupCancelledZoomMeetingJob implements ShouldQueue
     public int $tries = 10;
     public int $timeout = 30;
 
+    /** Covers every retry and backoff, so a second dispatch is dropped. */
+    public int $uniqueFor = 3600;
+
     public function __construct(public readonly int $followUpId)
     {
+    }
+
+    /** One cleanup per meeting: the observer and the status poll can both dispatch. */
+    public function uniqueId(): string
+    {
+        return (string) $this->followUpId;
     }
 
     public function backoff(): array
@@ -72,7 +82,12 @@ class CleanupCancelledZoomMeetingJob implements ShouldQueue
             throw new RuntimeException('OL did not confirm the Zoom meeting delete; retrying.');
         }
 
-        $followUp->updateQuietly(['zoho_calendar_event_uid' => null]);
+        // Clear the job id too, so a later dispatch cannot re-derive the same
+        // event from the job status and delete it a second time.
+        $followUp->updateQuietly([
+            'zoho_calendar_event_uid' => null,
+            'zoho_calendar_job_id' => null,
+        ]);
     }
 
     public function failed(Throwable $exception): void

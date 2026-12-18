@@ -105,7 +105,7 @@ class CalendarSyncController extends AccountBaseController
 
         if ($olStatus === 'completed') {
             $eventUid = $data['zohoEventId'] ?? null;
-            $zoomFields = $this->zoomMeetingFields($data);
+            $zoomFields = $this->zoomMeetingFields($data, $followUp);
 
             // Cancelled while OL was still creating the Zoom meeting: don't
             // attach it; the cleanup job removes it from Zoom.
@@ -223,7 +223,7 @@ class CalendarSyncController extends AccountBaseController
      * @param  array<string, mixed>  $data
      * @return array<string, string>
      */
-    private function zoomMeetingFields(array $data): array
+    private function zoomMeetingFields(array $data, DealFollowUp $followUp): array
     {
         $joinUrl = $data['joinUrl'] ?? null;
         $zoomMeetingId = $data['externalMeetingId'] ?? null;
@@ -231,6 +231,13 @@ class CalendarSyncController extends AccountBaseController
         if (($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
             || ! is_string($joinUrl) || ! self::isSafeJoinUrl($joinUrl)
             || ! is_scalar($zoomMeetingId) || (string) $zoomMeetingId === '') {
+            return [];
+        }
+
+        // The user pasted their own link while OL was creating the meeting:
+        // theirs wins (see CalendarSyncService::isZoomManaged).
+        $currentLink = trim((string) $followUp->meeting_link);
+        if ($currentLink !== '' && $currentLink !== $joinUrl) {
             return [];
         }
 

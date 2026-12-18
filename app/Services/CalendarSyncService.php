@@ -155,6 +155,17 @@ class CalendarSyncService
             return true;
         }
 
+        // Already gone (or never mirrored): nothing left to delete, and a
+        // retry cannot change that.
+        if ($response->status() === 404) {
+            Log::info('CalendarSyncService: OL delete found nothing to delete', [
+                'eventUid' => $eventUid,
+                'creatorUserId' => $creatorUserId,
+            ]);
+
+            return true;
+        }
+
         Log::error('CalendarSyncService: OL delete returned non-2xx', [
             'eventUid' => $eventUid,
             'creatorUserId' => $creatorUserId,

@@ -149,6 +149,25 @@ class StatusEndpointTest extends TestCase
         ]);
     }
 
+    public function test_a_link_the_user_pasted_during_creation_is_kept(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, [
+            'location' => 'zoom',
+            'meeting_link' => 'https://us02web.zoom.us/j/55555555555',
+        ]);
+        $this->fakeZoomCompleted($followUp->id, 'https://us06web.zoom.us/j/81234567890?pwd=abc');
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $followUp->refresh();
+        $this->assertSame('https://us02web.zoom.us/j/55555555555', $followUp->meeting_link);
+        $this->assertNotSame('zoom', $followUp->meeting_provider);
+    }
+
     public function test_it_ignores_a_join_link_that_is_not_an_https_url(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);

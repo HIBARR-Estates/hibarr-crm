@@ -18,6 +18,7 @@ import {
     isMeetingStartInFuture,
     locationForPayload,
     meetingLinkForPayload,
+    isZoomAutoCreateEnabled,
     requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
@@ -127,7 +128,12 @@ function normalizeCreateOptions(
  */
 export function validateMeetingForm(
     input: LeadMeetingCreateInput,
-    ctx: { hasOwnerOrDeal: boolean; userEmail?: string | null },
+    ctx: {
+        hasOwnerOrDeal: boolean;
+        userEmail?: string | null;
+        /** Zoom auto-create on: a Zoom meeting needs no pasted link. */
+        zoomAutoCreate?: boolean;
+    },
 ): string[] {
     const validationErrors: string[] = [];
 
@@ -179,7 +185,7 @@ export function validateMeetingForm(
     }
 
     if (
-        requiresPastedMeetingLink(input.platform) &&
+        requiresPastedMeetingLink(input.platform, ctx.zoomAutoCreate ?? false) &&
         !input.meetingLink.trim()
     ) {
         validationErrors.push(
@@ -289,6 +295,7 @@ export default function useLeadMeetingCreate(lead: Lead) {
             const validationErrors = validateMeetingForm(input, {
                 hasOwnerOrDeal: Boolean(lead.lead_owner?.id) || Boolean(input.dealId),
                 userEmail: props.auth?.user?.email,
+                zoomAutoCreate: isZoomAutoCreateEnabled(props.featureFlags),
             });
 
             if (validationErrors.length > 0) {

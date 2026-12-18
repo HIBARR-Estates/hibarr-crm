@@ -6,6 +6,7 @@ import useMeetingAttendanceConfirmationFlag from "@/Hooks/useMeetingAttendanceCo
 import {
     buildMeetingFormFromFollowup,
     requiresManualMeetingLink,
+    isZoomAutoCreateEnabled,
     requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
@@ -41,6 +42,7 @@ export default function MeetingsEditDialog({
 }: MeetingsEditDialogProps) {
     const { t } = useTranslation();
     const { props } = usePage();
+    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const currentUserId = props.auth?.user?.id;
     const [localErrors, setLocalErrors] = useState<string[]>([]);
     const { updateMeeting, isUpdating, errors, clearErrors } =
@@ -131,7 +133,7 @@ export default function MeetingsEditDialog({
             );
         }
         if (
-            requiresPastedMeetingLink(form.platform) &&
+            requiresPastedMeetingLink(form.platform, zoomAutoCreate) &&
             !form.meetingLink.trim()
         ) {
             validationErrors.push(

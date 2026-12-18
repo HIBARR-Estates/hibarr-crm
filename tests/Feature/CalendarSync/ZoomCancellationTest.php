@@ -107,6 +107,25 @@ class ZoomCancellationTest extends TestCase
 
         Http::assertSent(fn ($request) => $request->method() === 'DELETE');
         $this->assertNull($followUp->fresh()->zoho_calendar_event_uid);
+        $this->assertNull($followUp->fresh()->zoho_calendar_job_id);
+    }
+
+    public function test_cleanup_treats_an_already_deleted_meeting_as_done(): void
+    {
+        $followUp = $this->zoomFollowUp(['status' => 'cancelled']);
+        Http::fake(['https://ol.test/v1/crm/events/zoho-mirror-uid' => Http::response(['error' => 'not found'], 404)]);
+
+        (new CleanupCancelledZoomMeetingJob($followUp->id))->handle(app(CalendarSyncService::class));
+
+        $this->assertNull($followUp->fresh()->zoho_calendar_event_uid);
+    }
+
+    public function test_cleanup_is_unique_per_meeting(): void
+    {
+        $job = new CleanupCancelledZoomMeetingJob(42);
+
+        $this->assertInstanceOf(\Illuminate\Contracts\Queue\ShouldBeUnique::class, $job);
+        $this->assertSame('42', $job->uniqueId());
     }
 
     public function test_cleanup_keeps_the_uid_and_retries_when_the_delete_fails(): void

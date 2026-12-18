@@ -146,14 +146,33 @@ export function requiresManualMeetingLink(
 }
 
 /**
- * Whether the user must paste a join link before saving. Zoom is optional:
- * left empty, the CRM creates the meeting through the organizer's connected
- * Zoom account (Integrations Hub) and fills the link in once it exists.
+ * Whether the CRM can create Zoom meetings itself. It goes through calendar
+ * sync, so it follows the same flag the server checks
+ * (`integrations.zoho-calendar-sync`).
+ */
+export function isZoomAutoCreateEnabled(featureFlags: unknown): boolean {
+    return (
+        (featureFlags as Record<string, unknown> | null | undefined)?.[
+            "integrations.zoho-calendar-sync"
+        ] === true
+    );
+}
+
+/**
+ * Whether the user must paste a join link before saving. With Zoom
+ * auto-create on, Zoom is optional: left empty, the CRM creates the meeting
+ * through the organizer's connected Zoom account (Integrations Hub) and fills
+ * the link in once it exists. With it off, Zoom needs a pasted link like any
+ * other provider, matching the server rules.
  */
 export function requiresPastedMeetingLink(
     platform: MeetingPlatform | string,
+    zoomAutoCreate = false,
 ): boolean {
-    return requiresManualMeetingLink(platform) && platform !== "zoom";
+    return (
+        requiresManualMeetingLink(platform) &&
+        !(platform === "zoom" && zoomAutoCreate)
+    );
 }
 
 /**
