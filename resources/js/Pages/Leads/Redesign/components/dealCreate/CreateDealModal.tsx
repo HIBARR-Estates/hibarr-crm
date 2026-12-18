@@ -21,7 +21,7 @@ import AgentDialog from "@/Components/Redesign/agent/AgentDialog";
 import {
     addMinutesToTime,
     buildEmptyMeetingForm,
-    requiresManualMeetingLink,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     type MeetingFormState,
@@ -396,7 +396,7 @@ export default function CreateDealModal({
         (Boolean(meetingForm.date) &&
             Boolean(meetingForm.startTime) &&
             meetingForm.meetingTypeId != null &&
-            (!requiresManualMeetingLink(meetingForm.platform) ||
+            (!requiresPastedMeetingLink(meetingForm.platform) ||
                 Boolean(meetingForm.meetingLink.trim())) &&
             (!requiresMeetingParticipants(meetingForm.platform) ||
                 meetingForm.participants.length > 0) &&

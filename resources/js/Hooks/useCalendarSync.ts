@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router } from "@inertiajs/react";
 import { CalendarSyncService } from "@/Services/CalendarSyncService";
 import { useCalendarSyncJobPoller } from "@/Hooks/useCalendarSyncJobPoller";
 import type { CalendarSyncUiStatus } from "@/Types/calendar-sync";
@@ -21,6 +22,15 @@ export function canManageCalendarSync(
     const addedById = typeof addedBy === "number" ? addedBy : addedBy?.id;
 
     return addedById === userId || followup.host_id === userId;
+}
+
+const reloadedForLink = new Set<number>();
+
+/** At most one reload per meeting per page load. */
+function reloadForMeetingLink(followUpId: number): void {
+    if (reloadedForLink.has(followUpId)) return;
+    reloadedForLink.add(followUpId);
+    router.reload({ preserveScroll: true, preserveState: true } as never);
 }
 
 /**
@@ -68,6 +78,14 @@ export default function useCalendarSync(
             if (data.jobId !== undefined) setJobId(data.jobId);
             if (data.syncStatus) setSyncStatus(data.syncStatus);
             setError(data.error?.message ?? null);
+            // OL just created the Zoom meeting: reload so the page shows Join.
+            if (
+                data.syncStatus === "synced" &&
+                data.meetingLink &&
+                !followup.meeting_link
+            ) {
+                reloadForMeetingLink(followup.id);
+            }
         },
     });
 

@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature\CalendarSync;
+
+use App\Jobs\CleanupCancelledZoomMeetingJob;
+use App\Jobs\SyncCalendarEventJob;
+use App\Models\DealFollowUp;
+use App\Models\User;
+use App\Services\CalendarSyncService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use RuntimeException;
+use Tests\Concerns\SetsFeatureFlags;
+use Tests\TestCase;
+
+/** HIB-2168: cancelling CRM-created Zoom meetings, and routing saves to Zoom. */
+class ZoomCancellationTest extends TestCase
+{
+    use RefreshDatabase;
+    use SetsFeatureFlags;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config()->set('services.ol.base_url', 'https://ol.test/v1');
+        config()->set('services.ol.api_key', 'ol-test-key');
+        config()->set('services.ol.timeout', 5);
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+    }
+
+    private function zoomFollowUp(array $overrides = []): DealFollowUp
+    {
+        $creator = User::factory()->create();
+
+        $followUp = new DealFollowUp();
+        $followUp->added_by = $creator->id;
+        $followUp->next_follow_up_date = now();
+        $followUp->duration = 30;
+        $followUp->location = 'zoom';
+        $followUp->meeting_link = 'https://us06web.zoom.us/j/81234567890?pwd=abc';
+        $followUp->meeting_id = '81234567890';
+        $followUp->meeting_provider = 'zoom';
+        $followUp->status = 'scheduled';
+        $followUp->participants = [];
+        $followUp->zoho_calendar_job_id = 'job-abc';
+        $followUp->zoho_calendar_event_uid = 'zoho-mirror-uid';
+        foreach ($overrides as $key => $value) {
+            $followUp->{$key} = $value;
+        }
+        $followUp->saveQuietly();
+
+        return $followUp;
+    }
+
+    public function test_cancelling_an_ol_zoom_meeting_dispatches_the_cleanup(): void
+    {
+        Queue::fake();
+        $followUp = $this->zoomFollowUp();
+
+        $followUp->update(['status' => 'cancelled']);
+
+        Queue::assertPushed(CleanupCancelledZoomMeetingJob::class, fn ($job) => $job->followUpId === $followUp->id);
+        // The uid stays until OL confirms the delete.
+        $this->assertSame('zoho-mirror-uid', $followUp->fresh()->zoho_calendar_event_uid);
+    }
+
+    public function test_cancelling_while_creation_is_pending_still_dispatches_the_cleanup(): void
+    {
+        Queue::fake();
+        $followUp = $this->zoomFollowUp([
+            'meeting_link' => '', 'meeting_id' => null, 'meeting_provider' => null, 'zoho_calendar_event_uid' => null,
+        ]);
+
+        $followUp->update(['status' => 'cancelled']);
+
+        Queue::assertPushed(CleanupCancelledZoomMeetingJob::class);
+    }
+
+    public function test_cancelling_a_pasted_zoom_link_does_not_touch_zoom(): void
+    {
+        Queue::fake();
+        $followUp = $this->zoomFollowUp(['meeting_provider' => null]);
+
+        $followUp->update(['status' => 'cancelled']);
+
+        Queue::assertNotPushed(CleanupCancelledZoomMeetingJob::class);
+    }
+
+    public function test_nothing_is_dispatched_with_calendar_sync_off(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', false);
+        Queue::fake();
+        $followUp = $this->zoomFollowUp();
+
+        $followUp->update(['status' => 'cancelled']);
+
+        Queue::assertNotPushed(CleanupCancelledZoomMeetingJob::class);
+    }
+
+    public function test_cleanup_deletes_and_clears_the_uid_only_after_ol_confirms(): void
+    {
+        $followUp = $this->zoomFollowUp(['status' => 'cancelled']);
+        Http::fake(['https://ol.test/v1/crm/events/zoho-mirror-uid' => Http::response(null, 204)]);
+
+        (new CleanupCancelledZoomMeetingJob($followUp->id))->handle(app(CalendarSyncService::class));
+
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE');
+        $this->assertNull($followUp->fresh()->zoho_calendar_event_uid);
+    }
+
+    public function test_cleanup_keeps_the_uid_and_retries_when_the_delete_fails(): void
+    {
+        $followUp = $this->zoomFollowUp(['status' => 'cancelled']);
+        Http::fake(['https://ol.test/v1/crm/events/zoho-mirror-uid' => Http::response(['error' => 'down'], 502)]);
+
+        try {
+            (new CleanupCancelledZoomMeetingJob($followUp->id))->handle(app(CalendarSyncService::class));
+            $this->fail('Expected the job to throw so the queue retries it.');
+        } catch (RuntimeException) {
+            // expected
+        }
+
+        $this->assertSame('zoho-mirror-uid', $followUp->fresh()->zoho_calendar_event_uid);
+    }
+
+    public function test_cleanup_deletes_the_meeting_once_a_pending_creation_completes(): void
+    {
+        $followUp = $this->zoomFollowUp([
+            'status' => 'cancelled', 'meeting_link' => '', 'meeting_id' => null,
+            'meeting_provider' => null, 'zoho_calendar_event_uid' => null,
+        ]);
+        Http::fake([
+            'https://ol.test/v1/crm/events/jobs/job-abc/status' => Http::response([
+                'data' => ['status' => 'completed', 'zohoEventId' => 'zoom:'.$followUp->id],
+            ], 200),
+            'https://ol.test/v1/crm/events/*' => Http::response(null, 204),
+        ]);
+
+        (new CleanupCancelledZoomMeetingJob($followUp->id))->handle(app(CalendarSyncService::class));
+
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && str_ends_with($request->url(), '/crm/events/zoom:'.$followUp->id));
+    }
+
+    public function test_cleanup_skips_a_meeting_that_was_reinstated(): void
+    {
+        $followUp = $this->zoomFollowUp(['status' => 'scheduled']);
+        Http::fake();
+
+        (new CleanupCancelledZoomMeetingJob($followUp->id))->handle(app(CalendarSyncService::class));
+
+        Http::assertNothingSent();
+    }
+
+    public function test_the_sync_job_sends_ol_zoom_meetings_to_the_zoom_platform(): void
+    {
+        $followUp = $this->zoomFollowUp([
+            'meeting_link' => '', 'meeting_id' => null, 'meeting_provider' => null,
+            'zoho_calendar_job_id' => null, 'zoho_calendar_event_uid' => null,
+        ]);
+        Http::fake(['https://ol.test/v1/crm/events/*' => Http::response(['data' => ['jobId' => 'job-new']], 202)]);
+
+        (new SyncCalendarEventJob($followUp->id))->handle(app(CalendarSyncService::class));
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && str_ends_with($request->url(), '/crm/events/zoom'));
+    }
+
+    public function test_the_sync_job_keeps_pasted_zoom_links_on_zoho(): void
+    {
+        $followUp = $this->zoomFollowUp([
+            'meeting_link' => 'https://zoom.us/j/999?pwd=x', 'meeting_id' => null, 'meeting_provider' => null,
+            'zoho_calendar_job_id' => null, 'zoho_calendar_event_uid' => null,
+        ]);
+        Http::fake(['https://ol.test/v1/crm/events/*' => Http::response(['data' => ['jobId' => 'job-new']], 202)]);
+
+        (new SyncCalendarEventJob($followUp->id))->handle(app(CalendarSyncService::class));
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && str_ends_with($request->url(), '/crm/events/zoho'));
+    }
+}

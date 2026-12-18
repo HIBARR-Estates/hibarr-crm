@@ -46,9 +46,14 @@ class UpdateRequest extends CoreRequest
             Rule::in(DateTimeZone::listIdentifiers()),
         ];
 
-        // Zoom: optional — without a link the meeting is created through the
-        // organizer's connected Zoom account (CalendarSyncService::platformFor).
+        // Zoom: optional while calendar sync is on — without a link the meeting
+        // is created through the organizer's connected Zoom account
+        // (CalendarSyncService::platformFor). With sync off nothing would
+        // create it, so a link is required as before.
         $videoPlatformsRequiringLink = ['zoho_meet', 'google_meet', 'teams', 'meet', 'skype', 'other'];
+        if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
+            $videoPlatformsRequiringLink[] = 'zoom';
+        }
 
         if (in_array($this->location, $videoPlatformsRequiringLink, true)) {
             $rules['meeting_link'] = 'required|url';

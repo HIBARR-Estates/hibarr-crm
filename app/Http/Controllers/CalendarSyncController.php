@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Helper\Reply;
 use App\Models\DealFollowUp;
+use App\Jobs\CleanupCancelledZoomMeetingJob;
 use App\Services\CalendarSyncService;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
@@ -104,13 +105,22 @@ class CalendarSyncController extends AccountBaseController
 
         if ($olStatus === 'completed') {
             $eventUid = $data['zohoEventId'] ?? null;
+            $zoomFields = $this->zoomMeetingFields($data);
+
+            // Cancelled while OL was still creating the Zoom meeting: don't
+            // attach it; the cleanup job removes it from Zoom.
+            if ($zoomFields !== [] && $followUp->status === 'cancelled') {
+                $zoomFields = [];
+                CleanupCancelledZoomMeetingJob::dispatch($followUp->id);
+            }
+
             $followUp->updateQuietly(array_merge([
                 'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED,
                 'zoho_calendar_sync_error' => null,
                 'zoho_calendar_event_uid' => is_string($eventUid) && $eventUid !== ''
                     ? $eventUid
                     : $followUp->zoho_calendar_event_uid,
-            ], $this->zoomMeetingFields($data)));
+            ], $zoomFields));
 
             return $this->statusResponse($followUp, null);
         }
@@ -197,6 +207,8 @@ class CalendarSyncController extends AccountBaseController
             'jobId' => $followUp->zoho_calendar_job_id,
             'syncStatus' => $followUp->zoho_calendar_sync_status,
             'eventUid' => $followUp->zoho_calendar_event_uid,
+            // Lets the open page show the Zoom link OL just created.
+            'meetingLink' => $followUp->meeting_link ?: null,
             'error' => $error,
         ];
     }
@@ -217,12 +229,23 @@ class CalendarSyncController extends AccountBaseController
         $zoomMeetingId = $data['externalMeetingId'] ?? null;
 
         if (($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
-            || ! is_string($joinUrl) || $joinUrl === ''
+            || ! is_string($joinUrl) || ! self::isSafeJoinUrl($joinUrl)
             || ! is_scalar($zoomMeetingId) || (string) $zoomMeetingId === '') {
             return [];
         }
 
-        return ['meeting_link' => $joinUrl, 'meeting_id' => (string) $zoomMeetingId];
+        return [
+            'meeting_link' => $joinUrl,
+            'meeting_id' => (string) $zoomMeetingId,
+            'meeting_provider' => CalendarSyncService::PLATFORM_ZOOM,
+        ];
+    }
+
+    /** Same bar as user input (`url`), and https only: it is rendered as a Join link. */
+    private static function isSafeJoinUrl(string $url): bool
+    {
+        return filter_var($url, FILTER_VALIDATE_URL) !== false
+            && strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
     }
 
     private function statusResponse(DealFollowUp $followUp, ?array $error, ?string $syncStatus = null): JsonResponse

@@ -13,7 +13,7 @@ import {
     formatMeetingTimeForApi,
     locationForPayload,
     meetingLinkForPayload,
-    requiresManualMeetingLink,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
 } from "@/Components/Redesign/meeting/meetingFormUtils";
@@ -73,7 +73,7 @@ export default function useLeadMeetingUpdate(lead: Lead) {
                     );
                 }
                 if (
-                    requiresManualMeetingLink(input.platform) &&
+                    requiresPastedMeetingLink(input.platform) &&
                     !input.meetingLink.trim()
                 ) {
                     validationErrors.push(

@@ -20,10 +20,10 @@ class CalendarSyncService
 
     /**
      * Which OL platform syncs this meeting. A Zoom meeting with no pasted link,
-     * or with the link OL created earlier (its Zoom meeting id is stored in
-     * meeting_id), is created and kept up to date through the organizer's
-     * connected Zoom account. Everything else, a pasted Zoom link included,
-     * is a Zoho Calendar event as before.
+     * or one whose link OL created (meeting_provider 'zoom' and the link still
+     * the one OL returned), is created and kept up to date through the
+     * organizer's connected Zoom account. Everything else, pasted or imported
+     * Zoom links included, is a Zoho Calendar event as before.
      */
     public static function platformFor(DealFollowUp $followUp): string
     {
@@ -41,6 +41,11 @@ class CalendarSyncService
             return true;
         }
 
+        if ($followUp->meeting_provider !== self::PLATFORM_ZOOM) {
+            return false;
+        }
+
+        // The user replaced OL's link with their own: theirs wins.
         $zoomMeetingId = trim((string) ($followUp->meeting_id ?? ''));
 
         return $zoomMeetingId !== '' && str_contains($link, $zoomMeetingId);

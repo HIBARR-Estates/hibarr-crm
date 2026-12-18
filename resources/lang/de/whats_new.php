@@ -470,5 +470,15 @@ return [
                 '2' => 'Zeilenaktionen finden Sie im Menü am Zeilenende, und Beträge bleiben rechtsbündig.',
             ],
         ],
+        'zoom-meetings-from-crm' => [
+            'title' => 'Zoom-Meetings werden für Sie erstellt',
+            'summary' => 'Lassen Sie den Zoom-Link leer, und das CRM erstellt das Meeting in Ihrem Zoom-Konto.',
+            'body' => 'Wenn Sie ein Zoom-Meeting planen, müssen Sie es nicht mehr in Zoom anlegen und den Link einfügen. Verbinden Sie Zoom einmal im Integrations Hub: Das CRM erstellt das Meeting, lädt die Gäste ein und trägt den Beitrittslink ein. Änderungen und Absagen werden ebenfalls an Zoom gesendet.',
+            'guide' => [
+                '1' => 'Öffnen Sie den Integrations Hub über das CRM-Menü und verbinden Sie Zoom.',
+                '2' => 'Planen Sie ein Meeting, wählen Sie Zoom und lassen Sie den Meeting-Link leer.',
+                '3' => 'Speichern Sie. Der Beitrittslink erscheint am Meeting, sobald Zoom es erstellt hat. Sie können weiterhin Ihren eigenen Zoom-Link einfügen.',
+            ],
+        ],
     ],
 ];

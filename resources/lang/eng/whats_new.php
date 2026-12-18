@@ -479,5 +479,15 @@ return [
                 '2' => 'Row actions are in the menu at the end of the row, and amounts stay right-aligned.',
             ],
         ],
+        'zoom-meetings-from-crm' => [
+            'title' => 'Zoom meetings created for you',
+            'summary' => 'Leave the Zoom link empty and the CRM creates the meeting in your Zoom account.',
+            'body' => 'When you schedule a Zoom meeting, you no longer have to create it in Zoom and paste the link. Connect Zoom once in the Integrations Hub, and the CRM creates the meeting, invites the guests and fills in the Join link. Changes and cancellations are sent to Zoom too.',
+            'guide' => [
+                '1' => 'Open the Integrations Hub from the CRM menu and connect Zoom.',
+                '2' => 'Schedule a meeting, choose Zoom and leave the meeting link empty.',
+                '3' => 'Save. The Join link appears on the meeting once Zoom has created it. You can still paste your own Zoom link instead.',
+            ],
+        ],
     ],
 ];
