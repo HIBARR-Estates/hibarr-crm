@@ -822,6 +822,17 @@
     box-sizing: border-box;
 }
 
+/* A sticky sidebar taller than the window would cut off its bottom: let it scroll on its own, but only on
+   two-column layout (the grid stacks and the sidebar stops being sticky at 960px). Used while the contact
+   rhythm card (crm.lead-last-contacted) makes the sidebar taller. */
+@media (min-width: 961px) {
+    .lead-redesign .v2-dossier-column--scroll {
+        max-height: calc(100vh - 32px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
 .lead-redesign .v2-dossier {
     width: 100%;
     max-width: 100%;
