@@ -299,6 +299,18 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
         ],
     );
 
+    // Contact rhythm card (crm.lead-last-contacted): right under the quick actions, wherever they sit
+    // (the sidebar on desktop, the top of the main column on narrow screens).
+    const contactRhythm = (
+        <ContactRhythmSection
+            leadId={props.lead.id}
+            closed={
+                lifecycle.statusKey === "lost" ||
+                lifecycle.statusKey === "not_fit"
+            }
+        />
+    );
+
     // undefined until the tab is opened, so the pill stays hidden rather than
     // reading 0 for a lead whose exposes have never been loaded.
     const [exposesCount, setExposesCount] = useState<number | undefined>(
@@ -847,6 +859,9 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                                         emailQuickAction={emailQuickActionForUi}
                                         onEmail={() => openCommunication(null)}
                                     />
+                                    {showLastContact && (
+                                        <div className="mt-3">{contactRhythm}</div>
+                                    )}
                                 </div>
                             )}
 
@@ -883,16 +898,6 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                                         }}
                                     />
                                 </div>
-                            )}
-
-                            {showLastContact && (
-                                <ContactRhythmSection
-                                    leadId={props.lead.id}
-                                    closed={
-                                        lifecycle.statusKey === "lost" ||
-                                        lifecycle.statusKey === "not_fit"
-                                    }
-                                />
                             )}
 
                             {showQuickStats && (
@@ -934,7 +939,13 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                             </WorkspaceCard>
                         </div>
 
-                        <div className="v2-dossier-column">
+                        <div
+                            className={
+                                showLastContact
+                                    ? "v2-dossier-column v2-dossier-column--scroll"
+                                    : "v2-dossier-column"
+                            }
+                        >
                             {!quickActionsInMainColumn && (
                                 <DossierQuickActions
                                     leadId={lead.id}
@@ -951,6 +962,9 @@ function LeadViewRedesignInner(props: LeadRedesignProps) {
                                     onEmail={() => openCommunication(null)}
                                 />
                             )}
+                            {!quickActionsInMainColumn &&
+                                showLastContact &&
+                                contactRhythm}
                             <LeadDossier
                                 lead={lead}
                                 canEdit={canEditLead(

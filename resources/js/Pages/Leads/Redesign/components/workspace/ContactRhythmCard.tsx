@@ -18,7 +18,12 @@ interface ContactRhythmCardProps {
     lastContact: LeadLastContact | null | undefined;
     /** Lost / not fit: the age reads grey whatever it is. */
     closed?: boolean;
+    /** Data still loading: the frame, title and legend show, the figures and day cells wait behind a skeleton. */
+    loading?: boolean;
 }
+
+/** Days shown until the real rhythm arrives, so the skeleton is the same width as the finished card. */
+const SKELETON_DAYS = 30;
 
 const LABEL_STYLE = {
     fontSize: 12,
@@ -28,17 +33,43 @@ const LABEL_STYLE = {
     color: T.TEXT_MUTED,
 };
 
+function SkeletonBar({
+    width,
+    height,
+}: {
+    width: number | string;
+    height: number;
+}) {
+    return (
+        <span
+            aria-hidden
+            className="animate-pulse"
+            style={{
+                display: "inline-block",
+                width,
+                height,
+                borderRadius: 4,
+                background: T.SKELETON,
+            }}
+        />
+    );
+}
+
 /**
- * Lead page card under the AI summary: how often the lead was really contacted in the last 30 days (navy day =
- * we reached out, blue day = they replied) and how long ago we last did. Gaps stand out.
+ * Card at the top of the lead sidebar, under the quick actions: how often the lead was really contacted in the
+ * last 30 days (navy day = we reached out, blue day = they replied) and how long ago we last did. Gaps stand
+ * out. While `loading`, only what does not depend on the lead's data is drawn for real (frame, title, legend,
+ * start and end labels); the age, the count and the day cells are skeletons.
  */
 export function ContactRhythmCard({
     leadId,
     lastContact,
     closed = false,
+    loading = false,
 }: ContactRhythmCardProps) {
     const { t } = useTranslation();
     const rhythm = lastContact?.rhythm ?? [];
+    const dayCount = loading ? SKELETON_DAYS : rhythm.length;
     const days = lastContact?.age_days ?? contactAgeDays(lastContact?.at);
     const never = !lastContact?.at;
     const tone = contactAgeTone(never ? null : days, closed);
@@ -54,103 +85,136 @@ export function ContactRhythmCard({
     return (
         <section
             data-tour="lead-contact-rhythm"
-            className="mb-4"
+            aria-busy={loading}
             style={{
                 border: `1px solid ${T.BORDER}`,
                 borderRadius: 12,
                 background: T.SURFACE,
-                padding: "14px 18px",
+                padding: "14px 16px",
             }}
             aria-label={t("pages.leads.last_contact.aria", {
-                days: rhythm.length,
+                days: dayCount,
             })}
         >
-            <div
-                className="flex flex-wrap items-baseline"
-                style={{ gap: 12, marginBottom: 10 }}
-            >
-                <span style={LABEL_STYLE}>
-                    {t("pages.leads.last_contact.title", {
-                        days: rhythm.length,
-                    })}
-                </span>
-                <span
-                    style={{
-                        fontSize: 14,
-                        fontWeight: 700,
-                        color: CONTACT_AGE_COLORS[tone].fg,
-                    }}
-                >
-                    {never
-                        ? t("pages.leads.last_contact.never")
-                        : t("pages.leads.last_contact.last", { age })}
-                </span>
-                <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>
-                    {t("pages.leads.last_contact.active_days", {
-                        count: activeDays,
-                    })}
-                </span>
+            <div style={LABEL_STYLE}>
+                {t("pages.leads.last_contact.title", { days: dayCount })}
             </div>
-            <div className="flex" style={{ gap: 3 }}>
-                {rhythm.map((cell, index) => {
-                    const today = index === rhythm.length - 1;
-                    const empty = cell === 0;
-                    const block = (
+            <div
+                className="flex flex-wrap items-baseline justify-between"
+                style={{ gap: "2px 12px", margin: "4px 0 10px", minHeight: 22 }}
+            >
+                {loading ? (
+                    <>
+                        <SkeletonBar width={140} height={16} />
+                        <SkeletonBar width={90} height={12} />
+                    </>
+                ) : (
+                    <>
                         <span
-                            key={index}
-                            aria-hidden
                             style={{
-                                flex: 1,
-                                height: 30,
-                                borderRadius: 5,
-                                boxSizing: "border-box",
-                                background:
-                                    cell === 1
-                                        ? T.NAVY
-                                        : cell === 2
-                                          ? T.BLUE
-                                          : today
-                                            ? T.SURFACE
-                                            : T.BORDER,
-                                border:
-                                    today && empty
-                                        ? `2px solid ${T.NAVY}`
-                                        : undefined,
+                                fontSize: 14,
+                                fontWeight: 700,
+                                color: CONTACT_AGE_COLORS[tone].fg,
                             }}
-                        />
-                    );
-
-                    return leadId != null && lastContact?.rhythm_from ? (
-                        <ContactDayPopover
-                            key={index}
-                            leadId={leadId}
-                            date={rhythmCellDate(lastContact.rhythm_from, index)}
-                            cell={cell}
                         >
-                            {block}
-                        </ContactDayPopover>
-                    ) : (
-                        block
-                    );
-                })}
+                            {never
+                                ? t("pages.leads.last_contact.never")
+                                : t("pages.leads.last_contact.last", { age })}
+                        </span>
+                        <span style={{ fontSize: 12, color: T.TEXT_MUTED }}>
+                            {t("pages.leads.last_contact.active_days", {
+                                count: activeDays,
+                            })}
+                        </span>
+                    </>
+                )}
+            </div>
+            <div className="flex" style={{ gap: 2 }}>
+                {loading
+                    ? Array.from({ length: SKELETON_DAYS }, (_, index) => (
+                          <span
+                              key={index}
+                              aria-hidden
+                              className="animate-pulse"
+                              style={{
+                                  flex: 1,
+                                  height: 24,
+                                  borderRadius: 3,
+                                  background: T.SKELETON,
+                              }}
+                          />
+                      ))
+                    : rhythm.map((cell, index) => {
+                          const today = index === rhythm.length - 1;
+                          const empty = cell === 0;
+                          const block = (
+                              <span
+                                  key={index}
+                                  aria-hidden
+                                  style={{
+                                      flex: 1,
+                                      height: 24,
+                                      borderRadius: 3,
+                                      boxSizing: "border-box",
+                                      background:
+                                          cell === 1
+                                              ? T.NAVY
+                                              : cell === 2
+                                                ? T.BLUE
+                                                : today
+                                                  ? T.SURFACE
+                                                  : T.BORDER,
+                                      border:
+                                          today && empty
+                                              ? `2px solid ${T.NAVY}`
+                                              : undefined,
+                                  }}
+                              />
+                          );
+
+                          return leadId != null && lastContact?.rhythm_from ? (
+                              <ContactDayPopover
+                                  key={index}
+                                  leadId={leadId}
+                                  date={rhythmCellDate(
+                                      lastContact.rhythm_from,
+                                      index,
+                                  )}
+                                  cell={cell}
+                              >
+                                  {block}
+                              </ContactDayPopover>
+                          ) : (
+                              block
+                          );
+                      })}
             </div>
             <div
                 className="flex items-center justify-between"
                 style={{ marginTop: 6, fontSize: 12, color: T.TEXT_MUTED }}
             >
                 <span>
-                    {t("pages.leads.last_contact.start", {
-                        days: rhythm.length,
-                    })}
+                    {t("pages.leads.last_contact.start", { days: dayCount })}
                 </span>
+                <span>{t("pages.leads.last_contact.end")}</span>
+            </div>
+            <div
+                className="flex flex-wrap items-center"
+                style={{
+                    marginTop: 8,
+                    gap: "4px 12px",
+                    fontSize: 12,
+                    color: T.TEXT_MUTED,
+                }}
+            >
                 <span className="inline-flex items-center" style={{ gap: 6 }}>
                     <Dot color={T.NAVY} />
                     {t("pages.leads.last_contact.out")}
-                    <span aria-hidden>·</span>
+                </span>
+                <span className="inline-flex items-center" style={{ gap: 6 }}>
                     <Dot color={T.BLUE} />
                     {t("pages.leads.last_contact.inn")}
                 </span>
-                <span>{t("pages.leads.last_contact.end")}</span>
             </div>
         </section>
     );
@@ -207,13 +271,11 @@ export default function ContactRhythmSection({
         <Deferred
             data="lastContact"
             fallback={
-                <div
-                    className="mb-4 animate-pulse"
-                    style={{
-                        height: 92,
-                        borderRadius: 12,
-                        background: T.SKELETON,
-                    }}
+                <ContactRhythmCard
+                    leadId={leadId}
+                    lastContact={null}
+                    closed={closed}
+                    loading
                 />
             }
         >
