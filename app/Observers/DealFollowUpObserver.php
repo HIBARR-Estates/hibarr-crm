@@ -155,10 +155,23 @@ class DealFollowUpObserver
      */
     private function deleteZoomMeeting(DealFollowUp $dealFollowUp): void
     {
-        if (! CalendarSyncService::isZoomManaged($dealFollowUp)
-            || ! $dealFollowUp->added_by
-            || (! $dealFollowUp->zoho_calendar_event_uid && ! $dealFollowUp->zoho_calendar_job_id)) {
+        if (! CalendarSyncService::isZoomManaged($dealFollowUp) || ! $dealFollowUp->added_by) {
             return;
+        }
+
+        // This request may have loaded the row before SyncCalendarEventJob
+        // stored its job id. The cancel is already written, so whichever of
+        // this re-read and that job's status re-read runs last sees the other.
+        if (! $dealFollowUp->zoho_calendar_event_uid && ! $dealFollowUp->zoho_calendar_job_id) {
+            $stored = DealFollowUp::query()
+                ->whereKey($dealFollowUp->id)
+                ->first(['id', 'zoho_calendar_job_id', 'zoho_calendar_event_uid']);
+            if (! $stored || (! $stored->zoho_calendar_event_uid && ! $stored->zoho_calendar_job_id)) {
+                return;
+            }
+            $dealFollowUp->zoho_calendar_job_id = $stored->zoho_calendar_job_id;
+            $dealFollowUp->zoho_calendar_event_uid = $stored->zoho_calendar_event_uid;
+            $dealFollowUp->syncOriginalAttributes(['zoho_calendar_job_id', 'zoho_calendar_event_uid']);
         }
 
         dispatch(CleanupCancelledZoomMeetingJob::forFollowUp($dealFollowUp));

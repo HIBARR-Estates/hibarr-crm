@@ -99,6 +99,24 @@ class ZoomCancellationTest extends TestCase
         Queue::assertPushed(CleanupCancelledZoomMeetingJob::class);
     }
 
+    public function test_cancelling_a_copy_loaded_before_the_job_id_was_stored_still_dispatches_the_cleanup(): void
+    {
+        Queue::fake();
+        $followUp = $this->zoomFollowUp([
+            'meeting_link' => '', 'meeting_id' => null, 'meeting_provider' => null,
+            'zoho_calendar_job_id' => null, 'zoho_calendar_event_uid' => null,
+        ]);
+        $staleCopy = DealFollowUp::query()->find($followUp->id);
+
+        // SyncCalendarEventJob stores its job id after the copy was loaded.
+        DealFollowUp::query()->whereKey($followUp->id)->update(['zoho_calendar_job_id' => 'job-late']);
+
+        $staleCopy->update(['status' => 'cancelled']);
+
+        Queue::assertPushed(CleanupCancelledZoomMeetingJob::class, fn ($job) => $job->jobId === 'job-late');
+        $this->assertSame('job-late', $followUp->fresh()->zoho_calendar_job_id);
+    }
+
     public function test_deleting_an_ol_zoom_meeting_hands_a_snapshot_to_the_cleanup(): void
     {
         Queue::fake();
