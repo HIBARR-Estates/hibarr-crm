@@ -57,6 +57,22 @@ class CalendarSyncPlatformTest extends TestCase
         ));
     }
 
+    public function test_a_replacement_link_that_only_contains_the_ol_meeting_id_wins(): void
+    {
+        // Review: a substring match would keep this on the OL meeting.
+        $followUp = $this->followUp('zoom', 'https://zoom.us/j/99123456789', '123456789', 'zoom');
+
+        $this->assertSame('zoho', CalendarSyncService::platformFor($followUp));
+    }
+
+    public function test_the_meeting_id_is_read_whole_from_zoom_join_links_only(): void
+    {
+        $this->assertSame('81234567890', CalendarSyncService::zoomMeetingIdFromLink('https://us06web.zoom.us/j/81234567890?pwd=abc'));
+        $this->assertSame('81234567890', CalendarSyncService::zoomMeetingIdFromLink('https://zoom.us/wc/join/81234567890'));
+        $this->assertNull(CalendarSyncService::zoomMeetingIdFromLink('https://example.com/j/81234567890'));
+        $this->assertNull(CalendarSyncService::zoomMeetingIdFromLink('https://zoom.us/my/room?id=81234567890'));
+    }
+
     public function test_other_locations_use_zoho(): void
     {
         $this->assertSame('zoho', CalendarSyncService::platformFor($this->followUp('google_meet', null)));

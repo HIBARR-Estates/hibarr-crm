@@ -117,6 +117,16 @@ class DealFollowUpObserver
             $this->notifyMeetingActivity($dealFollowUp, DealActivityType::MEETING_CANCELLED);
         }
 
+        // A Zoom meeting OL created (or is still creating): the cleanup job
+        // gets a snapshot of the remote ids, since this row is gone.
+        if (CalendarSyncService::isZoomManaged($dealFollowUp)
+            && $dealFollowUp->added_by
+            && ($dealFollowUp->zoho_calendar_event_uid || $dealFollowUp->zoho_calendar_job_id)) {
+            dispatch(CleanupCancelledZoomMeetingJob::forFollowUp($dealFollowUp));
+
+            return;
+        }
+
         if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
             return;
         }
@@ -138,18 +148,20 @@ class DealFollowUpObserver
     /**
      * A cancelled meeting OL created (or is creating) in Zoom is removed from
      * Zoom and its Zoho Calendar mirror, so guests are told it is off. Pasted
-     * links and Zoho events keep their current behaviour.
+     * links and Zoho events keep their current behaviour. Not gated on the
+     * calendar-sync flag: a meeting that exists must still be removed after
+     * the flag is turned off. One cancelled before its sync job stored a job
+     * id is handled by SyncCalendarEventJob.
      */
     private function deleteZoomMeeting(DealFollowUp $dealFollowUp): void
     {
-        if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')
-            || ! CalendarSyncService::isZoomManaged($dealFollowUp)
+        if (! CalendarSyncService::isZoomManaged($dealFollowUp)
             || ! $dealFollowUp->added_by
             || (! $dealFollowUp->zoho_calendar_event_uid && ! $dealFollowUp->zoho_calendar_job_id)) {
             return;
         }
 
-        CleanupCancelledZoomMeetingJob::dispatch($dealFollowUp->id);
+        dispatch(CleanupCancelledZoomMeetingJob::forFollowUp($dealFollowUp));
     }
 
     /**

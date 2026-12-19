@@ -168,6 +168,48 @@ class StatusEndpointTest extends TestCase
         $this->assertNotSame('zoom', $followUp->meeting_provider);
     }
 
+    public function test_a_link_pasted_while_the_status_call_is_in_flight_is_kept(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        config()->set('services.ol.base_url', 'https://ol.test/v1');
+        config()->set('services.ol.api_key', 'ol-test-key');
+        config()->set('services.ol.timeout', 5);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
+
+        Http::fake(function () use ($followUp) {
+            DealFollowUp::query()->whereKey($followUp->id)
+                ->update(['meeting_link' => 'https://us02web.zoom.us/j/55555555555']);
+
+            return Http::response(['data' => [
+                'jobId' => 'job-abc', 'meetingId' => (string) $followUp->id, 'status' => 'completed',
+                'platform' => 'zoom', 'zohoEventId' => 'zoom:'.$followUp->id,
+                'externalMeetingId' => '81234567890', 'joinUrl' => 'https://us06web.zoom.us/j/81234567890',
+            ]], 200);
+        });
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $this->assertSame('https://us02web.zoom.us/j/55555555555', $followUp->fresh()->meeting_link);
+    }
+
+    public function test_retry_is_refused_for_a_cancelled_meeting(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        Http::fake();
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom', 'status' => 'cancelled']);
+
+        $this->actingAs($creator);
+        $this->post(route('calendar_sync.retry', ['followUp' => $followUp->id]))->assertStatus(422);
+
+        Http::assertNothingSent();
+        $this->assertSame('job-abc', $followUp->fresh()->zoho_calendar_job_id);
+    }
+
     public function test_it_ignores_a_join_link_that_is_not_an_https_url(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);

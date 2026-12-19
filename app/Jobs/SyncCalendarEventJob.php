@@ -50,6 +50,12 @@ class SyncCalendarEventJob implements ShouldQueue
             return;
         }
 
+        // Cancelled before this job ran: creating the meeting would invite
+        // the guests to something that is already off.
+        if ($followUp->status === 'cancelled') {
+            return;
+        }
+
         try {
             $jobId = $syncService->enqueueEvent($followUp, CalendarSyncService::platformFor($followUp));
 
@@ -59,6 +65,8 @@ class SyncCalendarEventJob implements ShouldQueue
                     'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING,
                     'zoho_calendar_sync_error' => null,
                 ]);
+
+                $this->cleanUpIfCancelledMeanwhile($followUp, (string) $jobId);
             } else {
                 // Keep OL's reason — the meeting dialog shows it beside "Retry sync".
                 $followUp->updateQuietly([
@@ -80,6 +88,28 @@ class SyncCalendarEventJob implements ShouldQueue
                 // Raw exception text is logged above, never shown to users.
                 'zoho_calendar_sync_error' => self::FAILURE_REASON,
             ]);
+        }
+    }
+
+    /**
+     * Cancelled or deleted while OL was enqueuing: the cancel observer saw no
+     * job id yet, so hand the new job to the cleanup here.
+     */
+    private function cleanUpIfCancelledMeanwhile(DealFollowUp $followUp, string $jobId): void
+    {
+        if (! CalendarSyncService::isZoomManaged($followUp) || ! $followUp->added_by) {
+            return;
+        }
+
+        $status = DealFollowUp::query()->whereKey($followUp->id)->value('status');
+
+        if ($status === null || $status === 'cancelled') {
+            CleanupCancelledZoomMeetingJob::dispatch(
+                $followUp->id,
+                $jobId,
+                null,
+                (int) $followUp->added_by,
+            );
         }
     }
 

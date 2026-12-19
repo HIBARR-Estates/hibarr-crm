@@ -15,13 +15,22 @@ class CalendarSyncController extends AccountBaseController
     {
         $this->authorizeSyncAccess($followUp);
 
+        // A cancelled meeting is being cleaned up: a new sync job would create
+        // what the cleanup removes (and race it for the stored ids).
+        if ($followUp->status === 'cancelled') {
+            return response()->json(
+                Reply::error('This meeting is cancelled, so it is not synced.', 'calendar_sync_cancelled', $this->syncData($followUp)),
+                422
+            );
+        }
+
         $jobId = $followUp->zoho_calendar_job_id;
 
         // The OL create/retry calls are made here so the UI can immediately
         // receive the new jobId (or OL's actual error when it's rejected).
         $newJobId = $jobId
             ? $syncService->retryEvent((string) $jobId)
-            : $syncService->enqueueEvent($followUp, CalendarSyncService::PLATFORM_ZOHO);
+            : $syncService->enqueueEvent($followUp, CalendarSyncService::platformFor($followUp));
 
         if ($newJobId) {
             // Quiet — calendar bookkeeping must not fire meeting-update notifications.
@@ -107,20 +116,38 @@ class CalendarSyncController extends AccountBaseController
             $eventUid = $data['zohoEventId'] ?? null;
             $zoomFields = $this->zoomMeetingFields($data, $followUp);
 
-            // Cancelled while OL was still creating the Zoom meeting: don't
-            // attach it; the cleanup job removes it from Zoom.
-            if ($zoomFields !== [] && $followUp->status === 'cancelled') {
-                $zoomFields = [];
-                CleanupCancelledZoomMeetingJob::dispatch($followUp->id);
-            }
+            // Writes are guarded against the stored row, not the copy loaded
+            // before the OL call: only for this job (a retry may have replaced
+            // it), and the Zoom link only onto a live meeting whose link is
+            // still empty or already this one (never over a pasted link).
+            $sameJob = fn () => DealFollowUp::query()
+                ->whereKey($followUp->id)
+                ->where('zoho_calendar_job_id', $jobId);
 
-            $followUp->updateQuietly(array_merge([
+            $sameJob()->update([
                 'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED,
                 'zoho_calendar_sync_error' => null,
                 'zoho_calendar_event_uid' => is_string($eventUid) && $eventUid !== ''
                     ? $eventUid
                     : $followUp->zoho_calendar_event_uid,
-            ], $zoomFields));
+            ]);
+
+            if ($zoomFields !== []) {
+                $attached = $sameJob()
+                    ->where('status', '!=', 'cancelled')
+                    ->where(fn ($q) => $q->whereNull('meeting_link')
+                        ->orWhere('meeting_link', '')
+                        ->orWhere('meeting_link', $zoomFields['meeting_link']))
+                    ->update($zoomFields);
+
+                // Cancelled while OL was still creating the Zoom meeting: it
+                // is not attached, and the cleanup job removes it from Zoom.
+                if (! $attached && DealFollowUp::query()->whereKey($followUp->id)->value('status') === 'cancelled') {
+                    CleanupCancelledZoomMeetingJob::dispatch($followUp->id);
+                }
+            }
+
+            $followUp->refresh();
 
             return $this->statusResponse($followUp, null);
         }

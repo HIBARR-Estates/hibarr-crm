@@ -2,7 +2,10 @@ import { useCallback, useMemo } from "react";
 import { router, usePage } from "@inertiajs/react";
 import { message } from "antd";
 import { useTd } from "@/Hooks/useDynamicTranslation";
-import { CALENDAR_SYNC_FLAG } from "@/Hooks/useCalendarSync";
+import {
+    announceMeetingLink,
+    CALENDAR_SYNC_FLAG,
+} from "@/Hooks/useCalendarSync";
 import { CalendarSyncService } from "@/Services/CalendarSyncService";
 import type { DealFollowup } from "@/Types/api/deal-followup";
 
@@ -48,6 +51,7 @@ export default function useCalendarSyncCreateWatch() {
                     if (data.syncStatus === "synced") {
                         // A Zoom meeting OL created: show its new Join link.
                         if (data.meetingLink && !followUp.meeting_link) {
+                            announceMeetingLink(followUpId, data.meetingLink);
                             router.reload({
                                 preserveScroll: true,
                                 preserveState: true,

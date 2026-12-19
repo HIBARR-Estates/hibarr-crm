@@ -48,7 +48,24 @@ class CalendarSyncService
         // The user replaced OL's link with their own: theirs wins.
         $zoomMeetingId = trim((string) ($followUp->meeting_id ?? ''));
 
-        return $zoomMeetingId !== '' && str_contains($link, $zoomMeetingId);
+        return $zoomMeetingId !== '' && self::zoomMeetingIdFromLink($link) === $zoomMeetingId;
+    }
+
+    /**
+     * The meeting id of a Zoom join link (`https://<sub>.zoom.us/j/<id>`, also
+     * `/s/`, `/w/` and `/wc/join/`), or null for anything else. Compared whole,
+     * so a different meeting whose id merely contains ours never matches.
+     */
+    public static function zoomMeetingIdFromLink(string $link): ?string
+    {
+        $host = strtolower((string) parse_url($link, PHP_URL_HOST));
+        if ($host !== 'zoom.us' && ! str_ends_with($host, '.zoom.us')) {
+            return null;
+        }
+
+        $path = (string) parse_url($link, PHP_URL_PATH);
+
+        return preg_match('~^/(?:j|s|w|wc/join|wc)/(\d+)(?:/|$)~', $path, $m) ? $m[1] : null;
     }
 
     /**

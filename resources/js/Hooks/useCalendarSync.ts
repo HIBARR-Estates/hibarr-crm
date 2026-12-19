@@ -7,6 +7,29 @@ import type { DealFollowup } from "@/Types/api/deal-followup";
 
 export const CALENDAR_SYNC_FLAG = "integrations.zoho-calendar-sync";
 
+/** Window event fired when OL has created a meeting's Zoom link. */
+export const MEETING_LINK_READY_EVENT = "crm:meeting-link-ready";
+
+export type MeetingLinkReadyDetail = {
+    followUpId: number;
+    meetingLink: string;
+};
+
+/**
+ * Tell views that keep their own copy of a meeting (the deal workspace list)
+ * that its Zoom link exists; a page reload alone does not re-seed them.
+ */
+export function announceMeetingLink(
+    followUpId: number,
+    meetingLink: string,
+): void {
+    window.dispatchEvent(
+        new CustomEvent<MeetingLinkReadyDetail>(MEETING_LINK_READY_EVENT, {
+            detail: { followUpId, meetingLink },
+        }),
+    );
+}
+
 /** Creator or host — the only people the sync endpoints answer. */
 export function canManageCalendarSync(
     followup: DealFollowup | null | undefined,
@@ -84,6 +107,7 @@ export default function useCalendarSync(
                 data.meetingLink &&
                 !followup.meeting_link
             ) {
+                announceMeetingLink(followup.id, data.meetingLink);
                 reloadForMeetingLink(followup.id);
             }
         },
