@@ -7,6 +7,14 @@ return [
         'unseen_count' => '{{count}} neu',
     ],
 
+    'banner' => [
+        'label' => 'Neu im CRM',
+        'new' => 'Neu',
+        'cta' => 'Neuigkeiten ansehen',
+        'dismiss' => 'Schließen',
+        'more' => '+{{count}} weitere neue',
+    ],
+
     'page' => [
         'title' => 'Neuigkeiten',
         'subtitle' => 'Neue Funktionen und Verbesserungen im CRM, wie man sie nutzt, und zu jeder eine geführte Tour.',
@@ -140,6 +148,16 @@ return [
     ],
 
     'entries' => [
+        'whats-new-banner' => [
+            'title' => 'Ein Hinweis auf neue Funktionen',
+            'summary' => 'Neue Funktionen erscheinen jetzt in einer Leiste oben auf der Seite, damit Sie nicht danach suchen müssen.',
+            'body' => 'Wenn etwas Neues veröffentlicht wird, weist Sie eine Leiste oben auf der Seite darauf hin. Wählen Sie Neuigkeiten ansehen, um zu lesen, wie es funktioniert, oder schließen Sie die Leiste, um sie auszublenden. Durch das Schließen gilt die Funktion nicht als gelesen; sie bleibt unter Neuigkeiten, bis Sie sie öffnen.',
+            'guide' => [
+                '1' => 'Wenn eine Funktion veröffentlicht wird, erscheint oben auf der Seite eine Leiste.',
+                '2' => 'Wählen Sie Neuigkeiten ansehen, um die Details unter Neuigkeiten zu öffnen.',
+                '3' => 'Wählen Sie die Schaltfläche zum Schließen, um die Leiste auszublenden. Die Funktion bleibt unter Neuigkeiten.',
+            ],
+        ],
         'lead-last-contacted' => [
             'title' => 'Sehen Sie, wann ein Lead zuletzt kontaktiert wurde',
             'summary' => 'Eine neue Karte auf der Lead-Seite zeigt die letzten 30 Tage mit Anrufen, WhatsApp-Nachrichten, E-Mails und Meetings.',
@@ -339,6 +357,17 @@ return [
                 '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
             ],
         ],
+        'automation-manual-run' => [
+            'title' => 'Automatisierung selbst ausführen',
+            'summary' => 'Führen Sie jede Automatisierung für einen Lead oder Deal Ihrer Wahl aus, wann immer Sie möchten.',
+            'body' => 'Öffnen Sie eine Automatisierung und klicken Sie auf „Jetzt ausführen“, um sie einmal für einen Lead oder Deal auszuführen, ohne auf den Auslöser zu warten. Bedingungen, Wartezeit und Schritte gelten weiterhin, und der Lauf erscheint im Verlauf. Für Automatisierungen, die nur auf Abruf laufen sollen, wählen Sie den neuen Auslöser „Manuell“. Die Liste der Automatisierungen ist jetzt immer gleich sortiert (höchste Priorität zuerst, dann Name), und die Spalte „Läufe“ zählt Läufe statt einzelner Schritte.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Automatisierung, dann Automatisierungen.',
+                '2' => 'Öffnen Sie das ⋮-Menü einer Automatisierung und wählen Sie „Jetzt ausführen“, oder öffnen Sie die Automatisierung und klicken Sie auf „Jetzt ausführen“.',
+                '3' => 'Suchen Sie den Lead oder Deal und wählen Sie ihn aus.',
+                '4' => 'Klicken Sie auf „Automatisierung ausführen“. Das Ergebnis steht im Verlauf.',
+            ],
+        ],
         'call-audio-settings' => [
             'title' => 'Audioeinstellungen für Anrufe',
             'summary' => 'Legen Sie an einer Stelle fest, wie jeder Anruf klingt, statt dass jeder Agent selbst einstellt.',
@@ -468,6 +497,16 @@ return [
             'guide' => [
                 '1' => 'Öffnen Sie den MLM-Bereich. Jede Zeile bündelt zusammengehörige Angaben in einer Zelle.',
                 '2' => 'Zeilenaktionen finden Sie im Menü am Zeilenende, und Beträge bleiben rechtsbündig.',
+            ],
+        ],
+        'zoom-meetings-from-crm' => [
+            'title' => 'Zoom-Meetings werden für Sie erstellt',
+            'summary' => 'Lassen Sie den Zoom-Link leer, und das CRM erstellt das Meeting in Ihrem Zoom-Konto.',
+            'body' => 'Wenn Sie ein Zoom-Meeting planen, müssen Sie es nicht mehr in Zoom anlegen und den Link einfügen. Verbinden Sie Zoom einmal im Integrations Hub: Das CRM erstellt das Meeting, lädt die Gäste ein und trägt den Beitrittslink ein. Änderungen und Absagen werden ebenfalls an Zoom gesendet.',
+            'guide' => [
+                '1' => 'Öffnen Sie den Integrations Hub über das CRM-Menü und verbinden Sie Zoom.',
+                '2' => 'Planen Sie ein Meeting, wählen Sie Zoom und lassen Sie den Meeting-Link leer.',
+                '3' => 'Speichern Sie. Der Beitrittslink erscheint am Meeting, sobald Zoom es erstellt hat. Sie können weiterhin Ihren eigenen Zoom-Link einfügen.',
             ],
         ],
     ],

@@ -3,9 +3,12 @@ import { usePage } from "@inertiajs/react";
 import useTranslation from "@/Hooks/useTranslation";
 import EditMeetingModal from "@/Components/Redesign/modals/EditMeetingModal";
 import useMeetingAttendanceConfirmationFlag from "@/Hooks/useMeetingAttendanceConfirmationFlag";
+import useCalendarSyncCreateWatch from "@/Hooks/useCalendarSyncCreateWatch";
 import {
     buildMeetingFormFromFollowup,
     requiresManualMeetingLink,
+    isZoomAutoCreateEnabled,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     type MeetingFormState,
@@ -40,6 +43,8 @@ export default function MeetingsEditDialog({
 }: MeetingsEditDialogProps) {
     const { t } = useTranslation();
     const { props } = usePage();
+    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
+    const watchCalendarSync = useCalendarSyncCreateWatch();
     const currentUserId = props.auth?.user?.id;
     const [localErrors, setLocalErrors] = useState<string[]>([]);
     const { updateMeeting, isUpdating, errors, clearErrors } =
@@ -130,7 +135,7 @@ export default function MeetingsEditDialog({
             );
         }
         if (
-            requiresManualMeetingLink(form.platform) &&
+            requiresPastedMeetingLink(form.platform, zoomAutoCreate) &&
             !form.meetingLink.trim()
         ) {
             validationErrors.push(
@@ -154,7 +159,18 @@ export default function MeetingsEditDialog({
         }
 
         setLocalErrors([]);
+        // A Zoom meeting saved without a link is created after the save: follow
+        // the sync so the list gets the Join link once it exists (this dialog
+        // and the detail dialog are both closed by then).
+        const awaitsZoomLink =
+            zoomAutoCreate &&
+            form.platform === "zoom" &&
+            !form.meetingLink.trim();
+
         updateMeeting(meeting, form, () => {
+            if (awaitsZoomLink) {
+                watchCalendarSync({ id: meeting.id, meeting_link: "" });
+            }
             setLocalErrors([]);
             // Otherwise a stale patch from this meeting could briefly leak
             // into whichever meeting this same dialog instance opens next.

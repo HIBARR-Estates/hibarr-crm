@@ -7,6 +7,14 @@ return [
         'unseen_count' => '{{count}} yeni',
     ],
 
+    'banner' => [
+        'label' => 'CRM\'de yeni',
+        'new' => 'Yeni',
+        'cta' => 'Yenilikleri gör',
+        'dismiss' => 'Kapat',
+        'more' => '+{{count}} yeni daha',
+    ],
+
     'page' => [
         'title' => 'Yenilikler',
         'subtitle' => 'CRM\'deki yeni özellikler ve iyileştirmeler, nasıl kullanılacakları ve her biri için rehberli tur.',
@@ -140,6 +148,16 @@ return [
     ],
 
     'entries' => [
+        'whats-new-banner' => [
+            'title' => 'Yeni özellikler için bir şerit',
+            'summary' => 'Yeni özellikler artık sayfanın üstündeki bir şeritte görünür, onları aramanız gerekmez.',
+            'body' => 'Yeni bir şey yayınlandığında sayfanın üstündeki bir şerit sizi bilgilendirir. Nasıl çalıştığını okumak için Yenilikleri gör\'e tıklayın ya da gizlemek için şeridi kapatın. Şeridi kapatmak özelliği okundu olarak işaretlemez; siz açana kadar Yenilikler altında kalır.',
+            'guide' => [
+                '1' => 'Bir özellik yayınlandığında sayfanın üstünde bir şerit görünür.',
+                '2' => 'Ayrıntılarını Yenilikler\'de açmak için Yenilikleri gör\'e tıklayın.',
+                '3' => 'Şeridi gizlemek için kapat düğmesine tıklayın. Özellik Yenilikler altında kalır.',
+            ],
+        ],
         'lead-last-contacted' => [
             'title' => 'Bir potansiyel müşteriyle son iletişimi gör',
             'summary' => 'Potansiyel müşteri sayfasındaki yeni kart, son 30 günün aramalarını, WhatsApp mesajlarını, e-postalarını ve toplantılarını gösterir.',
@@ -339,6 +357,17 @@ return [
                 '5' => 'Alıcı altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
             ],
         ],
+        'automation-manual-run' => [
+            'title' => 'Otomasyonu kendiniz çalıştırın',
+            'summary' => 'Seçtiğiniz bir lead veya deal için istediğiniz otomasyonu istediğiniz zaman çalıştırın.',
+            'body' => 'Bir otomasyonu açıp Şimdi çalıştır’a tıklayarak tetikleyicisini beklemeden bir lead veya deal için bir kez çalıştırın. Koşullar, bekleme ve adımlar yine geçerlidir ve çalıştırma, çalıştırma geçmişinde görünür. Yalnızca istendiğinde çalışması gereken otomasyonlar için yeni Manuel tetikleyiciyi seçin. Otomasyon listesi artık her zaman aynı sırada (önce en yüksek öncelik, sonra ad) ve Çalışma sütunu tek tek adımları değil çalıştırmaları sayar.',
+            'guide' => [
+                '1' => 'Ayarlar, sonra Otomasyon, sonra Otomasyonlar’ı açın.',
+                '2' => 'Bir otomasyonun ⋮ menüsünden Şimdi çalıştır’ı seçin veya otomasyonu açıp Şimdi çalıştır’a tıklayın.',
+                '3' => 'Lead veya deal’i arayıp seçin.',
+                '4' => 'Otomasyonu çalıştır’a tıklayın. Sonuç çalıştırma geçmişindedir.',
+            ],
+        ],
         'call-audio-settings' => [
             'title' => 'Arama ses ayarları',
             'summary' => 'Her aramanın nasıl duyulacağını her temsilci kendi ayarlamak yerine tek yerden belirleyin.',
@@ -468,6 +497,16 @@ return [
             'guide' => [
                 '1' => 'MLM bölümünü açın. Her satır ilgili bilgileri tek hücrede toplar.',
                 '2' => 'Satır işlemleri satırın sonundaki menüdedir ve tutarlar sağa hizalı kalır.',
+            ],
+        ],
+        'zoom-meetings-from-crm' => [
+            'title' => 'Zoom toplantıları sizin için oluşturulur',
+            'summary' => 'Zoom bağlantısını boş bırakın, CRM toplantıyı Zoom hesabınızda oluştursun.',
+            'body' => 'Bir Zoom toplantısı planlarken artık toplantıyı Zoom\'da oluşturup bağlantıyı yapıştırmanız gerekmez. Zoom\'u Integrations Hub\'da bir kez bağlayın; CRM toplantıyı oluşturur, konukları davet eder ve Katıl bağlantısını doldurur. Değişiklikler ve iptaller de Zoom\'a gönderilir.',
+            'guide' => [
+                '1' => 'CRM menüsünden Integrations Hub\'ı açın ve Zoom\'u bağlayın.',
+                '2' => 'Bir toplantı planlayın, Zoom\'u seçin ve toplantı bağlantısını boş bırakın.',
+                '3' => 'Kaydedin. Zoom toplantıyı oluşturduğunda Katıl bağlantısı toplantıda görünür. İsterseniz yine kendi Zoom bağlantınızı yapıştırabilirsiniz.',
             ],
         ],
     ],

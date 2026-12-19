@@ -12,7 +12,7 @@ export interface WhatsNewEntryState extends WhatsNewEntry {
     newOnLoad: boolean;
 }
 
-type SummaryPatch = Pick<WhatsNewSummary, "unseenCount" | "navBadges">;
+type SummaryPatch = Pick<WhatsNewSummary, "unseenCount" | "navBadges" | "banner">;
 
 /** Tracking must never hold up reading an entry or starting its tour for long. */
 const TRACKING_TIMEOUT_MS = 5000;

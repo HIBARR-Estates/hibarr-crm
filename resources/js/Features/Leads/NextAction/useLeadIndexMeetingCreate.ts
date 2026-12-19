@@ -12,6 +12,7 @@ import {
     locationForPayload,
     meetingLinkForPayload,
     type MeetingFormState,
+    isZoomAutoCreateEnabled,
 } from "@/Components/Redesign/meeting/meetingFormUtils";
 // Pure function only — does not touch LeadWorkspaceContext (the default
 // export `useLeadMeetingCreate` hook does, which is why this file can't use
@@ -80,6 +81,7 @@ export default function useLeadIndexMeetingCreate(
                 {
                     hasOwnerOrDeal: Boolean(leadOwnerId),
                     userEmail: props.auth?.user?.email,
+                    zoomAutoCreate: isZoomAutoCreateEnabled(props.featureFlags),
                 },
             );
 

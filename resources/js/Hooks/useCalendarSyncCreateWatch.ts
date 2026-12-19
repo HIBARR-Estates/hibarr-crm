@@ -1,8 +1,11 @@
 import { useCallback, useMemo } from "react";
-import { usePage } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import { message } from "antd";
 import { useTd } from "@/Hooks/useDynamicTranslation";
-import { CALENDAR_SYNC_FLAG } from "@/Hooks/useCalendarSync";
+import {
+    announceMeetingLink,
+    CALENDAR_SYNC_FLAG,
+} from "@/Hooks/useCalendarSync";
 import { CalendarSyncService } from "@/Services/CalendarSyncService";
 import type { DealFollowup } from "@/Types/api/deal-followup";
 
@@ -23,7 +26,12 @@ export default function useCalendarSyncCreateWatch() {
     const service = useMemo(() => new CalendarSyncService(), []);
 
     return useCallback(
-        (followUp: Pick<DealFollowup, "id"> | null | undefined) => {
+        (
+            followUp:
+                | (Pick<DealFollowup, "id"> & Partial<Pick<DealFollowup, "meeting_link">>)
+                | null
+                | undefined,
+        ) => {
             if (!flagOn || !followUp?.id) return;
             const followUpId = followUp.id;
 
@@ -38,6 +46,17 @@ export default function useCalendarSyncCreateWatch() {
                             )} ${td("Open the meeting to retry the sync.", { source: "en" })}`,
                             8,
                         );
+                        return;
+                    }
+                    if (data.syncStatus === "synced") {
+                        // A Zoom meeting OL created: show its new Join link.
+                        if (data.meetingLink && !followUp.meeting_link) {
+                            announceMeetingLink(followUpId, data.meetingLink);
+                            router.reload({
+                                preserveScroll: true,
+                                preserveState: true,
+                            } as never);
+                        }
                         return;
                     }
                     if (data.syncStatus !== "pending") return;

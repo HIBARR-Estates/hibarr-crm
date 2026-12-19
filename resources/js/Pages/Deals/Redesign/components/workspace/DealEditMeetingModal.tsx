@@ -8,6 +8,8 @@ import type { PersonOption } from "@/Components/Redesign/primitives/PeoplePicker
 import type { MeetingFormState } from "@/Components/Redesign/meeting/meetingFormUtils";
 import {
     requiresManualMeetingLink,
+    isZoomAutoCreateEnabled,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     usesAutoMeetingLink,
@@ -53,6 +55,7 @@ export default function DealEditMeetingModal({
 }: DealEditMeetingModalProps) {
     const { t } = useTranslation();
     const { props } = usePage();
+    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const currentUserId = props.auth?.user?.id;
     const [localErrors, setLocalErrors] = useState<string[]>([]);
     const { updateMeeting, isUpdating, errors, clearErrors } =
@@ -124,7 +127,7 @@ export default function DealEditMeetingModal({
         }
 
         if (
-            requiresManualMeetingLink(form.platform) &&
+            requiresPastedMeetingLink(form.platform, zoomAutoCreate) &&
             !form.meetingLink.trim()
         ) {
             validationErrors.push(

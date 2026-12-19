@@ -6,6 +6,7 @@ use App\Models\DealFollowUp;
 use App\Scopes\ActiveScope;
 use App\Scopes\CompanyScope;
 use App\Services\CalendarSyncService;
+use App\Support\ZoomMeetingObligations;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -50,8 +51,26 @@ class SyncCalendarEventJob implements ShouldQueue
             return;
         }
 
+        // Cancelled before this job ran: creating the meeting would invite
+        // the guests to something that is already off.
+        if ($followUp->status === 'cancelled') {
+            return;
+        }
+
+        $platform = CalendarSyncService::platformFor($followUp);
+
+        // Before OL is asked: from here on a cancel or delete knows the Zoom
+        // meeting may exist (see ZoomMeetingObligations).
+        if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+            ZoomMeetingObligations::record($followUp);
+        }
+
         try {
-            $jobId = $syncService->enqueueEvent($followUp, CalendarSyncService::PLATFORM_ZOHO);
+            $jobId = $syncService->enqueueEvent($followUp, $platform);
+
+            if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+                ZoomMeetingObligations::handOffIfGone($followUp->id);
+            }
 
             if ($jobId) {
                 $followUp->updateQuietly([

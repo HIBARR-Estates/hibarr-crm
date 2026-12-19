@@ -9,6 +9,7 @@ import {
     type ReactNode,
     type SetStateAction,
 } from "react";
+import { sortAutomations } from "../adapters/automationSort";
 import { Automation, AutomationCatalog, AutomationStat, EmailTemplate, MetaEvent } from "../types";
 
 interface AutomationWorkspaceValue {
@@ -16,6 +17,7 @@ interface AutomationWorkspaceValue {
     setAutomations: Dispatch<SetStateAction<Automation[]>>;
     automationsLoading: boolean;
     automationStats: Record<number, AutomationStat>;
+    setAutomationStats: Dispatch<SetStateAction<Record<number, AutomationStat>>>;
     templates: EmailTemplate[];
     setTemplates: Dispatch<SetStateAction<EmailTemplate[]>>;
     templatesLoading: boolean;
@@ -101,12 +103,16 @@ export function AutomationWorkspaceProvider({
         }
     }, [catalogProp]);
 
+    // Sorted here, once, so every screen reads the same order no matter how a mutation patched the list.
+    const sortedAutomations = useMemo(() => sortAutomations(automations), [automations]);
+
     const value = useMemo<AutomationWorkspaceValue>(
         () => ({
-            automations,
+            automations: sortedAutomations,
             setAutomations,
             automationsLoading: automationsProp === undefined,
             automationStats,
+            setAutomationStats,
             templates,
             setTemplates,
             templatesLoading: templatesProp === undefined,
@@ -117,7 +123,7 @@ export function AutomationWorkspaceProvider({
             catalogLoading: catalogProp === undefined,
         }),
         [
-            automations,
+            sortedAutomations,
             automationsProp,
             automationStats,
             templates,

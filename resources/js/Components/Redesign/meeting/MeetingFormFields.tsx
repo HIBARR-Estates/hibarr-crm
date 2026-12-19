@@ -36,6 +36,7 @@ import {
     requiresManualMeetingLink,
     supportsExternalMeetingCreate,
     usesAutoMeetingLink,
+    isZoomAutoCreateEnabled,
 } from "./meetingFormUtils";
 import MeetingTimezoneField from "./MeetingTimezoneField";
 import useMeetingUiLabel from "@/Components/Redesign/meeting/useMeetingUiLabel";
@@ -128,6 +129,7 @@ export default function MeetingFormFields({
     const { t } = useTranslation();
     const { props } = usePage();
     const userEmail = props.auth?.user?.email;
+    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const zohoAllowed = canUseZohoMeeting(userEmail);
     const hostFeatureEnabled = useMeetingHostFlag();
     const [showDuration, setShowDuration] = useState(Boolean(form.duration));
@@ -808,7 +810,11 @@ export default function MeetingFormFields({
                                 <input
                                     type="url"
                                     inputMode="url"
-                                    placeholder={t("pages.meetings.ui.paste_your_meeting_link")}
+                                    placeholder={
+                                        form.platform === "zoom" && zoomAutoCreate
+                                            ? t("pages.meetings.ui.zoom_link_optional_placeholder")
+                                            : t("pages.meetings.ui.paste_your_meeting_link")
+                                    }
                                     value={form.meetingLink}
                                     disabled={disabled}
                                     onChange={(event) =>
