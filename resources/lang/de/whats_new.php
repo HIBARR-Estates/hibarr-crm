@@ -357,6 +357,17 @@ return [
                 '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
             ],
         ],
+        'automation-manual-run' => [
+            'title' => 'Automatisierung selbst ausführen',
+            'summary' => 'Führen Sie jede Automatisierung für einen Lead oder Deal Ihrer Wahl aus, wann immer Sie möchten.',
+            'body' => 'Öffnen Sie eine Automatisierung und klicken Sie auf „Jetzt ausführen“, um sie einmal für einen Lead oder Deal auszuführen, ohne auf den Auslöser zu warten. Bedingungen, Wartezeit und Schritte gelten weiterhin, und der Lauf erscheint im Verlauf. Für Automatisierungen, die nur auf Abruf laufen sollen, wählen Sie den neuen Auslöser „Manuell“. Die Liste der Automatisierungen ist jetzt immer gleich sortiert (höchste Priorität zuerst, dann Name), und die Spalte „Läufe“ zählt Läufe statt einzelner Schritte.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Automatisierung, dann Automatisierungen.',
+                '2' => 'Öffnen Sie das ⋮-Menü einer Automatisierung und wählen Sie „Jetzt ausführen“, oder öffnen Sie die Automatisierung und klicken Sie auf „Jetzt ausführen“.',
+                '3' => 'Suchen Sie den Lead oder Deal und wählen Sie ihn aus.',
+                '4' => 'Klicken Sie auf „Automatisierung ausführen“. Das Ergebnis steht im Verlauf.',
+            ],
+        ],
         'call-audio-settings' => [
             'title' => 'Audioeinstellungen für Anrufe',
             'summary' => 'Legen Sie an einer Stelle fest, wie jeder Anruf klingt, statt dass jeder Agent selbst einstellt.',

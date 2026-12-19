@@ -187,6 +187,99 @@ class DealAutomationService
         $this->dispatchOrWait($subject, $automation, DealAutomation::TRIGGER_DATE_BASED);
     }
 
+    /** Outcomes of runManual(). */
+    public const MANUAL_RAN = 'ran';
+
+    public const MANUAL_QUEUED = 'queued';
+
+    public const MANUAL_ALREADY_QUEUED = 'already_queued';
+
+    public const MANUAL_DUPLICATE = 'duplicate';
+
+    public const MANUAL_INACTIVE = 'inactive';
+
+    public const MANUAL_WRONG_SUBJECT = 'wrong_subject';
+
+    public const MANUAL_OUT_OF_SCOPE = 'out_of_scope';
+
+    public const MANUAL_EXCLUDED = 'excluded';
+
+    public const MANUAL_CONDITIONS_NOT_MET = 'conditions_not_met';
+
+    /**
+     * Run one automation by hand against one lead or deal — whatever the automation's own trigger
+     * is, so an admin can fire it for a record that missed its trigger, or use a "manual" trigger
+     * automation as a button.
+     *
+     * Everything that makes an automation safe still applies: it must be active and match the
+     * record's kind (and pipeline, for a deal), locked/paid deals are left alone, its conditions
+     * must hold, and a configured wait is honoured (the run is queued, not skipped). Only the
+     * trigger is bypassed. Rows land in the same run history as any other run, under one run id.
+     *
+     * @return array{outcome: string, run_id: string|null}
+     */
+    public function runManual(Deal|Lead $subject, DealAutomation $automation): array
+    {
+        $result = fn (string $outcome, ?string $runId = null): array => ['outcome' => $outcome, 'run_id' => $runId];
+
+        $subjectType = $subject instanceof Lead ? DealAutomation::SUBJECT_LEAD : DealAutomation::SUBJECT_DEAL;
+
+        if (! $automation->active) {
+            return $result(self::MANUAL_INACTIVE);
+        }
+
+        if (($automation->subject_type ?? DealAutomation::SUBJECT_DEAL) !== $subjectType) {
+            return $result(self::MANUAL_WRONG_SUBJECT);
+        }
+
+        if ($subject instanceof Deal
+            && $automation->pipeline_id !== null
+            && (int) $automation->pipeline_id !== (int) $subject->lead_pipeline_id) {
+            return $result(self::MANUAL_OUT_OF_SCOPE);
+        }
+
+        if ($subject instanceof Deal && $this->isExcludedFromAutomations($subject, DealAutomation::TRIGGER_MANUAL)) {
+            return $result(self::MANUAL_EXCLUDED);
+        }
+
+        if (! $this->evaluateConditions($subject, $automation)) {
+            return $result(self::MANUAL_CONDITIONS_NOT_MET);
+        }
+
+        Log::info("Automation run manually: {$automation->name} (ID: {$automation->id}) on {$subjectType} ID: {$subject->id}");
+
+        if (AutomationV2Feature::enabled() && $this->automationWaitSeconds($automation) > 0) {
+            $pending = DealAutomationPendingRun::firstOrCreate([
+                'deal_automation_id' => $automation->id,
+                'subject_type' => $subjectType,
+                'subject_id' => $subject->id,
+            ], [
+                'company_id' => $subject->company_id,
+                'trigger' => DealAutomation::TRIGGER_MANUAL,
+                'run_at' => now()->addSeconds($this->automationWaitSeconds($automation)),
+            ]);
+
+            return $result($pending->wasRecentlyCreated ? self::MANUAL_QUEUED : self::MANUAL_ALREADY_QUEUED);
+        }
+
+        // Same double-click guard as every other immediate run.
+        if (! $this->claimImmediateRun($subject, $automation, DealAutomation::TRIGGER_MANUAL)) {
+            return $result(self::MANUAL_DUPLICATE);
+        }
+
+        try {
+            $finished = $this->executeActions($subject, $automation, null, null, DealAutomation::TRIGGER_MANUAL);
+        } catch (\Throwable $e) {
+            // A run that failed must not suppress its own retry.
+            Cache::forget($this->immediateRunKey($subject, $automation, DealAutomation::TRIGGER_MANUAL));
+
+            throw $e;
+        }
+
+        // A wait step mid-sequence queued the rest for later — the run is still open.
+        return $result($finished ? self::MANUAL_RAN : self::MANUAL_QUEUED, $this->currentRunId);
+    }
+
     /**
      * Either execute the automation's actions now, or — when a wait is
      * configured — queue a pending run for later. Conditions were already

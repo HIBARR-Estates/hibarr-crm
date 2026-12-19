@@ -48,10 +48,10 @@ class AutomationSettingController extends AccountBaseController
 
             'automations' => Inertia::defer(fn () => DealAutomation::with([
                 'conditions', 'actions.targetStage', 'actions.emailTemplate',
-            ])->orderBy('priority')->orderBy('name')->get(), 'automation'),
+            ])->listOrder()->get(), 'automation'),
 
-            'automationStats' => Inertia::defer(fn () => DealAutomationLog::selectRaw('automation_id, COUNT(*) as runs, MAX(executed_at) as last_run_at')
-                ->groupBy('automation_id')->get()->keyBy('automation_id'), 'automation'),
+            // Runs, not log rows: a multi-action automation writes one row per action.
+            'automationStats' => Inertia::defer(fn () => DealAutomationLog::runStats(), 'automation'),
 
             'templates' => Inertia::defer(fn () => EmailTemplate::withCount('automationActions')
                 ->orderBy('name')->get(), 'automation'),
