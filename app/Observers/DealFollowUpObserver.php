@@ -3,7 +3,6 @@
 namespace App\Observers;
 
 use App\Enums\DealActivityType;
-use App\Jobs\CleanupCancelledZoomMeetingJob;
 use App\Jobs\DeleteCalendarSyncEventJob;
 use App\Models\Deal;
 use App\Models\DealAutomation;
@@ -13,6 +12,7 @@ use App\Services\DealAutomationService;
 use App\Services\DealNotificationService;
 use App\Services\Reminders\MeetingReminderSync;
 use App\Services\CalendarSyncService;
+use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Support\Facades\Log;
 
@@ -117,13 +117,13 @@ class DealFollowUpObserver
             $this->notifyMeetingActivity($dealFollowUp, DealActivityType::MEETING_CANCELLED);
         }
 
-        // A Zoom meeting OL created (or is still creating): the cleanup job
-        // gets a snapshot of the remote ids, since this row is gone.
-        if (CalendarSyncService::isZoomManaged($dealFollowUp)
-            && $dealFollowUp->added_by
-            && ($dealFollowUp->zoho_calendar_event_uid || $dealFollowUp->zoho_calendar_job_id)) {
-            dispatch(CleanupCancelledZoomMeetingJob::forFollowUp($dealFollowUp));
-
+        // A Zoom meeting the CRM asked OL for, whatever this (possibly stale)
+        // model holds: the duty is read from its own table. OL's delete also
+        // removes the meeting's calendar mirror, so a row on OL's link stops
+        // here; a pasted link's own calendar event is deleted as before.
+        if (! isSeedingData()
+            && ZoomMeetingObligations::dispatchCleanup((int) $dealFollowUp->id)
+            && CalendarSyncService::isZoomManaged($dealFollowUp)) {
             return;
         }
 
@@ -146,35 +146,38 @@ class DealFollowUpObserver
     }
 
     /**
-     * A cancelled meeting OL created (or is creating) in Zoom is removed from
-     * Zoom and its Zoho Calendar mirror, so guests are told it is off. Pasted
-     * links and Zoho events keep their current behaviour. Not gated on the
-     * calendar-sync flag: a meeting that exists must still be removed after
-     * the flag is turned off. One cancelled before its sync job stored a job
-     * id is handled by SyncCalendarEventJob.
+     * A cancelled meeting the CRM asked OL to create in Zoom is removed from
+     * Zoom and its Zoho Calendar mirror, so guests are told it is off. The
+     * duty is read from its own table, so it holds when the user has since
+     * pasted their own link, and when this model was loaded before the sync
+     * job recorded it (that job hands off after OL answers). Not gated on the
+     * calendar-sync flag: a meeting that exists must still be removed.
      */
     private function deleteZoomMeeting(DealFollowUp $dealFollowUp): void
     {
-        if (! CalendarSyncService::isZoomManaged($dealFollowUp) || ! $dealFollowUp->added_by) {
+        ZoomMeetingObligations::dispatchCleanup((int) $dealFollowUp->id);
+    }
+
+    /**
+     * The user replaced OL's Zoom link with a different one: from now on the
+     * link is theirs, so the meeting syncs as a pasted link (OL retires its
+     * Zoom meeting when that sync arrives).
+     */
+    public function updating(DealFollowUp $dealFollowUp): void
+    {
+        if (! $dealFollowUp->isDirty('meeting_link')
+            || $dealFollowUp->getOriginal('meeting_provider') !== CalendarSyncService::PLATFORM_ZOOM
+            || $dealFollowUp->isDirty('meeting_provider')) {
             return;
         }
 
-        // This request may have loaded the row before SyncCalendarEventJob
-        // stored its job id. The cancel is already written, so whichever of
-        // this re-read and that job's status re-read runs last sees the other.
-        if (! $dealFollowUp->zoho_calendar_event_uid && ! $dealFollowUp->zoho_calendar_job_id) {
-            $stored = DealFollowUp::query()
-                ->whereKey($dealFollowUp->id)
-                ->first(['id', 'zoho_calendar_job_id', 'zoho_calendar_event_uid']);
-            if (! $stored || (! $stored->zoho_calendar_event_uid && ! $stored->zoho_calendar_job_id)) {
-                return;
-            }
-            $dealFollowUp->zoho_calendar_job_id = $stored->zoho_calendar_job_id;
-            $dealFollowUp->zoho_calendar_event_uid = $stored->zoho_calendar_event_uid;
-            $dealFollowUp->syncOriginalAttributes(['zoho_calendar_job_id', 'zoho_calendar_event_uid']);
-        }
+        $before = trim((string) $dealFollowUp->getOriginal('meeting_link'));
+        $after = trim((string) $dealFollowUp->meeting_link);
 
-        dispatch(CleanupCancelledZoomMeetingJob::forFollowUp($dealFollowUp));
+        if ($after !== '' && $after !== $before) {
+            $dealFollowUp->meeting_provider = null;
+            $dealFollowUp->meeting_id = null;
+        }
     }
 
     /**

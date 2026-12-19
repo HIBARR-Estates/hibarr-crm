@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Helper\Reply;
 use App\Models\DealFollowUp;
-use App\Jobs\CleanupCancelledZoomMeetingJob;
 use App\Services\CalendarSyncService;
+use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
 
@@ -25,12 +25,24 @@ class CalendarSyncController extends AccountBaseController
         }
 
         $jobId = $followUp->zoho_calendar_job_id;
+        $platform = CalendarSyncService::platformFor($followUp);
+
+        // Same handoff as SyncCalendarEventJob: the duty is recorded before
+        // OL is asked, and a cancel or delete that lands meanwhile is handed
+        // to the cleanup once OL answers.
+        if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+            ZoomMeetingObligations::record($followUp);
+        }
 
         // The OL create/retry calls are made here so the UI can immediately
         // receive the new jobId (or OL's actual error when it's rejected).
         $newJobId = $jobId
             ? $syncService->retryEvent((string) $jobId)
-            : $syncService->enqueueEvent($followUp, CalendarSyncService::platformFor($followUp));
+            : $syncService->enqueueEvent($followUp, $platform);
+
+        if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+            ZoomMeetingObligations::handOffIfGone($followUp->id);
+        }
 
         if ($newJobId) {
             // Quiet — calendar bookkeeping must not fire meeting-update notifications.
@@ -134,6 +146,7 @@ class CalendarSyncController extends AccountBaseController
 
             if ($zoomFields !== []) {
                 $attached = $sameJob()
+                    ->where('location', 'zoom')
                     ->where('status', '!=', 'cancelled')
                     ->where(fn ($q) => $q->whereNull('meeting_link')
                         ->orWhere('meeting_link', '')
@@ -143,7 +156,7 @@ class CalendarSyncController extends AccountBaseController
                 // Cancelled while OL was still creating the Zoom meeting: it
                 // is not attached, and the cleanup job removes it from Zoom.
                 if (! $attached && DealFollowUp::query()->whereKey($followUp->id)->value('status') === 'cancelled') {
-                    CleanupCancelledZoomMeetingJob::dispatch($followUp->id);
+                    ZoomMeetingObligations::dispatchCleanup($followUp->id);
                 }
             }
 

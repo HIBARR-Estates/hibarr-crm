@@ -6,6 +6,7 @@ use App\Models\DealFollowUp;
 use App\Scopes\ActiveScope;
 use App\Scopes\CompanyScope;
 use App\Services\CalendarSyncService;
+use App\Support\ZoomMeetingObligations;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -56,8 +57,20 @@ class SyncCalendarEventJob implements ShouldQueue
             return;
         }
 
+        $platform = CalendarSyncService::platformFor($followUp);
+
+        // Before OL is asked: from here on a cancel or delete knows the Zoom
+        // meeting may exist (see ZoomMeetingObligations).
+        if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+            ZoomMeetingObligations::record($followUp);
+        }
+
         try {
-            $jobId = $syncService->enqueueEvent($followUp, CalendarSyncService::platformFor($followUp));
+            $jobId = $syncService->enqueueEvent($followUp, $platform);
+
+            if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+                ZoomMeetingObligations::handOffIfGone($followUp->id);
+            }
 
             if ($jobId) {
                 $followUp->updateQuietly([
@@ -65,8 +78,6 @@ class SyncCalendarEventJob implements ShouldQueue
                     'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING,
                     'zoho_calendar_sync_error' => null,
                 ]);
-
-                $this->cleanUpIfCancelledMeanwhile($followUp, (string) $jobId);
             } else {
                 // Keep OL's reason — the meeting dialog shows it beside "Retry sync".
                 $followUp->updateQuietly([
@@ -88,28 +99,6 @@ class SyncCalendarEventJob implements ShouldQueue
                 // Raw exception text is logged above, never shown to users.
                 'zoho_calendar_sync_error' => self::FAILURE_REASON,
             ]);
-        }
-    }
-
-    /**
-     * Cancelled or deleted while OL was enqueuing: the cancel observer saw no
-     * job id yet, so hand the new job to the cleanup here.
-     */
-    private function cleanUpIfCancelledMeanwhile(DealFollowUp $followUp, string $jobId): void
-    {
-        if (! CalendarSyncService::isZoomManaged($followUp) || ! $followUp->added_by) {
-            return;
-        }
-
-        $status = DealFollowUp::query()->whereKey($followUp->id)->value('status');
-
-        if ($status === null || $status === 'cancelled') {
-            CleanupCancelledZoomMeetingJob::dispatch(
-                $followUp->id,
-                $jobId,
-                null,
-                (int) $followUp->added_by,
-            );
         }
     }
 

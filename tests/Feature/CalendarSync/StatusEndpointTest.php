@@ -233,6 +233,10 @@ class StatusEndpointTest extends TestCase
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator, ['location' => 'zoom', 'status' => 'cancelled']);
+        \Illuminate\Support\Facades\DB::table('zoom_meeting_obligations')->insert([
+            'follow_up_id' => $followUp->id, 'organizer_user_id' => $creator->id,
+            'requested_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $this->fakeZoomCompleted($followUp->id, 'https://us06web.zoom.us/j/81234567890?pwd=abc');
 
         $this->actingAs($creator);
@@ -245,6 +249,23 @@ class StatusEndpointTest extends TestCase
             \App\Jobs\CleanupCancelledZoomMeetingJob::class,
             fn ($job) => $job->followUpId === $followUp->id,
         );
+    }
+
+    public function test_a_zoom_result_is_not_attached_after_the_location_changed(): void
+    {
+        // Review: a pending Zoom create finishing after the user picked another location.
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'office']);
+        $this->fakeZoomCompleted($followUp->id, 'https://us06web.zoom.us/j/81234567890?pwd=abc');
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $followUp->refresh();
+        $this->assertSame('', (string) $followUp->meeting_link);
+        $this->assertNull($followUp->meeting_provider);
     }
 
     public function test_the_status_returns_the_meeting_link_for_the_open_page(): void

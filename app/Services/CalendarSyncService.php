@@ -18,6 +18,9 @@ class CalendarSyncService
     public const PLATFORM_ZOHO = 'zoho';
     public const PLATFORM_ZOOM = 'zoom';
 
+    /** OL's event uid for a CRM meeting's Zoom meeting: deleting it removes that meeting. */
+    public const ZOOM_EVENT_UID_PREFIX = 'zoom:';
+
     /**
      * Which OL platform syncs this meeting. A Zoom meeting with no pasted link,
      * or one whose link OL created (meeting_provider 'zoom' and the link still
