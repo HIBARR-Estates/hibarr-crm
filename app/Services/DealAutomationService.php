@@ -248,6 +248,11 @@ class DealAutomationService
 
         Log::info("Automation run manually: {$automation->name} (ID: {$automation->id}) on {$subjectType} ID: {$subject->id}");
 
+        // A run already waiting (before or midway through its steps) is not started a second time.
+        if ($this->hasPendingRun($subject, $automation)) {
+            return $result(self::MANUAL_ALREADY_QUEUED);
+        }
+
         // Same double-click guard for both paths: two near-simultaneous clicks must not race on the
         // pending-run insert (one would error although the run is queued) or on an immediate run.
         if (! $this->claimImmediateRun($subject, $automation, DealAutomation::TRIGGER_MANUAL)) {
@@ -348,6 +353,14 @@ class DealAutomationService
         Log::info("Automation queued to run after wait: {$automation->name} (ID: {$automation->id}), at ".now()->addSeconds($waitSeconds)->toDateTimeString());
     }
 
+    protected function hasPendingRun(Deal|Lead $subject, DealAutomation $automation): bool
+    {
+        return DealAutomationPendingRun::where('deal_automation_id', $automation->id)
+            ->where('subject_type', $subject instanceof Lead ? DealAutomation::SUBJECT_LEAD : DealAutomation::SUBJECT_DEAL)
+            ->where('subject_id', $subject->id)
+            ->exists();
+    }
+
     /**
      * Claims a short window for this (automation, subject) pair — true the
      * first time it's called within the window, false for any repeat call
@@ -414,6 +427,15 @@ class DealAutomationService
 
         if (! $automation || ! $automation->active) {
             Log::info("Skipping pending automation run #{$pendingRun->id}: automation inactive or missing");
+
+            return true;
+        }
+
+        // A deal that moved to another pipeline during the wait is no longer in this automation's scope.
+        if ($subject instanceof Deal
+            && $automation->pipeline_id !== null
+            && (int) $automation->pipeline_id !== (int) $subject->lead_pipeline_id) {
+            Log::info("Skipping pending automation run #{$pendingRun->id}: Deal {$subject->id} is no longer in the automation's pipeline");
 
             return true;
         }

@@ -130,6 +130,7 @@ class ManualRunTest extends TestCase
     public function test_conditions_still_have_to_hold(): void
     {
         $service = $this->partialService();
+        $service->shouldReceive('hasPendingRun')->andReturn(false);
         $service->shouldReceive('evaluateConditions')->once()->andReturn(false);
         $service->shouldNotReceive('executeActions');
 
@@ -142,6 +143,7 @@ class ManualRunTest extends TestCase
     public function test_an_accepted_run_executes_the_actions_and_reports_its_run_id(): void
     {
         $service = $this->partialService();
+        $service->shouldReceive('hasPendingRun')->andReturn(false);
         $service->shouldReceive('evaluateConditions')->andReturn(true);
         $service->shouldReceive('claimImmediateRun')->andReturn(true);
         $service->shouldReceive('executeActions')
@@ -159,12 +161,26 @@ class ManualRunTest extends TestCase
     public function test_a_double_click_does_not_run_it_twice(): void
     {
         $service = $this->partialService();
+        $service->shouldReceive('hasPendingRun')->andReturn(false);
         $service->shouldReceive('evaluateConditions')->andReturn(true);
         $service->shouldReceive('claimImmediateRun')->andReturn(false);
         $service->shouldNotReceive('executeActions');
 
         $this->assertSame(
             DealAutomationService::MANUAL_DUPLICATE,
+            $service->runManual($this->deal(), $this->automation())['outcome'],
+        );
+    }
+
+    public function test_a_run_that_is_already_waiting_is_not_started_again(): void
+    {
+        $service = $this->partialService();
+        $service->shouldReceive('evaluateConditions')->andReturn(true);
+        $service->shouldReceive('hasPendingRun')->andReturn(true);
+        $service->shouldNotReceive('executeActions');
+
+        $this->assertSame(
+            DealAutomationService::MANUAL_ALREADY_QUEUED,
             $service->runManual($this->deal(), $this->automation())['outcome'],
         );
     }

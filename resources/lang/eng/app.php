@@ -700,7 +700,7 @@ return [
             'confirm' => 'Run automation',
             'paused' => 'This automation is paused. Turn it on first to run it.',
             'recordNotFound' => 'That record no longer exists.',
-            'failed' => 'The automation could not be run. Nothing was changed by this click; check Run history.',
+            'failed' => 'The run could not be confirmed or completed. Some steps may already have run, so check Run history before trying again.',
             'outcomes' => [
                 'ran' => 'Automation ran. See Run history for the result of each step.',
                 'queued' => 'Automation started. It is waiting before its next step and will finish on its own.',

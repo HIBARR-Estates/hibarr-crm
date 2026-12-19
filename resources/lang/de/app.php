@@ -889,7 +889,7 @@ return [
             'confirm' => 'Automatisierung ausführen',
             'paused' => 'Diese Automatisierung ist pausiert. Aktivieren Sie sie zuerst, um sie auszuführen.',
             'recordNotFound' => 'Dieser Datensatz existiert nicht mehr.',
-            'failed' => 'Die Automatisierung konnte nicht ausgeführt werden. Dieser Klick hat nichts geändert; prüfen Sie den Verlauf.',
+            'failed' => 'Der Lauf konnte nicht bestätigt oder abgeschlossen werden. Einige Schritte können bereits gelaufen sein, prüfen Sie daher den Verlauf, bevor Sie es erneut versuchen.',
             'outcomes' => [
                 'ran' => 'Automatisierung ausgeführt. Das Ergebnis jedes Schritts steht im Verlauf.',
                 'queued' => 'Automatisierung gestartet. Sie wartet vor dem nächsten Schritt und läuft danach von selbst weiter.',

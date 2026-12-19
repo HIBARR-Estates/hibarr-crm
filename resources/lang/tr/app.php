@@ -887,7 +887,7 @@ return [
             'confirm' => 'Otomasyonu çalıştır',
             'paused' => 'Bu otomasyon duraklatıldı. Çalıştırmak için önce açın.',
             'recordNotFound' => 'Bu kayıt artık mevcut değil.',
-            'failed' => 'Otomasyon çalıştırılamadı. Bu tıklama hiçbir şeyi değiştirmedi; çalıştırma geçmişine bakın.',
+            'failed' => 'Çalıştırma doğrulanamadı veya tamamlanamadı. Bazı adımlar çalışmış olabilir; tekrar denemeden önce çalıştırma geçmişine bakın.',
             'outcomes' => [
                 'ran' => 'Otomasyon çalıştı. Her adımın sonucu çalıştırma geçmişinde.',
                 'queued' => 'Otomasyon başladı. Sonraki adımdan önce bekliyor ve kendiliğinden tamamlanacak.',

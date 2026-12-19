@@ -234,17 +234,17 @@ class DealAutomationController extends AccountBaseController
                 ]);
         } else {
             $records = Deal::query()
-                ->with('lead:id,client_name,client_email')
+                ->with('contact:id,client_name,client_email')
                 ->when($automation->pipeline_id, fn ($q, $pipelineId) => $q->where('lead_pipeline_id', $pipelineId))
                 ->where(fn ($q) => $q->where('name', 'like', $like)
-                    ->orWhereHas('lead', fn ($l) => $l->where('client_name', 'like', $like)->orWhere('client_email', 'like', $like)))
+                    ->orWhereHas('contact', fn ($l) => $l->where('client_name', 'like', $like)->orWhere('client_email', 'like', $like)))
                 ->orderBy('name')
                 ->limit(20)
                 ->get(['id', 'name', 'lead_id'])
                 ->map(fn (Deal $deal) => [
                     'id' => $deal->id,
                     'label' => $deal->name,
-                    'sublabel' => $deal->lead?->client_name,
+                    'sublabel' => $deal->contact?->client_name,
                 ]);
         }
 

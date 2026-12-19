@@ -41,7 +41,9 @@ export default function useManualAutomationRun() {
                         [automationId]: { runs: stat.runs, last_run_at: stat.last_run_at },
                     }));
                 }
-                return { ok: true, outcome: res.data?.data?.outcome ?? null, message: res.data?.message ?? "" };
+                const outcome: string | null = res.data?.data?.outcome ?? null;
+                // Only the server's own "ran"/"queued" counts; any other 2xx (e.g. a redirected page) is not a run.
+                return { ok: outcome === "ran" || outcome === "queued", outcome, message: res.data?.message ?? "" };
             } catch (error: any) {
                 // A refusal ("conditions not met") is an answer, not a crash: the server words it.
                 return {

@@ -28,24 +28,38 @@ export default function RunAutomationModal({ automation, onClose, onRan }: RunAu
     const [record, setRecord] = useState<ManualRunRecord | null>(null);
     const [error, setError] = useState<string | null>(null);
 
+    /** Bumped whenever the dialog closes or switches automation, so a late response can't touch the next one. */
+    const session = useRef(0);
+
     // A fresh dialog every time: no leftover record or error from the last automation.
     useEffect(() => {
+        session.current += 1;
         setRecord(null);
         setError(null);
     }, [automation?.id]);
 
     if (!automation) return null;
 
+    const close = () => {
+        session.current += 1;
+        onClose();
+    };
+
     const isLead = automation.subject_type === "lead";
 
     const submit = async () => {
         if (!record) return;
         setError(null);
+        const started = session.current;
         const result = await run(automation.id, record.id);
         if (result.ok) {
             message.success(result.message || t("app.automation.manualRun.outcomes.ran"));
             onRan?.();
-            onClose();
+        }
+        // The dialog was closed (or reopened for another automation) while this ran: its result is no longer ours to show.
+        if (started !== session.current) return;
+        if (result.ok) {
+            close();
             return;
         }
         setError(result.message || t("app.automation.manualRun.failed"));
@@ -56,10 +70,10 @@ export default function RunAutomationModal({ automation, onClose, onRan }: RunAu
             open
             title={t("app.automation.manualRun.title")}
             subtitle={automation.name}
-            onClose={onClose}
+            onClose={close}
             footer={
                 <>
-                    <Button variant="ghost" onClick={onClose}>
+                    <Button variant="ghost" onClick={close}>
                         {t("app.cancel")}
                     </Button>
                     <Button
