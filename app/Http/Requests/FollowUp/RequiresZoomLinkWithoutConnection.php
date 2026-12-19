@@ -52,7 +52,7 @@ trait RequiresZoomLinkWithoutConnection
             return (int) $this->host_id;
         }
 
-        if ($this->filled('id') && $companyId) {
+        if ($this->updatesExistingMeeting() && $this->filled('id') && $companyId) {
             $existing = DealFollowUp::find($this->id);
             if ($existing && $existing->belongsToCompany($companyId)) {
                 return MeetingAttendeeResolver::organizerUserId($existing);
@@ -60,6 +60,15 @@ trait RequiresZoomLinkWithoutConnection
         }
 
         return $this->signedInUserId();
+    }
+
+    /**
+     * Only an update names an existing meeting: on create a client-supplied
+     * id must not pick someone else's meeting organizer.
+     */
+    protected function updatesExistingMeeting(): bool
+    {
+        return $this instanceof UpdateRequest || $this->routeIs('deals.follow_up_update');
     }
 
     protected function zoomCompanyId(): ?int

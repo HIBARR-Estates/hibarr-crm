@@ -155,4 +155,13 @@ class ZoomLinkRequirementTest extends TestCase
         $this->assertSame([], $this->linkErrors(StoreRequest::class, ['location' => 'zoom'], null));
         Http::assertNothingSent();
     }
+
+    public function test_a_meeting_id_sent_on_create_does_not_pick_the_organizer(): void
+    {
+        $this->fakeOl(false);
+
+        // On create the id is ignored (no meeting lookup): the signed-in user is checked.
+        $this->assertNotEmpty($this->linkErrors(StoreRequest::class, ['location' => 'zoom', 'id' => 12345], 8));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/crm/events/integrations/8'));
+    }
 }
