@@ -38,6 +38,24 @@ class DealAutomationLog extends BaseModel
         'executed_at' => 'datetime',
     ];
 
+    /**
+     * Executions per automation: one run is every step sharing a run_id, so a three-action
+     * automation counts once, not three times. Keyed by automation id as
+     * {runs, last_run_at}; an automation that never ran has no entry.
+     *
+     * @return \Illuminate\Support\Collection<int, static>
+     */
+    public static function runStats(?int $automationId = null): \Illuminate\Support\Collection
+    {
+        return static::query()
+            ->whereNotNull('automation_id')
+            ->when($automationId !== null, fn ($q) => $q->where('automation_id', $automationId))
+            ->selectRaw('automation_id, COUNT(DISTINCT run_id) as runs, MAX(executed_at) as last_run_at')
+            ->groupBy('automation_id')
+            ->get()
+            ->keyBy('automation_id');
+    }
+
     // ── Relationships ────────────────────────────────────────────
 
     public function deal(): BelongsTo

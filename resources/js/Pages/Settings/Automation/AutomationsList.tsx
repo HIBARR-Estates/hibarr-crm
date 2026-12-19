@@ -15,6 +15,7 @@ import { actionTypeIcon, actionTypeName, triggerIcon, triggerLabel } from "./sha
 import { describeConditionCount } from "./adapters/automationSummary";
 import { useAutomationWorkspace } from "./context/AutomationWorkspaceContext";
 import useAutomationMutations from "./hooks/useAutomationMutations";
+import RunAutomationModal from "./components/RunAutomationModal";
 
 function RowSkeleton() {
     return (
@@ -54,6 +55,7 @@ export default function AutomationsList({ page, onPageChange, onOpenDetail, onEd
     /** null = every category. */
     const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
     const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+    const [runTarget, setRunTarget] = useState<Automation | null>(null);
 
     /** A filter change makes the current page meaningless — go back to the first. */
     const backToFirstPage = () => {
@@ -303,6 +305,7 @@ export default function AutomationsList({ page, onPageChange, onOpenDetail, onEd
                                     trigger={["click"]}
                                     menu={{
                                         items: [
+                                            { key: "run", label: t("app.automation.manualRun.action"), onClick: () => setRunTarget(a) },
                                             { key: "edit", label: t("app.edit"), onClick: () => onEdit(a.id) },
                                             {
                                                 key: "delete",
@@ -346,6 +349,8 @@ export default function AutomationsList({ page, onPageChange, onOpenDetail, onEd
                     />
                 )}
             </div>
+
+            <RunAutomationModal automation={runTarget} onClose={() => setRunTarget(null)} />
         </div>
     );
 }

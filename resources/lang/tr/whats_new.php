@@ -357,6 +357,17 @@ return [
                 '5' => 'Alıcı altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
             ],
         ],
+        'automation-manual-run' => [
+            'title' => 'Otomasyonu kendiniz çalıştırın',
+            'summary' => 'Seçtiğiniz bir lead veya deal için istediğiniz otomasyonu istediğiniz zaman çalıştırın.',
+            'body' => 'Bir otomasyonu açıp Şimdi çalıştır’a tıklayarak tetikleyicisini beklemeden bir lead veya deal için bir kez çalıştırın. Koşullar, bekleme ve adımlar yine geçerlidir ve çalıştırma, çalıştırma geçmişinde görünür. Yalnızca istendiğinde çalışması gereken otomasyonlar için yeni Manuel tetikleyiciyi seçin. Otomasyon listesi artık her zaman aynı sırada (önce en yüksek öncelik, sonra ad) ve Çalışma sütunu tek tek adımları değil çalıştırmaları sayar.',
+            'guide' => [
+                '1' => 'Ayarlar, sonra Otomasyon, sonra Otomasyonlar’ı açın.',
+                '2' => 'Bir otomasyonun ⋮ menüsünden Şimdi çalıştır’ı seçin veya otomasyonu açıp Şimdi çalıştır’a tıklayın.',
+                '3' => 'Lead veya deal’i arayıp seçin.',
+                '4' => 'Otomasyonu çalıştır’a tıklayın. Sonuç çalıştırma geçmişindedir.',
+            ],
+        ],
         'call-audio-settings' => [
             'title' => 'Arama ses ayarları',
             'summary' => 'Her aramanın nasıl duyulacağını her temsilci kendi ayarlamak yerine tek yerden belirleyin.',

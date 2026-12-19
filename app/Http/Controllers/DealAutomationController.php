@@ -13,6 +13,7 @@ use App\Models\LeadPipeline;
 use App\Models\PipelineStage;
 use App\Models\User;
 use App\Services\AutomationFieldCatalog;
+use App\Services\DealAutomationService;
 use App\Services\MetaConversionsService;
 use App\Support\AutomationV2Feature;
 use Illuminate\Http\Request;
@@ -47,8 +48,7 @@ class DealAutomationController extends AccountBaseController
         }
 
         $automations = DealAutomation::with(['conditions', 'actions.targetStage', 'actions.emailTemplate'])
-            ->orderBy('priority')
-            ->orderBy('name')
+            ->listOrder()
             ->get();
 
         if ($request->wantsJson() || $request->expectsJson()) {
@@ -201,6 +201,111 @@ class DealAutomationController extends AccountBaseController
         $automation->save();
 
         return Reply::success(__('messages.updateSuccess'));
+    }
+
+    /**
+     * Records an automation can be run on by hand — leads for a lead automation, deals for a deal
+     * one (a deal automation scoped to one pipeline only offers that pipeline's deals). Searched as
+     * the admin types, so the picker never loads either table whole.
+     */
+    public function manualRunRecords(Request $request, $id)
+    {
+        abort_403(! AutomationV2Feature::enabled());
+
+        $automation = DealAutomation::findOrFail($id);
+        $search = trim((string) $request->query('q', ''));
+
+        if ($search === '') {
+            return Reply::dataOnly(['status' => 'success', 'data' => []]);
+        }
+
+        $like = '%'.addcslashes($search, '\\%_').'%';
+
+        if ($automation->subject_type === DealAutomation::SUBJECT_LEAD) {
+            $records = Lead::query()
+                ->where(fn ($q) => $q->where('client_name', 'like', $like)->orWhere('client_email', 'like', $like))
+                ->orderBy('client_name')
+                ->limit(20)
+                ->get(['id', 'client_name', 'client_email'])
+                ->map(fn (Lead $lead) => [
+                    'id' => $lead->id,
+                    'label' => $lead->client_name,
+                    'sublabel' => $lead->client_email,
+                ]);
+        } else {
+            $records = Deal::query()
+                ->with('contact:id,client_name,client_email')
+                ->when($automation->pipeline_id, fn ($q, $pipelineId) => $q->where('lead_pipeline_id', $pipelineId))
+                ->where(fn ($q) => $q->where('name', 'like', $like)
+                    ->orWhereHas('contact', fn ($l) => $l->where('client_name', 'like', $like)->orWhere('client_email', 'like', $like)))
+                ->orderBy('name')
+                ->limit(20)
+                ->get(['id', 'name', 'lead_id'])
+                ->map(fn (Deal $deal) => [
+                    'id' => $deal->id,
+                    'label' => $deal->name,
+                    'sublabel' => $deal->contact?->client_name,
+                ]);
+        }
+
+        return Reply::dataOnly(['status' => 'success', 'data' => $records->values()]);
+    }
+
+    /**
+     * Run one automation by hand on one lead or deal ("Run now"). Rules and outcomes live in
+     * DealAutomationService::runManual(); this only finds the record and words the result. The
+     * response carries the automation's fresh run stats so the list can update its Runs column
+     * without a reload.
+     */
+    public function runManual(Request $request, $id)
+    {
+        abort_403(! AutomationV2Feature::enabled());
+
+        $automation = DealAutomation::with(['conditions', 'actions.emailTemplate'])->findOrFail($id);
+
+        $request->validate(['record_id' => ['required', 'integer']]);
+
+        $subject = $automation->subject_type === DealAutomation::SUBJECT_LEAD
+            ? Lead::find($request->integer('record_id'))
+            : Deal::find($request->integer('record_id'));
+
+        if (! $subject) {
+            return response()->json(Reply::error(__('app.automation.manualRun.recordNotFound')), 404);
+        }
+
+        try {
+            $result = app(DealAutomationService::class)->runManual($subject, $automation);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return response()->json(Reply::error(__('app.automation.manualRun.failed')), 500);
+        }
+
+        $outcome = $result['outcome'];
+        $ok = in_array($outcome, [
+            DealAutomationService::MANUAL_RAN,
+            DealAutomationService::MANUAL_QUEUED,
+        ], true);
+
+        $stat = DealAutomationLog::runStats($automation->id)->get($automation->id);
+
+        $payload = [
+            'status' => $ok ? 'success' : 'fail',
+            'message' => __('app.automation.manualRun.outcomes.'.$outcome),
+            'data' => [
+                'outcome' => $outcome,
+                'run_id' => $result['run_id'],
+                'stat' => $stat ? [
+                    'automation_id' => $automation->id,
+                    'runs' => (int) $stat->runs,
+                    'last_run_at' => $stat->last_run_at,
+                ] : null,
+            ],
+        ];
+
+        // Not-run outcomes are an answer ("conditions not met"), not a server fault: 422 lets the
+        // client show the reason without treating it as a crash.
+        return response()->json($payload, $ok ? 200 : 422);
     }
 
     /**
@@ -732,6 +837,7 @@ class DealAutomationController extends AccountBaseController
             'custom_field_updated',
             DealAutomation::TRIGGER_MEETING_ATTENDED,
             DealAutomation::TRIGGER_DATE_BASED,
+            DealAutomation::TRIGGER_MANUAL,
         ];
 
         $dealTriggers = [
@@ -1187,6 +1293,7 @@ class DealAutomationController extends AccountBaseController
             DealAutomation::TRIGGER_LEAD_UPDATED_API,
             DealAutomation::TRIGGER_DEAL_CREATED_API,
             DealAutomation::TRIGGER_DEAL_UPDATED_API,
+            DealAutomation::TRIGGER_MANUAL,
         ], true));
 
         abort_403($request->filled('wait_duration_value'));

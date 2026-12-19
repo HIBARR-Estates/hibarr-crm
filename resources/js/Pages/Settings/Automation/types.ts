@@ -29,7 +29,8 @@ export type TriggerKey =
     | "financial_assessment_finalised"
     | "financial_assessment_verified"
     | "financial_assessment_stale"
-    | "lead_entry_received";
+    | "lead_entry_received"
+    | "manual";
 
 export type ActionType =
     | "stage_transition"

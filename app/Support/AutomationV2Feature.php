@@ -33,6 +33,7 @@ class AutomationV2Feature
         DealAutomation::TRIGGER_FINANCIAL_ASSESSMENT_VERIFIED,
         DealAutomation::TRIGGER_FINANCIAL_ASSESSMENT_STALE,
         DealAutomation::TRIGGER_LEAD_ENTRY_RECEIVED,
+        DealAutomation::TRIGGER_MANUAL,
     ];
 
     public static function enabled(): bool
