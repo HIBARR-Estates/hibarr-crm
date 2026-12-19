@@ -285,7 +285,8 @@ class CalendarSyncController extends AccountBaseController
         $joinUrl = $data['joinUrl'] ?? null;
         $zoomMeetingId = $data['externalMeetingId'] ?? null;
 
-        if (($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
+        if (! CalendarSyncService::zoomSyncEnabled()
+            || ($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
             || ! is_string($joinUrl) || ! self::isSafeJoinUrl($joinUrl)
             || ! is_scalar($zoomMeetingId) || (string) $zoomMeetingId === '') {
             return [];

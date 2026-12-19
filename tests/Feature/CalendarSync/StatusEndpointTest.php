@@ -42,6 +42,8 @@ class StatusEndpointTest extends TestCase
 
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
 
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
+
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator);
 
@@ -92,6 +94,8 @@ class StatusEndpointTest extends TestCase
         config()->set('services.ol.timeout', 5);
 
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
@@ -152,6 +156,7 @@ class StatusEndpointTest extends TestCase
     public function test_a_link_the_user_pasted_during_creation_is_kept(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator, [
@@ -171,6 +176,7 @@ class StatusEndpointTest extends TestCase
     public function test_a_link_pasted_while_the_status_call_is_in_flight_is_kept(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
         config()->set('services.ol.base_url', 'https://ol.test/v1');
         config()->set('services.ol.api_key', 'ol-test-key');
         config()->set('services.ol.timeout', 5);
@@ -198,6 +204,7 @@ class StatusEndpointTest extends TestCase
     public function test_retry_is_refused_for_a_cancelled_meeting(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
         Http::fake();
 
         $creator = User::factory()->create();
@@ -213,6 +220,7 @@ class StatusEndpointTest extends TestCase
     public function test_it_ignores_a_join_link_that_is_not_an_https_url(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
@@ -229,6 +237,7 @@ class StatusEndpointTest extends TestCase
     public function test_a_meeting_cancelled_during_creation_is_not_attached_and_gets_cleaned_up(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
         \Illuminate\Support\Facades\Queue::fake();
 
         $creator = User::factory()->create();
@@ -255,6 +264,7 @@ class StatusEndpointTest extends TestCase
     {
         // Review: a pending Zoom create finishing after the user picked another location.
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator, ['location' => 'office']);
@@ -271,6 +281,7 @@ class StatusEndpointTest extends TestCase
     public function test_the_status_returns_the_meeting_link_for_the_open_page(): void
     {
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
@@ -289,6 +300,8 @@ class StatusEndpointTest extends TestCase
         config()->set('services.ol.timeout', 5);
 
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator);
@@ -339,6 +352,8 @@ class StatusEndpointTest extends TestCase
 
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
 
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
+
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator);
 
@@ -374,6 +389,8 @@ class StatusEndpointTest extends TestCase
         config()->set('services.ol.timeout', 5);
 
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
 
         $creator = User::factory()->create();
         $followUp = $this->makeFollowUp($creator);

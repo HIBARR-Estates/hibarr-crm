@@ -51,7 +51,7 @@ class CalendarSyncService
 
     public static function isZoomManaged(DealFollowUp $followUp): bool
     {
-        if ($followUp->location !== 'zoom') {
+        if ($followUp->location !== 'zoom' || ! self::zoomSyncEnabled()) {
             return false;
         }
 
