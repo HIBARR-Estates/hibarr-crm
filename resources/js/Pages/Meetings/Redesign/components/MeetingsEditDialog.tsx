@@ -136,7 +136,9 @@ export default function MeetingsEditDialog({
         if (
             requiresPastedMeetingLink(
                 form.platform,
-                isZoomAutoCreateEnabled(props.featureFlags, form.hostId),
+                isZoomAutoCreateEnabled(props.featureFlags, form.hostId, {
+                editing: true,
+            }),
             ) &&
             !form.meetingLink.trim()
         ) {
@@ -165,7 +167,9 @@ export default function MeetingsEditDialog({
         // the sync so the list gets the Join link once it exists (this dialog
         // and the detail dialog are both closed by then).
         const awaitsZoomLink =
-            isZoomAutoCreateEnabled(props.featureFlags, form.hostId) &&
+            isZoomAutoCreateEnabled(props.featureFlags, form.hostId, {
+                editing: true,
+            }) &&
             form.platform === "zoom" &&
             !form.meetingLink.trim();
 

@@ -41,10 +41,38 @@ class ZoomLinkRequirementTest extends TestCase
         ]])]);
     }
 
-    /** @param class-string<StoreRequest|UpdateRequest> $requestClass */
-    private function linkErrors(string $requestClass, array $input): array
+    /**
+     * The request with the company, signed-in user and company membership
+     * stubbed (they need a session and database). Users 7 and 8 are in the
+     * company; 99 is another company's.
+     *
+     * @param  class-string<StoreRequest|UpdateRequest>  $requestClass
+     */
+    private function linkErrors(string $requestClass, array $input, ?int $signedInUserId = 8): array
     {
-        $request = $requestClass::create('/', 'POST', $input);
+        $base = $requestClass === StoreRequest::class
+            ? new class extends StoreRequest
+            {
+                public ?int $signedIn = null;
+
+                protected function zoomCompanyId(): ?int { return 1; }
+
+                protected function signedInUserId(): ?int { return $this->signedIn; }
+
+                protected function userInCompany(int $userId, int $companyId): bool { return in_array($userId, [7, 8], true); }
+            }
+            : new class extends UpdateRequest
+            {
+                public ?int $signedIn = null;
+
+                protected function zoomCompanyId(): ?int { return 1; }
+
+                protected function signedInUserId(): ?int { return $this->signedIn; }
+
+                protected function userInCompany(int $userId, int $companyId): bool { return in_array($userId, [7, 8], true); }
+            };
+        $request = $base::create('/', 'POST', $input);
+        $request->signedIn = $signedInUserId;
         $request->setContainer(app());
         $validator = Validator::make($input, []);
         (fn () => $this->requireZoomLinkWithoutConnection($validator))->call($request);
@@ -91,6 +119,40 @@ class ZoomLinkRequirementTest extends TestCase
         $this->fakeOl(false);
 
         $this->assertSame([], $this->linkErrors(StoreRequest::class, ['location' => 'zoom', 'host_id' => 7]));
+        Http::assertNothingSent();
+    }
+
+    public function test_without_a_host_the_signed_in_user_is_the_organizer(): void
+    {
+        $this->fakeOl(false);
+
+        $this->assertNotEmpty($this->linkErrors(StoreRequest::class, ['location' => 'zoom'], 8));
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/crm/events/integrations/8'));
+    }
+
+    public function test_the_host_is_ignored_while_crm_meeting_host_is_off(): void
+    {
+        $this->setFeatureFlag('crm.meeting-host', false);
+        $this->fakeOl(true);
+
+        $this->linkErrors(StoreRequest::class, ['location' => 'zoom', 'host_id' => 7], 8);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/crm/events/integrations/8'));
+    }
+
+    public function test_another_companys_host_is_ignored_on_update(): void
+    {
+        $this->fakeOl(true);
+
+        $this->linkErrors(UpdateRequest::class, ['location' => 'zoom', 'host_id' => 99], 8);
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/crm/events/integrations/8'));
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/crm/events/integrations/99'));
+    }
+
+    public function test_no_check_without_an_organizer(): void
+    {
+        $this->fakeOl(false);
+
+        $this->assertSame([], $this->linkErrors(StoreRequest::class, ['location' => 'zoom'], null));
         Http::assertNothingSent();
     }
 }

@@ -139,9 +139,13 @@ export default function MeetingFormFields({
     const zoomOrganizerId =
         (hostFeatureEnabled && form.hostId) || currentUserId;
     const zoomCalendarSync = isZoomCalendarSyncOn(props.featureFlags);
+    // Editing a meeting with no host: its saved organizer may not be the
+    // signed-in user, so the form doesn't guess; the server checks on save.
+    const zoomOrganizerKnown =
+        !hostLocked || Boolean(hostFeatureEnabled && form.hostId);
     const zoomStatus = useZoomAvailability(
         zoomOrganizerId,
-        zoomCalendarSync && form.platform === "zoom",
+        zoomCalendarSync && form.platform === "zoom" && zoomOrganizerKnown,
     );
     useEffect(() => {
         setZoomDefaultOrganizer(currentUserId);

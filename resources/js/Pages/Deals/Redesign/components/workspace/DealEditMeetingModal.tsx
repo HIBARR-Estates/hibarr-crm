@@ -128,7 +128,9 @@ export default function DealEditMeetingModal({
         if (
             requiresPastedMeetingLink(
                 form.platform,
-                isZoomAutoCreateEnabled(props.featureFlags, form.hostId),
+                isZoomAutoCreateEnabled(props.featureFlags, form.hostId, {
+                    editing: true,
+                }),
             ) &&
             !form.meetingLink.trim()
         ) {

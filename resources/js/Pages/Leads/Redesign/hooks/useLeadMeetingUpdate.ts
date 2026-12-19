@@ -76,7 +76,9 @@ export default function useLeadMeetingUpdate(lead: Lead) {
                 if (
                     requiresPastedMeetingLink(
                 input.platform,
-                isZoomAutoCreateEnabled(props.featureFlags, input.hostId),
+                isZoomAutoCreateEnabled(props.featureFlags, input.hostId, {
+                    editing: true,
+                }),
             ) &&
                     !input.meetingLink.trim()
                 ) {

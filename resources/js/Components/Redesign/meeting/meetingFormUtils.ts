@@ -198,6 +198,7 @@ export function isZoomCalendarSyncOn(featureFlags: unknown): boolean {
 export function isZoomAutoCreateEnabled(
     featureFlags: unknown,
     organizerId?: number | null,
+    options: { editing?: boolean } = {},
 ): boolean {
     if (!isZoomCalendarSyncOn(featureFlags)) return false;
 
@@ -207,8 +208,11 @@ export function isZoomAutoCreateEnabled(
         (featureFlags as Record<string, unknown> | null | undefined)?.[
             MEETING_HOST_FLAG
         ] === true;
-    const userId =
-        (hostEnabled ? organizerId : null) || zoomDefaultOrganizerId;
+    const hostId = hostEnabled ? organizerId : null;
+    // Editing a meeting with no host: its organizer is the saved one (maybe
+    // not the signed-in user), which only the server knows, so it decides.
+    if (options.editing && !hostId) return true;
+    const userId = hostId || zoomDefaultOrganizerId;
     return userId ? zoomAvailability.get(userId) !== false : true;
 }
 

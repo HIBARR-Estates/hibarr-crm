@@ -3,6 +3,8 @@
 namespace App\Http\Requests\FollowUp;
 
 use App\Models\DealFollowUp;
+use App\Models\User;
+use App\Scopes\ActiveScope;
 use App\Services\CalendarSyncService;
 use App\Support\FeatureFlags;
 use App\Support\MeetingAttendeeResolver;
@@ -37,23 +39,49 @@ trait RequiresZoomLinkWithoutConnection
 
     /**
      * The meeting's organizer, as MeetingAttendeeResolver::organizerUserId()
-     * picks it. A client-supplied meeting id is used only when that meeting
-     * belongs to the signed-in user's company.
+     * picks it. Client-supplied ids count only inside the signed-in user's
+     * company: a host_id of another company's user is ignored (the update
+     * request does not validate host_id), and so is another company's meeting.
      */
     protected function zoomOrganizerId(): ?int
     {
-        if (FeatureFlags::enabled('crm.meeting-host') && $this->filled('host_id')) {
+        $companyId = $this->zoomCompanyId();
+
+        if (FeatureFlags::enabled('crm.meeting-host') && $this->filled('host_id')
+            && $companyId && $this->userInCompany((int) $this->host_id, $companyId)) {
             return (int) $this->host_id;
         }
 
-        if ($this->filled('id')) {
+        if ($this->filled('id') && $companyId) {
             $existing = DealFollowUp::find($this->id);
-            $companyId = company()?->id;
-            if ($existing && $companyId && $existing->belongsToCompany((int) $companyId)) {
+            if ($existing && $existing->belongsToCompany($companyId)) {
                 return MeetingAttendeeResolver::organizerUserId($existing);
             }
         }
 
-        return user()?->id ? (int) user()->id : null;
+        return $this->signedInUserId();
+    }
+
+    protected function zoomCompanyId(): ?int
+    {
+        $id = company()?->id;
+
+        return $id ? (int) $id : null;
+    }
+
+    protected function signedInUserId(): ?int
+    {
+        $id = user()?->id;
+
+        return $id ? (int) $id : null;
+    }
+
+    protected function userInCompany(int $userId, int $companyId): bool
+    {
+        return User::query()
+            ->withoutGlobalScope(ActiveScope::class)
+            ->where('company_id', $companyId)
+            ->whereKey($userId)
+            ->exists();
     }
 }
