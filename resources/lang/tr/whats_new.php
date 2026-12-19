@@ -146,7 +146,7 @@ return [
             'body' => 'Kart, en son ne zaman ulaştığınızı ve son 30 günün her biri için bir blok gösterir: siz ulaştıysanız koyu, müşteri yanıt verdiyse mavi. Bir toplantı, sonucu katıldı, kısmen katıldı veya ertelendi olarak kaydedildiğinde sayılır. Notlar, görevler ve durum değişiklikleri sayılmaz. Potansiyel müşteriyi açabilen herkes bu zamanları görür; bunlara potansiyel müşterinin anlaşmalarındaki aramalar ve e-postalar da dahildir, ancak yalnızca zaman ve kanal gösterilir, içerik asla. Ne olduğunu görmek için bir günün üzerine gelin: her arama, e-posta, WhatsApp mesajı veya toplantı saatiyle birlikte gösterilir. Boşluklar bir bakışta fark edilir.',
             'guide' => [
                 '1' => 'Bir potansiyel müşteri açın.',
-                '2' => 'Özetin altındaki İletişim ritmi kartını bulun.',
+                '2' => 'Sağ kenar çubuğunun üstünde, hızlı eylemlerin altındaki İletişim ritmi kartını bulun.',
                 '3' => 'Bugün ulaşıp ulaşmayacağınıza karar vermek için süreye ve bloklara bakın.',
             ],
         ],

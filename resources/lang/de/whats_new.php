@@ -146,7 +146,7 @@ return [
             'body' => 'Die Karte zeigt, wie lange Ihr letzter Kontakt her ist, und einen Block für jeden der letzten 30 Tage: dunkel, wenn Sie sich gemeldet haben, blau, wenn der Lead geantwortet hat. Ein Meeting zählt, sobald als Ergebnis teilgenommen, teilweise teilgenommen oder verschoben erfasst ist. Notizen, Aufgaben und Statusänderungen zählen nicht. Jeder, der den Lead öffnen darf, sieht diese Zeiten, auch für Anrufe und E-Mails zu seinen Deals, aber nur Zeitpunkt und Kanal, nie den Inhalt. Fahren Sie über einen Tag, um zu sehen, was passiert ist: jeden Anruf, jede E-Mail, WhatsApp-Nachricht oder jedes Meeting mit Uhrzeit. Lücken sieht man auf einen Blick.',
             'guide' => [
                 '1' => 'Öffnen Sie einen Lead.',
-                '2' => 'Suchen Sie die Karte Kontaktrhythmus unter der Zusammenfassung.',
+                '2' => 'Suchen Sie die Karte Kontaktrhythmus oben in der rechten Seitenleiste, unter den Schnellaktionen.',
                 '3' => 'Sehen Sie sich das Alter und die Blöcke an, um zu entscheiden, ob Sie sich heute melden sollten.',
             ],
         ],

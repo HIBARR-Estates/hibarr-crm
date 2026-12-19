@@ -155,7 +155,7 @@ return [
             'body' => 'The card shows how long ago you last reached out and a block for each of the last 30 days: dark when you reached out, blue when the lead replied. A meeting counts once its outcome is logged as attended, partially attended or rescheduled. Notes, tasks and status changes do not count. Anyone who can open the lead sees these times, including calls and emails logged on its deals, but only the time and channel, never the content. Hover a day to see what happened: each call, email, WhatsApp message or meeting with its time. Gaps are easy to spot at a glance.',
             'guide' => [
                 '1' => 'Open a lead.',
-                '2' => 'Find the Contact rhythm card under the summary.',
+                '2' => 'Find the Contact rhythm card at the top of the right-hand sidebar, under the quick actions.',
                 '3' => 'Look at the age and the blocks to decide whether to reach out today.',
             ],
         ],
