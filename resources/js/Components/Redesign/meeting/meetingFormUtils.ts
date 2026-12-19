@@ -188,7 +188,11 @@ export function forgetZoomAvailability(): void {
     zoomAvailability.clear();
 }
 
-/** The signed-in user: the organizer when a form names no host. */
+/**
+ * The organizer when a form names no host: the default host the save stores
+ * (deal agent / lead owner while crm.meeting-host is on), else the signed-in
+ * user. Set by MeetingFormFields.
+ */
 export function setZoomDefaultOrganizer(userId: number | null): void {
     zoomDefaultOrganizerId = userId;
 }

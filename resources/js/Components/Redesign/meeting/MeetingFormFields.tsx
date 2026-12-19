@@ -134,10 +134,14 @@ export default function MeetingFormFields({
     const zohoAllowed = canUseZohoMeeting(userEmail);
     const hostFeatureEnabled = useMeetingHostFlag();
     const currentUserId = Number(props.auth?.user?.id) || null;
-    // Who OL creates the Zoom meeting for: the host, else the signed-in user
-    // (MeetingAttendeeResolver::organizerUserId on the server).
+    // Who OL creates the Zoom meeting for, as the save stores it: the chosen
+    // host; with no host (crm.meeting-host on) the default host followUpStore
+    // saves, the deal agent / lead owner (DealFollowUp::defaultHostUserId),
+    // else the signed-in user.
+    const zoomDefaultOrganizerId =
+        (hostFeatureEnabled && mustIncludeOwner?.id) || currentUserId;
     const zoomOrganizerId =
-        (hostFeatureEnabled && form.hostId) || currentUserId;
+        (hostFeatureEnabled && form.hostId) || zoomDefaultOrganizerId;
     const zoomCalendarSync = isZoomCalendarSyncOn(props.featureFlags);
     // Editing: the saved organizer decides (the edit form's host may be a
     // default, not the saved one), which only the server knows; it checks on
@@ -148,8 +152,8 @@ export default function MeetingFormFields({
         zoomCalendarSync && form.platform === "zoom" && zoomOrganizerKnown,
     );
     useEffect(() => {
-        setZoomDefaultOrganizer(currentUserId);
-    }, [currentUserId]);
+        setZoomDefaultOrganizer(zoomDefaultOrganizerId);
+    }, [zoomDefaultOrganizerId]);
     // Left empty, the Zoom meeting is created only when the organizer has
     // Zoom connected; otherwise a pasted link is required.
     const zoomAutoCreate = zoomCalendarSync && zoomStatus !== "not-connected";

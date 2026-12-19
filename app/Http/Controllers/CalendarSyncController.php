@@ -50,8 +50,12 @@ class CalendarSyncController extends AccountBaseController
             && ! CalendarSyncService::zoomSyncEnabled()
             && (trim((string) $followUp->meeting_link) === ''
                 || $followUp->meeting_provider === CalendarSyncService::PLATFORM_ZOOM)) {
+            $hint = trim((string) $followUp->meeting_link) === ''
+                ? ' Paste a Zoom link to sync it.'
+                : ' Ask an admin to turn Zoom meeting sync back on, then retry.';
+
             return response()->json(
-                Reply::error('Zoom meeting sync is turned off, so this meeting cannot be retried. Paste a Zoom link to sync it.', 'calendar_sync_zoom_off', $this->syncData($followUp)),
+                Reply::error('Zoom meeting sync is turned off, so this meeting cannot be retried.'.$hint, 'calendar_sync_zoom_off', $this->syncData($followUp)),
                 422
             );
         }
