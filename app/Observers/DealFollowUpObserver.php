@@ -111,16 +111,47 @@ class DealFollowUpObserver
     /**
      * Handle the DealFollowUp "deleted" event.
      */
+    /**
+     * Columns that decide which remote meeting and calendar event a delete
+     * removes. Re-read before the row goes, because the deleting code may hold
+     * a copy loaded before the user pasted a link or a sync stored a new uid.
+     */
+    private const SYNC_COLUMNS = [
+        'location',
+        'meeting_link',
+        'meeting_provider',
+        'zoho_calendar_event_uid',
+        'zoho_calendar_job_id',
+        'added_by',
+    ];
+
+    public function deleting(DealFollowUp $dealFollowUp): void
+    {
+        $stored = DealFollowUp::query()
+            ->whereKey($dealFollowUp->getKey())
+            ->first(array_merge(['id'], self::SYNC_COLUMNS));
+
+        if (! $stored) {
+            return;
+        }
+
+        foreach (self::SYNC_COLUMNS as $column) {
+            $dealFollowUp->setAttribute($column, $stored->getAttribute($column));
+        }
+        $dealFollowUp->syncOriginalAttributes(self::SYNC_COLUMNS);
+    }
+
     public function deleted(DealFollowUp $dealFollowUp): void
     {
         if (! $this->shouldSkipMeetingNotification($dealFollowUp) && $dealFollowUp->status !== 'cancelled') {
             $this->notifyMeetingActivity($dealFollowUp, DealActivityType::MEETING_CANCELLED);
         }
 
-        // A Zoom meeting the CRM asked OL for, whatever this (possibly stale)
-        // model holds: the duty is read from its own table. OL's delete also
-        // removes the meeting's calendar mirror, so a row on OL's link stops
-        // here; a pasted link's own calendar event is deleted as before.
+        // A Zoom meeting the CRM asked OL for: the duty is read from its own
+        // table. OL's delete also removes the meeting's calendar mirror, so a
+        // row still on OL's link stops here; a pasted link's own calendar
+        // event is deleted as before. The link and uid were re-read in
+        // deleting(), so a stale copy cannot hide a newer calendar event.
         if (! isSeedingData()
             && ZoomMeetingObligations::dispatchCleanup((int) $dealFollowUp->id)
             && CalendarSyncService::isZoomManaged($dealFollowUp)) {

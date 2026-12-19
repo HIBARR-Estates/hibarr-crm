@@ -154,6 +154,30 @@ class ZoomCancellationTest extends TestCase
         Queue::assertPushed(CleanupCancelledZoomMeetingJob::class, fn ($job) => $job->followUpId === $followUp->id);
     }
 
+    public function test_deleting_a_stale_zoom_copy_also_deletes_the_newer_calendar_event(): void
+    {
+        // Review: the user pasted their own link and Zoho synced a new event
+        // after the deleting code loaded its copy.
+        Queue::fake();
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $followUp = $this->zoomFollowUp();
+        $staleCopy = DealFollowUp::query()->find($followUp->id);
+        DealFollowUp::query()->whereKey($followUp->id)->update([
+            'meeting_link' => 'https://us02web.zoom.us/j/55555555555',
+            'meeting_provider' => null,
+            'meeting_id' => null,
+            'zoho_calendar_event_uid' => 'zoho-pasted-uid',
+        ]);
+
+        $observer = app(\App\Observers\DealFollowUpObserver::class);
+        $observer->deleting($staleCopy);
+        DealFollowUp::query()->whereKey($followUp->id)->delete();
+        $observer->deleted($staleCopy);
+
+        Queue::assertPushed(CleanupCancelledZoomMeetingJob::class);
+        Queue::assertPushed(\App\Jobs\DeleteCalendarSyncEventJob::class);
+    }
+
     public function test_the_sync_job_hands_off_a_meeting_deleted_while_ol_enqueued(): void
     {
         Queue::fake();
