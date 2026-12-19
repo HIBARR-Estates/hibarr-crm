@@ -23,10 +23,8 @@ class CalendarSyncController extends AccountBaseController
             ->where('company_id', company()->id)
             ->findOrFail($userId);
 
-        $calendarSync = FeatureFlags::enabled('integrations.zoho-calendar-sync');
-
         return response()->json([
-            'canAutoCreate' => $calendarSync ? $syncService->zoomAutoCreateAvailable($userId) : false,
+            'canAutoCreate' => CalendarSyncService::zoomSyncEnabled() ? $syncService->zoomAutoCreateAvailable($userId) : false,
         ]);
     }
 

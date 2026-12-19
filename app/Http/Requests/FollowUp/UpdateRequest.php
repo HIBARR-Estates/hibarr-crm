@@ -3,6 +3,7 @@
 namespace App\Http\Requests\FollowUp;
 
 use App\Http\Requests\CoreRequest;
+use App\Services\CalendarSyncService;
 use DateTimeZone;
 use Illuminate\Validation\Rule;
 
@@ -51,7 +52,7 @@ class UpdateRequest extends CoreRequest
         // (CalendarSyncService::platformFor). With sync off nothing would
         // create it, so a link is required as before.
         $videoPlatformsRequiringLink = ['zoho_meet', 'google_meet', 'teams', 'meet', 'skype', 'other'];
-        if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
+        if (! CalendarSyncService::zoomSyncEnabled()) {
             $videoPlatformsRequiringLink[] = 'zoom';
         }
 

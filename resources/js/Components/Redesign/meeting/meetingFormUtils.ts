@@ -171,19 +171,25 @@ export function setZoomDefaultOrganizer(userId: number | null): void {
     zoomDefaultOrganizerId = userId;
 }
 
-/** Calendar sync is on, the path OL creates Zoom meetings through. */
+export const ZOOM_MEETING_SYNC_FLAG = "crm.zoom-meeting-sync";
+
+/**
+ * OL may create Zoom meetings for CRM meetings: calendar sync (the path it
+ * goes through) and `crm.zoom-meeting-sync` are both on. Off: a Zoom meeting
+ * needs a pasted link, as before.
+ */
 export function isZoomCalendarSyncOn(featureFlags: unknown): boolean {
+    const flags = featureFlags as Record<string, unknown> | null | undefined;
     return (
-        (featureFlags as Record<string, unknown> | null | undefined)?.[
-            "integrations.zoho-calendar-sync"
-        ] === true
+        flags?.["integrations.zoho-calendar-sync"] === true &&
+        flags?.[ZOOM_MEETING_SYNC_FLAG] === true
     );
 }
 
 /**
  * Whether the CRM can create this meeting's Zoom meeting itself, so a pasted
  * link is optional. It goes through calendar sync, so it follows the same
- * flag the server checks (`integrations.zoho-calendar-sync`), and needs the
+ * flags the server checks (see isZoomCalendarSyncOn), and needs the
  * organizer (host, else the signed-in user) to have Zoom connected. Until OL
  * has answered, or when it could not, the link stays optional; the server
  * applies the same rule on save.

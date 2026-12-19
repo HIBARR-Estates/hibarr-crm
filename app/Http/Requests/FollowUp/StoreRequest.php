@@ -47,7 +47,7 @@ class StoreRequest extends CoreRequest
         // (CalendarSyncService::platformFor). With sync off nothing would
         // create it, so a link is required as before.
         $videoPlatformsRequiringLink = ['zoho_meet', 'google_meet', 'teams', 'meet', 'skype', 'other'];
-        if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
+        if (! CalendarSyncService::zoomSyncEnabled()) {
             $videoPlatformsRequiringLink[] = 'zoom';
         }
 
@@ -120,7 +120,7 @@ class StoreRequest extends CoreRequest
         if ($this->location !== CalendarSyncService::PLATFORM_ZOOM
             || $this->filled('meeting_link')
             || $validator->errors()->has('meeting_link')
-            || ! FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
+            || ! CalendarSyncService::zoomSyncEnabled()) {
             return;
         }
 

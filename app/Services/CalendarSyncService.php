@@ -6,6 +6,7 @@ use App\Models\DealFollowUp;
 use App\Models\User;
 use App\Scopes\ActiveScope;
 use App\Scopes\CompanyScope;
+use App\Support\FeatureFlags;
 use App\Support\MeetingAttendeeResolver;
 use App\Support\UserTimezone;
 use Carbon\Carbon;
@@ -18,6 +19,20 @@ class CalendarSyncService
 {
     public const PLATFORM_ZOHO = 'zoho';
     public const PLATFORM_ZOOM = 'zoom';
+
+    /** Gates creating CRM Zoom meetings through OL (HIB-2168). */
+    public const ZOOM_MEETING_SYNC_FLAG = 'crm.zoom-meeting-sync';
+
+    /**
+     * OL may create a Zoom meeting for a CRM meeting with no pasted link: it
+     * goes through calendar sync, so both flags must be on. Off: a Zoom
+     * meeting needs a pasted link, as before.
+     */
+    public static function zoomSyncEnabled(): bool
+    {
+        return FeatureFlags::enabled('integrations.zoho-calendar-sync')
+            && FeatureFlags::enabled(self::ZOOM_MEETING_SYNC_FLAG);
+    }
 
     /** OL's event uid for a CRM meeting's Zoom meeting: deleting it removes that meeting. */
     public const ZOOM_EVENT_UID_PREFIX = 'zoom:';
