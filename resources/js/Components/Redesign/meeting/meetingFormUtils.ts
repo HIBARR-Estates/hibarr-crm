@@ -227,19 +227,28 @@ export function isZoomAutoCreateEnabled(
 ): boolean {
     if (!isZoomCalendarSyncOn(featureFlags)) return false;
 
-    // The host is the organizer only while crm.meeting-host is on, as on the
-    // server (RequiresZoomLinkWithoutConnection::zoomOrganizerId).
-    const hostEnabled =
-        (featureFlags as Record<string, unknown> | null | undefined)?.[
-            MEETING_HOST_FLAG
-        ] === true;
     // Editing: the organizer is the saved one (the edit form's host may be a
     // default rather than the saved host), which only the server knows, so
     // the link stays optional here and the server decides on save.
     if (options.editing) return true;
-    const hostId = hostEnabled ? organizerId : null;
-    const userId = hostId || zoomDefaultOrganizerId;
+    const userId = zoomOrganizerFor(featureFlags, organizerId);
     return userId ? knownZoomAvailability(userId) !== false : true;
+}
+
+/**
+ * Whose Zoom a new meeting uses: the host only while crm.meeting-host is on,
+ * as on the server (RequiresZoomLinkWithoutConnection::zoomOrganizerId),
+ * else the default organizer.
+ */
+export function zoomOrganizerFor(
+    featureFlags: unknown,
+    hostId?: number | null,
+): number | null {
+    const hostEnabled =
+        (featureFlags as Record<string, unknown> | null | undefined)?.[
+            MEETING_HOST_FLAG
+        ] === true;
+    return (hostEnabled ? hostId : null) || zoomDefaultOrganizerId;
 }
 
 /**

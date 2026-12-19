@@ -11,15 +11,24 @@ import {
 const ZOOM_AVAILABILITY_URL = (userId: number) =>
     `/account/meetings/zoom-availability/${userId}`;
 
-const inflight = new Map<number, Promise<boolean | null>>();
+// Keyed by user and freshness: a fresh check is never answered by an
+// ordinary request already in flight.
+const inflight = new Map<string, Promise<boolean | null>>();
+// Latest request per user: only its answer is cached, so an older response
+// that settles later cannot overwrite a fresh one.
+const latestRequest = new Map<number, number>();
+let requestSeq = 0;
 
 function fetchZoomAvailability(
     userId: number,
     fresh: boolean,
 ): Promise<boolean | null> {
-    const pending = inflight.get(userId);
+    const key = `${userId}:${fresh ? "fresh" : "cached"}`;
+    const pending = inflight.get(key);
     if (pending) return pending;
 
+    const seq = ++requestSeq;
+    latestRequest.set(userId, seq);
     const request = axios
         .get<{ canAutoCreate?: boolean | null }>(ZOOM_AVAILABILITY_URL(userId), {
             // After the tab regains focus: skip the server's cached answer.
@@ -30,12 +39,24 @@ function fetchZoomAvailability(
         )
         .catch(() => null)
         .then((canAutoCreate) => {
-            rememberZoomAvailability(userId, canAutoCreate);
-            inflight.delete(userId);
+            inflight.delete(key);
+            if (latestRequest.get(userId) === seq) {
+                rememberZoomAvailability(userId, canAutoCreate);
+            }
             return canAutoCreate;
         });
-    inflight.set(userId, request);
+    inflight.set(key, request);
     return request;
+}
+
+/**
+ * Ask OL now, skipping both caches: before a step that cannot be undone
+ * (e.g. creating a deal with a linkless Zoom kickoff meeting).
+ */
+export function confirmZoomAvailability(
+    userId: number,
+): Promise<boolean | null> {
+    return fetchZoomAvailability(userId, true);
 }
 
 export type ZoomAvailability = "unknown" | "loading" | "connected" | "not-connected";

@@ -78,7 +78,12 @@ trait RequiresZoomLinkWithoutConnection
             return null;
         }
 
-        $existing = DealFollowUp::find($this->id);
+        $id = $this->input('id');
+        if (! is_scalar($id) || (int) $id <= 0) {
+            return null;
+        }
+
+        $existing = DealFollowUp::find((int) $id);
 
         return $existing && $existing->belongsToCompany($companyId)
             ? MeetingAttendeeResolver::organizerUserId($existing)
@@ -91,6 +96,11 @@ trait RequiresZoomLinkWithoutConnection
         $draft = new DealFollowUp();
         $draft->deal_id = $this->filled('deal_id') ? (int) $this->deal_id : null;
         $draft->lead_id = $this->filled('lead_id') ? (int) $this->lead_id : null;
+        // followUpStore takes a deal's lead when only deal_id is sent, and the
+        // default host may be that lead's owner.
+        if (! $draft->lead_id && $draft->deal_id) {
+            $draft->lead_id = \App\Models\Deal::query()->whereKey($draft->deal_id)->value('lead_id');
+        }
         $draft->added_by = $this->signedInUserId();
 
         return $draft->defaultHostUserId();

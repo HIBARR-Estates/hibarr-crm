@@ -58,7 +58,9 @@ class CalendarSyncController extends AccountBaseController
 
         // crm.zoom-meeting-sync off: no new Zoom work, retries included. A
         // linkless Zoom meeting would retry its old Zoom job by id.
-        if ($jobId && $followUp->location === CalendarSyncService::PLATFORM_ZOOM
+        // No job id (the first enqueue failed) is refused too, or the meeting
+        // would go out as a plain calendar event without its Zoom link.
+        if ($followUp->location === CalendarSyncService::PLATFORM_ZOOM
             && ! CalendarSyncService::zoomSyncEnabled()
             && (trim((string) $followUp->meeting_link) === ''
                 || $followUp->meeting_provider === CalendarSyncService::PLATFORM_ZOOM)) {
