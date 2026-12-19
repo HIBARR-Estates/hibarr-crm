@@ -13,7 +13,8 @@ import {
     formatMeetingTimeForApi,
     locationForPayload,
     meetingLinkForPayload,
-    requiresManualMeetingLink,
+    isZoomAutoCreateEnabled,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
 } from "@/Components/Redesign/meeting/meetingFormUtils";
@@ -40,6 +41,7 @@ interface FollowUpUpdatePayload {
 export default function useLeadMeetingUpdate(lead: Lead) {
     const [errors, setErrors] = useState<string[]>([]);
     const { props } = usePage();
+    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const { setLeadFollowUps } = useLeadWorkspace();
 
     const { mutate, status } = useApiMutate<
@@ -73,7 +75,7 @@ export default function useLeadMeetingUpdate(lead: Lead) {
                     );
                 }
                 if (
-                    requiresManualMeetingLink(input.platform) &&
+                    requiresPastedMeetingLink(input.platform, zoomAutoCreate) &&
                     !input.meetingLink.trim()
                 ) {
                     validationErrors.push(

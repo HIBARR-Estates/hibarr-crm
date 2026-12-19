@@ -16,6 +16,60 @@ use Illuminate\Support\Facades\Log;
 class CalendarSyncService
 {
     public const PLATFORM_ZOHO = 'zoho';
+    public const PLATFORM_ZOOM = 'zoom';
+
+    /** OL's event uid for a CRM meeting's Zoom meeting: deleting it removes that meeting. */
+    public const ZOOM_EVENT_UID_PREFIX = 'zoom:';
+
+    /**
+     * Which OL platform syncs this meeting. A Zoom meeting with no pasted link,
+     * or one whose link OL created (meeting_provider 'zoom' and the link still
+     * the one OL returned), is created and kept up to date through the
+     * organizer's connected Zoom account. Everything else, pasted or imported
+     * Zoom links included, is a Zoho Calendar event as before.
+     */
+    public static function platformFor(DealFollowUp $followUp): string
+    {
+        return self::isZoomManaged($followUp) ? self::PLATFORM_ZOOM : self::PLATFORM_ZOHO;
+    }
+
+    public static function isZoomManaged(DealFollowUp $followUp): bool
+    {
+        if ($followUp->location !== 'zoom') {
+            return false;
+        }
+
+        $link = trim((string) ($followUp->meeting_link ?? ''));
+        if ($link === '') {
+            return true;
+        }
+
+        if ($followUp->meeting_provider !== self::PLATFORM_ZOOM) {
+            return false;
+        }
+
+        // The user replaced OL's link with their own: theirs wins.
+        $zoomMeetingId = trim((string) ($followUp->meeting_id ?? ''));
+
+        return $zoomMeetingId !== '' && self::zoomMeetingIdFromLink($link) === $zoomMeetingId;
+    }
+
+    /**
+     * The meeting id of a Zoom join link (`https://<sub>.zoom.us/j/<id>`, also
+     * `/s/`, `/w/` and `/wc/join/`), or null for anything else. Compared whole,
+     * so a different meeting whose id merely contains ours never matches.
+     */
+    public static function zoomMeetingIdFromLink(string $link): ?string
+    {
+        $host = strtolower((string) parse_url($link, PHP_URL_HOST));
+        if ($host !== 'zoom.us' && ! str_ends_with($host, '.zoom.us')) {
+            return null;
+        }
+
+        $path = (string) parse_url($link, PHP_URL_PATH);
+
+        return preg_match('~^/(?:j|s|w|wc/join|wc)/(\d+)(?:/|$)~', $path, $m) ? $m[1] : null;
+    }
 
     /**
      * Why the last enqueue/retry returned null — OL's own message when it
@@ -118,6 +172,17 @@ class CalendarSyncService
 
         // 204 No Content or any 2xx
         if ($response->successful() || $response->status() === 204) {
+            return true;
+        }
+
+        // Already gone (or never mirrored): nothing left to delete, and a
+        // retry cannot change that.
+        if ($response->status() === 404) {
+            Log::info('CalendarSyncService: OL delete found nothing to delete', [
+                'eventUid' => $eventUid,
+                'creatorUserId' => $creatorUserId,
+            ]);
+
             return true;
         }
 

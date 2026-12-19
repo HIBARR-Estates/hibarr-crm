@@ -11,6 +11,8 @@ use App\Services\DealActivityEventService;
 use App\Services\DealAutomationService;
 use App\Services\DealNotificationService;
 use App\Services\Reminders\MeetingReminderSync;
+use App\Services\CalendarSyncService;
+use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Support\Facades\Log;
 
@@ -80,11 +82,19 @@ class DealFollowUpObserver
      */
     public function updated(DealFollowUp $dealFollowUp): void
     {
+        $cancelled = $dealFollowUp->wasChanged('status') && $dealFollowUp->status === 'cancelled';
+
+        // Not a notification: a meeting cancelled from a queue worker or
+        // command must still leave Zoom. Seeding never touches Zoom.
+        if ($cancelled && ! isSeedingData()) {
+            $this->deleteZoomMeeting($dealFollowUp);
+        }
+
         if ($this->shouldSkipMeetingNotification($dealFollowUp)) {
             return;
         }
 
-        if ($dealFollowUp->wasChanged('status') && $dealFollowUp->status === 'cancelled') {
+        if ($cancelled) {
             $this->meetingReminderSync->cancelForFollowUp($dealFollowUp);
             $this->notifyMeetingActivity($dealFollowUp, DealActivityType::MEETING_CANCELLED);
 
@@ -101,10 +111,51 @@ class DealFollowUpObserver
     /**
      * Handle the DealFollowUp "deleted" event.
      */
+    /**
+     * Columns that decide which remote meeting and calendar event a delete
+     * removes. Re-read before the row goes, because the deleting code may hold
+     * a copy loaded before the user pasted a link or a sync stored a new uid.
+     */
+    private const SYNC_COLUMNS = [
+        'location',
+        'meeting_link',
+        'meeting_provider',
+        'zoho_calendar_event_uid',
+        'zoho_calendar_job_id',
+        'added_by',
+    ];
+
+    public function deleting(DealFollowUp $dealFollowUp): void
+    {
+        $stored = DealFollowUp::query()
+            ->whereKey($dealFollowUp->getKey())
+            ->first(array_merge(['id'], self::SYNC_COLUMNS));
+
+        if (! $stored) {
+            return;
+        }
+
+        foreach (self::SYNC_COLUMNS as $column) {
+            $dealFollowUp->setAttribute($column, $stored->getAttribute($column));
+        }
+        $dealFollowUp->syncOriginalAttributes(self::SYNC_COLUMNS);
+    }
+
     public function deleted(DealFollowUp $dealFollowUp): void
     {
         if (! $this->shouldSkipMeetingNotification($dealFollowUp) && $dealFollowUp->status !== 'cancelled') {
             $this->notifyMeetingActivity($dealFollowUp, DealActivityType::MEETING_CANCELLED);
+        }
+
+        // A Zoom meeting the CRM asked OL for: the duty is read from its own
+        // table. OL's delete also removes the meeting's calendar mirror, so a
+        // row still on OL's link stops here; a pasted link's own calendar
+        // event is deleted as before. The link and uid were re-read in
+        // deleting(), so a stale copy cannot hide a newer calendar event.
+        if (! isSeedingData()
+            && ZoomMeetingObligations::dispatchCleanup((int) $dealFollowUp->id)
+            && CalendarSyncService::isZoomManaged($dealFollowUp)) {
+            return;
         }
 
         if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
@@ -123,6 +174,41 @@ class DealFollowUpObserver
             (int) $creatorUserId,
             $dealFollowUp->id
         );
+    }
+
+    /**
+     * A cancelled meeting the CRM asked OL to create in Zoom is removed from
+     * Zoom and its Zoho Calendar mirror, so guests are told it is off. The
+     * duty is read from its own table, so it holds when the user has since
+     * pasted their own link, and when this model was loaded before the sync
+     * job recorded it (that job hands off after OL answers). Not gated on the
+     * calendar-sync flag: a meeting that exists must still be removed.
+     */
+    private function deleteZoomMeeting(DealFollowUp $dealFollowUp): void
+    {
+        ZoomMeetingObligations::dispatchCleanup((int) $dealFollowUp->id);
+    }
+
+    /**
+     * The user replaced OL's Zoom link with a different one: from now on the
+     * link is theirs, so the meeting syncs as a pasted link (OL retires its
+     * Zoom meeting when that sync arrives).
+     */
+    public function updating(DealFollowUp $dealFollowUp): void
+    {
+        if (! $dealFollowUp->isDirty('meeting_link')
+            || $dealFollowUp->getOriginal('meeting_provider') !== CalendarSyncService::PLATFORM_ZOOM
+            || $dealFollowUp->isDirty('meeting_provider')) {
+            return;
+        }
+
+        $before = trim((string) $dealFollowUp->getOriginal('meeting_link'));
+        $after = trim((string) $dealFollowUp->meeting_link);
+
+        if ($after !== '' && $after !== $before) {
+            $dealFollowUp->meeting_provider = null;
+            $dealFollowUp->meeting_id = null;
+        }
     }
 
     /**

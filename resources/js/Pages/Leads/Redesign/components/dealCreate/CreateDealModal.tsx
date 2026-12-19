@@ -21,7 +21,8 @@ import AgentDialog from "@/Components/Redesign/agent/AgentDialog";
 import {
     addMinutesToTime,
     buildEmptyMeetingForm,
-    requiresManualMeetingLink,
+    isZoomAutoCreateEnabled,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     type MeetingFormState,
@@ -149,6 +150,7 @@ export default function CreateDealModal({
 }: CreateDealModalProps) {
     const { td } = useTd();
     const { props } = usePage();
+    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const authUserId = props.auth?.user?.id as number | undefined;
     const authUserEmail = props.auth?.user?.email as string | undefined;
 
@@ -396,7 +398,7 @@ export default function CreateDealModal({
         (Boolean(meetingForm.date) &&
             Boolean(meetingForm.startTime) &&
             meetingForm.meetingTypeId != null &&
-            (!requiresManualMeetingLink(meetingForm.platform) ||
+            (!requiresPastedMeetingLink(meetingForm.platform, zoomAutoCreate) ||
                 Boolean(meetingForm.meetingLink.trim())) &&
             (!requiresMeetingParticipants(meetingForm.platform) ||
                 meetingForm.participants.length > 0) &&

@@ -12,6 +12,7 @@ import {
     locationForPayload,
     meetingLinkForPayload,
     type MeetingFormState,
+    isZoomAutoCreateEnabled,
 } from "@/Components/Redesign/meeting/meetingFormUtils";
 // Pure function only — the default export of that module is a hook bound to
 // LeadWorkspaceContext, which orphan schedule surfaces have no business mounting.
@@ -83,6 +84,7 @@ export default function useMeetingsScheduleCreate() {
                 // either way, so this can't special-case deals as always okay.
                 hasOwnerOrDeal: target.hasOwner,
                 userEmail: props.auth?.user?.email,
+                zoomAutoCreate: isZoomAutoCreateEnabled(props.featureFlags),
             });
 
             if (validationErrors.length > 0) {

@@ -19,6 +19,8 @@ import {
     locationForPayload,
     meetingLinkForPayload,
     requiresManualMeetingLink,
+    isZoomAutoCreateEnabled,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
     usesAutoMeetingLink,
@@ -71,6 +73,7 @@ export default function useDealMeetingCreate(deal: Deal) {
     const [errors, setErrors] = useState<string[]>([]);
     const { setDealFollowUps } = useDealWorkspace();
     const { props } = usePage();
+    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const watchCalendarSync = useCalendarSyncCreateWatch();
 
     const { mutate, status } = useApiMutate<
@@ -139,7 +142,7 @@ export default function useDealMeetingCreate(deal: Deal) {
             }
 
             if (
-                requiresManualMeetingLink(input.platform) &&
+                requiresPastedMeetingLink(input.platform, zoomAutoCreate) &&
                 !input.meetingLink.trim()
             ) {
                 validationErrors.push(

@@ -85,6 +85,203 @@ class StatusEndpointTest extends TestCase
         $this->assertEquals('zoho-event-uid-1', $followUp->zoho_calendar_event_uid);
     }
 
+    public function test_it_stores_the_zoom_join_link_and_meeting_id_for_zoom_jobs(): void
+    {
+        config()->set('services.ol.base_url', 'https://ol.test/v1');
+        config()->set('services.ol.api_key', 'ol-test-key');
+        config()->set('services.ol.timeout', 5);
+
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
+
+        Http::fake([
+            'https://ol.test/v1/crm/events/jobs/job-abc/status' => Http::response([
+                'success' => true,
+                'data' => [
+                    'jobId' => 'job-abc',
+                    'meetingId' => (string) $followUp->id,
+                    'status' => 'completed',
+                    'platform' => 'zoom',
+                    'zohoEventId' => 'zoho-mirror-uid',
+                    'externalMeetingId' => '81234567890',
+                    'joinUrl' => 'https://us06web.zoom.us/j/81234567890?pwd=abc',
+                    'error' => null,
+                ],
+            ], 200),
+        ]);
+
+        $this->actingAs($creator);
+
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))
+            ->assertStatus(200)
+            ->assertJsonPath('data.syncStatus', DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED);
+
+        $followUp->refresh();
+        $this->assertSame('https://us06web.zoom.us/j/81234567890?pwd=abc', $followUp->meeting_link);
+        $this->assertSame('81234567890', (string) $followUp->meeting_id);
+        $this->assertSame('zoho-mirror-uid', $followUp->zoho_calendar_event_uid);
+        $this->assertSame('zoom', $followUp->meeting_provider);
+        $this->assertTrue(\App\Services\CalendarSyncService::isZoomManaged($followUp));
+    }
+
+    private function fakeZoomCompleted(int $followUpId, string $joinUrl): void
+    {
+        config()->set('services.ol.base_url', 'https://ol.test/v1');
+        config()->set('services.ol.api_key', 'ol-test-key');
+        config()->set('services.ol.timeout', 5);
+
+        Http::fake([
+            'https://ol.test/v1/crm/events/jobs/job-abc/status' => Http::response([
+                'success' => true,
+                'data' => [
+                    'jobId' => 'job-abc',
+                    'meetingId' => (string) $followUpId,
+                    'status' => 'completed',
+                    'platform' => 'zoom',
+                    'zohoEventId' => 'zoom:'.$followUpId,
+                    'externalMeetingId' => '81234567890',
+                    'joinUrl' => $joinUrl,
+                    'error' => null,
+                ],
+            ], 200),
+        ]);
+    }
+
+    public function test_a_link_the_user_pasted_during_creation_is_kept(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, [
+            'location' => 'zoom',
+            'meeting_link' => 'https://us02web.zoom.us/j/55555555555',
+        ]);
+        $this->fakeZoomCompleted($followUp->id, 'https://us06web.zoom.us/j/81234567890?pwd=abc');
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $followUp->refresh();
+        $this->assertSame('https://us02web.zoom.us/j/55555555555', $followUp->meeting_link);
+        $this->assertNotSame('zoom', $followUp->meeting_provider);
+    }
+
+    public function test_a_link_pasted_while_the_status_call_is_in_flight_is_kept(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        config()->set('services.ol.base_url', 'https://ol.test/v1');
+        config()->set('services.ol.api_key', 'ol-test-key');
+        config()->set('services.ol.timeout', 5);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
+
+        Http::fake(function () use ($followUp) {
+            DealFollowUp::query()->whereKey($followUp->id)
+                ->update(['meeting_link' => 'https://us02web.zoom.us/j/55555555555']);
+
+            return Http::response(['data' => [
+                'jobId' => 'job-abc', 'meetingId' => (string) $followUp->id, 'status' => 'completed',
+                'platform' => 'zoom', 'zohoEventId' => 'zoom:'.$followUp->id,
+                'externalMeetingId' => '81234567890', 'joinUrl' => 'https://us06web.zoom.us/j/81234567890',
+            ]], 200);
+        });
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $this->assertSame('https://us02web.zoom.us/j/55555555555', $followUp->fresh()->meeting_link);
+    }
+
+    public function test_retry_is_refused_for_a_cancelled_meeting(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        Http::fake();
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom', 'status' => 'cancelled']);
+
+        $this->actingAs($creator);
+        $this->post(route('calendar_sync.retry', ['followUp' => $followUp->id]))->assertStatus(422);
+
+        Http::assertNothingSent();
+        $this->assertSame('job-abc', $followUp->fresh()->zoho_calendar_job_id);
+    }
+
+    public function test_it_ignores_a_join_link_that_is_not_an_https_url(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
+        $this->fakeZoomCompleted($followUp->id, 'javascript:alert(1)');
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $followUp->refresh();
+        $this->assertSame('', (string) $followUp->meeting_link);
+        $this->assertNull($followUp->meeting_provider);
+    }
+
+    public function test_a_meeting_cancelled_during_creation_is_not_attached_and_gets_cleaned_up(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom', 'status' => 'cancelled']);
+        \Illuminate\Support\Facades\DB::table('zoom_meeting_obligations')->insert([
+            'follow_up_id' => $followUp->id, 'organizer_user_id' => $creator->id,
+            'requested_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->fakeZoomCompleted($followUp->id, 'https://us06web.zoom.us/j/81234567890?pwd=abc');
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $followUp->refresh();
+        $this->assertSame('', (string) $followUp->meeting_link);
+        $this->assertSame('zoom:'.$followUp->id, $followUp->zoho_calendar_event_uid);
+        \Illuminate\Support\Facades\Queue::assertPushed(
+            \App\Jobs\CleanupCancelledZoomMeetingJob::class,
+            fn ($job) => $job->followUpId === $followUp->id,
+        );
+    }
+
+    public function test_a_zoom_result_is_not_attached_after_the_location_changed(): void
+    {
+        // Review: a pending Zoom create finishing after the user picked another location.
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'office']);
+        $this->fakeZoomCompleted($followUp->id, 'https://us06web.zoom.us/j/81234567890?pwd=abc');
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))->assertStatus(200);
+
+        $followUp->refresh();
+        $this->assertSame('', (string) $followUp->meeting_link);
+        $this->assertNull($followUp->meeting_provider);
+    }
+
+    public function test_the_status_returns_the_meeting_link_for_the_open_page(): void
+    {
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+
+        $creator = User::factory()->create();
+        $followUp = $this->makeFollowUp($creator, ['location' => 'zoom']);
+        $this->fakeZoomCompleted($followUp->id, 'https://us06web.zoom.us/j/81234567890?pwd=abc');
+
+        $this->actingAs($creator);
+        $this->get(route('calendar_sync.status', ['followUp' => $followUp->id]))
+            ->assertStatus(200)
+            ->assertJsonPath('data.meetingLink', 'https://us06web.zoom.us/j/81234567890?pwd=abc');
+    }
+
     public function test_it_persists_failed_when_ol_status_is_failed(): void
     {
         config()->set('services.ol.base_url', 'https://ol.test/v1');

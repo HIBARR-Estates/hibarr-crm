@@ -1,10 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router } from "@inertiajs/react";
 import { CalendarSyncService } from "@/Services/CalendarSyncService";
 import { useCalendarSyncJobPoller } from "@/Hooks/useCalendarSyncJobPoller";
 import type { CalendarSyncUiStatus } from "@/Types/calendar-sync";
 import type { DealFollowup } from "@/Types/api/deal-followup";
 
 export const CALENDAR_SYNC_FLAG = "integrations.zoho-calendar-sync";
+
+/** Window event fired when OL has created a meeting's Zoom link. */
+export const MEETING_LINK_READY_EVENT = "crm:meeting-link-ready";
+
+export type MeetingLinkReadyDetail = {
+    followUpId: number;
+    meetingLink: string;
+};
+
+/**
+ * Tell views that keep their own copy of a meeting (the deal workspace list)
+ * that its Zoom link exists; a page reload alone does not re-seed them.
+ */
+export function announceMeetingLink(
+    followUpId: number,
+    meetingLink: string,
+): void {
+    window.dispatchEvent(
+        new CustomEvent<MeetingLinkReadyDetail>(MEETING_LINK_READY_EVENT, {
+            detail: { followUpId, meetingLink },
+        }),
+    );
+}
 
 /** Creator or host — the only people the sync endpoints answer. */
 export function canManageCalendarSync(
@@ -21,6 +45,15 @@ export function canManageCalendarSync(
     const addedById = typeof addedBy === "number" ? addedBy : addedBy?.id;
 
     return addedById === userId || followup.host_id === userId;
+}
+
+const reloadedForLink = new Set<number>();
+
+/** At most one reload per meeting per page load. */
+function reloadForMeetingLink(followUpId: number): void {
+    if (reloadedForLink.has(followUpId)) return;
+    reloadedForLink.add(followUpId);
+    router.reload({ preserveScroll: true, preserveState: true } as never);
 }
 
 /**
@@ -68,6 +101,15 @@ export default function useCalendarSync(
             if (data.jobId !== undefined) setJobId(data.jobId);
             if (data.syncStatus) setSyncStatus(data.syncStatus);
             setError(data.error?.message ?? null);
+            // OL just created the Zoom meeting: reload so the page shows Join.
+            if (
+                data.syncStatus === "synced" &&
+                data.meetingLink &&
+                !followup.meeting_link
+            ) {
+                announceMeetingLink(followup.id, data.meetingLink);
+                reloadForMeetingLink(followup.id);
+            }
         },
     });
 

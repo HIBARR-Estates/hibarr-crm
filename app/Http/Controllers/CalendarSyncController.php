@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helper\Reply;
 use App\Models\DealFollowUp;
 use App\Services\CalendarSyncService;
+use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
 
@@ -14,13 +15,34 @@ class CalendarSyncController extends AccountBaseController
     {
         $this->authorizeSyncAccess($followUp);
 
+        // A cancelled meeting is being cleaned up: a new sync job would create
+        // what the cleanup removes (and race it for the stored ids).
+        if ($followUp->status === 'cancelled') {
+            return response()->json(
+                Reply::error('This meeting is cancelled, so it is not synced.', 'calendar_sync_cancelled', $this->syncData($followUp)),
+                422
+            );
+        }
+
         $jobId = $followUp->zoho_calendar_job_id;
+        $platform = CalendarSyncService::platformFor($followUp);
+
+        // Same handoff as SyncCalendarEventJob: the duty is recorded before
+        // OL is asked, and a cancel or delete that lands meanwhile is handed
+        // to the cleanup once OL answers.
+        if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+            ZoomMeetingObligations::record($followUp);
+        }
 
         // The OL create/retry calls are made here so the UI can immediately
         // receive the new jobId (or OL's actual error when it's rejected).
         $newJobId = $jobId
             ? $syncService->retryEvent((string) $jobId)
-            : $syncService->enqueueEvent($followUp, CalendarSyncService::PLATFORM_ZOHO);
+            : $syncService->enqueueEvent($followUp, $platform);
+
+        if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
+            ZoomMeetingObligations::handOffIfGone($followUp->id);
+        }
 
         if ($newJobId) {
             // Quiet — calendar bookkeeping must not fire meeting-update notifications.
@@ -104,13 +126,41 @@ class CalendarSyncController extends AccountBaseController
 
         if ($olStatus === 'completed') {
             $eventUid = $data['zohoEventId'] ?? null;
-            $followUp->updateQuietly([
+            $zoomFields = $this->zoomMeetingFields($data, $followUp);
+
+            // Writes are guarded against the stored row, not the copy loaded
+            // before the OL call: only for this job (a retry may have replaced
+            // it), and the Zoom link only onto a live meeting whose link is
+            // still empty or already this one (never over a pasted link).
+            $sameJob = fn () => DealFollowUp::query()
+                ->whereKey($followUp->id)
+                ->where('zoho_calendar_job_id', $jobId);
+
+            $sameJob()->update([
                 'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED,
                 'zoho_calendar_sync_error' => null,
                 'zoho_calendar_event_uid' => is_string($eventUid) && $eventUid !== ''
                     ? $eventUid
                     : $followUp->zoho_calendar_event_uid,
             ]);
+
+            if ($zoomFields !== []) {
+                $attached = $sameJob()
+                    ->where('location', 'zoom')
+                    ->where('status', '!=', 'cancelled')
+                    ->where(fn ($q) => $q->whereNull('meeting_link')
+                        ->orWhere('meeting_link', '')
+                        ->orWhere('meeting_link', $zoomFields['meeting_link']))
+                    ->update($zoomFields);
+
+                // Cancelled while OL was still creating the Zoom meeting: it
+                // is not attached, and the cleanup job removes it from Zoom.
+                if (! $attached && DealFollowUp::query()->whereKey($followUp->id)->value('status') === 'cancelled') {
+                    ZoomMeetingObligations::dispatchCleanup($followUp->id);
+                }
+            }
+
+            $followUp->refresh();
 
             return $this->statusResponse($followUp, null);
         }
@@ -197,6 +247,8 @@ class CalendarSyncController extends AccountBaseController
             'jobId' => $followUp->zoho_calendar_job_id,
             'syncStatus' => $followUp->zoho_calendar_sync_status,
             'eventUid' => $followUp->zoho_calendar_event_uid,
+            // Lets the open page show the Zoom link OL just created.
+            'meetingLink' => $followUp->meeting_link ?: null,
             'error' => $error,
         ];
     }
@@ -204,6 +256,45 @@ class CalendarSyncController extends AccountBaseController
     /**
      * @param  array{code: string, message: string}|null  $error
      */
+    /**
+     * A Zoom meeting OL created: keep its join link and Zoom meeting id, so
+     * the meeting shows "Join" and later saves keep syncing through Zoom.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, string>
+     */
+    private function zoomMeetingFields(array $data, DealFollowUp $followUp): array
+    {
+        $joinUrl = $data['joinUrl'] ?? null;
+        $zoomMeetingId = $data['externalMeetingId'] ?? null;
+
+        if (($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
+            || ! is_string($joinUrl) || ! self::isSafeJoinUrl($joinUrl)
+            || ! is_scalar($zoomMeetingId) || (string) $zoomMeetingId === '') {
+            return [];
+        }
+
+        // The user pasted their own link while OL was creating the meeting:
+        // theirs wins (see CalendarSyncService::isZoomManaged).
+        $currentLink = trim((string) $followUp->meeting_link);
+        if ($currentLink !== '' && $currentLink !== $joinUrl) {
+            return [];
+        }
+
+        return [
+            'meeting_link' => $joinUrl,
+            'meeting_id' => (string) $zoomMeetingId,
+            'meeting_provider' => CalendarSyncService::PLATFORM_ZOOM,
+        ];
+    }
+
+    /** Same bar as user input (`url`), and https only: it is rendered as a Join link. */
+    private static function isSafeJoinUrl(string $url): bool
+    {
+        return filter_var($url, FILTER_VALIDATE_URL) !== false
+            && strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
+    }
+
     private function statusResponse(DealFollowUp $followUp, ?array $error, ?string $syncStatus = null): JsonResponse
     {
         $data = $this->syncData($followUp, $error);

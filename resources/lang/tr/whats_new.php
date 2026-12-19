@@ -499,5 +499,15 @@ return [
                 '2' => 'Satır işlemleri satırın sonundaki menüdedir ve tutarlar sağa hizalı kalır.',
             ],
         ],
+        'zoom-meetings-from-crm' => [
+            'title' => 'Zoom toplantıları sizin için oluşturulur',
+            'summary' => 'Zoom bağlantısını boş bırakın, CRM toplantıyı Zoom hesabınızda oluştursun.',
+            'body' => 'Bir Zoom toplantısı planlarken artık toplantıyı Zoom\'da oluşturup bağlantıyı yapıştırmanız gerekmez. Zoom\'u Integrations Hub\'da bir kez bağlayın; CRM toplantıyı oluşturur, konukları davet eder ve Katıl bağlantısını doldurur. Değişiklikler ve iptaller de Zoom\'a gönderilir.',
+            'guide' => [
+                '1' => 'CRM menüsünden Integrations Hub\'ı açın ve Zoom\'u bağlayın.',
+                '2' => 'Bir toplantı planlayın, Zoom\'u seçin ve toplantı bağlantısını boş bırakın.',
+                '3' => 'Kaydedin. Zoom toplantıyı oluşturduğunda Katıl bağlantısı toplantıda görünür. İsterseniz yine kendi Zoom bağlantınızı yapıştırabilirsiniz.',
+            ],
+        ],
     ],
 ];

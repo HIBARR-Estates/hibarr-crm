@@ -22,6 +22,10 @@ import {
 } from "@/Types/api/deal-payment";
 import type { DealFile } from "@/Types/api/file";
 import type { DealFollowup } from "@/Types/api/deal-followup";
+import {
+    MEETING_LINK_READY_EVENT,
+    type MeetingLinkReadyDetail,
+} from "@/Hooks/useCalendarSync";
 import type { Note } from "@/Types/api/note";
 import type { SallyMeetingInsight } from "@/Types/api/sally-meeting-insight";
 import type { Task } from "@/Types/api/tasks";
@@ -262,6 +266,30 @@ export function DealWorkspaceProvider({
             seeded.current.dealFollowUps = true;
         }
     }, [dealFollowUpsQuery.data]);
+
+    // OL created a meeting's Zoom link after it was stored here: patch the
+    // local copy, which a page reload does not re-seed.
+    useEffect(() => {
+        const onLinkReady = (event: Event) => {
+            const { followUpId, meetingLink } = (
+                event as CustomEvent<MeetingLinkReadyDetail>
+            ).detail;
+            setDealFollowUps((prev) =>
+                prev.map((item) =>
+                    item.id === followUpId && !item.meeting_link
+                        ? {
+                              ...item,
+                              meeting_link: meetingLink,
+                              zoho_calendar_sync_status: "synced",
+                          }
+                        : item,
+                ),
+            );
+        };
+        window.addEventListener(MEETING_LINK_READY_EVENT, onLinkReady);
+        return () =>
+            window.removeEventListener(MEETING_LINK_READY_EVENT, onLinkReady);
+    }, []);
 
     useEffect(() => {
         if (!seeded.current.sallyInsights && sallyInsightsQuery.data?.data) {
