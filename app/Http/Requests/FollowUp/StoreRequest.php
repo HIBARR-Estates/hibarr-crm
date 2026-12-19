@@ -4,17 +4,16 @@ namespace App\Http\Requests\FollowUp;
 
 use App\Http\Requests\CoreRequest;
 use App\Models\Deal;
-use App\Models\DealFollowUp;
 use App\Models\Lead;
 use App\Services\CalendarSyncService;
-use App\Support\FeatureFlags;
-use App\Support\MeetingAttendeeResolver;
 use DateTimeZone;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreRequest extends CoreRequest
 {
+    use RequiresZoomLinkWithoutConnection;
+
     public function authorize()
     {
         return true;
@@ -107,44 +106,5 @@ class StoreRequest extends CoreRequest
                 $validator->errors()->add('deal_id', __('messages.invalidDealForLead'));
             }
         });
-    }
-
-    /**
-     * A Zoom meeting without a link is created by OL on the organizer's
-     * connected Zoom account. When OL says the organizer has no usable Zoom
-     * connection, nothing would create it, so a pasted link is required. An
-     * unanswered check (null) keeps the link optional.
-     */
-    private function requireZoomLinkWithoutConnection(Validator $validator): void
-    {
-        if ($this->location !== CalendarSyncService::PLATFORM_ZOOM
-            || $this->filled('meeting_link')
-            || $validator->errors()->has('meeting_link')
-            || ! CalendarSyncService::zoomSyncEnabled()) {
-            return;
-        }
-
-        $organizerId = $this->zoomOrganizerId();
-        if (! $organizerId) {
-            return;
-        }
-
-        if (app(CalendarSyncService::class)->zoomAutoCreateAvailable($organizerId) === false) {
-            $validator->errors()->add('meeting_link', __('messages.zoomLinkRequiredNotConnected'));
-        }
-    }
-
-    /** The meeting's organizer, as MeetingAttendeeResolver::organizerUserId() picks it. */
-    private function zoomOrganizerId(): ?int
-    {
-        if (FeatureFlags::enabled('crm.meeting-host') && $this->filled('host_id')) {
-            return (int) $this->host_id;
-        }
-
-        if ($this->filled('id') && ($existing = DealFollowUp::find($this->id))) {
-            return MeetingAttendeeResolver::organizerUserId($existing);
-        }
-
-        return user()?->id ? (int) user()->id : null;
     }
 }

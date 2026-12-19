@@ -1,3 +1,4 @@
+import { MEETING_HOST_FLAG } from "@/lib/meetingHostFlag";
 import type { DealFollowup, Reminder } from "@/Types/api/deal-followup";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -200,7 +201,14 @@ export function isZoomAutoCreateEnabled(
 ): boolean {
     if (!isZoomCalendarSyncOn(featureFlags)) return false;
 
-    const userId = organizerId || zoomDefaultOrganizerId;
+    // The host is the organizer only while crm.meeting-host is on, as on the
+    // server (RequiresZoomLinkWithoutConnection::zoomOrganizerId).
+    const hostEnabled =
+        (featureFlags as Record<string, unknown> | null | undefined)?.[
+            MEETING_HOST_FLAG
+        ] === true;
+    const userId =
+        (hostEnabled ? organizerId : null) || zoomDefaultOrganizerId;
     return userId ? zoomAvailability.get(userId) !== false : true;
 }
 

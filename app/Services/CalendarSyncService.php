@@ -299,7 +299,7 @@ class CalendarSyncService
      */
     public function userIntegrations(int $crmUserId): ?array
     {
-        $response = $this->olRequest('GET', "/crm/events/integrations/{$crmUserId}", [], 5);
+        $response = $this->olRequest('GET', "/crm/events/integrations/{$crmUserId}", [], 2);
         if (! $response || ! $response->successful()) {
             if ($response) {
                 Log::warning('CalendarSyncService: OL user integrations returned non-2xx', [
