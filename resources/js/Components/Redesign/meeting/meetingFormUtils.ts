@@ -146,16 +146,56 @@ export function requiresManualMeetingLink(
 }
 
 /**
- * Whether the CRM can create Zoom meetings itself. It goes through calendar
- * sync, so it follows the same flag the server checks
- * (`integrations.zoho-calendar-sync`).
+ * Whether OL can create each user's Zoom meetings (Zoom connected in the
+ * Integrations Hub), as `/account/meetings/zoom-availability/{id}` answered.
+ * `null`: OL could not say. Filled by `useZoomAvailability`, per page load.
  */
-export function isZoomAutoCreateEnabled(featureFlags: unknown): boolean {
+const zoomAvailability = new Map<number, boolean | null>();
+let zoomDefaultOrganizerId: number | null = null;
+
+export function rememberZoomAvailability(
+    userId: number,
+    canAutoCreate: boolean | null,
+): void {
+    zoomAvailability.set(userId, canAutoCreate);
+}
+
+export function knownZoomAvailability(
+    userId: number,
+): boolean | null | undefined {
+    return zoomAvailability.get(userId);
+}
+
+/** The signed-in user: the organizer when a form names no host. */
+export function setZoomDefaultOrganizer(userId: number | null): void {
+    zoomDefaultOrganizerId = userId;
+}
+
+/** Calendar sync is on, the path OL creates Zoom meetings through. */
+export function isZoomCalendarSyncOn(featureFlags: unknown): boolean {
     return (
         (featureFlags as Record<string, unknown> | null | undefined)?.[
             "integrations.zoho-calendar-sync"
         ] === true
     );
+}
+
+/**
+ * Whether the CRM can create this meeting's Zoom meeting itself, so a pasted
+ * link is optional. It goes through calendar sync, so it follows the same
+ * flag the server checks (`integrations.zoho-calendar-sync`), and needs the
+ * organizer (host, else the signed-in user) to have Zoom connected. Until OL
+ * has answered, or when it could not, the link stays optional; the server
+ * applies the same rule on save.
+ */
+export function isZoomAutoCreateEnabled(
+    featureFlags: unknown,
+    organizerId?: number | null,
+): boolean {
+    if (!isZoomCalendarSyncOn(featureFlags)) return false;
+
+    const userId = organizerId || zoomDefaultOrganizerId;
+    return userId ? zoomAvailability.get(userId) !== false : true;
 }
 
 /**

@@ -43,7 +43,6 @@ export default function MeetingsEditDialog({
 }: MeetingsEditDialogProps) {
     const { t } = useTranslation();
     const { props } = usePage();
-    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const watchCalendarSync = useCalendarSyncCreateWatch();
     const currentUserId = props.auth?.user?.id;
     const [localErrors, setLocalErrors] = useState<string[]>([]);
@@ -135,7 +134,10 @@ export default function MeetingsEditDialog({
             );
         }
         if (
-            requiresPastedMeetingLink(form.platform, zoomAutoCreate) &&
+            requiresPastedMeetingLink(
+                form.platform,
+                isZoomAutoCreateEnabled(props.featureFlags, form.hostId),
+            ) &&
             !form.meetingLink.trim()
         ) {
             validationErrors.push(
@@ -163,7 +165,7 @@ export default function MeetingsEditDialog({
         // the sync so the list gets the Join link once it exists (this dialog
         // and the detail dialog are both closed by then).
         const awaitsZoomLink =
-            zoomAutoCreate &&
+            isZoomAutoCreateEnabled(props.featureFlags, form.hostId) &&
             form.platform === "zoom" &&
             !form.meetingLink.trim();
 

@@ -150,7 +150,6 @@ export default function CreateDealModal({
 }: CreateDealModalProps) {
     const { td } = useTd();
     const { props } = usePage();
-    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const authUserId = props.auth?.user?.id as number | undefined;
     const authUserEmail = props.auth?.user?.email as string | undefined;
 
@@ -398,7 +397,10 @@ export default function CreateDealModal({
         (Boolean(meetingForm.date) &&
             Boolean(meetingForm.startTime) &&
             meetingForm.meetingTypeId != null &&
-            (!requiresPastedMeetingLink(meetingForm.platform, zoomAutoCreate) ||
+            (!requiresPastedMeetingLink(
+                meetingForm.platform,
+                isZoomAutoCreateEnabled(props.featureFlags, meetingForm.hostId),
+            ) ||
                 Boolean(meetingForm.meetingLink.trim())) &&
             (!requiresMeetingParticipants(meetingForm.platform) ||
                 meetingForm.participants.length > 0) &&

@@ -55,7 +55,6 @@ export default function DealEditMeetingModal({
 }: DealEditMeetingModalProps) {
     const { t } = useTranslation();
     const { props } = usePage();
-    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const currentUserId = props.auth?.user?.id;
     const [localErrors, setLocalErrors] = useState<string[]>([]);
     const { updateMeeting, isUpdating, errors, clearErrors } =
@@ -127,7 +126,10 @@ export default function DealEditMeetingModal({
         }
 
         if (
-            requiresPastedMeetingLink(form.platform, zoomAutoCreate) &&
+            requiresPastedMeetingLink(
+                form.platform,
+                isZoomAutoCreateEnabled(props.featureFlags, form.hostId),
+            ) &&
             !form.meetingLink.trim()
         ) {
             validationErrors.push(

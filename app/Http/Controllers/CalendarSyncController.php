@@ -11,6 +11,25 @@ use Illuminate\Http\JsonResponse;
 
 class CalendarSyncController extends AccountBaseController
 {
+    /**
+     * Can OL create the Zoom meeting for this host (someone in the current
+     * company)? The meeting form asks so it only requires a pasted Zoom link
+     * when the answer is no. `canAutoCreate` is null when OL could not say.
+     */
+    public function zoomAvailability(int $userId, CalendarSyncService $syncService): JsonResponse
+    {
+        \App\Models\User::query()
+            ->withoutGlobalScope(\App\Scopes\ActiveScope::class)
+            ->where('company_id', company()->id)
+            ->findOrFail($userId);
+
+        $calendarSync = FeatureFlags::enabled('integrations.zoho-calendar-sync');
+
+        return response()->json([
+            'canAutoCreate' => $calendarSync ? $syncService->zoomAutoCreateAvailable($userId) : false,
+        ]);
+    }
+
     public function retry(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
     {
         $this->authorizeSyncAccess($followUp);

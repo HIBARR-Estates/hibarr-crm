@@ -142,6 +142,7 @@ return [
     'noTemplateFound' => 'Шаблон не найден.',
     'noAgentAdded' => 'Агент не добавлен.',
     'invalidDealForLead' => 'Выбранная сделка не принадлежит этому лиду.',
+    'zoomLinkRequiredNotConnected' => 'У организатора не подключён Zoom, поэтому CRM не может создать встречу. Вставьте ссылку Zoom или подключите Zoom в Integrations Hub.',
     'leadFollowUpOwnerRequired' => 'У этого лида нет назначенного владельца. Назначьте владельца лида перед бронированием встречи.',
     'leadDuplicateEmail' => 'Этот адрес электронной почты уже используется другим лидом.',
     'leadDuplicateContact' => 'Значение поля :attribute уже используется другим лидом.',

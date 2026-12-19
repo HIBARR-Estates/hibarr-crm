@@ -1068,7 +1068,10 @@ function OutcomeDetail({
                 // one contract for "does this lead have an owner to assign to".
                 hasOwnerOrDeal: Boolean(getMeetingOwner(lead)),
                 userEmail,
-                zoomAutoCreate: isZoomAutoCreateEnabled(pageProps.featureFlags),
+                zoomAutoCreate: isZoomAutoCreateEnabled(
+                    pageProps.featureFlags,
+                    meetingInput.hostId,
+                ),
             });
             if (validationErrors.length > 0) {
                 setMeetingErrors(validationErrors);

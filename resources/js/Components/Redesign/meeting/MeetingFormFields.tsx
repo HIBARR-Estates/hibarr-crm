@@ -12,6 +12,7 @@ import AssigneeField from "@/Components/Redesign/fields/AssigneeField";
 import HostField from "@/Components/Redesign/fields/HostField";
 import type { PersonOption } from "@/Components/Redesign/primitives/PeoplePicker";
 import useMeetingHostFlag from "@/Hooks/useMeetingHostFlag";
+import useZoomAvailability from "@/Hooks/useZoomAvailability";
 import type { Reminder } from "@/Types/api/deal-followup";
 import {
     DEFAULT_MEETING_REMINDERS,
@@ -36,7 +37,8 @@ import {
     requiresManualMeetingLink,
     supportsExternalMeetingCreate,
     usesAutoMeetingLink,
-    isZoomAutoCreateEnabled,
+    isZoomCalendarSyncOn,
+    setZoomDefaultOrganizer,
 } from "./meetingFormUtils";
 import MeetingTimezoneField from "./MeetingTimezoneField";
 import useMeetingUiLabel from "@/Components/Redesign/meeting/useMeetingUiLabel";
@@ -129,9 +131,25 @@ export default function MeetingFormFields({
     const { t } = useTranslation();
     const { props } = usePage();
     const userEmail = props.auth?.user?.email;
-    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const zohoAllowed = canUseZohoMeeting(userEmail);
     const hostFeatureEnabled = useMeetingHostFlag();
+    const currentUserId = Number(props.auth?.user?.id) || null;
+    // Who OL creates the Zoom meeting for: the host, else the signed-in user
+    // (MeetingAttendeeResolver::organizerUserId on the server).
+    const zoomOrganizerId =
+        (hostFeatureEnabled && form.hostId) || currentUserId;
+    const zoomCalendarSync = isZoomCalendarSyncOn(props.featureFlags);
+    const zoomStatus = useZoomAvailability(
+        zoomOrganizerId,
+        zoomCalendarSync && form.platform === "zoom",
+    );
+    useEffect(() => {
+        setZoomDefaultOrganizer(currentUserId);
+    }, [currentUserId]);
+    // Left empty, the Zoom meeting is created only when the organizer has
+    // Zoom connected; otherwise a pasted link is required.
+    const zoomAutoCreate = zoomCalendarSync && zoomStatus !== "not-connected";
+    const zoomOrganizerIsSelf = zoomOrganizerId === currentUserId;
     const [showDuration, setShowDuration] = useState(Boolean(form.duration));
     const [showMore, setShowMore] = useState(form.reminders.length > 0);
     const [reminderTime, setReminderTime] = useState(1);
@@ -815,6 +833,11 @@ export default function MeetingFormFields({
                                             ? t("pages.meetings.ui.zoom_link_optional_placeholder")
                                             : t("pages.meetings.ui.paste_your_meeting_link")
                                     }
+                                    required={
+                                        form.platform === "zoom" &&
+                                        zoomCalendarSync &&
+                                        !zoomAutoCreate
+                                    }
                                     value={form.meetingLink}
                                     disabled={disabled}
                                     onChange={(event) =>
@@ -880,11 +903,57 @@ export default function MeetingFormFields({
                                     </button>
                                 ) : null}
                             </div>
-                            <p className="meeting-form-hint">
-                                {canOpenExternalCreate
-                                    ? form.platform === "zoom" ? t("pages.meetings.ui.copy_the_join_link_from_zoom_and_paste_it_here") : t("pages.meetings.ui.use_the_button_to_open_a_prefilled_calendar")
-                                    : t("pages.meetings.ui.copy_the_join_link_from_your_video_provider_and")}
-                            </p>
+                            {form.platform === "zoom" &&
+                            zoomCalendarSync &&
+                            zoomStatus === "connected" &&
+                            !form.meetingLink.trim() ? (
+                                // Like the Zoho note: OL makes the meeting.
+                                <div
+                                    className="mt-2 flex items-start gap-2 rounded-lg px-3 py-2.5"
+                                    style={{
+                                        background: T.SURFACE_2,
+                                        border: `1px dashed ${T.BORDER}`,
+                                    }}
+                                >
+                                    <Icon
+                                        name="video"
+                                        size={14}
+                                        color={T.TEXT_HINT}
+                                    />
+                                    <p
+                                        className="text-[12px] leading-relaxed"
+                                        style={{
+                                            fontFamily: "inherit",
+                                            color: T.TEXT_MUTED,
+                                        }}
+                                    >
+                                        {zoomOrganizerIsSelf
+                                            ? t("pages.meetings.ui.a_zoom_meeting_will_be_created_in_your_account")
+                                            : t("pages.meetings.ui.a_zoom_meeting_will_be_created_in_the_hosts_account")}
+                                    </p>
+                                </div>
+                            ) : form.platform === "zoom" &&
+                              zoomCalendarSync &&
+                              zoomStatus === "not-connected" ? (
+                                <p
+                                    className="meeting-form-hint"
+                                    style={{ color: T.TEXT_MUTED }}
+                                >
+                                    {zoomOrganizerIsSelf
+                                        ? t("pages.meetings.ui.zoom_not_connected_paste_the_link_you")
+                                        : t("pages.meetings.ui.zoom_not_connected_paste_the_link_host")}
+                                </p>
+                            ) : (
+                                <p className="meeting-form-hint">
+                                    {canOpenExternalCreate
+                                        ? form.platform === "zoom" && zoomAutoCreate
+                                            ? t("pages.meetings.ui.copy_the_join_link_from_zoom_and_paste_it_here")
+                                            : form.platform === "zoom"
+                                              ? t("pages.meetings.ui.copy_the_join_link_from_your_video_provider_and")
+                                              : t("pages.meetings.ui.use_the_button_to_open_a_prefilled_calendar")
+                                        : t("pages.meetings.ui.copy_the_join_link_from_your_video_provider_and")}
+                                </p>
+                            )}
                         </ModalField>
                     )}
         </>

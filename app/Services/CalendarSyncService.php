@@ -10,6 +10,7 @@ use App\Support\MeetingAttendeeResolver;
 use App\Support\UserTimezone;
 use Carbon\Carbon;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -239,13 +240,48 @@ class CalendarSyncService
     }
 
     /**
+     * Can OL create the Zoom meeting for this CRM user (the meeting's
+     * organizer)? True when Zoom meeting sync is on in OL and the user has
+     * Zoom connected with the needed permissions. Null when OL could not be
+     * asked: callers then keep the link optional and OL reports the problem
+     * on the meeting, rather than blocking every Zoom meeting during an
+     * outage. Cached briefly, as connecting Zoom takes a minute anyway.
+     */
+    public function zoomAutoCreateAvailable(int $crmUserId): ?bool
+    {
+        $cached = Cache::get(self::zoomAvailabilityCacheKey($crmUserId));
+        if (is_string($cached)) {
+            return $cached === 'unknown' ? null : $cached === 'yes';
+        }
+
+        $response = $this->olRequest('GET', "/crm/events/zoom/availability/{$crmUserId}", [], 5);
+        $canAutoCreate = $response && $response->successful()
+            ? $response->json('data.canAutoCreate')
+            : null;
+        $available = is_bool($canAutoCreate) ? $canAutoCreate : null;
+
+        Cache::put(
+            self::zoomAvailabilityCacheKey($crmUserId),
+            $available === null ? 'unknown' : ($available ? 'yes' : 'no'),
+            now()->addSeconds($available === null ? 30 : 120),
+        );
+
+        return $available;
+    }
+
+    public static function zoomAvailabilityCacheKey(int $crmUserId): string
+    {
+        return "calendar-sync:zoom-availability:{$crmUserId}";
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
-    private function olRequest(string $method, string $path, array $payload): ?Response
+    private function olRequest(string $method, string $path, array $payload, ?int $timeout = null): ?Response
     {
         $baseUrl = (string) config('services.ol.base_url', '');
         $apiKey = (string) config('services.ol.api_key', '');
-        $timeout = (int) config('services.ol.timeout', 15);
+        $timeout ??= (int) config('services.ol.timeout', 15);
 
         if ($baseUrl === '' || $apiKey === '') {
             Log::error('CalendarSyncService: OL config missing', [

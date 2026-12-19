@@ -545,6 +545,7 @@ return [
     'leadFollowUpRestricted' => 'Follow-up is disabled for this user.',
     'calendlyLinkMustBeCalendly' => 'Enter a secure link from calendly.com, for example https://calendly.com/your-team/intro-call.',
     'invalidDealForLead' => 'The selected deal does not belong to this lead.',
+    'zoomLinkRequiredNotConnected' => 'The host doesn\'t have Zoom connected, so the CRM can\'t create the meeting. Paste the Zoom link, or connect Zoom in the Integrations Hub.',
     'crmWriteTargetRequired' => 'At least one of lead_id or deal_id is required.',
     'sallyInsightUpdated' => 'Summary updated.',
     'leadFollowUpOwnerRequired' => 'This lead has no owner assigned. Please assign a lead owner before booking a meeting.',

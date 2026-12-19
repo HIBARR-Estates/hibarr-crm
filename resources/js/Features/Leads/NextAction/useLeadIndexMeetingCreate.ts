@@ -81,7 +81,10 @@ export default function useLeadIndexMeetingCreate(
                 {
                     hasOwnerOrDeal: Boolean(leadOwnerId),
                     userEmail: props.auth?.user?.email,
-                    zoomAutoCreate: isZoomAutoCreateEnabled(props.featureFlags),
+                    zoomAutoCreate: isZoomAutoCreateEnabled(
+                        props.featureFlags,
+                        form.hostId,
+                    ),
                 },
             );
 
