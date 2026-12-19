@@ -41,7 +41,6 @@ interface FollowUpUpdatePayload {
 export default function useLeadMeetingUpdate(lead: Lead) {
     const [errors, setErrors] = useState<string[]>([]);
     const { props } = usePage();
-    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const { setLeadFollowUps } = useLeadWorkspace();
 
     const { mutate, status } = useApiMutate<
@@ -75,7 +74,12 @@ export default function useLeadMeetingUpdate(lead: Lead) {
                     );
                 }
                 if (
-                    requiresPastedMeetingLink(input.platform, zoomAutoCreate) &&
+                    requiresPastedMeetingLink(
+                input.platform,
+                isZoomAutoCreateEnabled(props.featureFlags, input.hostId, {
+                    editing: true,
+                }),
+            ) &&
                     !input.meetingLink.trim()
                 ) {
                     validationErrors.push(

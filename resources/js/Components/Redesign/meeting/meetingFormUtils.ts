@@ -1,3 +1,4 @@
+import { MEETING_HOST_FLAG } from "@/lib/meetingHostFlag";
 import type { DealFollowup, Reminder } from "@/Types/api/deal-followup";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -146,16 +147,108 @@ export function requiresManualMeetingLink(
 }
 
 /**
- * Whether the CRM can create Zoom meetings itself. It goes through calendar
- * sync, so it follows the same flag the server checks
- * (`integrations.zoho-calendar-sync`).
+ * Whether OL can create each user's Zoom meetings (Zoom connected in the
+ * Integrations Hub), as `/account/meetings/zoom-availability/{id}` answered.
+ * `null`: OL could not say. Filled by `useZoomAvailability`; an answer is
+ * kept for a minute (and dropped when the tab regains focus), so connecting
+ * Zoom in the Hub's tab shows up without reloading the CRM.
  */
-export function isZoomAutoCreateEnabled(featureFlags: unknown): boolean {
+const ZOOM_AVAILABILITY_TTL_MS = 60_000;
+export const ZOOM_AVAILABILITY_EVENT = "crm:zoom-availability";
+const zoomAvailability = new Map<
+    number,
+    { value: boolean | null; at: number }
+>();
+let zoomDefaultOrganizerId: number | null = null;
+
+export function rememberZoomAvailability(
+    userId: number,
+    canAutoCreate: boolean | null,
+): void {
+    zoomAvailability.set(userId, { value: canAutoCreate, at: Date.now() });
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(ZOOM_AVAILABILITY_EVENT));
+    }
+}
+
+export function knownZoomAvailability(
+    userId: number,
+): boolean | null | undefined {
+    const entry = zoomAvailability.get(userId);
+    if (!entry) return undefined;
+    if (Date.now() - entry.at > ZOOM_AVAILABILITY_TTL_MS) {
+        zoomAvailability.delete(userId);
+        return undefined;
+    }
+    return entry.value;
+}
+
+/** Forget every answer, e.g. when the user comes back from the Hub's tab. */
+export function forgetZoomAvailability(): void {
+    zoomAvailability.clear();
+}
+
+/**
+ * The organizer when a form names no host: the default host the save stores
+ * (deal agent / lead owner while crm.meeting-host is on), else the signed-in
+ * user. Set by MeetingFormFields.
+ */
+export function setZoomDefaultOrganizer(userId: number | null): void {
+    zoomDefaultOrganizerId = userId;
+}
+
+export const ZOOM_MEETING_SYNC_FLAG = "crm.zoom-meeting-sync";
+
+/**
+ * OL may create Zoom meetings for CRM meetings: calendar sync (the path it
+ * goes through) and `crm.zoom-meeting-sync` are both on. Off: a Zoom meeting
+ * needs a pasted link, as before.
+ */
+export function isZoomCalendarSyncOn(featureFlags: unknown): boolean {
+    const flags = featureFlags as Record<string, unknown> | null | undefined;
     return (
-        (featureFlags as Record<string, unknown> | null | undefined)?.[
-            "integrations.zoho-calendar-sync"
-        ] === true
+        flags?.["integrations.zoho-calendar-sync"] === true &&
+        flags?.[ZOOM_MEETING_SYNC_FLAG] === true
     );
+}
+
+/**
+ * Whether the CRM can create this meeting's Zoom meeting itself, so a pasted
+ * link is optional. It goes through calendar sync, so it follows the same
+ * flags the server checks (see isZoomCalendarSyncOn), and needs the
+ * organizer (host, else the signed-in user) to have Zoom connected. Until OL
+ * has answered, or when it could not, the link stays optional; the server
+ * applies the same rule on save.
+ */
+export function isZoomAutoCreateEnabled(
+    featureFlags: unknown,
+    organizerId?: number | null,
+    options: { editing?: boolean } = {},
+): boolean {
+    if (!isZoomCalendarSyncOn(featureFlags)) return false;
+
+    // Editing: the organizer is the saved one (the edit form's host may be a
+    // default rather than the saved host), which only the server knows, so
+    // the link stays optional here and the server decides on save.
+    if (options.editing) return true;
+    const userId = zoomOrganizerFor(featureFlags, organizerId);
+    return userId ? knownZoomAvailability(userId) !== false : true;
+}
+
+/**
+ * Whose Zoom a new meeting uses: the host only while crm.meeting-host is on,
+ * as on the server (RequiresZoomLinkWithoutConnection::zoomOrganizerId),
+ * else the default organizer.
+ */
+export function zoomOrganizerFor(
+    featureFlags: unknown,
+    hostId?: number | null,
+): number | null {
+    const hostEnabled =
+        (featureFlags as Record<string, unknown> | null | undefined)?.[
+            MEETING_HOST_FLAG
+        ] === true;
+    return (hostEnabled ? hostId : null) || zoomDefaultOrganizerId;
 }
 
 /**

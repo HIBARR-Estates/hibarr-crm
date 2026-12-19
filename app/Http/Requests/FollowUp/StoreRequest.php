@@ -5,13 +5,15 @@ namespace App\Http\Requests\FollowUp;
 use App\Http\Requests\CoreRequest;
 use App\Models\Deal;
 use App\Models\Lead;
-use App\Support\FeatureFlags;
+use App\Services\CalendarSyncService;
 use DateTimeZone;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreRequest extends CoreRequest
 {
+    use RequiresZoomLinkWithoutConnection;
+
     public function authorize()
     {
         return true;
@@ -44,7 +46,7 @@ class StoreRequest extends CoreRequest
         // (CalendarSyncService::platformFor). With sync off nothing would
         // create it, so a link is required as before.
         $videoPlatformsRequiringLink = ['zoho_meet', 'google_meet', 'teams', 'meet', 'skype', 'other'];
-        if (! FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
+        if (! CalendarSyncService::zoomSyncEnabled()) {
             $videoPlatformsRequiringLink[] = 'zoom';
         }
 
@@ -87,6 +89,10 @@ class StoreRequest extends CoreRequest
 
     public function withValidator(Validator $validator): void
     {
+        $validator->after(function (Validator $validator) {
+            $this->requireZoomLinkWithoutConnection($validator);
+        });
+
         $validator->after(function (Validator $validator) {
             if (!$this->filled('lead_id') || !$this->filled('deal_id')) {
                 return;

@@ -89,6 +89,8 @@ return [
         'crm.custom-fields-cross-model-optimizations',
         'crm.meeting-attendance-confirmation',
         'crm.meeting-host',
+        // OL creates Zoom meetings for CRM meetings with no pasted link; needs integrations.zoho-calendar-sync too (HIB-2168).
+        'crm.zoom-meeting-sync',
         'crm.notification-bypass',
         'crm.user-timezone',
         'crm.personal-dashboard',

@@ -84,7 +84,10 @@ export default function useMeetingsScheduleCreate() {
                 // either way, so this can't special-case deals as always okay.
                 hasOwnerOrDeal: target.hasOwner,
                 userEmail: props.auth?.user?.email,
-                zoomAutoCreate: isZoomAutoCreateEnabled(props.featureFlags),
+                zoomAutoCreate: isZoomAutoCreateEnabled(
+                    props.featureFlags,
+                    form.hostId,
+                ),
             });
 
             if (validationErrors.length > 0) {

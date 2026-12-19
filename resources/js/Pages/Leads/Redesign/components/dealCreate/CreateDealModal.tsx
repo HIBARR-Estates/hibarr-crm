@@ -1,3 +1,7 @@
+import {
+    confirmZoomAvailability,
+    useZoomAvailabilityVersion,
+} from "@/Hooks/useZoomAvailability";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePage } from "@inertiajs/react";
@@ -22,6 +26,8 @@ import {
     addMinutesToTime,
     buildEmptyMeetingForm,
     isZoomAutoCreateEnabled,
+    isZoomCalendarSyncOn,
+    zoomOrganizerFor,
     requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
@@ -150,7 +156,6 @@ export default function CreateDealModal({
 }: CreateDealModalProps) {
     const { td } = useTd();
     const { props } = usePage();
-    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const authUserId = props.auth?.user?.id as number | undefined;
     const authUserEmail = props.auth?.user?.email as string | undefined;
 
@@ -393,12 +398,18 @@ export default function CreateDealModal({
         stageId != null &&
         (!pipelineHasLinkedPackages || packageId != null);
 
+    // Re-validate when the organizer's Zoom answer arrives (it may make the
+    // link required after the last edit).
+    useZoomAvailabilityVersion();
     const kickoffValid =
         !addKickoffMeeting ||
         (Boolean(meetingForm.date) &&
             Boolean(meetingForm.startTime) &&
             meetingForm.meetingTypeId != null &&
-            (!requiresPastedMeetingLink(meetingForm.platform, zoomAutoCreate) ||
+            (!requiresPastedMeetingLink(
+                meetingForm.platform,
+                isZoomAutoCreateEnabled(props.featureFlags, meetingForm.hostId),
+            ) ||
                 Boolean(meetingForm.meetingLink.trim())) &&
             (!requiresMeetingParticipants(meetingForm.platform) ||
                 meetingForm.participants.length > 0) &&
@@ -480,9 +491,31 @@ export default function CreateDealModal({
         };
     };
 
-    const handleCreate = (includeKickoff: boolean) => {
-        if (!step1Valid) return;
+    const [confirmingZoom, setConfirmingZoom] = useState(false);
+
+    const handleCreate = async (includeKickoff: boolean) => {
+        if (!step1Valid || confirmingZoom) return;
         if (includeKickoff && addKickoffMeeting && !kickoffValid) return;
+
+        // A linkless Zoom kickoff: ask OL now, before the deal exists. A deal
+        // created first and its meeting refused after would leave the deal
+        // without its kickoff meeting. A "no" makes the link required (the
+        // form re-validates); no answer keeps it optional, as on the server.
+        const organizerId = zoomOrganizerFor(props.featureFlags, meetingForm.hostId);
+        if (
+            includeKickoff &&
+            addKickoffMeeting &&
+            meetingForm.platform === "zoom" &&
+            !meetingForm.meetingLink.trim() &&
+            isZoomCalendarSyncOn(props.featureFlags) &&
+            organizerId
+        ) {
+            setConfirmingZoom(true);
+            const available = await confirmZoomAvailability(organizerId);
+            setConfirmingZoom(false);
+            if (available === false) return;
+        }
+
         onSubmit(buildSubmitInput(includeKickoff));
     };
 
