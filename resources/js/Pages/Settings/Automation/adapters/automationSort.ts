@@ -9,7 +9,7 @@ import { Automation } from "../types";
 export function compareAutomations(a: Automation, b: Automation): number {
     if (a.priority !== b.priority) return b.priority - a.priority;
 
-    const byName = a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
+    const byName = a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
     if (byName !== 0) return byName;
 
     return a.id - b.id;
