@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import {
+    forgetZoomAvailability,
     knownZoomAvailability,
     rememberZoomAvailability,
+    ZOOM_AVAILABILITY_EVENT,
 } from "@/Components/Redesign/meeting/meetingFormUtils";
 
 /** Hardcoded so a missing Ziggy name cannot break the meeting form. */
@@ -33,8 +35,24 @@ function fetchZoomAvailability(userId: number): Promise<boolean | null> {
 export type ZoomAvailability = "unknown" | "loading" | "connected" | "not-connected";
 
 /**
- * Can OL create the Zoom meeting for this organizer? Asked once per user per
- * page load, only while `enabled` (Zoom picked and calendar sync on).
+ * Re-render whenever a Zoom availability answer arrives, so a parent that
+ * validates with isZoomAutoCreateEnabled() (e.g. a submit button) sees it.
+ */
+export function useZoomAvailabilityVersion(): number {
+    const [version, setVersion] = useState(0);
+    useEffect(() => {
+        const bump = () => setVersion((v) => v + 1);
+        window.addEventListener(ZOOM_AVAILABILITY_EVENT, bump);
+        return () => window.removeEventListener(ZOOM_AVAILABILITY_EVENT, bump);
+    }, []);
+    return version;
+}
+
+/**
+ * Can OL create the Zoom meeting for this organizer? Asked only while
+ * `enabled` (Zoom picked and calendar sync on); an answer is reused for a
+ * minute and asked again when the tab regains focus (e.g. after connecting
+ * Zoom in the Integrations Hub's tab).
  */
 export default function useZoomAvailability(
     organizerId: number | null | undefined,
@@ -48,6 +66,17 @@ export default function useZoomAvailability(
               : value
                 ? "connected"
                 : "not-connected";
+
+    const [refresh, setRefresh] = useState(0);
+    useEffect(() => {
+        if (!enabled) return;
+        const onFocus = () => {
+            forgetZoomAvailability();
+            setRefresh((r) => r + 1);
+        };
+        window.addEventListener("focus", onFocus);
+        return () => window.removeEventListener("focus", onFocus);
+    }, [enabled]);
 
     const [state, setState] = useState<ZoomAvailability>(() =>
         organizerId && enabled
@@ -71,7 +100,7 @@ export default function useZoomAvailability(
         return () => {
             cancelled = true;
         };
-    }, [organizerId, enabled]);
+    }, [organizerId, enabled, refresh]);
 
     return state;
 }

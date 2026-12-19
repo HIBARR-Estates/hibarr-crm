@@ -149,22 +149,43 @@ export function requiresManualMeetingLink(
 /**
  * Whether OL can create each user's Zoom meetings (Zoom connected in the
  * Integrations Hub), as `/account/meetings/zoom-availability/{id}` answered.
- * `null`: OL could not say. Filled by `useZoomAvailability`, per page load.
+ * `null`: OL could not say. Filled by `useZoomAvailability`; an answer is
+ * kept for a minute (and dropped when the tab regains focus), so connecting
+ * Zoom in the Hub's tab shows up without reloading the CRM.
  */
-const zoomAvailability = new Map<number, boolean | null>();
+const ZOOM_AVAILABILITY_TTL_MS = 60_000;
+export const ZOOM_AVAILABILITY_EVENT = "crm:zoom-availability";
+const zoomAvailability = new Map<
+    number,
+    { value: boolean | null; at: number }
+>();
 let zoomDefaultOrganizerId: number | null = null;
 
 export function rememberZoomAvailability(
     userId: number,
     canAutoCreate: boolean | null,
 ): void {
-    zoomAvailability.set(userId, canAutoCreate);
+    zoomAvailability.set(userId, { value: canAutoCreate, at: Date.now() });
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(ZOOM_AVAILABILITY_EVENT));
+    }
 }
 
 export function knownZoomAvailability(
     userId: number,
 ): boolean | null | undefined {
-    return zoomAvailability.get(userId);
+    const entry = zoomAvailability.get(userId);
+    if (!entry) return undefined;
+    if (Date.now() - entry.at > ZOOM_AVAILABILITY_TTL_MS) {
+        zoomAvailability.delete(userId);
+        return undefined;
+    }
+    return entry.value;
+}
+
+/** Forget every answer, e.g. when the user comes back from the Hub's tab. */
+export function forgetZoomAvailability(): void {
+    zoomAvailability.clear();
 }
 
 /** The signed-in user: the organizer when a form names no host. */
@@ -208,12 +229,13 @@ export function isZoomAutoCreateEnabled(
         (featureFlags as Record<string, unknown> | null | undefined)?.[
             MEETING_HOST_FLAG
         ] === true;
+    // Editing: the organizer is the saved one (the edit form's host may be a
+    // default rather than the saved host), which only the server knows, so
+    // the link stays optional here and the server decides on save.
+    if (options.editing) return true;
     const hostId = hostEnabled ? organizerId : null;
-    // Editing a meeting with no host: its organizer is the saved one (maybe
-    // not the signed-in user), which only the server knows, so it decides.
-    if (options.editing && !hostId) return true;
     const userId = hostId || zoomDefaultOrganizerId;
-    return userId ? zoomAvailability.get(userId) !== false : true;
+    return userId ? knownZoomAvailability(userId) !== false : true;
 }
 
 /**

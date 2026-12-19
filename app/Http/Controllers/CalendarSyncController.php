@@ -44,6 +44,18 @@ class CalendarSyncController extends AccountBaseController
         $jobId = $followUp->zoho_calendar_job_id;
         $platform = CalendarSyncService::platformFor($followUp);
 
+        // crm.zoom-meeting-sync off: no new Zoom work, retries included. A
+        // linkless Zoom meeting would retry its old Zoom job by id.
+        if ($jobId && $followUp->location === CalendarSyncService::PLATFORM_ZOOM
+            && ! CalendarSyncService::zoomSyncEnabled()
+            && (trim((string) $followUp->meeting_link) === ''
+                || $followUp->meeting_provider === CalendarSyncService::PLATFORM_ZOOM)) {
+            return response()->json(
+                Reply::error('Zoom meeting sync is turned off, so this meeting cannot be retried. Paste a Zoom link to sync it.', 'calendar_sync_zoom_off', $this->syncData($followUp)),
+                422
+            );
+        }
+
         // Same handoff as SyncCalendarEventJob: the duty is recorded before
         // OL is asked, and a cancel or delete that lands meanwhile is handed
         // to the cleanup once OL answers.
@@ -285,8 +297,9 @@ class CalendarSyncController extends AccountBaseController
         $joinUrl = $data['joinUrl'] ?? null;
         $zoomMeetingId = $data['externalMeetingId'] ?? null;
 
-        if (! CalendarSyncService::zoomSyncEnabled()
-            || ($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
+        // Not gated on crm.zoom-meeting-sync: a Zoom job the CRM already sent
+        // must still deliver its link, even if the flag was turned off since.
+        if (($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
             || ! is_string($joinUrl) || ! self::isSafeJoinUrl($joinUrl)
             || ! is_scalar($zoomMeetingId) || (string) $zoomMeetingId === '') {
             return [];

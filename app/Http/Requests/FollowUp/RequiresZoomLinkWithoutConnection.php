@@ -38,28 +38,58 @@ trait RequiresZoomLinkWithoutConnection
     }
 
     /**
-     * The meeting's organizer, as MeetingAttendeeResolver::organizerUserId()
-     * picks it. Client-supplied ids count only inside the signed-in user's
-     * company: a host_id of another company's user is ignored (the update
-     * request does not validate host_id), and so is another company's meeting.
+     * The organizer the save will persist and send to OL, so the check is
+     * about the right person's Zoom:
+     * - update: the saved meeting's organizer (MeetingAttendeeResolver);
+     *   updateFollow never changes the host, so a sent host_id is ignored;
+     * - create with crm.meeting-host on: the chosen host (in this company),
+     *   else the same default host followUpStore saves (defaultHostUserId);
+     * - create with it off: the signed-in user, who becomes added_by.
      */
     protected function zoomOrganizerId(): ?int
     {
+        if ($this->updatesExistingMeeting()) {
+            return $this->savedMeetingOrganizerId();
+        }
+
+        if (! FeatureFlags::enabled('crm.meeting-host')) {
+            return $this->signedInUserId();
+        }
+
         $companyId = $this->zoomCompanyId();
-
-        if (FeatureFlags::enabled('crm.meeting-host') && $this->filled('host_id')
-            && $companyId && $this->userInCompany((int) $this->host_id, $companyId)) {
-            return (int) $this->host_id;
+        if ($this->filled('host_id')) {
+            return $companyId && $this->userInCompany((int) $this->host_id, $companyId)
+                ? (int) $this->host_id
+                : null;
         }
 
-        if ($this->updatesExistingMeeting() && $this->filled('id') && $companyId) {
-            $existing = DealFollowUp::find($this->id);
-            if ($existing && $existing->belongsToCompany($companyId)) {
-                return MeetingAttendeeResolver::organizerUserId($existing);
-            }
+        return $this->defaultHostForNewMeeting();
+    }
+
+    /** The organizer of the meeting being updated, if it is in this company. */
+    protected function savedMeetingOrganizerId(): ?int
+    {
+        $companyId = $this->zoomCompanyId();
+        if (! $this->filled('id') || ! $companyId) {
+            return null;
         }
 
-        return $this->signedInUserId();
+        $existing = DealFollowUp::find($this->id);
+
+        return $existing && $existing->belongsToCompany($companyId)
+            ? MeetingAttendeeResolver::organizerUserId($existing)
+            : null;
+    }
+
+    /** The host followUpStore gives a new meeting when none is chosen. */
+    protected function defaultHostForNewMeeting(): ?int
+    {
+        $draft = new DealFollowUp();
+        $draft->deal_id = $this->filled('deal_id') ? (int) $this->deal_id : null;
+        $draft->lead_id = $this->filled('lead_id') ? (int) $this->lead_id : null;
+        $draft->added_by = $this->signedInUserId();
+
+        return $draft->defaultHostUserId();
     }
 
     /**

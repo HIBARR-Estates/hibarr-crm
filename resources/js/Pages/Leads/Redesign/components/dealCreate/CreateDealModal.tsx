@@ -1,3 +1,4 @@
+import { useZoomAvailabilityVersion } from "@/Hooks/useZoomAvailability";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePage } from "@inertiajs/react";
@@ -392,6 +393,9 @@ export default function CreateDealModal({
         stageId != null &&
         (!pipelineHasLinkedPackages || packageId != null);
 
+    // Re-validate when the organizer's Zoom answer arrives (it may make the
+    // link required after the last edit).
+    useZoomAvailabilityVersion();
     const kickoffValid =
         !addKickoffMeeting ||
         (Boolean(meetingForm.date) &&

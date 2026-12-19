@@ -139,10 +139,10 @@ export default function MeetingFormFields({
     const zoomOrganizerId =
         (hostFeatureEnabled && form.hostId) || currentUserId;
     const zoomCalendarSync = isZoomCalendarSyncOn(props.featureFlags);
-    // Editing a meeting with no host: its saved organizer may not be the
-    // signed-in user, so the form doesn't guess; the server checks on save.
-    const zoomOrganizerKnown =
-        !hostLocked || Boolean(hostFeatureEnabled && form.hostId);
+    // Editing: the saved organizer decides (the edit form's host may be a
+    // default, not the saved one), which only the server knows; it checks on
+    // save, so the form doesn't guess.
+    const zoomOrganizerKnown = !hostLocked;
     const zoomStatus = useZoomAvailability(
         zoomOrganizerId,
         zoomCalendarSync && form.platform === "zoom" && zoomOrganizerKnown,
@@ -154,6 +154,15 @@ export default function MeetingFormFields({
     // Zoom connected; otherwise a pasted link is required.
     const zoomAutoCreate = zoomCalendarSync && zoomStatus !== "not-connected";
     const zoomOrganizerIsSelf = zoomOrganizerId === currentUserId;
+    // Zoom connected: OL creates the meeting, so the link field is hidden
+    // until the user chooses to paste their own link.
+    const [pasteOwnZoomLink, setPasteOwnZoomLink] = useState(false);
+    const zoomLinkHidden =
+        form.platform === "zoom" &&
+        zoomCalendarSync &&
+        zoomStatus === "connected" &&
+        !form.meetingLink.trim() &&
+        !pasteOwnZoomLink;
     const [showDuration, setShowDuration] = useState(Boolean(form.duration));
     const [showMore, setShowMore] = useState(form.reminders.length > 0);
     const [reminderTime, setReminderTime] = useState(1);
@@ -828,85 +837,87 @@ export default function MeetingFormFields({
                                 "pages.deals.workspace.meetings.meeting_link",
                             )}
                         >
-                            <div className="flex items-stretch gap-2">
-                                <input
-                                    type="url"
-                                    inputMode="url"
-                                    placeholder={
-                                        form.platform === "zoom" && zoomAutoCreate
-                                            ? t("pages.meetings.ui.zoom_link_optional_placeholder")
-                                            : t("pages.meetings.ui.paste_your_meeting_link")
-                                    }
-                                    required={
-                                        form.platform === "zoom" &&
-                                        zoomCalendarSync &&
-                                        !zoomAutoCreate
-                                    }
-                                    value={form.meetingLink}
-                                    disabled={disabled}
-                                    onChange={(event) =>
-                                        updateForm({
-                                            meetingLink: event.target.value,
-                                        })
-                                    }
-                                    className="min-w-0 flex-1"
-                                />
-                                {canOpenExternalCreate ? (
-                                    <button
-                                        type="button"
-                                        disabled={
-                                            disabled || !externalCreateUrl
+                            {!zoomLinkHidden && (
+                                <div className="flex items-stretch gap-2">
+                                    <input
+                                        type="url"
+                                        inputMode="url"
+                                        placeholder={
+                                            form.platform === "zoom" && zoomAutoCreate
+                                                ? t("pages.meetings.ui.zoom_link_optional_placeholder")
+                                                : t("pages.meetings.ui.paste_your_meeting_link")
                                         }
-                                        title={
-                                            externalCreateUrl
-                                                ? form.platform === "zoom" ? t("pages.meetings.ui.open_zoom_to_create_the_meeting") : t("pages.meetings.ui.open_calendar_to_create_the_meeting_with_these")
-                                                : t("pages.meetings.ui.select_a_date_and_start_time_first")
+                                        required={
+                                            form.platform === "zoom" &&
+                                            zoomCalendarSync &&
+                                            !zoomAutoCreate
                                         }
-                                        aria-label={t("pages.meetings.ui.create_on_provider")}
-                                        onClick={openExternalMeetingCreate}
-                                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-bold transition-opacity hover:opacity-90"
-                                        style={{
-                                            fontFamily: "inherit",
-                                            background: externalCreateUrl
-                                                ? T.NAVY
-                                                : T.SURFACE_2,
-                                            color: externalCreateUrl
-                                                ? T.WHITE
-                                                : T.TEXT_HINT,
-                                            border: `1px solid ${
-                                                externalCreateUrl
-                                                    ? T.NAVY
-                                                    : T.BORDER
-                                            }`,
-                                            cursor:
+                                        value={form.meetingLink}
+                                        disabled={disabled}
+                                        onChange={(event) =>
+                                            updateForm({
+                                                meetingLink: event.target.value,
+                                            })
+                                        }
+                                        className="min-w-0 flex-1"
+                                    />
+                                    {canOpenExternalCreate ? (
+                                        <button
+                                            type="button"
+                                            disabled={
                                                 disabled || !externalCreateUrl
-                                                    ? "not-allowed"
-                                                    : "pointer",
-                                            opacity:
-                                                disabled || !externalCreateUrl
-                                                    ? 0.6
-                                                    : 1,
-                                            minHeight: 40,
-                                            boxShadow: externalCreateUrl
-                                                ? "0 1px 3px rgba(10, 46, 93, 0.25)"
-                                                : "none",
-                                        }}
-                                    >
-                                        <Icon
-                                            name="external-link"
-                                            size={15}
-                                            color={
-                                                externalCreateUrl
-                                                    ? T.WHITE
-                                                    : T.TEXT_HINT
                                             }
-                                        />
-                                        <span>
-                                            {t("pages.meetings.ui.open")}
-                                        </span>
-                                    </button>
-                                ) : null}
-                            </div>
+                                            title={
+                                                externalCreateUrl
+                                                    ? form.platform === "zoom" ? t("pages.meetings.ui.open_zoom_to_create_the_meeting") : t("pages.meetings.ui.open_calendar_to_create_the_meeting_with_these")
+                                                    : t("pages.meetings.ui.select_a_date_and_start_time_first")
+                                            }
+                                            aria-label={t("pages.meetings.ui.create_on_provider")}
+                                            onClick={openExternalMeetingCreate}
+                                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-[12px] font-bold transition-opacity hover:opacity-90"
+                                            style={{
+                                                fontFamily: "inherit",
+                                                background: externalCreateUrl
+                                                    ? T.NAVY
+                                                    : T.SURFACE_2,
+                                                color: externalCreateUrl
+                                                    ? T.WHITE
+                                                    : T.TEXT_HINT,
+                                                border: `1px solid ${
+                                                    externalCreateUrl
+                                                        ? T.NAVY
+                                                        : T.BORDER
+                                                }`,
+                                                cursor:
+                                                    disabled || !externalCreateUrl
+                                                        ? "not-allowed"
+                                                        : "pointer",
+                                                opacity:
+                                                    disabled || !externalCreateUrl
+                                                        ? 0.6
+                                                        : 1,
+                                                minHeight: 40,
+                                                boxShadow: externalCreateUrl
+                                                    ? "0 1px 3px rgba(10, 46, 93, 0.25)"
+                                                    : "none",
+                                            }}
+                                        >
+                                            <Icon
+                                                name="external-link"
+                                                size={15}
+                                                color={
+                                                    externalCreateUrl
+                                                        ? T.WHITE
+                                                        : T.TEXT_HINT
+                                                }
+                                            />
+                                            <span>
+                                                {t("pages.meetings.ui.open")}
+                                            </span>
+                                        </button>
+                                    ) : null}
+                                </div>
+                            )}
                             {form.platform === "zoom" &&
                             zoomCalendarSync &&
                             zoomStatus === "connected" &&
@@ -934,6 +945,31 @@ export default function MeetingFormFields({
                                         {zoomOrganizerIsSelf
                                             ? t("pages.meetings.ui.a_zoom_meeting_will_be_created_in_your_account")
                                             : t("pages.meetings.ui.a_zoom_meeting_will_be_created_in_the_hosts_account")}
+                                        {zoomLinkHidden && (
+                                            <>
+                                                {" "}
+                                                <button
+                                                    type="button"
+                                                    disabled={disabled}
+                                                    onClick={() =>
+                                                        setPasteOwnZoomLink(true)
+                                                    }
+                                                    className="font-semibold underline"
+                                                    style={{
+                                                        fontFamily: "inherit",
+                                                        color: T.NAVY,
+                                                        background: "none",
+                                                        border: "none",
+                                                        padding: 0,
+                                                        cursor: disabled
+                                                            ? "not-allowed"
+                                                            : "pointer",
+                                                    }}
+                                                >
+                                                    {t("pages.meetings.ui.paste_a_zoom_link_instead")}
+                                                </button>
+                                            </>
+                                        )}
                                     </p>
                                 </div>
                             ) : form.platform === "zoom" &&

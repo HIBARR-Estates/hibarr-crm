@@ -142,7 +142,7 @@ return [
     'noTemplateFound' => 'Şablon bulunamadı.',
     'noAgentAdded' => 'Ajan eklenmemiş.',
     'invalidDealForLead' => 'Seçilen anlaşma bu müşteri adayına ait değil.',
-    'zoomLinkRequiredNotConnected' => 'Toplantı düzenleyicisinin (siz veya belirlenmişse toplantı sahibi) Zoom bağlantısı yok, bu yüzden CRM toplantıyı oluşturamıyor. Zoom bağlantısını yapıştırın veya Integrations Hub\'da Zoom\'u bağlayın.',
+    'zoomLinkRequiredNotConnected' => 'Toplantı düzenleyicisinin Zoom bağlantısı yok, bu yüzden CRM toplantıyı oluşturamıyor. Zoom bağlantısını yapıştırın veya düzenleyiciden Integrations Hub\'da Zoom\'u bağlamasını isteyin.',
     'leadFollowUpOwnerRequired' => 'Bu müşteri adayına atanmış bir sahip yok. Toplantı oluşturmadan önce lütfen bir sahip atayın.',
     'leadDuplicateEmail' => 'Bu e-posta adresi başka bir müşteri adayı tarafından zaten kullanılıyor.',
     'leadDuplicateContact' => ':attribute başka bir müşteri adayı tarafından zaten kullanılıyor.',
