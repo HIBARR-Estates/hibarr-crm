@@ -141,6 +141,9 @@ return [
         // What's New: the sidebar entry, its unread count and nav "New" badges, the /account/whats-new
         // page with every announcement and guided tour, and ?tour= links that start a tour on its page.
         'crm.whats-new',
+        // What's New banner: a dismissible strip at the top of every page that announces the newest
+        // feature that is new for the user. Needs crm.whats-new.
+        'crm.whats-new-banner',
     ],
 
     /*
@@ -175,6 +178,7 @@ return [
         'crm.automation-v2' => true,
         'crm.deal-view-redesign' => true,
         'crm.whats-new' => true,
+        'crm.whats-new-banner' => true,
         'crm.leads-table-v2' => true,
         'crm.deals-table-v2' => true,
         'crm.tasks-table-v2' => true,

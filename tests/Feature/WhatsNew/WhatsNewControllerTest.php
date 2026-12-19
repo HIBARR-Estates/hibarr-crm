@@ -24,12 +24,13 @@ class WhatsNewControllerTest extends WhatsNewTestCase
 
     public function test_routes_are_registered_and_require_auth(): void
     {
-        foreach (['whats-new.index', 'whats-new.opened', 'whats-new.tour-started', 'whats-new.tour-target'] as $name) {
+        foreach (['whats-new.index', 'whats-new.opened', 'whats-new.banner-dismissed', 'whats-new.tour-started', 'whats-new.tour-target'] as $name) {
             $this->assertTrue(Route::has($name), "{$name} is not registered.");
         }
 
         $this->getJson('/account/whats-new')->assertStatus(401);
         $this->postJson('/account/whats-new/whats-new/opened')->assertStatus(401);
+        $this->postJson('/account/whats-new/whats-new/banner-dismissed')->assertStatus(401);
         $this->postJson('/account/whats-new/whats-new/tour-started')->assertStatus(401);
         $this->getJson('/account/whats-new/tours/deals-list-v1/target')->assertStatus(401);
     }
@@ -46,6 +47,33 @@ class WhatsNewControllerTest extends WhatsNewTestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(1, $response->getData(true)['summary']['unseenCount']);
         $this->assertNotNull(UserFeatureAnnouncement::where('user_id', $user->id)->first()?->opened_at);
+    }
+
+    public function test_closing_the_banner_records_it_without_opening_the_entry(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $this->actingAs($user);
+        $this->announce(['slug' => 'calls-page']);
+
+        $response = $this->controller()->bannerDismissed('calls-page');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $summary = $response->getData(true)['summary'];
+        $this->assertNull($summary['banner']);
+        $this->assertSame(1, $summary['unseenCount']);
+        $row = UserFeatureAnnouncement::where('user_id', $user->id)->first();
+        $this->assertNotNull($row?->banner_dismissed_at);
+        $this->assertNull($row->opened_at);
+    }
+
+    public function test_closing_the_banner_of_an_entry_the_user_cannot_see_is_refused(): void
+    {
+        $user = $this->staffUser();
+        $this->actingAs($user);
+
+        $this->assertSame(404, $this->controller()->bannerDismissed('does-not-exist')->getStatusCode());
+        $this->assertSame(0, UserFeatureAnnouncement::count());
     }
 
     public function test_starting_a_tour_records_it(): void

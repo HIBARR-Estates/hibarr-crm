@@ -5,6 +5,7 @@ import { PageProps as InertiaPageProps } from "@inertiajs/core";
 import { AuthType } from "@/Types";
 import type { WhatsNewSummary } from "@/Types/whats-new";
 import Sidebar from "./Sidebar/Sidebar";
+import WhatsNewBanner from "./WhatsNew/WhatsNewBanner";
 import SoftphoneDock from "./Softphone/SoftphoneDock";
 import { useTranslation } from "@/Hooks/useTranslation";
 import useMobileResponsiveLayoutFlag from "@/Hooks/useMobileResponsiveLayoutFlag";
@@ -131,6 +132,7 @@ const DashboardLayoutInner: React.FC<{
                         background: colorBgContainer,
                     }}
                 >
+                    <WhatsNewBanner />
                     {children}
                 </div>
             </main>

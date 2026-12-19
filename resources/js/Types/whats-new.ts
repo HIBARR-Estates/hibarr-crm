@@ -5,6 +5,21 @@ export interface WhatsNewSummary {
     unseenCount: number;
     /** Sidebar item keys whose "New" badge is still live (ends on a set date for everyone). */
     navBadges: string[];
+    /**
+     * The entry the top-of-page banner announces: the newest one that is new for
+     * this user and whose banner they have not closed. Null when there is none or
+     * crm.whats-new-banner is off. Absent when the summary fell back (error).
+     */
+    banner?: WhatsNewBanner | null;
+}
+
+/** The banner's entry. Title and summary are lang keys by slug (whats_new.entries.<slug>.*). */
+export interface WhatsNewBanner {
+    slug: string;
+    kind: WhatsNewKind;
+    category: string;
+    /** Other entries that are also new for this user. */
+    moreCount: number;
 }
 
 export type WhatsNewKind = "new" | "improved";

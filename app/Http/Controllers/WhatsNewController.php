@@ -44,6 +44,12 @@ class WhatsNewController extends AccountBaseController
         return $this->record($slug, 'opened');
     }
 
+    /** The user closed the banner for this entry. It does not count as opening it. */
+    public function bannerDismissed(string $slug): JsonResponse
+    {
+        return $this->record($slug, 'banner');
+    }
+
     /** The user started the entry's guided tour from What's New. */
     public function tourStarted(string $slug): JsonResponse
     {
@@ -71,9 +77,11 @@ class WhatsNewController extends AccountBaseController
             return response()->json(Reply::error(__('whats_new.errors.not_found')), 404);
         }
 
-        $what === 'tour'
-            ? $this->whatsNew->markTourStarted($user, $announcement)
-            : $this->whatsNew->markOpened($user, $announcement);
+        match ($what) {
+            'tour' => $this->whatsNew->markTourStarted($user, $announcement),
+            'banner' => $this->whatsNew->markBannerDismissed($user, $announcement),
+            default => $this->whatsNew->markOpened($user, $announcement),
+        };
 
         return response()->json([
             'status' => 'success',
