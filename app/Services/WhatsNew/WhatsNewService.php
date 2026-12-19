@@ -146,9 +146,13 @@ class WhatsNewService
     /**
      * The entry the top-of-page banner announces (crm.whats-new-banner): the
      * newest entry that is new for the user. Only that one, so there is never
-     * a queue: when the user closes it, older new entries do not take its
-     * place, and a newer release replaces it. Closing the banner is not
+     * a queue on screen: when the user closes it, older new entries do not take
+     * its place, and a newer release replaces it. Closing the banner is not
      * reading the entry, so it stays new in the count and on the page.
+     * Reading is different: once the newest entry is opened it is no longer new,
+     * so the next-oldest entry the user has not read (and has not closed the
+     * banner for) becomes the banner. That is intended: an unread feature is
+     * still unannounced, and each one is announced once at most.
      *
      * @param  Collection<int, FeatureAnnouncement>  $new  entries that are new for the user, newest first
      * @param  Collection<int, UserFeatureAnnouncement>  $interactions  keyed by announcement id

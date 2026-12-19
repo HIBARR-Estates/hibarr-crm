@@ -455,6 +455,22 @@ class WhatsNewServiceTest extends WhatsNewTestCase
         $this->assertNull($this->service->summaryFor($user)['banner']);
     }
 
+    public function test_after_the_newest_entry_is_opened_the_next_unread_one_becomes_the_banner(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $this->announce(['slug' => 'older', 'published_at' => Carbon::now()->subDays(5)]);
+        $newer = $this->announce(['slug' => 'newer', 'published_at' => Carbon::now()->subDay()]);
+
+        $this->assertSame('newer', $this->service->summaryFor($user)['banner']['slug']);
+
+        $this->service->markOpened($user, $newer);
+
+        $banner = $this->service->summaryFor($user)['banner'];
+        $this->assertSame('older', $banner['slug']);
+        $this->assertSame(0, $banner['moreCount']);
+    }
+
     public function test_the_banner_is_per_user_and_follows_visibility(): void
     {
         $this->setFeatureFlag('crm.whats-new-banner', true);
