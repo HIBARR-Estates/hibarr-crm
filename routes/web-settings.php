@@ -489,6 +489,8 @@ Route::group(['middleware' => 'auth', 'prefix' => 'account'], function () {
 
     Route::get('company-settings/deal-automations', [SettingsController::class, 'deal_automations'])->name('company-settings.deal_automations');
     Route::post('deal-automations/change-status', [DealAutomationController::class, 'changeStatus'])->name('deal-automations.change-status');
+    Route::get('deal-automations/{id}/manual-run/records', [DealAutomationController::class, 'manualRunRecords'])->whereNumber('id')->name('deal-automations.manual-run.records');
+    Route::post('deal-automations/{id}/manual-run', [DealAutomationController::class, 'runManual'])->whereNumber('id')->name('deal-automations.manual-run');
     Route::get('deal-automation-logs/stats', [DealAutomationController::class, 'stats'])->name('deal-automations.stats');
     Route::get('deal-automation-logs/{id}', [DealAutomationController::class, 'logDetail'])->name('deal-automations.log-detail');
     Route::post('deal-automation-logs/{id}/retry-meta', [DealAutomationController::class, 'retryMetaLog'])->name('deal-automations.log-retry-meta');

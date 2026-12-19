@@ -366,6 +366,17 @@ return [
                 '5' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
             ],
         ],
+        'automation-manual-run' => [
+            'title' => 'Run an automation yourself',
+            'summary' => 'Run any automation on a lead or deal you pick, whenever you want.',
+            'body' => 'Open an automation and click Run now to run it once for one lead or deal, without waiting for its trigger. Its conditions, wait and steps still apply, and the run shows up in Run history. For automations that should only ever run on demand, choose the new Manual trigger. The automations list is now always in the same order (highest priority first, then name), and its Runs column counts runs, not individual steps.',
+            'guide' => [
+                '1' => 'Open Settings, then Automation, then Automations.',
+                '2' => 'Open the ⋮ menu of an automation and choose Run now, or open the automation and click Run now.',
+                '3' => 'Search for the lead or deal and pick it.',
+                '4' => 'Click Run automation. The result is in Run history.',
+            ],
+        ],
         'call-audio-settings' => [
             'title' => 'Call audio settings',
             'summary' => 'Set how every call sounds from one place, instead of each agent tuning their own.',
