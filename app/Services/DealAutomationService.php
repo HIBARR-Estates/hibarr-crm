@@ -248,6 +248,12 @@ class DealAutomationService
 
         Log::info("Automation run manually: {$automation->name} (ID: {$automation->id}) on {$subjectType} ID: {$subject->id}");
 
+        // Same double-click guard for both paths: two near-simultaneous clicks must not race on the
+        // pending-run insert (one would error although the run is queued) or on an immediate run.
+        if (! $this->claimImmediateRun($subject, $automation, DealAutomation::TRIGGER_MANUAL)) {
+            return $result(self::MANUAL_DUPLICATE);
+        }
+
         if (AutomationV2Feature::enabled() && $this->automationWaitSeconds($automation) > 0) {
             $pending = DealAutomationPendingRun::firstOrCreate([
                 'deal_automation_id' => $automation->id,
@@ -260,11 +266,6 @@ class DealAutomationService
             ]);
 
             return $result($pending->wasRecentlyCreated ? self::MANUAL_QUEUED : self::MANUAL_ALREADY_QUEUED);
-        }
-
-        // Same double-click guard as every other immediate run.
-        if (! $this->claimImmediateRun($subject, $automation, DealAutomation::TRIGGER_MANUAL)) {
-            return $result(self::MANUAL_DUPLICATE);
         }
 
         try {
