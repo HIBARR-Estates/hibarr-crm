@@ -7,6 +7,14 @@ return [
         'unseen_count' => '{{count}} yeni',
     ],
 
+    'banner' => [
+        'label' => 'CRM\'de yeni',
+        'new' => 'Yeni',
+        'cta' => 'Yenilikleri gör',
+        'dismiss' => 'Kapat',
+        'more' => '+{{count}} yeni daha',
+    ],
+
     'page' => [
         'title' => 'Yenilikler',
         'subtitle' => 'CRM\'deki yeni özellikler ve iyileştirmeler, nasıl kullanılacakları ve her biri için rehberli tur.',
@@ -140,13 +148,23 @@ return [
     ],
 
     'entries' => [
+        'whats-new-banner' => [
+            'title' => 'Yeni özellikler için bir şerit',
+            'summary' => 'Yeni özellikler artık sayfanın üstündeki bir şeritte görünür, onları aramanız gerekmez.',
+            'body' => 'Yeni bir şey yayınlandığında sayfanın üstündeki bir şerit sizi bilgilendirir. Nasıl çalıştığını okumak için Yenilikleri gör\'e tıklayın ya da gizlemek için şeridi kapatın. Şeridi kapatmak özelliği okundu olarak işaretlemez; siz açana kadar Yenilikler altında kalır.',
+            'guide' => [
+                '1' => 'Bir özellik yayınlandığında sayfanın üstünde bir şerit görünür.',
+                '2' => 'Ayrıntılarını Yenilikler\'de açmak için Yenilikleri gör\'e tıklayın.',
+                '3' => 'Şeridi gizlemek için kapat düğmesine tıklayın. Özellik Yenilikler altında kalır.',
+            ],
+        ],
         'lead-last-contacted' => [
             'title' => 'Bir potansiyel müşteriyle son iletişimi gör',
             'summary' => 'Potansiyel müşteri sayfasındaki yeni kart, son 30 günün aramalarını, WhatsApp mesajlarını, e-postalarını ve toplantılarını gösterir.',
             'body' => 'Kart, en son ne zaman ulaştığınızı ve son 30 günün her biri için bir blok gösterir: siz ulaştıysanız koyu, müşteri yanıt verdiyse mavi. Bir toplantı, sonucu katıldı, kısmen katıldı veya ertelendi olarak kaydedildiğinde sayılır. Notlar, görevler ve durum değişiklikleri sayılmaz. Potansiyel müşteriyi açabilen herkes bu zamanları görür; bunlara potansiyel müşterinin anlaşmalarındaki aramalar ve e-postalar da dahildir, ancak yalnızca zaman ve kanal gösterilir, içerik asla. Ne olduğunu görmek için bir günün üzerine gelin: her arama, e-posta, WhatsApp mesajı veya toplantı saatiyle birlikte gösterilir. Boşluklar bir bakışta fark edilir.',
             'guide' => [
                 '1' => 'Bir potansiyel müşteri açın.',
-                '2' => 'Özetin altındaki İletişim ritmi kartını bulun.',
+                '2' => 'Sağ kenar çubuğunun üstünde, hızlı eylemlerin altındaki İletişim ritmi kartını bulun.',
                 '3' => 'Bugün ulaşıp ulaşmayacağınıza karar vermek için süreye ve bloklara bakın.',
             ],
         ],
@@ -337,6 +355,17 @@ return [
                 '3' => 'Mesajı yazın. Müşteri adı gibi birleştirme alanlarını etiket seçiciyle ekleyin.',
                 '4' => 'İsterseniz bir kart başlığı ekleyin.',
                 '5' => 'Alıcı altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
+            ],
+        ],
+        'automation-manual-run' => [
+            'title' => 'Otomasyonu kendiniz çalıştırın',
+            'summary' => 'Seçtiğiniz bir lead veya deal için istediğiniz otomasyonu istediğiniz zaman çalıştırın.',
+            'body' => 'Bir otomasyonu açıp Şimdi çalıştır’a tıklayarak tetikleyicisini beklemeden bir lead veya deal için bir kez çalıştırın. Koşullar, bekleme ve adımlar yine geçerlidir ve çalıştırma, çalıştırma geçmişinde görünür. Yalnızca istendiğinde çalışması gereken otomasyonlar için yeni Manuel tetikleyiciyi seçin. Otomasyon listesi artık her zaman aynı sırada (önce en yüksek öncelik, sonra ad) ve Çalışma sütunu tek tek adımları değil çalıştırmaları sayar.',
+            'guide' => [
+                '1' => 'Ayarlar, sonra Otomasyon, sonra Otomasyonlar’ı açın.',
+                '2' => 'Bir otomasyonun ⋮ menüsünden Şimdi çalıştır’ı seçin veya otomasyonu açıp Şimdi çalıştır’a tıklayın.',
+                '3' => 'Lead veya deal’i arayıp seçin.',
+                '4' => 'Otomasyonu çalıştır’a tıklayın. Sonuç çalıştırma geçmişindedir.',
             ],
         ],
         'call-audio-settings' => [

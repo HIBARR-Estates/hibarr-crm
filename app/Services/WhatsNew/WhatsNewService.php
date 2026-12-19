@@ -54,7 +54,7 @@ class WhatsNewService
      * (which bumps the versions), flags are part of the key, and the TTL covers
      * windows and badges that expire with time.
      *
-     * @return array{unseenCount: int, navBadges: array<int, string>}
+     * @return array{unseenCount: int, navBadges: array<int, string>, banner: array{slug: string, kind: string, category: string, moreCount: int}|null}
      */
     public function summaryFor(User $user): array
     {
@@ -75,13 +75,14 @@ class WhatsNewService
             $interactions = $this->interactionsFor($user);
             $seenTours = UserProductTour::seenTourIdsForUser((int) $user->id);
 
-            $unseen = $visible->filter(
+            $new = $visible->filter(
                 fn (FeatureAnnouncement $a) => $this->isNewFor($a, $user, $interactions->get($a->id), $seenTours, $now)
-            )->count();
+            )->values();
 
             return [
-                'unseenCount' => $unseen,
+                'unseenCount' => $new->count(),
                 'navBadges' => $this->navBadges($visible, $user, $now),
+                'banner' => $this->banner($new, $interactions),
             ];
         });
     }
@@ -140,6 +141,41 @@ class WhatsNewService
         }
 
         return ! ($announcement->tour_id && in_array($announcement->tour_id, $seenTours, true));
+    }
+
+    /**
+     * The entry the top-of-page banner announces (crm.whats-new-banner): the
+     * newest entry that is new for the user. Only that one, so there is never
+     * a queue on screen: when the user closes it, older new entries do not take
+     * its place, and a newer release replaces it. Closing the banner is not
+     * reading the entry, so it stays new in the count and on the page.
+     * Reading is different: once the newest entry is opened it is no longer new,
+     * so the next-oldest entry the user has not read (and has not closed the
+     * banner for) becomes the banner. That is intended: an unread feature is
+     * still unannounced, and each one is announced once at most.
+     *
+     * @param  Collection<int, FeatureAnnouncement>  $new  entries that are new for the user, newest first
+     * @param  Collection<int, UserFeatureAnnouncement>  $interactions  keyed by announcement id
+     * @return array{slug: string, kind: string, category: string, moreCount: int}|null
+     */
+    public function banner(Collection $new, Collection $interactions): ?array
+    {
+        if (! FeatureFlags::enabled('crm.whats-new-banner')) {
+            return null;
+        }
+
+        $newest = $new->first();
+
+        if (! $newest || $interactions->get($newest->id)?->banner_dismissed_at) {
+            return null;
+        }
+
+        return [
+            'slug' => $newest->slug,
+            'kind' => $newest->kind,
+            'category' => $newest->category,
+            'moreCount' => $new->count() - 1,
+        ];
     }
 
     /**
@@ -225,6 +261,12 @@ class WhatsNewService
     public function markTourStarted(User $user, FeatureAnnouncement $announcement): UserFeatureAnnouncement
     {
         return $this->touch($user, $announcement, 'tour_started_at');
+    }
+
+    /** The user closed (or followed) the banner. Does not count as opening the entry. */
+    public function markBannerDismissed(User $user, FeatureAnnouncement $announcement): UserFeatureAnnouncement
+    {
+        return $this->touch($user, $announcement, 'banner_dismissed_at');
     }
 
     /**

@@ -7,6 +7,14 @@ return [
         'unseen_count' => '{{count}} neu',
     ],
 
+    'banner' => [
+        'label' => 'Neu im CRM',
+        'new' => 'Neu',
+        'cta' => 'Neuigkeiten ansehen',
+        'dismiss' => 'Schließen',
+        'more' => '+{{count}} weitere neue',
+    ],
+
     'page' => [
         'title' => 'Neuigkeiten',
         'subtitle' => 'Neue Funktionen und Verbesserungen im CRM, wie man sie nutzt, und zu jeder eine geführte Tour.',
@@ -140,13 +148,23 @@ return [
     ],
 
     'entries' => [
+        'whats-new-banner' => [
+            'title' => 'Ein Hinweis auf neue Funktionen',
+            'summary' => 'Neue Funktionen erscheinen jetzt in einer Leiste oben auf der Seite, damit Sie nicht danach suchen müssen.',
+            'body' => 'Wenn etwas Neues veröffentlicht wird, weist Sie eine Leiste oben auf der Seite darauf hin. Wählen Sie Neuigkeiten ansehen, um zu lesen, wie es funktioniert, oder schließen Sie die Leiste, um sie auszublenden. Durch das Schließen gilt die Funktion nicht als gelesen; sie bleibt unter Neuigkeiten, bis Sie sie öffnen.',
+            'guide' => [
+                '1' => 'Wenn eine Funktion veröffentlicht wird, erscheint oben auf der Seite eine Leiste.',
+                '2' => 'Wählen Sie Neuigkeiten ansehen, um die Details unter Neuigkeiten zu öffnen.',
+                '3' => 'Wählen Sie die Schaltfläche zum Schließen, um die Leiste auszublenden. Die Funktion bleibt unter Neuigkeiten.',
+            ],
+        ],
         'lead-last-contacted' => [
             'title' => 'Sehen Sie, wann ein Lead zuletzt kontaktiert wurde',
             'summary' => 'Eine neue Karte auf der Lead-Seite zeigt die letzten 30 Tage mit Anrufen, WhatsApp-Nachrichten, E-Mails und Meetings.',
             'body' => 'Die Karte zeigt, wie lange Ihr letzter Kontakt her ist, und einen Block für jeden der letzten 30 Tage: dunkel, wenn Sie sich gemeldet haben, blau, wenn der Lead geantwortet hat. Ein Meeting zählt, sobald als Ergebnis teilgenommen, teilweise teilgenommen oder verschoben erfasst ist. Notizen, Aufgaben und Statusänderungen zählen nicht. Jeder, der den Lead öffnen darf, sieht diese Zeiten, auch für Anrufe und E-Mails zu seinen Deals, aber nur Zeitpunkt und Kanal, nie den Inhalt. Fahren Sie über einen Tag, um zu sehen, was passiert ist: jeden Anruf, jede E-Mail, WhatsApp-Nachricht oder jedes Meeting mit Uhrzeit. Lücken sieht man auf einen Blick.',
             'guide' => [
                 '1' => 'Öffnen Sie einen Lead.',
-                '2' => 'Suchen Sie die Karte Kontaktrhythmus unter der Zusammenfassung.',
+                '2' => 'Suchen Sie die Karte Kontaktrhythmus oben in der rechten Seitenleiste, unter den Schnellaktionen.',
                 '3' => 'Sehen Sie sich das Alter und die Blöcke an, um zu entscheiden, ob Sie sich heute melden sollten.',
             ],
         ],
@@ -337,6 +355,17 @@ return [
                 '3' => 'Schreiben Sie die Nachricht. Fügen Sie über die Tag-Auswahl Platzhalter wie den Kundennamen ein.',
                 '4' => 'Fügen Sie bei Bedarf einen Kartentitel hinzu.',
                 '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
+            ],
+        ],
+        'automation-manual-run' => [
+            'title' => 'Automatisierung selbst ausführen',
+            'summary' => 'Führen Sie jede Automatisierung für einen Lead oder Deal Ihrer Wahl aus, wann immer Sie möchten.',
+            'body' => 'Öffnen Sie eine Automatisierung und klicken Sie auf „Jetzt ausführen“, um sie einmal für einen Lead oder Deal auszuführen, ohne auf den Auslöser zu warten. Bedingungen, Wartezeit und Schritte gelten weiterhin, und der Lauf erscheint im Verlauf. Für Automatisierungen, die nur auf Abruf laufen sollen, wählen Sie den neuen Auslöser „Manuell“. Die Liste der Automatisierungen ist jetzt immer gleich sortiert (höchste Priorität zuerst, dann Name), und die Spalte „Läufe“ zählt Läufe statt einzelner Schritte.',
+            'guide' => [
+                '1' => 'Öffnen Sie Einstellungen, dann Automatisierung, dann Automatisierungen.',
+                '2' => 'Öffnen Sie das ⋮-Menü einer Automatisierung und wählen Sie „Jetzt ausführen“, oder öffnen Sie die Automatisierung und klicken Sie auf „Jetzt ausführen“.',
+                '3' => 'Suchen Sie den Lead oder Deal und wählen Sie ihn aus.',
+                '4' => 'Klicken Sie auf „Automatisierung ausführen“. Das Ergebnis steht im Verlauf.',
             ],
         ],
         'call-audio-settings' => [

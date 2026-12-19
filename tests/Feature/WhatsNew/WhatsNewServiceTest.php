@@ -370,6 +370,137 @@ class WhatsNewServiceTest extends WhatsNewTestCase
         $this->assertSame('/account/lead-contact/'.$mine->id, $this->service->tourTargetUrl($user, 'lead-redesign-v1'));
     }
 
+    // ---------- banner ----------
+
+    public function test_there_is_no_banner_while_the_banner_flag_is_off(): void
+    {
+        $user = $this->staffUser();
+        $this->announce(['slug' => 'calls-page']);
+
+        $this->assertNull($this->service->summaryFor($user)['banner']);
+    }
+
+    public function test_the_banner_announces_the_newest_entry_that_is_new_for_the_user(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $this->announce(['slug' => 'older', 'published_at' => Carbon::now()->subDays(5)]);
+        $this->announce(['slug' => 'newer', 'published_at' => Carbon::now()->subDay(), 'category' => 'leads', 'kind' => 'improved']);
+
+        $this->assertSame(
+            ['slug' => 'newer', 'kind' => 'improved', 'category' => 'leads', 'moreCount' => 1],
+            $this->service->summaryFor($user)['banner'],
+        );
+    }
+
+    public function test_there_is_no_banner_when_nothing_is_new(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $this->announce(['slug' => 'old', 'published_at' => Carbon::now()->subDays(20)]);
+
+        $this->assertNull($this->service->summaryFor($user)['banner']);
+    }
+
+    public function test_closing_the_banner_hides_it_but_the_entry_stays_new_and_counted(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $entry = $this->announce(['slug' => 'calls-page']);
+
+        $this->service->markBannerDismissed($user, $entry);
+
+        $summary = $this->service->summaryFor($user);
+        $this->assertNull($summary['banner']);
+        $this->assertSame(1, $summary['unseenCount']);
+        $this->assertTrue($this->entry($user, 'calls-page')['isNew']);
+        $this->assertFalse($this->entry($user, 'calls-page')['opened']);
+    }
+
+    public function test_a_closed_banner_is_not_replaced_by_an_older_new_entry(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $this->announce(['slug' => 'older', 'published_at' => Carbon::now()->subDays(5)]);
+        $newer = $this->announce(['slug' => 'newer', 'published_at' => Carbon::now()->subDay()]);
+
+        $this->service->markBannerDismissed($user, $newer);
+
+        $this->assertNull($this->service->summaryFor($user)['banner']);
+    }
+
+    public function test_a_newer_release_brings_the_banner_back(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $first = $this->announce(['slug' => 'first', 'published_at' => Carbon::now()->subDay()]);
+        $this->service->markBannerDismissed($user, $first);
+
+        $this->announce(['slug' => 'second', 'published_at' => Carbon::now()]);
+        WhatsNewService::bumpVersion();
+
+        $banner = $this->service->summaryFor($user)['banner'];
+        $this->assertSame('second', $banner['slug']);
+        $this->assertSame(1, $banner['moreCount']);
+    }
+
+    public function test_opening_the_entry_ends_its_banner(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $entry = $this->announce(['slug' => 'calls-page']);
+
+        $this->service->markOpened($user, $entry);
+
+        $this->assertNull($this->service->summaryFor($user)['banner']);
+    }
+
+    public function test_after_the_newest_entry_is_opened_the_next_unread_one_becomes_the_banner(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $user = $this->staffUser();
+        $this->announce(['slug' => 'older', 'published_at' => Carbon::now()->subDays(5)]);
+        $newer = $this->announce(['slug' => 'newer', 'published_at' => Carbon::now()->subDay()]);
+
+        $this->assertSame('newer', $this->service->summaryFor($user)['banner']['slug']);
+
+        $this->service->markOpened($user, $newer);
+
+        $banner = $this->service->summaryFor($user)['banner'];
+        $this->assertSame('older', $banner['slug']);
+        $this->assertSame(0, $banner['moreCount']);
+    }
+
+    public function test_the_banner_is_per_user_and_follows_visibility(): void
+    {
+        $this->setFeatureFlag('crm.whats-new-banner', true);
+        $alice = $this->staffUser();
+        $bob = $this->staffUser();
+        $partner = $this->partnerUser();
+        $entry = $this->announce(['slug' => 'staff-only', 'audience' => 'staff']);
+
+        $this->service->markBannerDismissed($alice, $entry);
+
+        $this->assertNull($this->service->summaryFor($alice)['banner']);
+        $this->assertSame('staff-only', $this->service->summaryFor($bob)['banner']['slug']);
+        $this->assertNull($this->service->summaryFor($partner)['banner']);
+    }
+
+    public function test_closing_the_banner_twice_keeps_the_first_timestamp_and_one_row(): void
+    {
+        $user = $this->staffUser();
+        $entry = $this->announce(['slug' => 'calls-page']);
+
+        $this->service->markBannerDismissed($user, $entry);
+        $first = UserFeatureAnnouncement::where('user_id', $user->id)->first()->banner_dismissed_at;
+
+        Carbon::setTestNow(Carbon::now()->addHour());
+        $this->service->markBannerDismissed($user, $entry);
+
+        $this->assertSame(1, UserFeatureAnnouncement::where('user_id', $user->id)->count());
+        $this->assertEquals($first, UserFeatureAnnouncement::where('user_id', $user->id)->first()->banner_dismissed_at);
+    }
+
     /**
      * @return array<string, mixed>|null
      */

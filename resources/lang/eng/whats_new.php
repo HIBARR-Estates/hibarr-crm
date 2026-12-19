@@ -14,6 +14,14 @@ return [
         'unseen_count' => '{{count}} new',
     ],
 
+    'banner' => [
+        'label' => 'New in the CRM',
+        'new' => 'New',
+        'cta' => 'See what\'s new',
+        'dismiss' => 'Dismiss',
+        'more' => '+{{count}} more new',
+    ],
+
     'page' => [
         'title' => "What's New",
         'subtitle' => 'New features and improvements in the CRM, how to use them, and a guided tour for each.',
@@ -149,13 +157,23 @@ return [
     ],
 
     'entries' => [
+        'whats-new-banner' => [
+            'title' => 'A banner for new features',
+            'summary' => 'New features now appear in a strip at the top of the page, so you don\'t have to look for them.',
+            'body' => 'When something new is released, a strip at the top of the page tells you about it. Select See what\'s new to read how it works, or close the strip to hide it. Closing it does not mark the feature as read, so it stays under What\'s New until you open it.',
+            'guide' => [
+                '1' => 'When a feature is released, a strip appears at the top of the page.',
+                '2' => 'Select See what\'s new to open its details in What\'s New.',
+                '3' => 'Select the close button to hide the strip. The feature stays under What\'s New.',
+            ],
+        ],
         'lead-last-contacted' => [
             'title' => 'See when a lead was last contacted',
             'summary' => 'A new card on the lead page shows the last 30 days of calls, WhatsApp messages, emails and meetings with the lead.',
             'body' => 'The card shows how long ago you last reached out and a block for each of the last 30 days: dark when you reached out, blue when the lead replied. A meeting counts once its outcome is logged as attended, partially attended or rescheduled. Notes, tasks and status changes do not count. Anyone who can open the lead sees these times, including calls and emails logged on its deals, but only the time and channel, never the content. Hover a day to see what happened: each call, email, WhatsApp message or meeting with its time. Gaps are easy to spot at a glance.',
             'guide' => [
                 '1' => 'Open a lead.',
-                '2' => 'Find the Contact rhythm card under the summary.',
+                '2' => 'Find the Contact rhythm card at the top of the right-hand sidebar, under the quick actions.',
                 '3' => 'Look at the age and the blocks to decide whether to reach out today.',
             ],
         ],
@@ -346,6 +364,17 @@ return [
                 '3' => 'Write the message. Use the tag picker to insert merge fields such as the client name.',
                 '4' => 'Optionally, add a card title.',
                 '5' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
+            ],
+        ],
+        'automation-manual-run' => [
+            'title' => 'Run an automation yourself',
+            'summary' => 'Run any automation on a lead or deal you pick, whenever you want.',
+            'body' => 'Open an automation and click Run now to run it once for one lead or deal, without waiting for its trigger. Its conditions, wait and steps still apply, and the run shows up in Run history. For automations that should only ever run on demand, choose the new Manual trigger. The automations list is now always in the same order (highest priority first, then name), and its Runs column counts runs, not individual steps.',
+            'guide' => [
+                '1' => 'Open Settings, then Automation, then Automations.',
+                '2' => 'Open the ⋮ menu of an automation and choose Run now, or open the automation and click Run now.',
+                '3' => 'Search for the lead or deal and pick it.',
+                '4' => 'Click Run automation. The result is in Run history.',
             ],
         ],
         'call-audio-settings' => [

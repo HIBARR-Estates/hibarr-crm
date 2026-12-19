@@ -104,6 +104,13 @@ class DealAutomation extends BaseModel
     public const TRIGGER_LEAD_ENTRY_RECEIVED = 'lead_entry_received';
 
     /**
+     * "Manual" automations never fire from an event: someone picks a lead or deal and clicks Run
+     * (DealAutomationService::runManual()). Any automation can also be run by hand whatever its own
+     * trigger is; this trigger is for the ones that should ONLY ever run that way.
+     */
+    public const TRIGGER_MANUAL = 'manual';
+
+    /**
      * How a date_based trigger repeats: on the matching month/day every year
      * (birthdays/anniversaries) or only on the exact date, once ever.
      */
@@ -127,6 +134,17 @@ class DealAutomation extends BaseModel
         'entry_channel_uuids' => 'array',
         'entry_channel_include_descendants' => 'boolean',
     ];
+
+    /**
+     * The one order automations are listed in: highest priority first (the order they run in, see
+     * DealAutomationService::getAutomations()), then by name, then id so equal names never swap places.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<static>  $query
+     */
+    public function scopeListOrder($query): void
+    {
+        $query->orderByDesc('priority')->orderBy('name')->orderBy('id');
+    }
 
     /**
      * Get the pipeline associated with the automation.

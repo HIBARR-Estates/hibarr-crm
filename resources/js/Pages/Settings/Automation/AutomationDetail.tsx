@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Button from "@/Components/Redesign/primitives/Button";
 import Badge from "@/Components/Redesign/primitives/Badge";
 import Icon from "@/Components/Redesign/primitives/Icon";
@@ -17,6 +18,7 @@ import { SHOW_FIRED_FOR } from "./config/featureToggles";
 import useAutomationStats from "./hooks/useAutomationStats";
 import useAutomationLogs from "./hooks/useAutomationLogs";
 import { useAutomationWorkspace } from "./context/AutomationWorkspaceContext";
+import RunAutomationModal from "./components/RunAutomationModal";
 
 interface AutomationDetailProps {
     automation: Automation;
@@ -51,8 +53,11 @@ export default function AutomationDetail({ automation, onBack, onEditFlow }: Aut
     const { t } = useTranslation();
     const { td } = useTd();
     const { catalog } = useAutomationWorkspace();
-    const { stats, loading: statsLoading } = useAutomationStats(automation.id);
-    const { runs, loading: logsLoading } = useAutomationLogs({ automationId: automation.id });
+    const [runOpen, setRunOpen] = useState(false);
+    /** Bumped after a manual run so the stats and recent runs below refetch. */
+    const [refreshKey, setRefreshKey] = useState(0);
+    const { stats, loading: statsLoading } = useAutomationStats(automation.id, refreshKey);
+    const { runs, loading: logsLoading } = useAutomationLogs({ automationId: automation.id, refreshKey });
 
     const chart = stats?.runs_last_7_days ?? [];
     const barMax = Math.max(...chart.map((b) => b.value), BAR_MAX_FLOOR);
@@ -116,6 +121,9 @@ export default function AutomationDetail({ automation, onBack, onEditFlow }: Aut
                     </p>
                 </div>
                 <div className="flex gap-2">
+                    <Button variant="ghost" icon={<Icon name="play" size={14} />} onClick={() => setRunOpen(true)}>
+                        {t("app.automation.manualRun.action")}
+                    </Button>
                     <Button variant="primary" icon={<Icon name="edit" size={14} color={T.WHITE} />} onClick={onEditFlow}>
                         {t("app.automation.editFlow")}
                     </Button>
@@ -402,6 +410,12 @@ export default function AutomationDetail({ automation, onBack, onEditFlow }: Aut
                     </div>
                 </div>
             </div>
+
+            <RunAutomationModal
+                automation={runOpen ? automation : null}
+                onClose={() => setRunOpen(false)}
+                onRan={() => setRefreshKey((k) => k + 1)}
+            />
         </div>
     );
 }

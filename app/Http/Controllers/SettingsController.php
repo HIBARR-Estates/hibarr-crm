@@ -53,7 +53,7 @@ class SettingsController extends AccountBaseController
         $this->activeSettingMenu = 'deal_automations';
         $this->employees = User::allEmployees(null, false);
         $this->automations = DealAutomation::with(['pipeline', 'actions.targetStage', 'actions.targetPipeline', 'actions.emailTemplate', 'actions.assigneeUser'])
-            ->orderBy('priority', 'desc')
+            ->listOrder()
             ->get();
 
         return view('company-settings.deal_automations', $this->data);

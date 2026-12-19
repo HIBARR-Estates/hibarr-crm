@@ -8,6 +8,7 @@ import "../redesign.css";
 import "./agent-workspace.css";
 import AgentAccountMenu from "./AgentAccountMenu";
 import AgentWhatsNewButton from "./AgentWhatsNewButton";
+import WhatsNewBanner from "@/Components/WhatsNew/WhatsNewBanner";
 import AgentDock from "./AgentDock";
 import AgentDockSearch from "./AgentDockSearch";
 import AgentSoftphonePill from "./AgentSoftphonePill";
@@ -48,17 +49,25 @@ export default function AgentWorkspaceLayout({ children }: { children: ReactNode
     const [slot, setSlot] = useState<HTMLElement | null>(null);
     const { t } = useTranslation();
     const [top, setTop] = useState<HTMLElement | null>(null);
+    const [banner, setBanner] = useState<HTMLElement | null>(null);
     const [pin, setPin] = useState<HTMLElement | null>(null);
     const [sticky, setSticky] = useState(false);
     const pinned = useMemo(() => ({ slot: pin, setSticky }), [pin]);
-    useChromeBottom(top, slot);
+    useChromeBottom(top, slot, banner);
     useAgentBodyClass();
 
     return (
         <SecondRowSlot.Provider value={slot}>
             <PinnedSlot.Provider value={pinned}>
             <div className={`agent-ws agent-ws--with-tabs${sticky ? " agent-ws--sticky-chrome" : ""}`}>
-                <div className="agent-ws__band" aria-hidden="true" />
+                {/* The What's New strip is flush at the very top, above the navy band. */}
+                <div ref={setBanner}>
+                    <WhatsNewBanner tone="band" />
+                </div>
+                {/* Zero-height anchor: the band starts under the strip, whatever its height. */}
+                <div className="agent-ws__band-anchor">
+                    <div className="agent-ws__band" aria-hidden="true" />
+                </div>
                 <div className="agent-ws__chrome">
                 <header ref={setTop} className="agent-ws__top">
                     <div className="agent-ws__corner">
@@ -85,7 +94,9 @@ export default function AgentWorkspaceLayout({ children }: { children: ReactNode
                 <div ref={setSlot} className="agent-ws__second-row" />
                 <div ref={setPin} className="agent-ws__pin" />
                 </div>
-                <main className="agent-ws__main">{children}</main>
+                <main className="agent-ws__main">
+                    {children}
+                </main>
                 <div className="agent-ws__tabbar">
                     <nav aria-label={t("pages.agent_workspace.dock_label")} className="agent-tabs">
                         <AgentDock active={active} variant="tabs" />
@@ -126,7 +137,11 @@ function Brand({ logo, name }: { logo: string | null; name: string }) {
  * starts right below them. Measured from the top of the page: those flows
  * scroll the page back up when they open.
  */
-function useChromeBottom(top: HTMLElement | null, secondRow: HTMLElement | null): void {
+function useChromeBottom(
+    top: HTMLElement | null,
+    secondRow: HTMLElement | null,
+    banner: HTMLElement | null,
+): void {
     useLayoutEffect(() => {
         if (!top) return;
         const root = document.documentElement;
@@ -139,6 +154,8 @@ function useChromeBottom(top: HTMLElement | null, secondRow: HTMLElement | null)
         measure();
         const observer = new ResizeObserver(measure);
         observer.observe(top);
+        // The strip above the dock comes and goes (closed, opened): the dock moves with it.
+        if (banner) observer.observe(banner);
         if (secondRow) {
             observer.observe(secondRow);
             // Pills come and go with the page; the row's size alone may not change.
@@ -154,7 +171,7 @@ function useChromeBottom(top: HTMLElement | null, secondRow: HTMLElement | null)
             observer.disconnect();
             root.style.removeProperty("--agent-chrome-bottom");
         };
-    }, [top, secondRow]);
+    }, [top, secondRow, banner]);
 }
 
 /**
