@@ -7,6 +7,14 @@ return [
         'unseen_count' => '{{count}} yeni',
     ],
 
+    'banner' => [
+        'label' => 'CRM\'de yeni',
+        'new' => 'Yeni',
+        'cta' => 'Yenilikleri gör',
+        'dismiss' => 'Kapat',
+        'more' => '+{{count}} yeni daha',
+    ],
+
     'page' => [
         'title' => 'Yenilikler',
         'subtitle' => 'CRM\'deki yeni özellikler ve iyileştirmeler, nasıl kullanılacakları ve her biri için rehberli tur.',
@@ -140,6 +148,16 @@ return [
     ],
 
     'entries' => [
+        'whats-new-banner' => [
+            'title' => 'Yeni özellikler için bir şerit',
+            'summary' => 'Yeni özellikler artık sayfanın üstündeki bir şeritte görünür, onları aramanız gerekmez.',
+            'body' => 'Yeni bir şey yayınlandığında sayfanın üstündeki bir şerit sizi bilgilendirir. Nasıl çalıştığını okumak için Yenilikleri gör\'e tıklayın ya da gizlemek için şeridi kapatın. Şeridi kapatmak özelliği okundu olarak işaretlemez; siz açana kadar Yenilikler altında kalır.',
+            'guide' => [
+                '1' => 'Bir özellik yayınlandığında sayfanın üstünde bir şerit görünür.',
+                '2' => 'Ayrıntılarını Yenilikler\'de açmak için Yenilikleri gör\'e tıklayın.',
+                '3' => 'Şeridi gizlemek için kapat düğmesine tıklayın. Özellik Yenilikler altında kalır.',
+            ],
+        ],
         'lead-last-contacted' => [
             'title' => 'Bir potansiyel müşteriyle son iletişimi gör',
             'summary' => 'Potansiyel müşteri sayfasındaki yeni kart, son 30 günün aramalarını, WhatsApp mesajlarını, e-postalarını ve toplantılarını gösterir.',

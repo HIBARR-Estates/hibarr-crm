@@ -655,6 +655,7 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     // What's New — feature announcements, their guides and tour links (crm.whats-new). Open to partner accounts too.
     Route::get('whats-new', [\App\Http\Controllers\WhatsNewController::class, 'index'])->name('whats-new.index');
     Route::post('whats-new/{slug}/opened', [\App\Http\Controllers\WhatsNewController::class, 'opened'])->name('whats-new.opened');
+    Route::post('whats-new/{slug}/banner-dismissed', [\App\Http\Controllers\WhatsNewController::class, 'bannerDismissed'])->name('whats-new.banner-dismissed');
     Route::post('whats-new/{slug}/tour-started', [\App\Http\Controllers\WhatsNewController::class, 'tourStarted'])->name('whats-new.tour-started');
     Route::get('whats-new/tours/{tourId}/target', [\App\Http\Controllers\WhatsNewController::class, 'tourTarget'])->name('whats-new.tour-target');
 

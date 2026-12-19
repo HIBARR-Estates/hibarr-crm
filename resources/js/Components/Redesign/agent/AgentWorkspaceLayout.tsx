@@ -8,6 +8,7 @@ import "../redesign.css";
 import "./agent-workspace.css";
 import AgentAccountMenu from "./AgentAccountMenu";
 import AgentWhatsNewButton from "./AgentWhatsNewButton";
+import WhatsNewBanner from "@/Components/WhatsNew/WhatsNewBanner";
 import AgentDock from "./AgentDock";
 import AgentDockSearch from "./AgentDockSearch";
 import AgentSoftphonePill from "./AgentSoftphonePill";
@@ -85,7 +86,10 @@ export default function AgentWorkspaceLayout({ children }: { children: ReactNode
                 <div ref={setSlot} className="agent-ws__second-row" />
                 <div ref={setPin} className="agent-ws__pin" />
                 </div>
-                <main className="agent-ws__main">{children}</main>
+                <main className="agent-ws__main">
+                    <WhatsNewBanner flush />
+                    {children}
+                </main>
                 <div className="agent-ws__tabbar">
                     <nav aria-label={t("pages.agent_workspace.dock_label")} className="agent-tabs">
                         <AgentDock active={active} variant="tabs" />
