@@ -254,11 +254,16 @@ class CalendarSyncService
             return $cached === 'unknown' ? null : $cached === 'yes';
         }
 
-        $response = $this->olRequest('GET', "/crm/events/zoom/availability/{$crmUserId}", [], 5);
-        $canAutoCreate = $response && $response->successful()
-            ? $response->json('data.canAutoCreate')
-            : null;
-        $available = is_bool($canAutoCreate) ? $canAutoCreate : null;
+        $integrations = $this->userIntegrations($crmUserId);
+        $available = null;
+        if ($integrations !== null) {
+            $zoom = collect($integrations['integrations'] ?? [])
+                ->firstWhere('slug', 'zoom-oauth');
+            $available = ($integrations['zoomCrmMeetingSync'] ?? false) === true
+                && is_array($zoom)
+                && ($zoom['connected'] ?? false) === true
+                && ($zoom['needsReauth'] ?? false) !== true;
+        }
 
         Cache::put(
             self::zoomAvailabilityCacheKey($crmUserId),
@@ -267,6 +272,33 @@ class CalendarSyncService
         );
 
         return $available;
+    }
+
+    /**
+     * The person's connection to each active OL integration
+     * (GET /crm/events/integrations/{crmUserId}): `integrations` is a list of
+     * {slug, name, connected, needsReauth}; `zoomCrmMeetingSync` says whether
+     * OL creates Zoom meetings for CRM meetings. Null when OL could not say.
+     *
+     * @return array{zoomCrmMeetingSync?: bool, integrations?: list<array<string, mixed>>}|null
+     */
+    public function userIntegrations(int $crmUserId): ?array
+    {
+        $response = $this->olRequest('GET', "/crm/events/integrations/{$crmUserId}", [], 5);
+        if (! $response || ! $response->successful()) {
+            if ($response) {
+                Log::warning('CalendarSyncService: OL user integrations returned non-2xx', [
+                    'crmUserId' => $crmUserId,
+                    'status' => $response->status(),
+                ]);
+            }
+
+            return null;
+        }
+
+        $data = $response->json('data');
+
+        return is_array($data) && is_array($data['integrations'] ?? null) ? $data : null;
     }
 
     public static function zoomAvailabilityCacheKey(int $crmUserId): string
