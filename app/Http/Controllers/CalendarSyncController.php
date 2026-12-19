@@ -8,6 +8,7 @@ use App\Services\CalendarSyncService;
 use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class CalendarSyncController extends AccountBaseController
 {
@@ -16,16 +17,27 @@ class CalendarSyncController extends AccountBaseController
      * company)? The meeting form asks so it only requires a pasted Zoom link
      * when the answer is no. `canAutoCreate` is null when OL could not say.
      */
-    public function zoomAvailability(int $userId, CalendarSyncService $syncService): JsonResponse
+    public function zoomAvailability(Request $request, int $userId, CalendarSyncService $syncService): JsonResponse
+    {
+        // Another company's user is a 404: the answer reveals whether that
+        // person has Zoom connected.
+        $this->findCompanyUserOrFail($userId);
+
+        // `fresh=1` (the form after the tab regains focus) skips the cached
+        // answer, so connecting Zoom in another tab shows up at once.
+        return response()->json([
+            'canAutoCreate' => CalendarSyncService::zoomSyncEnabled()
+                ? $syncService->zoomAutoCreateAvailable($userId, $request->boolean('fresh'))
+                : false,
+        ]);
+    }
+
+    protected function findCompanyUserOrFail(int $userId): void
     {
         \App\Models\User::query()
             ->withoutGlobalScope(\App\Scopes\ActiveScope::class)
             ->where('company_id', company()->id)
             ->findOrFail($userId);
-
-        return response()->json([
-            'canAutoCreate' => CalendarSyncService::zoomSyncEnabled() ? $syncService->zoomAutoCreateAvailable($userId) : false,
-        ]);
     }
 
     public function retry(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse

@@ -13,12 +13,18 @@ const ZOOM_AVAILABILITY_URL = (userId: number) =>
 
 const inflight = new Map<number, Promise<boolean | null>>();
 
-function fetchZoomAvailability(userId: number): Promise<boolean | null> {
+function fetchZoomAvailability(
+    userId: number,
+    fresh: boolean,
+): Promise<boolean | null> {
     const pending = inflight.get(userId);
     if (pending) return pending;
 
     const request = axios
-        .get<{ canAutoCreate?: boolean | null }>(ZOOM_AVAILABILITY_URL(userId))
+        .get<{ canAutoCreate?: boolean | null }>(ZOOM_AVAILABILITY_URL(userId), {
+            // After the tab regains focus: skip the server's cached answer.
+            params: fresh ? { fresh: 1 } : undefined,
+        })
         .then(({ data }) =>
             typeof data?.canAutoCreate === "boolean" ? data.canAutoCreate : null,
         )
@@ -94,7 +100,7 @@ export default function useZoomAvailability(
         if (known !== undefined) return;
 
         let cancelled = false;
-        void fetchZoomAvailability(organizerId).then((value) => {
+        void fetchZoomAvailability(organizerId, refresh > 0).then((value) => {
             if (!cancelled) setState(toState(value));
         });
         return () => {

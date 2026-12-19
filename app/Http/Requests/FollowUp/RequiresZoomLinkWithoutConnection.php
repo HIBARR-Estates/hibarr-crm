@@ -32,7 +32,11 @@ trait RequiresZoomLinkWithoutConnection
             return;
         }
 
-        if (app(CalendarSyncService::class)->zoomAutoCreateAvailable($organizerId) === false) {
+        // A cached "no" is confirmed with OL before the save is refused: the
+        // organizer may have connected Zoom since it was cached.
+        $syncService = app(CalendarSyncService::class);
+        if ($syncService->zoomAutoCreateAvailable($organizerId) === false
+            && $syncService->zoomAutoCreateAvailable($organizerId, true) === false) {
             $validator->errors()->add('meeting_link', __('messages.zoomLinkRequiredNotConnected'));
         }
     }

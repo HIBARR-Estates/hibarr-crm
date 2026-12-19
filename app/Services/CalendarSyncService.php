@@ -262,9 +262,13 @@ class CalendarSyncService
      * on the meeting, rather than blocking every Zoom meeting during an
      * outage. Cached briefly, as connecting Zoom takes a minute anyway.
      */
-    public function zoomAutoCreateAvailable(int $crmUserId): ?bool
+    /**
+     * @param  bool  $fresh  Ask OL even if an answer is cached (and cache the
+     *                       new one): used when a cached "no" may be stale.
+     */
+    public function zoomAutoCreateAvailable(int $crmUserId, bool $fresh = false): ?bool
     {
-        $cached = Cache::get(self::zoomAvailabilityCacheKey($crmUserId));
+        $cached = $fresh ? null : Cache::get(self::zoomAvailabilityCacheKey($crmUserId));
         if (is_string($cached)) {
             return $cached === 'unknown' ? null : $cached === 'yes';
         }

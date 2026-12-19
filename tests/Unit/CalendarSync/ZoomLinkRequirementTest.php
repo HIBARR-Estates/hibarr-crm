@@ -162,6 +162,15 @@ class ZoomLinkRequirementTest extends TestCase
         $this->assertCheckedUser(5);
     }
 
+    public function test_a_stale_cached_no_is_confirmed_with_ol_before_refusing(): void
+    {
+        Cache::put(\App\Services\CalendarSyncService::zoomAvailabilityCacheKey(7), 'no', now()->addMinutes(2));
+        $this->fakeOl(true);
+
+        $this->assertSame([], $this->linkErrors(StoreRequest::class, ['location' => 'zoom', 'host_id' => 7]));
+        $this->assertCheckedUser(7);
+    }
+
     public function test_a_pasted_link_is_always_enough(): void
     {
         $this->fakeOl(false);
