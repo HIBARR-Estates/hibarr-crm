@@ -34,19 +34,20 @@ function markClosed(slug: string) {
 const TRACKING_TIMEOUT_MS = 5000;
 
 interface WhatsNewBannerProps {
-    /** No outer margin: the surrounding layout (the agent workspace) already pads its content. */
-    flush?: boolean;
+    /** `band` sits above the agent workspace's navy band: darker navy with a line below. */
+    tone?: "page" | "band";
 }
 
 /**
- * A slim strip at the top of the page that announces the newest What's New
+ * A slim, flush strip (no margins, no rounded corners) at the very top of the page, above
+ * the page's own top bar, that announces the newest What's New
  * entry that is new for the user. "See what's new" opens What's New with that
  * entry's details open; the close button hides the banner for good (saved on
  * the server) without counting the entry as read. One banner at a time; the
  * server picks the entry (WhatsNewService::banner) and is off with
  * crm.whats-new-banner. Hidden on the What's New page itself.
  */
-export default function WhatsNewBanner({ flush = false }: WhatsNewBannerProps) {
+export default function WhatsNewBanner({ tone = "page" }: WhatsNewBannerProps) {
     const { t } = useTranslation();
     const { url: pageUrl } = usePage();
     const summary = useWhatsNewSummary();
@@ -92,7 +93,7 @@ export default function WhatsNewBanner({ flush = false }: WhatsNewBannerProps) {
 
     return (
         <section
-            className={`wn-banner${flush ? " wn-banner--flush" : ""}`}
+            className={`wn-banner${tone === "band" ? " wn-banner--band" : ""}`}
             aria-label={t("whats_new.banner.label")}
         >
             <span className="wn-banner__icon" aria-hidden="true">
