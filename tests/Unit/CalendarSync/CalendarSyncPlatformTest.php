@@ -4,10 +4,30 @@ namespace Tests\Unit\CalendarSync;
 
 use App\Models\DealFollowUp;
 use App\Services\CalendarSyncService;
+use Tests\Concerns\SetsFeatureFlags;
 use Tests\TestCase;
 
 class CalendarSyncPlatformTest extends TestCase
 {
+    use SetsFeatureFlags;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
+    }
+
+    public function test_zoom_stays_on_the_zoho_flow_while_crm_zoom_meeting_sync_is_off(): void
+    {
+        $this->setFeatureFlag('crm.zoom-meeting-sync', false);
+
+        $this->assertSame('zoho', CalendarSyncService::platformFor($this->followUp('zoom', null)));
+        $this->assertSame('zoho', CalendarSyncService::platformFor(
+            $this->followUp('zoom', 'https://us06web.zoom.us/j/81234567890?pwd=abc', '81234567890', 'zoom'),
+        ));
+    }
+
     private function followUp(string $location, ?string $link, ?string $meetingId = null, ?string $provider = null): DealFollowUp
     {
         $followUp = new DealFollowUp();

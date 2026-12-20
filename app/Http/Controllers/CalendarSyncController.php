@@ -8,9 +8,38 @@ use App\Services\CalendarSyncService;
 use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class CalendarSyncController extends AccountBaseController
 {
+    /**
+     * Can OL create the Zoom meeting for this host (someone in the current
+     * company)? The meeting form asks so it only requires a pasted Zoom link
+     * when the answer is no. `canAutoCreate` is null when OL could not say.
+     */
+    public function zoomAvailability(Request $request, int $userId, CalendarSyncService $syncService): JsonResponse
+    {
+        // Another company's user is a 404: the answer reveals whether that
+        // person has Zoom connected.
+        $this->findCompanyUserOrFail($userId);
+
+        // `fresh=1` (the form after the tab regains focus) skips the cached
+        // answer, so connecting Zoom in another tab shows up at once.
+        return response()->json([
+            'canAutoCreate' => CalendarSyncService::zoomSyncEnabled()
+                ? $syncService->zoomAutoCreateAvailable($userId, $request->boolean('fresh'))
+                : false,
+        ]);
+    }
+
+    protected function findCompanyUserOrFail(int $userId): void
+    {
+        \App\Models\User::query()
+            ->withoutGlobalScope(\App\Scopes\ActiveScope::class)
+            ->where('company_id', company()->id)
+            ->findOrFail($userId);
+    }
+
     public function retry(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
     {
         $this->authorizeSyncAccess($followUp);
@@ -26,6 +55,24 @@ class CalendarSyncController extends AccountBaseController
 
         $jobId = $followUp->zoho_calendar_job_id;
         $platform = CalendarSyncService::platformFor($followUp);
+
+        // crm.zoom-meeting-sync off: no new Zoom work, retries included. A
+        // linkless Zoom meeting would retry its old Zoom job by id.
+        // No job id (the first enqueue failed) is refused too, or the meeting
+        // would go out as a plain calendar event without its Zoom link.
+        if ($followUp->location === CalendarSyncService::PLATFORM_ZOOM
+            && ! CalendarSyncService::zoomSyncEnabled()
+            && (trim((string) $followUp->meeting_link) === ''
+                || $followUp->meeting_provider === CalendarSyncService::PLATFORM_ZOOM)) {
+            $hint = trim((string) $followUp->meeting_link) === ''
+                ? ' Paste a Zoom link to sync it.'
+                : ' Ask an admin to turn Zoom meeting sync back on, then retry.';
+
+            return response()->json(
+                Reply::error('Zoom meeting sync is turned off, so this meeting cannot be retried.'.$hint, 'calendar_sync_zoom_off', $this->syncData($followUp)),
+                422
+            );
+        }
 
         // Same handoff as SyncCalendarEventJob: the duty is recorded before
         // OL is asked, and a cancel or delete that lands meanwhile is handed
@@ -268,6 +315,8 @@ class CalendarSyncController extends AccountBaseController
         $joinUrl = $data['joinUrl'] ?? null;
         $zoomMeetingId = $data['externalMeetingId'] ?? null;
 
+        // Not gated on crm.zoom-meeting-sync: a Zoom job the CRM already sent
+        // must still deliver its link, even if the flag was turned off since.
         if (($data['platform'] ?? null) !== CalendarSyncService::PLATFORM_ZOOM
             || ! is_string($joinUrl) || ! self::isSafeJoinUrl($joinUrl)
             || ! is_scalar($zoomMeetingId) || (string) $zoomMeetingId === '') {

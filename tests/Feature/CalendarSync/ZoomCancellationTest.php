@@ -28,6 +28,7 @@ class ZoomCancellationTest extends TestCase
         config()->set('services.ol.api_key', 'ol-test-key');
         config()->set('services.ol.timeout', 5);
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
     }
 
     private function zoomFollowUp(array $overrides = [], bool $withObligation = true): DealFollowUp
@@ -160,6 +161,7 @@ class ZoomCancellationTest extends TestCase
         // after the deleting code loaded its copy.
         Queue::fake();
         $this->setFeatureFlag('integrations.zoho-calendar-sync', true);
+        $this->setFeatureFlag('crm.zoom-meeting-sync', true);
         $followUp = $this->zoomFollowUp();
         $staleCopy = DealFollowUp::query()->find($followUp->id);
         DealFollowUp::query()->whereKey($followUp->id)->update([

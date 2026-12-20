@@ -6,10 +6,12 @@ use App\Models\DealFollowUp;
 use App\Models\User;
 use App\Scopes\ActiveScope;
 use App\Scopes\CompanyScope;
+use App\Support\FeatureFlags;
 use App\Support\MeetingAttendeeResolver;
 use App\Support\UserTimezone;
 use Carbon\Carbon;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -17,6 +19,20 @@ class CalendarSyncService
 {
     public const PLATFORM_ZOHO = 'zoho';
     public const PLATFORM_ZOOM = 'zoom';
+
+    /** Gates creating CRM Zoom meetings through OL (HIB-2168). */
+    public const ZOOM_MEETING_SYNC_FLAG = 'crm.zoom-meeting-sync';
+
+    /**
+     * OL may create a Zoom meeting for a CRM meeting with no pasted link: it
+     * goes through calendar sync, so both flags must be on. Off: a Zoom
+     * meeting needs a pasted link, as before.
+     */
+    public static function zoomSyncEnabled(): bool
+    {
+        return FeatureFlags::enabled('integrations.zoho-calendar-sync')
+            && FeatureFlags::enabled(self::ZOOM_MEETING_SYNC_FLAG);
+    }
 
     /** OL's event uid for a CRM meeting's Zoom meeting: deleting it removes that meeting. */
     public const ZOOM_EVENT_UID_PREFIX = 'zoom:';
@@ -35,7 +51,7 @@ class CalendarSyncService
 
     public static function isZoomManaged(DealFollowUp $followUp): bool
     {
-        if ($followUp->location !== 'zoom') {
+        if ($followUp->location !== 'zoom' || ! self::zoomSyncEnabled()) {
             return false;
         }
 
@@ -239,13 +255,84 @@ class CalendarSyncService
     }
 
     /**
+     * Can OL create the Zoom meeting for this CRM user (the meeting's
+     * organizer)? True when Zoom meeting sync is on in OL and the user has
+     * Zoom connected with the needed permissions. Null when OL could not be
+     * asked: callers then keep the link optional and OL reports the problem
+     * on the meeting, rather than blocking every Zoom meeting during an
+     * outage. Cached briefly, as connecting Zoom takes a minute anyway.
+     */
+    /**
+     * @param  bool  $fresh  Ask OL even if an answer is cached (and cache the
+     *                       new one): used when a cached "no" may be stale.
+     */
+    public function zoomAutoCreateAvailable(int $crmUserId, bool $fresh = false): ?bool
+    {
+        $cached = $fresh ? null : Cache::get(self::zoomAvailabilityCacheKey($crmUserId));
+        if (is_string($cached)) {
+            return $cached === 'unknown' ? null : $cached === 'yes';
+        }
+
+        $integrations = $this->userIntegrations($crmUserId);
+        $available = null;
+        if ($integrations !== null) {
+            $zoom = collect($integrations['integrations'] ?? [])
+                ->firstWhere('slug', 'zoom-oauth');
+            $available = ($integrations['zoomCrmMeetingSync'] ?? false) === true
+                && is_array($zoom)
+                && ($zoom['connected'] ?? false) === true
+                && ($zoom['needsReauth'] ?? false) !== true;
+        }
+
+        Cache::put(
+            self::zoomAvailabilityCacheKey($crmUserId),
+            $available === null ? 'unknown' : ($available ? 'yes' : 'no'),
+            now()->addSeconds($available === null ? 30 : 120),
+        );
+
+        return $available;
+    }
+
+    /**
+     * The person's connection to each active OL integration
+     * (GET /crm/events/integrations/{crmUserId}): `integrations` is a list of
+     * {slug, name, connected, needsReauth}; `zoomCrmMeetingSync` says whether
+     * OL creates Zoom meetings for CRM meetings. Null when OL could not say.
+     *
+     * @return array{zoomCrmMeetingSync?: bool, integrations?: list<array<string, mixed>>}|null
+     */
+    public function userIntegrations(int $crmUserId): ?array
+    {
+        $response = $this->olRequest('GET', "/crm/events/integrations/{$crmUserId}", [], 2);
+        if (! $response || ! $response->successful()) {
+            if ($response) {
+                Log::warning('CalendarSyncService: OL user integrations returned non-2xx', [
+                    'crmUserId' => $crmUserId,
+                    'status' => $response->status(),
+                ]);
+            }
+
+            return null;
+        }
+
+        $data = $response->json('data');
+
+        return is_array($data) && is_array($data['integrations'] ?? null) ? $data : null;
+    }
+
+    public static function zoomAvailabilityCacheKey(int $crmUserId): string
+    {
+        return "calendar-sync:zoom-availability:{$crmUserId}";
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      */
-    private function olRequest(string $method, string $path, array $payload): ?Response
+    private function olRequest(string $method, string $path, array $payload, ?int $timeout = null): ?Response
     {
         $baseUrl = (string) config('services.ol.base_url', '');
         $apiKey = (string) config('services.ol.api_key', '');
-        $timeout = (int) config('services.ol.timeout', 15);
+        $timeout ??= (int) config('services.ol.timeout', 15);
 
         if ($baseUrl === '' || $apiKey === '') {
             Log::error('CalendarSyncService: OL config missing', [

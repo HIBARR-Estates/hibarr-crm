@@ -626,6 +626,12 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
         [\App\Http\Controllers\CalendarSyncController::class, 'status']
     )->name('calendar_sync.status');
 
+    // Meeting form: can OL create the host's Zoom meeting (else paste a link)?
+    Route::get(
+        'meetings/zoom-availability/{userId}',
+        [\App\Http\Controllers\CalendarSyncController::class, 'zoomAvailability']
+    )->name('meetings.zoom_availability')->whereNumber('userId');
+
     // Meeting form "Host's timezone" button — fetched on click only.
     Route::get(
         'meetings/user-timezone/{userId}',

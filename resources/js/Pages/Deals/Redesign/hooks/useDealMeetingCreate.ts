@@ -73,7 +73,6 @@ export default function useDealMeetingCreate(deal: Deal) {
     const [errors, setErrors] = useState<string[]>([]);
     const { setDealFollowUps } = useDealWorkspace();
     const { props } = usePage();
-    const zoomAutoCreate = isZoomAutoCreateEnabled(props.featureFlags);
     const watchCalendarSync = useCalendarSyncCreateWatch();
 
     const { mutate, status } = useApiMutate<
@@ -142,7 +141,10 @@ export default function useDealMeetingCreate(deal: Deal) {
             }
 
             if (
-                requiresPastedMeetingLink(input.platform, zoomAutoCreate) &&
+                requiresPastedMeetingLink(
+                input.platform,
+                isZoomAutoCreateEnabled(props.featureFlags, input.hostId),
+            ) &&
                 !input.meetingLink.trim()
             ) {
                 validationErrors.push(

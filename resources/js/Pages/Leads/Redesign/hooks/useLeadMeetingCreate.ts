@@ -295,7 +295,10 @@ export default function useLeadMeetingCreate(lead: Lead) {
             const validationErrors = validateMeetingForm(input, {
                 hasOwnerOrDeal: Boolean(lead.lead_owner?.id) || Boolean(input.dealId),
                 userEmail: props.auth?.user?.email,
-                zoomAutoCreate: isZoomAutoCreateEnabled(props.featureFlags),
+                zoomAutoCreate: isZoomAutoCreateEnabled(
+                    props.featureFlags,
+                    input.hostId,
+                ),
             });
 
             if (validationErrors.length > 0) {
