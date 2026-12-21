@@ -125,13 +125,25 @@ class CleanupCancelledZoomMeetingJob implements ShouldQueue
 
         $followUp = DealFollowUp::query()->find($this->followUpId);
         if ($followUp && $followUp->status !== 'cancelled' && $followUp->location === 'zoom') {
-            $followUp->updateQuietly([
-                'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING,
-            ]);
             // Use the user who saved the reinstatement (never the host in
             // organizerUserId) so OL can recreate the Zoom meeting under their
-            // own Zoom account.
+            // own Zoom account. When no saving user was recorded, fail visibly
+            // so the UI offers Retry sync instead of dispatching an update-only
+            // job that OL would reject.
             $zoomUserId = $followUp->last_updated_by ? (int) $followUp->last_updated_by : null;
+            if (! $zoomUserId) {
+                $followUp->updateQuietly([
+                    'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED,
+                    'zoho_calendar_sync_error' => 'No Zoom account to recreate this meeting with. Click Retry sync while signed in, or paste a Zoom link.',
+                ]);
+
+                return;
+            }
+
+            $followUp->updateQuietly([
+                'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING,
+                'zoho_calendar_sync_error' => null,
+            ]);
             SyncCalendarEventJob::dispatch($followUp->id, $zoomUserId);
         }
     }

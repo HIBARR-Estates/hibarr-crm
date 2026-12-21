@@ -3,9 +3,10 @@
 namespace Tests\Unit\CalendarSync;
 
 use App\Http\Controllers\CalendarSyncController;
+use App\Models\User;
 use App\Services\CalendarSyncService;
-
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\SetsFeatureFlags;
@@ -13,8 +14,8 @@ use Tests\TestCase;
 
 /**
  * GET meetings/zoom-availability/{userId}: only the signed-in user, the flag-off
- * answer, the JSON shape and `fresh=1`. The signed-in user (7) is stubbed,
- * as these tests run without a database.
+ * answer, the JSON shape and `fresh=1`. Runs without a database using an
+ * in-memory authenticated user so the real controller guard executes.
  */
 class ZoomAvailabilityEndpointTest extends TestCase
 {
@@ -42,24 +43,30 @@ class ZoomAvailabilityEndpointTest extends TestCase
         ]])]);
     }
 
-    private function ask(int $userId, array $query = []): array
+    private function ask(int $userId, array $query = [], ?int $signedInUserId = 7): array
     {
-        $controller = new class extends CalendarSyncController
-        {
-            public function __construct() {}
+        session()->forget('user');
+        if ($signedInUserId !== null) {
+            $user = new User();
+            $user->id = $signedInUserId;
+            Auth::setUser($user);
+        } else {
+            Auth::logout();
+        }
 
-            // The signed-in user is 7.
-            protected function assertSignedInUser(int $userId): void
+        try {
+            $controller = new class extends CalendarSyncController
             {
-                if ($userId !== 7) {
-                    throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
-                }
-            }
-        };
+                public function __construct() {}
+            };
 
-        return $controller
-            ->zoomAvailability(Request::create('/', 'GET', $query), $userId, app(CalendarSyncService::class))
-            ->getData(true);
+            return $controller
+                ->zoomAvailability(Request::create('/', 'GET', $query), $userId, app(CalendarSyncService::class))
+                ->getData(true);
+        } finally {
+            session()->forget('user');
+            Auth::logout();
+        }
     }
 
     public function test_answers_whether_the_users_zoom_can_create_the_meeting(): void
@@ -79,6 +86,20 @@ class ZoomAvailabilityEndpointTest extends TestCase
             $this->fail('Expected a 404 for someone other than the signed-in user.');
         } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
             Http::assertNothingSent();
+        }
+    }
+
+    public function test_unauthenticated_request_is_not_found_and_ol_is_not_asked(): void
+    {
+        $this->fakeOl(true);
+
+        foreach ([7, 0] as $targetUserId) {
+            try {
+                $this->ask($targetUserId, [], null);
+                $this->fail("Expected a 404 for unauthenticated request targeting user {$targetUserId}.");
+            } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
+                Http::assertNothingSent();
+            }
         }
     }
 

@@ -350,4 +350,52 @@ class ZoomOlContractTest extends TestCase
             Schema::dropIfExists('lead_follow_up');
         }
     }
+
+    public function test_cleanup_reinstatement_without_last_updated_by_marks_failed_instead_of_dispatching(): void
+    {
+        $this->createMinimalCalendarSyncTables();
+        Bus::fake();
+
+        try {
+            $followUp = new DealFollowUp();
+            $followUp->forceFill([
+                'added_by' => 9,
+                'host_id' => 9,
+                'last_updated_by' => null,
+                'location' => 'zoom',
+                'meeting_link' => 'https://zoom.us/j/8123',
+                'meeting_id' => '8123',
+                'meeting_provider' => 'zoom',
+                'status' => 'cancelled',
+                'zoho_calendar_job_id' => 'ol-job-old',
+            ]);
+            $followUp->saveQuietly();
+
+            $syncService = Mockery::mock(CalendarSyncService::class);
+            $syncService->shouldReceive('deleteEvent')
+                ->once()
+                ->with('zoom:'.$followUp->id, 9)
+                ->andReturnUsing(function () use ($followUp) {
+                    // Reinstated without a signed-in saver recorded.
+                    DealFollowUp::whereKey($followUp->id)->update([
+                        'status' => 'scheduled',
+                        'last_updated_by' => null,
+                    ]);
+
+                    return true;
+                });
+
+            $job = new CleanupCancelledZoomMeetingJob($followUp->id, 9);
+            $job->handle($syncService);
+
+            Bus::assertNotDispatched(SyncCalendarEventJob::class);
+
+            $followUp->refresh();
+            $this->assertSame(DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED, $followUp->zoho_calendar_sync_status);
+            $this->assertNotEmpty($followUp->zoho_calendar_sync_error);
+        } finally {
+            Schema::dropIfExists('zoom_meeting_obligations');
+            Schema::dropIfExists('lead_follow_up');
+        }
+    }
 }
