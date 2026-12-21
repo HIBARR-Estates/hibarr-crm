@@ -25,8 +25,17 @@ class SyncCalendarEventJob implements ShouldQueue
     public int $tries = 3;
     public int $timeout = 30;
 
-    public function __construct(private readonly int $followUpId)
-    {
+    /**
+     * @param  int|null  $zoomUserId  The user who saved the meeting: a new Zoom
+     *                                meeting is created with their own Zoom
+     *                                account (never the host's). Null when no one
+     *                                was signed in: OL then only updates a Zoom
+     *                                meeting that already exists.
+     */
+    public function __construct(
+        private readonly int $followUpId,
+        private readonly ?int $zoomUserId = null,
+    ) {
     }
 
     public function handle(CalendarSyncService $syncService): void
@@ -66,7 +75,7 @@ class SyncCalendarEventJob implements ShouldQueue
         }
 
         try {
-            $jobId = $syncService->enqueueEvent($followUp, $platform);
+            $jobId = $syncService->enqueueEvent($followUp, $platform, $this->zoomUserId);
 
             if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
                 ZoomMeetingObligations::handOffIfGone($followUp->id);

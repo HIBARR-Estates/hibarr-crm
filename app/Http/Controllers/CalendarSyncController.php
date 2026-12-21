@@ -19,9 +19,10 @@ class CalendarSyncController extends AccountBaseController
      */
     public function zoomAvailability(Request $request, int $userId, CalendarSyncService $syncService): JsonResponse
     {
-        // Another company's user is a 404: the answer reveals whether that
-        // person has Zoom connected.
-        $this->findCompanyUserOrFail($userId);
+        // Only the signed-in user's own Zoom is asked about: it is the account
+        // a meeting they save uses. Anyone else is a 404 (the answer would
+        // reveal whether that person has Zoom connected).
+        $this->assertSignedInUser($userId);
 
         // `fresh=1` (the form after the tab regains focus) skips the cached
         // answer, so connecting Zoom in another tab shows up at once.
@@ -32,12 +33,9 @@ class CalendarSyncController extends AccountBaseController
         ]);
     }
 
-    protected function findCompanyUserOrFail(int $userId): void
+    protected function assertSignedInUser(int $userId): void
     {
-        \App\Models\User::query()
-            ->withoutGlobalScope(\App\Scopes\ActiveScope::class)
-            ->where('company_id', company()->id)
-            ->findOrFail($userId);
+        abort_unless((int) user()?->id === $userId, 404);
     }
 
     public function retry(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse

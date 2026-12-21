@@ -4,7 +4,7 @@ namespace Tests\Unit\CalendarSync;
 
 use App\Http\Controllers\CalendarSyncController;
 use App\Services\CalendarSyncService;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
+
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -12,9 +12,9 @@ use Tests\Concerns\SetsFeatureFlags;
 use Tests\TestCase;
 
 /**
- * GET meetings/zoom-availability/{userId}: company scoping, the flag-off
- * answer, the JSON shape and `fresh=1`. The company lookup is stubbed (users
- * 5 and 7 are in the company), as these tests run without a database.
+ * GET meetings/zoom-availability/{userId}: only the signed-in user, the flag-off
+ * answer, the JSON shape and `fresh=1`. The signed-in user (7) is stubbed,
+ * as these tests run without a database.
  */
 class ZoomAvailabilityEndpointTest extends TestCase
 {
@@ -48,10 +48,11 @@ class ZoomAvailabilityEndpointTest extends TestCase
         {
             public function __construct() {}
 
-            protected function findCompanyUserOrFail(int $userId): void
+            // The signed-in user is 7.
+            protected function assertSignedInUser(int $userId): void
             {
-                if (! in_array($userId, [5, 7], true)) {
-                    throw (new ModelNotFoundException)->setModel(\App\Models\User::class, [$userId]);
+                if ($userId !== 7) {
+                    throw new \Symfony\Component\HttpKernel\Exception\NotFoundHttpException();
                 }
             }
         };
@@ -69,14 +70,14 @@ class ZoomAvailabilityEndpointTest extends TestCase
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/crm/events/integrations/7'));
     }
 
-    public function test_another_companys_user_is_not_found_and_ol_is_not_asked(): void
+    public function test_another_users_zoom_is_not_found_and_ol_is_not_asked(): void
     {
         $this->fakeOl(true);
 
         try {
-            $this->ask(99);
-            $this->fail('Expected a 404 for another company\'s user.');
-        } catch (ModelNotFoundException) {
+            $this->ask(5);
+            $this->fail('Expected a 404 for someone other than the signed-in user.');
+        } catch (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
             Http::assertNothingSent();
         }
     }
