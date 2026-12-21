@@ -13,8 +13,16 @@ use Illuminate\Support\Facades\Log;
  */
 class CalendarSyncDispatcher
 {
-    public function scheduleSync(DealFollowUp|int $followUp): void
+    /**
+     * @param  int|null  $zoomUserId  Whose Zoom account OL creates a new Zoom
+     *                                meeting with: the signed-in user saving
+     *                                the meeting (default), never the host.
+     */
+    public function scheduleSync(DealFollowUp|int $followUp, ?int $zoomUserId = null): void
     {
+        // Captured now, in the request: the job runs after the response.
+        $zoomUserId ??= auth()->id() ? (int) auth()->id() : null;
+
         if (!FeatureFlags::enabled('integrations.zoho-calendar-sync')) {
             return;
         }
@@ -46,6 +54,11 @@ class CalendarSyncDispatcher
 
         // Run after the HTTP response so OL enqueue never blocks the request.
         // Still same PHP process (no queue:work dependency) via afterResponse.
-        SyncCalendarEventJob::dispatch($followUpId)->afterResponse();
+        // Bind Zoom creation authority to Zoom-managed saves only so a
+        // non-Zoom save cannot lend its editor's Zoom account to a later edit.
+        $jobZoomUserId = CalendarSyncService::platformFor($model) === CalendarSyncService::PLATFORM_ZOOM
+            ? $zoomUserId
+            : null;
+        SyncCalendarEventJob::dispatch($followUpId, $jobZoomUserId)->afterResponse();
     }
 }
