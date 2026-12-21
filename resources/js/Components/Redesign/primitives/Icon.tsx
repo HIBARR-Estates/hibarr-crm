@@ -309,6 +309,7 @@ const ICON_PATHS: Record<string, ReactNode> = {
         </>
     ),
     zap: <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />,
+    play: <polygon points="6 3 20 12 6 21 6 3" />,
     bell: (
         <>
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />

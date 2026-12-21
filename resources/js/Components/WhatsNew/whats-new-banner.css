@@ -1,0 +1,203 @@
+/* What's New banner. Colours are the Redesign --dr-* tokens only. */
+
+.wn-banner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-height: 48px;
+    margin: 0;
+    padding: 7px 12px 7px 20px;
+    border-radius: 0;
+    background: var(--dr-navy);
+    color: var(--dr-white);
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+/* On the agent workspace's navy band the strip is darker, with a line below, so it reads against the band. */
+.wn-banner--band {
+    padding-left: 24px;
+    border-bottom: 1px solid var(--dr-navy-line);
+    background: var(--dr-navy-pressed);
+}
+
+.wn-banner__icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: var(--dr-navy-raised-line);
+    color: var(--dr-white);
+}
+
+.wn-banner__body {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.wn-banner__chip {
+    flex: none;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--dr-emerald);
+    color: var(--dr-navy-pressed);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.wn-banner__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.wn-banner__text strong {
+    font-weight: 600;
+}
+
+.wn-banner__summary {
+    color: var(--dr-navy-mid);
+}
+
+.wn-banner__more {
+    flex: none;
+    color: var(--dr-navy-mid);
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.wn-banner__cta {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 8px;
+    background: var(--dr-white);
+    color: var(--dr-navy);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.wn-banner__cta:hover,
+.wn-banner__cta:focus-visible {
+    background: var(--dr-navy-soft);
+    color: var(--dr-navy);
+    text-decoration: none;
+}
+
+.wn-banner__close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dr-navy-mid);
+    cursor: pointer;
+}
+
+.wn-banner__close:hover {
+    background: var(--dr-navy-raised);
+    color: var(--dr-white);
+}
+
+.wn-banner__cta:focus-visible,
+.wn-banner__close:focus-visible {
+    outline: 2px solid var(--dr-white);
+    outline-offset: 2px;
+}
+
+/* A guided tour dims the page: keep the strip out of its way without moving anything. */
+body:has(.product-tour-root) .wn-banner {
+    visibility: hidden;
+}
+
+/* Tablet: only the title, the button and the close button. */
+@media (max-width: 1023px) {
+    .wn-banner__summary,
+    .wn-banner__more {
+        display: none;
+    }
+
+    /* The dock and the page below pad 16 px here, so the strip's text lines up with them. */
+    .wn-banner--band {
+        padding-left: 16px;
+    }
+}
+
+/* Phone: the title and summary wrap, the button is full width and 44 px tall. */
+@media (max-width: 639px) {
+    .wn-banner {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr) 44px;
+        grid-template-areas:
+            "icon body close"
+            "cta cta cta";
+        align-items: start;
+        gap: 10px;
+        padding: 12px 12px 12px 16px;
+    }
+
+    .wn-banner__icon {
+        grid-area: icon;
+    }
+
+    .wn-banner__body {
+        grid-area: body;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .wn-banner__text {
+        white-space: normal;
+        overflow: visible;
+    }
+
+    .wn-banner__summary,
+    .wn-banner__more {
+        display: block;
+    }
+
+    .wn-banner__sep {
+        display: none;
+    }
+
+    .wn-banner__close {
+        grid-area: close;
+        width: 44px;
+        height: 44px;
+        margin: -8px -4px 0 0;
+    }
+
+    .wn-banner__cta {
+        grid-area: cta;
+        justify-content: center;
+        height: 44px;
+    }
+}
+
+@media print {
+    .wn-banner {
+        display: none;
+    }
+}

@@ -13,7 +13,8 @@ import {
     formatMeetingTimeForApi,
     locationForPayload,
     meetingLinkForPayload,
-    requiresManualMeetingLink,
+    isZoomAutoCreateEnabled,
+    requiresPastedMeetingLink,
     requiresMeetingParticipants,
     requiresPhysicalLocationDetail,
 } from "@/Components/Redesign/meeting/meetingFormUtils";
@@ -73,7 +74,12 @@ export default function useLeadMeetingUpdate(lead: Lead) {
                     );
                 }
                 if (
-                    requiresManualMeetingLink(input.platform) &&
+                    requiresPastedMeetingLink(
+                input.platform,
+                isZoomAutoCreateEnabled(props.featureFlags, input.hostId, {
+                    editing: true,
+                }),
+            ) &&
                     !input.meetingLink.trim()
                 ) {
                     validationErrors.push(

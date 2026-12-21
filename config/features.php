@@ -89,6 +89,8 @@ return [
         'crm.custom-fields-cross-model-optimizations',
         'crm.meeting-attendance-confirmation',
         'crm.meeting-host',
+        // OL creates Zoom meetings for CRM meetings with no pasted link; needs integrations.zoho-calendar-sync too (HIB-2168).
+        'crm.zoom-meeting-sync',
         'crm.notification-bypass',
         'crm.user-timezone',
         'crm.personal-dashboard',
@@ -141,6 +143,9 @@ return [
         // What's New: the sidebar entry, its unread count and nav "New" badges, the /account/whats-new
         // page with every announcement and guided tour, and ?tour= links that start a tour on its page.
         'crm.whats-new',
+        // What's New banner: a dismissible strip at the top of every page that announces the newest
+        // feature that is new for the user. Needs crm.whats-new.
+        'crm.whats-new-banner',
     ],
 
     /*
@@ -175,6 +180,7 @@ return [
         'crm.automation-v2' => true,
         'crm.deal-view-redesign' => true,
         'crm.whats-new' => true,
+        'crm.whats-new-banner' => true,
         'crm.leads-table-v2' => true,
         'crm.deals-table-v2' => true,
         'crm.tasks-table-v2' => true,

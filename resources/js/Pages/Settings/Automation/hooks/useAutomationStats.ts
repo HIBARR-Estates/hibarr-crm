@@ -13,8 +13,9 @@ const emptyStats: AutomationStatsSummary = {
 };
 
 /** Fetch against deal-automations.stats — company-wide (no id) for
- * Overview.tsx, or scoped to one automation for AutomationDetail.tsx. */
-export default function useAutomationStats(automationId?: number) {
+ * Overview.tsx, or scoped to one automation for AutomationDetail.tsx.
+ * Bump `refreshKey` to refetch (e.g. after a manual run). */
+export default function useAutomationStats(automationId?: number, refreshKey = 0) {
     const [stats, setStats] = useState<AutomationStatsSummary | null>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export default function useAutomationStats(automationId?: number) {
         return () => {
             cancelled = true;
         };
-    }, [automationId]);
+    }, [automationId, refreshKey]);
 
     return { stats, loading, error };
 }

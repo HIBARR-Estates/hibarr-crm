@@ -91,6 +91,7 @@ class DealFollowUp extends BaseModel
         'last_updated_by',
         'event_id',
         'meeting_id',
+        'meeting_provider',
         'summary_id',
         'zoho_calendar_job_id',
         'zoho_calendar_sync_status',

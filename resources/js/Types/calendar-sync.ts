@@ -9,6 +9,8 @@ export interface CalendarSyncStatusData {
     jobId: string | null;
     syncStatus: CalendarSyncUiStatus | null;
     eventUid: string | null;
+    /** The meeting's current link: set by OL once it created a Zoom meeting. */
+    meetingLink?: string | null;
     error: CalendarSyncError;
 }
 

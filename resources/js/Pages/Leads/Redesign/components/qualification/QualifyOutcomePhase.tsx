@@ -45,6 +45,7 @@ import {
     defaultMeetingStart,
     getMeetingOwner,
     type MeetingFormState,
+    isZoomAutoCreateEnabled,
 } from "@/Components/Redesign/meeting/meetingFormUtils";
 import useLeadMeetingCreate, {
     validateMeetingForm,
@@ -1067,6 +1068,10 @@ function OutcomeDetail({
                 // one contract for "does this lead have an owner to assign to".
                 hasOwnerOrDeal: Boolean(getMeetingOwner(lead)),
                 userEmail,
+                zoomAutoCreate: isZoomAutoCreateEnabled(
+                    pageProps.featureFlags,
+                    meetingInput.hostId,
+                ),
             });
             if (validationErrors.length > 0) {
                 setMeetingErrors(validationErrors);

@@ -10,7 +10,7 @@ import type { WhatsNewSummary } from "@/Types/whats-new";
  * count drops at once, without an Inertia reload. A patch only applies to the
  * props object it was made against, so the next navigation's fresh props win.
  */
-type Patch = Pick<WhatsNewSummary, "unseenCount" | "navBadges">;
+type Patch = Pick<WhatsNewSummary, "unseenCount" | "navBadges" | "banner">;
 
 let local: { base: WhatsNewSummary; patch: Patch } | null = null;
 /** The newest server summary any consumer has rendered with. */
@@ -56,6 +56,7 @@ export function usePublishWhatsNewSummary(): (summary: Patch) => void {
                 patch: {
                     unseenCount: summary.unseenCount,
                     navBadges: summary.navBadges,
+                    banner: summary.banner,
                 },
             };
             listeners.forEach((listener) => listener());
