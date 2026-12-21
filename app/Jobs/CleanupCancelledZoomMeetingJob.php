@@ -128,7 +128,11 @@ class CleanupCancelledZoomMeetingJob implements ShouldQueue
             $followUp->updateQuietly([
                 'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING,
             ]);
-            SyncCalendarEventJob::dispatch($followUp->id);
+            // Use the user who saved the reinstatement (never the host in
+            // organizerUserId) so OL can recreate the Zoom meeting under their
+            // own Zoom account.
+            $zoomUserId = $followUp->last_updated_by ? (int) $followUp->last_updated_by : null;
+            SyncCalendarEventJob::dispatch($followUp->id, $zoomUserId);
         }
     }
 }

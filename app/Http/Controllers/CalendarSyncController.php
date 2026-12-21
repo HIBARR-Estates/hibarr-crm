@@ -35,7 +35,14 @@ class CalendarSyncController extends AccountBaseController
 
     protected function assertSignedInUser(int $userId): void
     {
-        abort_unless((int) user()?->id === $userId, 404);
+        abort_unless($this->signedInUserId() === $userId, 404);
+    }
+
+    protected function signedInUserId(): ?int
+    {
+        $id = user()?->id;
+
+        return $id ? (int) $id : null;
     }
 
     public function retry(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
@@ -81,9 +88,11 @@ class CalendarSyncController extends AccountBaseController
 
         // The OL create/retry calls are made here so the UI can immediately
         // receive the new jobId (or OL's actual error when it's rejected).
+        // When no OL job exists yet, pass the signed-in user so OL can create
+        // the Zoom meeting under their account (same rule as the dispatcher).
         $newJobId = $jobId
             ? $syncService->retryEvent((string) $jobId)
-            : $syncService->enqueueEvent($followUp, $platform);
+            : $syncService->enqueueEvent($followUp, $platform, $this->signedInUserId());
 
         if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
             ZoomMeetingObligations::handOffIfGone($followUp->id);

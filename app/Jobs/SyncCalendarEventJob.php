@@ -26,6 +26,12 @@ class SyncCalendarEventJob implements ShouldQueue
     public int $timeout = 30;
 
     /**
+     * Non-promoted with a default so jobs serialized before this property
+     * existed restore safely with null instead of an uninitialized-property error.
+     */
+    private ?int $zoomUserId = null;
+
+    /**
      * @param  int|null  $zoomUserId  The user who saved the meeting: a new Zoom
      *                                meeting is created with their own Zoom
      *                                account (never the host's). Null when no one
@@ -34,8 +40,9 @@ class SyncCalendarEventJob implements ShouldQueue
      */
     public function __construct(
         private readonly int $followUpId,
-        private readonly ?int $zoomUserId = null,
+        ?int $zoomUserId = null,
     ) {
+        $this->zoomUserId = $zoomUserId;
     }
 
     public function handle(CalendarSyncService $syncService): void
@@ -75,7 +82,7 @@ class SyncCalendarEventJob implements ShouldQueue
         }
 
         try {
-            $jobId = $syncService->enqueueEvent($followUp, $platform, $this->zoomUserId);
+            $jobId = $syncService->enqueueEvent($followUp, $platform, $this->zoomUserId ?? null);
 
             if ($platform === CalendarSyncService::PLATFORM_ZOOM) {
                 ZoomMeetingObligations::handOffIfGone($followUp->id);

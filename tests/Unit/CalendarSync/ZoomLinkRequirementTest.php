@@ -44,34 +44,25 @@ class ZoomLinkRequirementTest extends TestCase
 
     /**
      * Runs the rule with the session/database parts stubbed: the signed-in
-     * user is 8; `hasOlZoom` says whether the meeting being updated already
-     * has OL's Zoom meeting.
+     * user is 8.
      *
      * @param  class-string<StoreRequest|UpdateRequest>  $requestClass
      */
     private function linkErrors(string $requestClass, array $input, array $stubs = []): array
     {
-        $stubs += ['signedIn' => 8, 'hasOlZoom' => false, 'update' => $requestClass === UpdateRequest::class];
+        $stubs += ['signedIn' => 8];
         $request = ($requestClass === StoreRequest::class
             ? new class extends StoreRequest
             {
                 public array $stubs = [];
 
-                protected function updatesExistingMeeting(): bool { return $this->stubs['update']; }
-
                 protected function signedInUserId(): ?int { return $this->stubs['signedIn']; }
-
-                protected function savedMeetingHasOlZoomMeeting(): bool { return $this->stubs['hasOlZoom']; }
             }
             : new class extends UpdateRequest
             {
                 public array $stubs = [];
 
-                protected function updatesExistingMeeting(): bool { return $this->stubs['update']; }
-
                 protected function signedInUserId(): ?int { return $this->stubs['signedIn']; }
-
-                protected function savedMeetingHasOlZoomMeeting(): bool { return $this->stubs['hasOlZoom']; }
             })::create('/', 'POST', $input);
         $request->stubs = $stubs;
         $request->setContainer(app());
@@ -118,19 +109,35 @@ class ZoomLinkRequirementTest extends TestCase
         $this->assertCheckedUser(8);
     }
 
-    public function test_update_of_a_meeting_that_has_its_zoom_meeting_needs_no_check(): void
+    public function test_update_keeping_the_existing_link_needs_no_check(): void
     {
         $this->fakeOl(false);
 
-        $this->assertSame([], $this->linkErrors(UpdateRequest::class, ['location' => 'zoom', 'id' => 3], ['hasOlZoom' => true]));
+        $this->assertSame([], $this->linkErrors(UpdateRequest::class, [
+            'location' => 'zoom',
+            'id' => 3,
+            'meeting_link' => 'https://zoom.us/j/123',
+        ]));
         Http::assertNothingSent();
+    }
+
+    public function test_update_clearing_the_link_checks_the_signed_in_user(): void
+    {
+        $this->fakeOl(false);
+
+        $this->assertNotEmpty($this->linkErrors(UpdateRequest::class, [
+            'location' => 'zoom',
+            'id' => 3,
+            'meeting_link' => '',
+        ]));
+        $this->assertCheckedUser(8);
     }
 
     public function test_a_meeting_id_sent_on_create_is_ignored(): void
     {
         $this->fakeOl(false);
 
-        $this->assertNotEmpty($this->linkErrors(StoreRequest::class, ['location' => 'zoom', 'id' => 3], ['hasOlZoom' => true]));
+        $this->assertNotEmpty($this->linkErrors(StoreRequest::class, ['location' => 'zoom', 'id' => 3]));
         $this->assertCheckedUser(8);
     }
 

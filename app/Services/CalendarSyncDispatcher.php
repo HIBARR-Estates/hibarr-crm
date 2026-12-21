@@ -54,6 +54,11 @@ class CalendarSyncDispatcher
 
         // Run after the HTTP response so OL enqueue never blocks the request.
         // Still same PHP process (no queue:work dependency) via afterResponse.
-        SyncCalendarEventJob::dispatch($followUpId, $zoomUserId)->afterResponse();
+        // Bind Zoom creation authority to Zoom-managed saves only so a
+        // non-Zoom save cannot lend its editor's Zoom account to a later edit.
+        $jobZoomUserId = CalendarSyncService::platformFor($model) === CalendarSyncService::PLATFORM_ZOOM
+            ? $zoomUserId
+            : null;
+        SyncCalendarEventJob::dispatch($followUpId, $jobZoomUserId)->afterResponse();
     }
 }
