@@ -1,4 +1,3 @@
-import { MEETING_HOST_FLAG } from "@/lib/meetingHostFlag";
 import type { DealFollowup, Reminder } from "@/Types/api/deal-followup";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
@@ -189,9 +188,8 @@ export function forgetZoomAvailability(): void {
 }
 
 /**
- * The organizer when a form names no host: the default host the save stores
- * (deal agent / lead owner while crm.meeting-host is on), else the signed-in
- * user. Set by MeetingFormFields.
+ * The signed-in user, whose own Zoom account a new Zoom meeting uses (never
+ * the host's). Set by MeetingFormFields.
  */
 export function setZoomDefaultOrganizer(userId: number | null): void {
     zoomDefaultOrganizerId = userId;
@@ -216,7 +214,8 @@ export function isZoomCalendarSyncOn(featureFlags: unknown): boolean {
  * Whether the CRM can create this meeting's Zoom meeting itself, so a pasted
  * link is optional. It goes through calendar sync, so it follows the same
  * flags the server checks (see isZoomCalendarSyncOn), and needs the
- * organizer (host, else the signed-in user) to have Zoom connected. Until OL
+ * signed-in user (whose Zoom account it uses, never the host's) to have Zoom
+ * connected. Until OL
  * has answered, or when it could not, the link stays optional; the server
  * applies the same rule on save.
  */
@@ -236,19 +235,16 @@ export function isZoomAutoCreateEnabled(
 }
 
 /**
- * Whose Zoom a new meeting uses: the host only while crm.meeting-host is on,
- * as on the server (RequiresZoomLinkWithoutConnection::zoomOrganizerId),
- * else the default organizer.
+ * Whose Zoom account a new meeting uses: always the signed-in user saving it
+ * (set by MeetingFormFields), never the host, as on the server
+ * (RequiresZoomLinkWithoutConnection::zoomOrganizerId). The arguments are
+ * kept for call sites; the host is ignored on purpose.
  */
 export function zoomOrganizerFor(
-    featureFlags: unknown,
-    hostId?: number | null,
+    _featureFlags?: unknown,
+    _hostId?: number | null,
 ): number | null {
-    const hostEnabled =
-        (featureFlags as Record<string, unknown> | null | undefined)?.[
-            MEETING_HOST_FLAG
-        ] === true;
-    return (hostEnabled ? hostId : null) || zoomDefaultOrganizerId;
+    return zoomDefaultOrganizerId;
 }
 
 /**

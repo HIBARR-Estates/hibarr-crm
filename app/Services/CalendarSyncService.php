@@ -103,10 +103,15 @@ class CalendarSyncService
         return $this->lastError;
     }
 
-    public function enqueueEvent(DealFollowUp $followUp, string $platform = self::PLATFORM_ZOHO): ?string
+    public function enqueueEvent(DealFollowUp $followUp, string $platform = self::PLATFORM_ZOHO, ?int $zoomUserId = null): ?string
     {
         $this->lastError = null;
         $payload = $this->buildPayload($followUp);
+        // Zoom: whose own Zoom account creates a new meeting (who saved it).
+        // creatorUserId stays the host, whose calendar gets the event.
+        if ($platform === self::PLATFORM_ZOOM && $zoomUserId) {
+            $payload['zoomUserId'] = $zoomUserId;
+        }
 
         $attendeeEmails = $payload['attendeeEmails'] ?? [];
         Log::info('CalendarSyncService: enqueueing OL calendar event', [
@@ -489,7 +494,7 @@ class CalendarSyncService
             // host's behalf). MeetingAttendeeResolver falls back to added_by
             // when crm.meeting-host is off or the row predates host_id.
             'creatorUserId' => MeetingAttendeeResolver::organizerUserId($followUp),
-            'title' => $followUp->meetingType?->name ?? 'Meeting',
+            'title' => self::eventTitle($followUp),
             'scheduledAt' => $scheduledAt,
             'duration' => (int) ($followUp->duration ?? $followUp->getEffectiveDuration()),
             'description' => (string) ($followUp->remark ?? ''),
@@ -500,6 +505,19 @@ class CalendarSyncService
             'timezone' => $this->resolveMeetingTimezone($followUp),
             'createZohoMeeting' => false,
         ];
+    }
+
+    /**
+     * "<meeting type> with <lead name>", as in the emailed invite
+     * (MeetingIcsBuilder): the Zoho Calendar event and the Zoom meeting.
+     */
+    public static function eventTitle(DealFollowUp $followUp): string
+    {
+        $lead = $followUp->lead ?? $followUp->deal?->contact;
+        $leadName = trim((string) ($followUp->deal?->client_name ?? $lead?->client_name ?? ''));
+        $meetingTypeName = $followUp->meetingType?->name ?: 'Meeting';
+
+        return $leadName !== '' ? "{$meetingTypeName} with {$leadName}" : $meetingTypeName;
     }
 
     /**

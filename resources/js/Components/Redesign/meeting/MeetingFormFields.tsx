@@ -134,30 +134,23 @@ export default function MeetingFormFields({
     const zohoAllowed = canUseZohoMeeting(userEmail);
     const hostFeatureEnabled = useMeetingHostFlag();
     const currentUserId = Number(props.auth?.user?.id) || null;
-    // Who OL creates the Zoom meeting for, as the save stores it: the chosen
-    // host; with no host (crm.meeting-host on) the default host followUpStore
-    // saves, the deal agent / lead owner (DealFollowUp::defaultHostUserId),
-    // else the signed-in user.
-    const zoomDefaultOrganizerId =
-        (hostFeatureEnabled && mustIncludeOwner?.id) || currentUserId;
-    const zoomOrganizerId =
-        (hostFeatureEnabled && form.hostId) || zoomDefaultOrganizerId;
+    // Whose Zoom account OL creates the meeting with: always the signed-in
+    // user saving it, never the host (the server checks the same person).
+    const zoomOrganizerId = currentUserId;
     const zoomCalendarSync = isZoomCalendarSyncOn(props.featureFlags);
-    // Editing: the saved organizer decides (the edit form's host may be a
-    // default, not the saved one), which only the server knows; it checks on
-    // save, so the form doesn't guess.
+    // Editing: a meeting that already has its Zoom meeting keeps it in the
+    // account that made it, which only the server knows; it checks on save.
     const zoomOrganizerKnown = !hostLocked;
     const zoomStatus = useZoomAvailability(
         zoomOrganizerId,
         zoomCalendarSync && form.platform === "zoom" && zoomOrganizerKnown,
     );
     useEffect(() => {
-        setZoomDefaultOrganizer(zoomDefaultOrganizerId);
-    }, [zoomDefaultOrganizerId]);
+        setZoomDefaultOrganizer(currentUserId);
+    }, [currentUserId]);
     // Left empty, the Zoom meeting is created only when the organizer has
     // Zoom connected; otherwise a pasted link is required.
     const zoomAutoCreate = zoomCalendarSync && zoomStatus !== "not-connected";
-    const zoomOrganizerIsSelf = zoomOrganizerId === currentUserId;
     // Zoom connected: OL creates the meeting, so the link field is hidden
     // until the user chooses to paste their own link.
     const [pasteOwnZoomLink, setPasteOwnZoomLink] = useState(false);
@@ -946,9 +939,7 @@ export default function MeetingFormFields({
                                             color: T.TEXT_MUTED,
                                         }}
                                     >
-                                        {zoomOrganizerIsSelf
-                                            ? t("pages.meetings.ui.a_zoom_meeting_will_be_created_in_your_account")
-                                            : t("pages.meetings.ui.a_zoom_meeting_will_be_created_in_the_hosts_account")}
+                                        {t("pages.meetings.ui.a_zoom_meeting_will_be_created_in_your_account")}
                                         {zoomLinkHidden && (
                                             <>
                                                 {" "}
@@ -983,9 +974,7 @@ export default function MeetingFormFields({
                                     className="meeting-form-hint"
                                     style={{ color: T.TEXT_MUTED }}
                                 >
-                                    {zoomOrganizerIsSelf
-                                        ? t("pages.meetings.ui.zoom_not_connected_paste_the_link_you")
-                                        : t("pages.meetings.ui.zoom_not_connected_paste_the_link_host")}
+                                    {t("pages.meetings.ui.zoom_not_connected_paste_the_link_you")}
                                 </p>
                             ) : (
                                 <p className="meeting-form-hint">
