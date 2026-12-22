@@ -46,22 +46,14 @@ export default function LeadDossier({
     const { formatDateTime } = useUserDateTime();
     const { isFieldLoading, handleFieldUpdate } =
         useLeadInfoFieldUpdate(canEdit);
-    const [openSections, setOpenSections] = useState<Set<string>>(
-        () =>
-            new Set(
-                DOSSIER_SECTIONS.filter((section) => section.defaultOpen).map(
-                    (section) => section.id,
-                ),
-            ),
+    // Exclusive accordion: opening one section closes the other. Clicking the
+    // open section collapses it, leaving none open.
+    const [openSectionId, setOpenSectionId] = useState<string | null>(
+        () => DOSSIER_SECTIONS.find((section) => section.defaultOpen)?.id ?? null,
     );
 
     const toggleSection = useCallback((sectionId: string) => {
-        setOpenSections((prev) => {
-            const next = new Set(prev);
-            if (next.has(sectionId)) next.delete(sectionId);
-            else next.add(sectionId);
-            return next;
-        });
+        setOpenSectionId((prev) => (prev === sectionId ? null : sectionId));
     }, []);
 
     const sectionCounts = useMemo(
@@ -123,7 +115,7 @@ export default function LeadDossier({
 
             {DOSSIER_SECTIONS.map((section, index) => {
                 const counts = sectionCounts.find((item) => item.id === section.id);
-                const isOpen = openSections.has(section.id);
+                const isOpen = openSectionId === section.id;
 
                 return (
                     <DossierSection

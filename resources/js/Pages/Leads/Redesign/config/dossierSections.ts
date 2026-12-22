@@ -30,7 +30,10 @@ export interface DossierFieldDef {
 export interface DossierSectionDef {
     id: DossierSectionId;
     title: string;
-    /** Default open on first paint. */
+    /**
+     * Open on first paint. Sections are an exclusive accordion (one open at a
+     * time), so only the first section with this flag starts open.
+     */
     defaultOpen?: boolean;
     /** When false, values are display-only (no click-to-copy). */
     copyable?: boolean;
@@ -62,7 +65,6 @@ export const DOSSIER_SECTIONS: DossierSectionDef[] = [
     {
         id: "engagement",
         title: "Marketing engagement",
-        defaultOpen: true,
         copyable: false,
         fields: [
             { key: "contactScore", label: "Contact score" },
