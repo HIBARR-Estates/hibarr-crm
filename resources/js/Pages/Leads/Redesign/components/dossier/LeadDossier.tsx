@@ -143,7 +143,7 @@ export default function LeadDossier({
                                     key={field.key}
                                     className="v2-dossier-row group"
                                 >
-                                    <span style={{ color: "var(--dr-text-hint)" }}>
+                                    <span style={{ color: "var(--dr-text)" }}>
                                         {td(field.label, { source: "en" })}
                                     </span>
                                     {EditableField ? (
