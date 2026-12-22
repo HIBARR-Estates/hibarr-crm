@@ -2,7 +2,7 @@ import { IModalProps } from "@/Types/common";
 import { Role } from "@/Types";
 import { router } from "@inertiajs/react";
 import { message, Modal, Form, Select } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TeamOutlined } from "@ant-design/icons";
 import { pluralOrSingular } from "@/lib/utils";
 import { useTd } from "@/Hooks/useDynamicTranslation";
@@ -20,10 +20,13 @@ const BulkChangeAgentRole: React.FC<Props> = ({ open, onClose, ids, roles = [] }
     const [roleId, setRoleId] = useState<number | null>(null);
     const [form] = Form.useForm();
 
-    const { run, running, withProgress, describeFailure } = useBulkRunner(
-        route("agents.apply_quick_action"),
-        { resolve: false },
-    );
+    const { run, running, withProgress, describeFailure, forgetUnfinished } =
+        useBulkRunner(route("agents.apply_quick_action"), { resolve: false });
+
+    // A retry skips the agents already done, but only while this dialog stays open.
+    useEffect(() => {
+        if (open) forgetUnfinished();
+    }, [open, forgetUnfinished]);
 
     const handleBulkChangeRole = async () => {
         if (!roleId) {

@@ -290,7 +290,12 @@ export default function TasksWorkspaceModals({
                 fields={bulkUpdateFields}
                 endpoint={route("tasks.apply_quick_action")}
                 entityLabel="task"
-                reloadOnly="kanbanTasks"
+                reloadOnly={[
+                    "tableTasks",
+                    "kanbanTasks",
+                    "taskQuickCounts",
+                    "stats",
+                ]}
             />
 
             <Modal

@@ -31,24 +31,28 @@ trait NotifiesBulkRunOnce
         }
 
         if ($request->boolean('bulk_run_final')) {
-            $this->finishBulkRunNotification($request);
+            $this->finishBulkRunNotification($request, stopped: false);
         }
     }
 
-    protected function finishBulkRunNotification(Request $request): void
+    /** $stopped: the client gave up part-way, so the email must not say the action completed. */
+    protected function finishBulkRunNotification(Request $request, bool $stopped = true): void
     {
         $runId = (string) $request->input('bulk_run_id');
-        $run = $runId === '' ? [] : app(BulkRunBuffer::class)->finish($runId, (int) user()->id);
 
-        if ($run !== []) {
-            $this->sendBulkActionCompleted($run['module'], $run['action'], $run['records']);
+        if ($runId !== '') {
+            app(BulkRunBuffer::class)->finish(
+                $runId,
+                (int) user()->id,
+                fn (array $run) => $this->sendBulkActionCompleted($run['module'], $run['action'], $run['records'], $stopped),
+            );
         }
     }
 
-    private function sendBulkActionCompleted(string $module, string $action, array $records): void
+    private function sendBulkActionCompleted(string $module, string $action, array $records, bool $stopped = false): void
     {
         if (user() && $records !== []) {
-            user()->notify(new BulkActionCompleted($module, $action, count($records), $records));
+            user()->notify(new BulkActionCompleted($module, $action, count($records), $records, $stopped));
         }
     }
 }

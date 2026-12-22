@@ -35,8 +35,8 @@ interface Props {
     filterScope?: BulkFilterScope;
     /** Singular noun for the copy, e.g. "lead" / "deal". */
     entityLabel: string;
-    /** Inertia prop to refresh after a successful update. */
-    reloadOnly: string;
+    /** Inertia props to refresh once rows were updated, also when the run stopped part-way. */
+    reloadOnly: string[];
     /** Receipt for the list view once the update lands. */
     onCompleted?: (summary: BulkActionSummaryData) => void;
     /** Entity-wide caveat for the confirmation step, e.g. locked rows. */
@@ -110,7 +110,7 @@ function fieldIsReady(
 export default function BulkUpdateModal({
     open,
     onClose,
-    target,
+    target: selectedTarget,
     fields,
     endpoint,
     filterScope,
@@ -137,6 +137,10 @@ export default function BulkUpdateModal({
     const modeOf = (field: BulkUpdateFieldDef) =>
         field.modes ? (modeDraft[field.key] ?? field.defaultMode ?? field.modes[0]?.value) : undefined;
     const [confirming, setConfirming] = useState(false);
+    // Reloading the list after a stopped run can drop its "all matching" selection.
+    // Submitting again must still cover that run's rows, not just the loaded page.
+    const [stoppedTarget, setStoppedTarget] = useState<BulkTarget | null>(null);
+    const target = stoppedTarget ?? selectedTarget;
 
     useEffect(() => {
         if (!open) return;
@@ -179,7 +183,9 @@ export default function BulkUpdateModal({
     } = useBulkRunner(endpoint, { filterScope });
 
     useEffect(() => {
-        if (open) forgetUnfinished();
+        if (!open) return;
+        forgetUnfinished();
+        setStoppedTarget(null);
     }, [open, forgetUnfinished]);
 
     const progressLabel = withProgress(t("pages.bulk_actions.updating"));
@@ -304,7 +310,8 @@ export default function BulkUpdateModal({
                 )}`,
                 10,
             );
-            router.reload({ only: [reloadOnly] });
+            setStoppedTarget(target);
+            router.reload({ only: reloadOnly });
             return;
         }
 
@@ -327,7 +334,7 @@ export default function BulkUpdateModal({
         });
 
         onClose(true);
-        router.reload({ only: [reloadOnly] });
+        router.reload({ only: reloadOnly });
     };
 
     const handleClose = () => {

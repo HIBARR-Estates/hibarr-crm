@@ -17,7 +17,7 @@ class BulkRunBuffer
 
     /**
      * Adds a batch's part. False when the caller has to notify by itself: the run was
-     * finished before this batch was, or its contents are locked.
+     * finished before this batch was, or its contents are locked or cannot be stored.
      *
      * @param  callable(array<mixed>): array<mixed>  $merge  gets the contents so far
      */
@@ -30,9 +30,8 @@ class BulkRunBuffer
                 if (Cache::has($key.':finished')) {
                     return false;
                 }
-                Cache::put($key, $merge(Cache::get($key, [])), self::TTL_SECONDS);
 
-                return true;
+                return Cache::put($key, $merge(Cache::get($key, [])), self::TTL_SECONDS);
             });
         } catch (LockTimeoutException) {
             return false;
@@ -40,25 +39,29 @@ class BulkRunBuffer
     }
 
     /**
-     * Ends the run and hands over its contents, once. Also called when a run stops
-     * part-way, possibly while the server is still working on its last batch.
+     * Ends the run and sends its contents, once. Also called when a run stops part-way,
+     * possibly while the server is still working on its last batch. The contents are kept
+     * when $send throws, so finishing the run again retries it.
      *
-     * @return array<mixed>
+     * @param  callable(array<mixed>): void  $send  not called for a run without contents
      */
-    public function finish(string $runId, int $actorId): array
+    public function finish(string $runId, int $actorId, callable $send): void
     {
         $key = $this->key($runId, $actorId);
 
         try {
-            return Cache::lock($key.':lock', 10)->block(5, function () use ($key) {
-                Cache::put($key.':finished', true, self::TTL_SECONDS);
+            // Held while sending: a batch that ends meanwhile then notifies by itself.
+            Cache::lock($key.':lock', 60)->block(5, function () use ($key, $send) {
+                $contents = Cache::get($key, []);
+                if ($contents !== []) {
+                    $send($contents);
+                }
 
-                return Cache::pull($key, []);
+                Cache::put($key.':finished', true, self::TTL_SECONDS);
+                Cache::forget($key);
             });
         } catch (LockTimeoutException) {
             Log::warning('Bulk run notification skipped: run is locked', ['actor_id' => $actorId]);
-
-            return [];
         }
     }
 

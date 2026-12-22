@@ -11,16 +11,19 @@ class BulkActionCompleted extends BaseNotification
     protected int $count;
     protected array $records;
     protected int $sampleLimit = 10;
+    /** The run stopped before it reached every selected record; $records are the ones it did. */
+    protected bool $stopped = false;
 
     /**
      * @param array<int, array{label: string, url?: string|null}> $records
      */
-    public function __construct(string $module, string $actionType, int $count, array $records = [])
+    public function __construct(string $module, string $actionType, int $count, array $records = [], bool $stopped = false)
     {
         $this->module = $module;
         $this->actionType = $actionType;
         $this->count = $count;
         $this->records = $records;
+        $this->stopped = $stopped;
     }
 
     public function via($notifiable): array
@@ -38,13 +41,16 @@ class BulkActionCompleted extends BaseNotification
         $build = parent::build($notifiable);
 
         $url = $this->buildDashboardUrl();
-        $intro = "Your bulk {$actionLabel} action for {$moduleLabel} has completed. Below are the updated records:";
+        $intro = $this->stopped
+            ? "Your bulk {$actionLabel} action for {$moduleLabel} stopped before it was finished. Below are the records it did update:"
+            : "Your bulk {$actionLabel} action for {$moduleLabel} has completed. Below are the updated records:";
+        $outcome = $this->stopped ? 'stopped early' : 'completed';
         $records = $this->getRenderableRecords();
         $sampleRecords = array_slice($records, 0, $this->sampleLimit);
         $actionDescription = $this->getActionDescription($records);
 
         $build
-            ->subject("{$moduleLabel} bulk {$actionLabel} completed - " . config('app.name'))
+            ->subject("{$moduleLabel} bulk {$actionLabel} {$outcome} - " . config('app.name'))
             ->view('mail.bulk-action-completed', [
                 'url' => $url,
                 'actionUrl' => $url,

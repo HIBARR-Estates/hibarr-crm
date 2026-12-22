@@ -7,9 +7,11 @@ use App\Http\Controllers\TaskController;
 use App\Models\Company;
 use App\Models\User;
 use App\Notifications\BulkActionCompleted;
+use App\Services\BulkRunBuffer;
 use App\Services\DealNotificationService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -101,6 +103,42 @@ class BulkRunBatchesTest extends TestCase
         $this->send(TaskController::class, ['action_type' => 'finish_bulk_run', 'bulk_run_id' => 'r']);
 
         $this->assertOneEmailFor(3);
+        $this->assertTrue((fn () => $this->stopped)->call(Notification::sent($this->actor, BulkActionCompleted::class)->first()));
+    }
+
+    public function test_a_run_whose_email_failed_can_be_finished_again(): void
+    {
+        $buffer = app(BulkRunBuffer::class);
+        $buffer->add('r', 1, fn (array $run) => [...$run, 'a']);
+
+        try {
+            $buffer->finish('r', 1, fn () => throw new \RuntimeException('queue down'));
+            $this->fail('The failure must reach the caller.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('queue down', $e->getMessage());
+        }
+
+        $sent = [];
+        $send = function (array $run) use (&$sent) {
+            $sent[] = $run;
+        };
+        $buffer->finish('r', 1, $send);
+        $buffer->finish('r', 1, $send);
+
+        $this->assertSame([['a']], $sent);
+        $this->assertFalse($buffer->add('r', 1, fn (array $run) => $run), 'a finished run takes no more batches');
+    }
+
+    public function test_a_batch_that_cannot_be_stored_is_left_to_the_caller(): void
+    {
+        $lock = Mockery::mock();
+        $lock->shouldReceive('block')->andReturnUsing(fn ($seconds, $callback) => $callback());
+        Cache::shouldReceive('lock')->andReturn($lock);
+        Cache::shouldReceive('has')->andReturn(false);
+        Cache::shouldReceive('get')->andReturn([]);
+        Cache::shouldReceive('put')->once()->andReturn(false);
+
+        $this->assertFalse(app(BulkRunBuffer::class)->add('r', 1, fn () => ['a']));
     }
 
     public function test_a_task_run_is_refused_before_its_first_batch(): void

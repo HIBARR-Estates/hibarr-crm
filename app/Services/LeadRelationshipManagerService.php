@@ -220,15 +220,17 @@ class LeadRelationshipManagerService
     /** Sends the digests of a batched bulk run, once. Also called when a run stops part-way. */
     public function finishBulkRun(string $runId, User $actor): void
     {
-        foreach (app(BulkRunBuffer::class)->finish($runId, (int) $actor->id) as $userId => [$leadAttributes, $count]) {
-            $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
-            // May have been deactivated since the batch ran.
-            if ($user !== null && $user->status === 'active') {
-                // Not read again: the lead may have been deleted since its batch ran.
-                $lead = (new Lead)->setRawAttributes($leadAttributes);
-                $this->notifyDigest($user, $lead, $count, (int) $actor->id);
+        app(BulkRunBuffer::class)->finish($runId, (int) $actor->id, function (array $totals) use ($actor) {
+            foreach ($totals as $userId => [$leadAttributes, $count]) {
+                $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
+                // May have been deactivated since the batch ran.
+                if ($user !== null && $user->status === 'active') {
+                    // Not read again: the lead may have been deleted since its batch ran.
+                    $lead = (new Lead)->setRawAttributes($leadAttributes);
+                    $this->notifyDigest($user, $lead, $count, (int) $actor->id);
+                }
             }
-        }
+        });
     }
 
     /**
