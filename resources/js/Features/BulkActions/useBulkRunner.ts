@@ -100,9 +100,11 @@ export function useBulkRunner(endpoint: string) {
             total: target.count,
         };
         const addSkipped = (rows: SkippedRows = []) =>
-            rows.forEach(({ count, reason }) =>
-                skipped.set(reason, (skipped.get(reason) ?? 0) + count),
-            );
+            rows.forEach(({ count, reason }) => {
+                if (count > 0) {
+                    skipped.set(reason, (skipped.get(reason) ?? 0) + count);
+                }
+            });
 
         let runId: string | null = null;
         setProgress({ processed: 0, total: target.count });
