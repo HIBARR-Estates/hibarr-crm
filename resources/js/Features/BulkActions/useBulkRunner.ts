@@ -4,7 +4,13 @@ import { usePage } from "@inertiajs/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { invalidateOnSuccess } from "@/lib/api/utils";
 import { getCurrentQueryParams } from "@/lib/inertiaQuery";
-import { buildBulkTargetPayload, type BulkTarget } from "./bulkTarget";
+import useTranslation from "@/Hooks/useTranslation";
+import { fmt } from "@/Features/Filters/controls";
+import {
+    buildBulkTargetPayload,
+    type BulkFilterScope,
+    type BulkTarget,
+} from "./bulkTarget";
 
 /**
  * Rows per request. Some bulk fields write several rows per record (audit log,
@@ -30,9 +36,21 @@ export interface BulkRunResult {
     /** Rows in batches that completed, out of `total`. */
     processed: number;
     total: number;
+    /** The server's own message for the last batch. */
+    message?: string;
     /** Set when the run stopped early; earlier batches stay applied. */
     error?: { message?: string };
 }
+
+interface Options {
+    resolve?: boolean;
+    /** Filters of an "all matching" target that the page's URL may not carry. */
+    filterScope?: BulkFilterScope;
+    /** How the endpoint takes the ids of a batch; `row_ids` by default. */
+    rowsPayload?: (ids: number[]) => Record<string, unknown>;
+}
+
+const rowIdsPayload = (ids: number[]) => ({ row_ids: ids.join(",") });
 
 function errorMessage(error: unknown): string | undefined {
     if (axios.isAxiosError(error)) {
@@ -49,13 +67,14 @@ function errorMessage(error: unknown): string | undefined {
  * that stop matching the filters part-way are still reached, and rows the user
  * may not touch are counted as skipped instead of failing a batch.
  *
- * Batching is opt-in: the endpoint must support `resolve_ids`. Without `batched`
- * the whole target goes out in one request.
+ * The endpoint must support the `resolve_ids` and `finish_bulk_run` actions, or the
+ * caller sets `resolve: false` and only ever passes explicit ids.
  */
 export function useBulkRunner(
     endpoint: string,
-    { batched = false }: { batched?: boolean } = {},
+    { resolve = true, filterScope, rowsPayload = rowIdsPayload }: Options = {},
 ) {
+    const { t } = useTranslation();
     const auth = usePage().props.auth as
         | { user?: { company_id?: number | string } }
         | undefined;
@@ -116,31 +135,6 @@ export function useBulkRunner(
 
         setProgress({ processed: 0, total: target.count });
 
-        // The list's filters, without its paging: the action is not about one page.
-        const filters = getCurrentQueryParams();
-        delete filters.page;
-        delete filters.per_page;
-
-        if (!batched) {
-            try {
-                const { summary } = await post({
-                    ...buildBulkTargetPayload(target),
-                    ...filters,
-                    ...action,
-                });
-                result.affected =
-                    summary?.updated ?? summary?.deleted ?? target.count;
-                result.skipped = summary?.skipped ?? [];
-                result.processed = target.count;
-                invalidateOnSuccess(queryClient, endpoint);
-            } catch (error) {
-                result.error = { message: errorMessage(error) };
-            }
-            runningRef.current = false;
-            setProgress(null);
-            return result;
-        }
-
         // The browser sends the batches, so unloading the document (close, refresh, a
         // legacy Blade page) would stop the run. An Inertia visit does not unload it:
         // the run goes on after this component unmounts, and so must the warning.
@@ -149,8 +143,13 @@ export function useBulkRunner(
 
         let runId: string | null = null;
         let ids: number[] = [];
-        // Only "all matching" depends on the filters in the URL.
-        const query = target.mode === "all_matching" ? filters : {};
+        // Only "all matching" depends on the list's filters, and never on its paging.
+        const query: Record<string, unknown> =
+            target.mode === "all_matching"
+                ? { ...getCurrentQueryParams(), ...filterScope }
+                : {};
+        delete query.page;
+        delete query.per_page;
         const key = JSON.stringify([
             query,
             buildBulkTargetPayload(target),
@@ -167,7 +166,7 @@ export function useBulkRunner(
                 addSkipped(unfinished.skipped);
             } else if (
                 target.mode === "ids" &&
-                target.count <= BULK_BATCH_SIZE
+                (!resolve || target.count <= BULK_BATCH_SIZE)
             ) {
                 ids = target.ids;
             } else {
@@ -176,6 +175,7 @@ export function useBulkRunner(
                     ...buildBulkTargetPayload(target),
                     action_type: "resolve_ids",
                     for_action: action.action_type,
+                    for_fields: action.fields,
                 });
                 ids = resolved.ids ?? [];
                 addSkipped([
@@ -192,15 +192,15 @@ export function useBulkRunner(
             // Lets the server send one notification for the run, not one per batch.
             // A resumed run sends its own: the stopped one already notified for the
             // rows it saved, as nobody may ever come back to finish it.
-            if (ids.length > BULK_BATCH_SIZE) {
+            if (resolve && ids.length > BULK_BATCH_SIZE) {
                 runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
             }
 
             for (let start = 0; start < ids.length; start += BULK_BATCH_SIZE) {
                 const batch = ids.slice(start, start + BULK_BATCH_SIZE);
-                const { summary } = await post({
+                const { summary, message } = await post({
                     ...action,
-                    row_ids: batch.join(","),
+                    ...rowsPayload(batch),
                     // The last batch also sends the run's single notification.
                     ...(runId
                         ? {
@@ -212,6 +212,7 @@ export function useBulkRunner(
                 });
                 result.affected +=
                     summary?.updated ?? summary?.deleted ?? batch.length;
+                result.message = message;
                 addSkipped(summary?.skipped);
                 result.processed += batch.length;
                 setProgress({
@@ -232,7 +233,7 @@ export function useBulkRunner(
             }
         }
 
-        if (result.error && runId && "relationship_manager_mode" in action) {
+        if (result.error && runId) {
             // Stopped early, so no last batch went out: notify for the rows already
             // saved. Best effort, as the rows themselves do not depend on it.
             await post({
@@ -254,5 +255,30 @@ export function useBulkRunner(
         unfinishedRef.current = null;
     }, []);
 
-    return { run, running, progress, forgetUnfinished };
+    /** Adds "50 / 400" to a busy label once a run takes more than one batch. */
+    const withProgress = (label: string) =>
+        progress && progress.total > BULK_BATCH_SIZE
+            ? `${label} ${fmt(progress.processed)} / ${fmt(progress.total)}`
+            : label;
+
+    /** Why a run failed and, when earlier batches are saved, how far it got. */
+    const describeFailure = (result: BulkRunResult, fallback: string) => {
+        const detail = result.error?.message || fallback;
+
+        return result.processed === 0
+            ? detail
+            : `${detail} ${t("pages.bulk_actions.stopped_after", {
+                  done: fmt(result.processed),
+                  total: fmt(result.total),
+              })}`;
+    };
+
+    return {
+        run,
+        running,
+        progress,
+        forgetUnfinished,
+        withProgress,
+        describeFailure,
+    };
 }

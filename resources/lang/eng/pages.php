@@ -6825,5 +6825,6 @@ return [
         'updating' => 'Updating…',
         'deleting' => 'Deleting…',
         'keep_page_open' => 'Large updates run in steps. Keep this page open until it finishes.',
+        'stopped_after' => 'Stopped after {{done}} of {{total}}.',
     ],
 ];

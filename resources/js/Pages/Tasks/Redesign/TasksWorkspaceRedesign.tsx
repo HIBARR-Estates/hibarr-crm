@@ -824,6 +824,7 @@ export default function TasksWorkspaceRedesign({
                     }
                 }}
                 bulkUpdateTarget={bulk.bulkUpdateTarget}
+                bulkFilterScope={bulk.bulkFilterScope}
                 bulkUpdateFields={bulk.bulkUpdateFields}
                 taskSettingsOpen={taskSettingsOpen}
                 onCloseTaskSettings={() => setTaskSettingsOpen(false)}

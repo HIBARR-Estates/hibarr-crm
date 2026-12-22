@@ -9,10 +9,8 @@ use App\Notifications\LeadRelationshipManagerAssigned;
 use App\Scopes\ActiveScope;
 use App\Services\Visibility\RecordVisibility;
 use App\Traits\RecordsCrmEvents;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -31,9 +29,6 @@ class LeadRelationshipManagerService
     public const SOURCE_MANUAL = 'manual';
 
     public const SOURCE_AUTOMATION = 'automation';
-
-    /** How long the digest counts of an unfinished batched bulk run are kept. */
-    private const BULK_RUN_TTL_SECONDS = 7200;
 
     /**
      * Make $userId a relationship manager of $lead.
@@ -222,27 +217,10 @@ class LeadRelationshipManagerService
         return ['changed' => $changed, 'skipped' => array_filter($skipped)];
     }
 
-    /**
-     * Sends the digests of a batched bulk run, once. Also called when a run stops
-     * part-way, possibly while the server is still working on its last batch.
-     */
+    /** Sends the digests of a batched bulk run, once. Also called when a run stops part-way. */
     public function finishBulkRun(string $runId, User $actor): void
     {
-        $key = $this->bulkRunKey($runId, (int) $actor->id);
-
-        try {
-            $totals = Cache::lock($key.':lock', 10)->block(5, function () use ($key) {
-                Cache::put($key.':finished', true, self::BULK_RUN_TTL_SECONDS);
-
-                return Cache::pull($key, []);
-            });
-        } catch (LockTimeoutException) {
-            Log::warning('Lead relationship manager bulk digest skipped: run is locked', ['actor_id' => $actor->id]);
-
-            return;
-        }
-
-        foreach ($totals as $userId => [$leadAttributes, $count]) {
+        foreach (app(BulkRunBuffer::class)->finish($runId, (int) $actor->id) as $userId => [$leadAttributes, $count]) {
             $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
             // May have been deactivated since the batch ran.
             if ($user !== null && $user->status === 'active') {
@@ -254,8 +232,7 @@ class LeadRelationshipManagerService
     }
 
     /**
-     * Adds a batch's counts to its run. False when the caller has to send the digest
-     * itself: the run was finished before this batch was, or its counts are locked.
+     * Adds a batch's counts to its run. False when the caller has to send the digest itself.
      *
      * @param  array<int, array{0: Lead, 1: int}>  $added
      */
@@ -265,41 +242,19 @@ class LeadRelationshipManagerService
             return true;
         }
 
-        $key = $this->bulkRunKey($runId, $actorId);
+        return app(BulkRunBuffer::class)->add($runId, $actorId, function (array $totals) use ($added) {
+            foreach ($added as $userId => [$firstLead, $count]) {
+                $totals[$userId] = [
+                    $totals[$userId][0] ?? array_intersect_key(
+                        $firstLead->getAttributes(),
+                        array_flip(['id', 'company_id', 'client_name']),
+                    ),
+                    ($totals[$userId][1] ?? 0) + $count,
+                ];
+            }
 
-        try {
-            return Cache::lock($key.':lock', 10)->block(5, function () use ($key, $added) {
-                if (Cache::has($key.':finished')) {
-                    return false;
-                }
-                $this->addToBulkRun($key, $added);
-
-                return true;
-            });
-        } catch (LockTimeoutException) {
-            return false;
-        }
-    }
-
-    /** @param array<int, array{0: Lead, 1: int}> $added */
-    private function addToBulkRun(string $key, array $added): void
-    {
-        $totals = Cache::get($key, []);
-        foreach ($added as $userId => [$firstLead, $count]) {
-            $totals[$userId] = [
-                $totals[$userId][0] ?? array_intersect_key(
-                    $firstLead->getAttributes(),
-                    array_flip(['id', 'company_id', 'client_name']),
-                ),
-                ($totals[$userId][1] ?? 0) + $count,
-            ];
-        }
-        Cache::put($key, $totals, self::BULK_RUN_TTL_SECONDS);
-    }
-
-    private function bulkRunKey(string $runId, int $actorId): string
-    {
-        return 'lead-rm-bulk-run:'.$actorId.':'.sha1($runId);
+            return $totals;
+        });
     }
 
     private function isEligible(?User $user, Lead $lead): bool

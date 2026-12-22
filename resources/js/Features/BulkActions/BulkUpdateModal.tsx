@@ -18,7 +18,7 @@ import {
     type BulkUpdateFieldDef,
     type BulkUpdateValue as DraftValue,
 } from "./bulkUpdateFields";
-import type { BulkTarget } from "./bulkTarget";
+import type { BulkFilterScope, BulkTarget } from "./bulkTarget";
 import type { BulkActionSummaryData } from "./BulkActionSummary";
 import BulkActionConfirm from "./BulkActionConfirm";
 import { BULK_BATCH_SIZE, useBulkRunner } from "./useBulkRunner";
@@ -31,8 +31,8 @@ interface Props {
     fields: BulkUpdateFieldDef[];
     /** POST endpoint accepting `action_type: "bulk_update"`. */
     endpoint: string;
-    /** Send large selections in batches; the endpoint must support `resolve_ids`. */
-    batched?: boolean;
+    /** Filters of an "all matching" target that the page's URL may not carry. */
+    filterScope?: BulkFilterScope;
     /** Singular noun for the copy, e.g. "lead" / "deal". */
     entityLabel: string;
     /** Inertia prop to refresh after a successful update. */
@@ -113,7 +113,7 @@ export default function BulkUpdateModal({
     target,
     fields,
     endpoint,
-    batched = false,
+    filterScope,
     entityLabel,
     reloadOnly,
     onCompleted,
@@ -174,19 +174,15 @@ export default function BulkUpdateModal({
     const {
         run,
         running: loading,
-        progress,
+        withProgress,
         forgetUnfinished,
-    } = useBulkRunner(endpoint, { batched });
+    } = useBulkRunner(endpoint, { filterScope });
 
     useEffect(() => {
         if (open) forgetUnfinished();
     }, [open, forgetUnfinished]);
 
-    const progressLabel = `${t("pages.bulk_actions.updating")}${
-        batched && progress && progress.total > BULK_BATCH_SIZE
-            ? ` ${fmt(progress.processed)} / ${fmt(progress.total)}`
-            : ""
-    }`;
+    const progressLabel = withProgress(t("pages.bulk_actions.updating"));
     const countPhrase = `${fmt(target.count)} ${
         target.count === 1 ? entityLabel : `${entityLabel}s`
     }`;
@@ -267,13 +263,13 @@ export default function BulkUpdateModal({
 
         if (actionNote) notes.push(actionNote);
 
-        if (batched && target.count > BULK_BATCH_SIZE) {
+        if (target.count > BULK_BATCH_SIZE) {
             notes.push(t("pages.bulk_actions.keep_page_open"));
         }
 
         return notes;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pendingFields, modeDraft, target.mode, target.count, entityLabel, actionNote, batched, td, t]);
+    }, [pendingFields, modeDraft, target.mode, target.count, entityLabel, actionNote, td, t]);
 
     const handleSubmit = () => {
         if (!buildPayload()) return;

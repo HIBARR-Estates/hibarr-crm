@@ -113,7 +113,6 @@ const BulkDealActionSelector: React.FC<Props> = ({
                     target={target}
                     fields={updateFields}
                     endpoint={route("deals.apply_quick_action")}
-                    batched
                     entityLabel="deal"
                     reloadOnly="deals"
                     onCompleted={onCompleted}
@@ -129,6 +128,7 @@ const BulkDealActionSelector: React.FC<Props> = ({
                     target={target}
                     onClose={onClose}
                     open={action === "delete"}
+                    onCompleted={onCompleted}
                 />
             ) : null}
 

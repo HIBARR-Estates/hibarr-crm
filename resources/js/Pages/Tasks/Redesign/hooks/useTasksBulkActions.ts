@@ -1,16 +1,21 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { message } from "antd";
 import { router } from "@inertiajs/react";
-import { useApiMutate } from "@/lib/api/client";
-import type { ApiResponse } from "@/lib/api/types";
-import { isLoading } from "@/lib/utils";
+import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
+import {
+    BULK_BATCH_SIZE,
+    useBulkRunner,
+} from "@/Features/BulkActions/useBulkRunner";
 import type { Task } from "@/Types/Task";
 import type { TaskboardColumn } from "@/Features/Dashboard/Components/TaskStatusDropdownPill";
 import { createTaskBulkUpdateFields } from "../config/taskBulkUpdateFields";
 import {
     buildBulkFilterScope,
-    buildBulkTargetPayload,
     type BulkTarget,
 } from "@/Features/BulkActions/bulkTarget";
+
+const PROGRESS_KEY = "tasks-bulk-progress";
 
 interface UserOption {
     id: number;
@@ -58,6 +63,8 @@ export default function useTasksBulkActions({
     patchTasks,
     clearSelection,
 }: UseTasksBulkActionsArgs) {
+    const { t } = useTranslation();
+    const { td } = useTd();
     const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
     const [bulkUpdateOpen, setBulkUpdateOpen] = useState(false);
 
@@ -66,18 +73,32 @@ export default function useTasksBulkActions({
         [filters],
     );
 
-    const { mutate: applyBulkAction, status: bulkStatus } = useApiMutate<
-        {
-            row_ids?: string;
-            select_all_matching?: boolean;
-            action_type: string;
-            status?: number;
-            user_id?: number[];
-        },
-        unknown,
-        ApiResponse<unknown>
-    >(route("tasks.apply_quick_action"), "POST");
-    const bulkBusy = isLoading({ status: bulkStatus });
+    const { run, running, progress, withProgress, describeFailure, forgetUnfinished } =
+        useBulkRunner(route("tasks.apply_quick_action"), {
+            filterScope: bulkFilterScope,
+        });
+
+    // Another selection is another run, not the rest of a stopped one.
+    useEffect(forgetUnfinished, [selected, selectAllMatching, forgetUnfinished]);
+
+    const [busyLabel, setBusyLabel] = useState("");
+    const progressText =
+        progress && progress.total > BULK_BATCH_SIZE
+            ? withProgress(busyLabel)
+            : null;
+    useEffect(() => {
+        if (progressText === null) return;
+        message.open({
+            key: PROGRESS_KEY,
+            type: "loading",
+            content: progressText,
+            duration: 0,
+        });
+    }, [progressText]);
+    useEffect(() => {
+        if (!running) return;
+        return () => message.destroy(PROGRESS_KEY);
+    }, [running]);
 
     const bulkUpdateFields = useMemo(
         () => createTaskBulkUpdateFields({ columns, categories, users }),
@@ -95,109 +116,95 @@ export default function useTasksBulkActions({
             only: ["tableTasks", "kanbanTasks", "taskQuickCounts", "stats"],
         });
 
+    const applyBulkAction = async (
+        action: Record<string, unknown> & { action_type: string },
+        label: string,
+        patchSelected: (prev: Task[]) => Task[],
+    ) => {
+        setBusyLabel(label);
+        const result = await run(target, action);
+        if (!result) return;
+        setConfirmBulkDelete(false);
+
+        if (result.error) {
+            message.error(
+                describeFailure(
+                    result,
+                    td("Failed to update tasks", { source: "en" }),
+                ),
+                10,
+            );
+            // Earlier batches are saved; the selection stays for another try.
+            if (result.processed > 0) reloadTaskList();
+            return;
+        }
+
+        if (result.message) message.success(result.message);
+        if (selectAllMatching) reloadTaskList();
+        else patchTasks(patchSelected);
+        clearSelection();
+    };
+
     const bulkSetStatus = (column: TaskboardColumn) =>
         applyBulkAction(
-            {
-                ...buildBulkTargetPayload(target, bulkFilterScope),
-                action_type: "change-status",
-                status: column.id,
-            },
-            {
-                onSuccess: () => {
-                    if (selectAllMatching) {
-                        reloadTaskList();
-                        clearSelection();
-                        return;
-                    }
-                    patchTasks((prev) =>
-                        prev.map((task) =>
-                            selected.has(task.id)
-                                ? {
-                                      ...task,
-                                      status: column.slug,
-                                      board_column_id: column.id,
-                                      board_column: {
-                                          id: column.id,
-                                          column_name: column.column_name,
-                                          slug: column.slug,
-                                          label_color: column.label_color,
-                                      },
-                                      completed_on:
-                                          column.slug === "done"
-                                              ? new Date()
-                                                    .toISOString()
-                                                    .slice(0, 10)
-                                              : undefined,
-                                  }
-                                : task,
-                        ),
-                    );
-                    clearSelection();
-                },
-            },
+            { action_type: "change-status", status: column.id },
+            t("pages.bulk_actions.updating"),
+            (prev) =>
+                prev.map((task) =>
+                    selected.has(task.id)
+                        ? {
+                              ...task,
+                              status: column.slug,
+                              board_column_id: column.id,
+                              board_column: {
+                                  id: column.id,
+                                  column_name: column.column_name,
+                                  slug: column.slug,
+                                  label_color: column.label_color,
+                              },
+                              completed_on:
+                                  column.slug === "done"
+                                      ? new Date().toISOString().slice(0, 10)
+                                      : undefined,
+                          }
+                        : task,
+                ),
         );
 
     const bulkReassign = (assigneeId: number) => {
         const assignee = users.find((user) => user.id === assigneeId);
-        applyBulkAction(
-            {
-                ...buildBulkTargetPayload(target, bulkFilterScope),
-                action_type: "change-assignee",
-                user_id: [assigneeId],
-            },
-            {
-                onSuccess: () => {
-                    if (selectAllMatching) {
-                        reloadTaskList();
-                        clearSelection();
-                        return;
-                    }
-                    patchTasks((prev) =>
-                        prev.map((task) =>
-                            selected.has(task.id)
-                                ? {
-                                      ...task,
-                                      users: assignee
-                                          ? [
-                                                {
-                                                    id: assignee.id,
-                                                    name: assignee.name,
-                                                    image: assignee.image,
-                                                },
-                                            ]
-                                          : [],
-                                  }
-                                : task,
-                        ),
-                    );
-                    clearSelection();
-                },
-            },
+        return applyBulkAction(
+            { action_type: "change-assignee", user_id: [assigneeId] },
+            t("pages.bulk_actions.updating"),
+            (prev) =>
+                prev.map((task) =>
+                    selected.has(task.id)
+                        ? {
+                              ...task,
+                              users: assignee
+                                  ? [
+                                        {
+                                            id: assignee.id,
+                                            name: assignee.name,
+                                            image: assignee.image,
+                                        },
+                                    ]
+                                  : [],
+                          }
+                        : task,
+                ),
         );
     };
 
     const bulkDelete = () =>
         applyBulkAction(
-            { ...buildBulkTargetPayload(target, bulkFilterScope), action_type: "delete" },
-            {
-                onSuccess: () => {
-                    if (selectAllMatching) {
-                        reloadTaskList();
-                        setConfirmBulkDelete(false);
-                        clearSelection();
-                        return;
-                    }
-                    patchTasks((prev) =>
-                        prev.filter((task) => !selected.has(task.id)),
-                    );
-                    setConfirmBulkDelete(false);
-                    clearSelection();
-                },
-            },
+            { action_type: "delete" },
+            t("pages.bulk_actions.deleting"),
+            (prev) => prev.filter((task) => !selected.has(task.id)),
         );
 
     return {
-        bulkBusy,
+        bulkBusy: running,
         bulkSetStatus,
         bulkReassign,
         bulkDelete,
@@ -207,5 +214,6 @@ export default function useTasksBulkActions({
         setBulkUpdateOpen,
         bulkUpdateFields,
         bulkUpdateTarget,
+        bulkFilterScope,
     };
 }

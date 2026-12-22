@@ -1,0 +1,187 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\DealController;
+use App\Http\Controllers\TaskController;
+use App\Models\Company;
+use App\Models\User;
+use App\Notifications\BulkActionCompleted;
+use App\Services\DealNotificationService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
+use Mockery;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\Concerns\BuildsVisibilitySchema;
+use Tests\TestCase;
+
+/** Task and deal bulk actions over 200 records, sent the way useBulkRunner sends them. */
+class BulkRunBatchesTest extends TestCase
+{
+    use BuildsVisibilitySchema;
+
+    private User $actor;
+
+    /** @var array<string, string> */
+    private array $permissions = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->buildVisibilitySchema();
+        Schema::table('tasks', function (Blueprint $table) {
+            $table->string('priority')->nullable();
+            $table->unsignedInteger('project_id')->nullable();
+            $table->timestamps();
+        });
+        Schema::table('users', fn (Blueprint $table) => $table->string('image')->nullable());
+        Schema::table('deals', fn (Blueprint $table) => $table->boolean('is_locked')->default(false));
+        Schema::create('projects', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('project_admin')->nullable();
+            $table->softDeletes();
+        });
+        Schema::create('custom_fields_data', function (Blueprint $table) {
+            $table->increments('id');
+            $table->string('model');
+            $table->unsignedInteger('model_id');
+        });
+        Notification::fake();
+
+        DB::table('users')->insert(['id' => 1, 'company_id' => 1, 'name' => 'U1', 'status' => 'active']);
+        foreach (array_chunk(range(1, 450), 100) as $ids) {
+            DB::table('tasks')->insert(array_map(fn ($id) => ['id' => $id, 'company_id' => 1, 'added_by' => 1, 'heading' => "T{$id}", 'priority' => 'low'], $ids));
+            DB::table('deals')->insert(array_map(fn ($id) => ['id' => $id, 'company_id' => 1, 'name' => "D{$id}", 'is_locked' => $id === 7], $ids));
+        }
+
+        $this->actor = Mockery::mock(User::class)->makePartial();
+        $this->actor->id = 1;
+        $this->actor->shouldReceive('permission')->andReturnUsing(fn ($name) => $this->permissions[$name] ?? 'all');
+        session(['user' => $this->actor, 'user_roles' => ['admin'], 'company' => Company::find(1)]);
+    }
+
+    protected function tearDown(): void
+    {
+        Mockery::close();
+        Schema::dropIfExists('projects');
+        Schema::dropIfExists('custom_fields_data');
+        $this->dropVisibilitySchema();
+        parent::tearDown();
+    }
+
+    public function test_a_task_run_reaches_every_task_and_sends_one_email(): void
+    {
+        $action = ['action_type' => 'bulk_update', 'fields' => ['priority'], 'priority' => 'high'];
+
+        $this->runInBatches(TaskController::class, $action, range(1, 450));
+
+        $this->assertSame(450, DB::table('tasks')->where('priority', 'high')->count());
+        $this->assertOneEmailFor(450);
+    }
+
+    public function test_task_reassignment_reaches_every_task(): void
+    {
+        $this->runInBatches(TaskController::class, ['action_type' => 'change-assignee', 'user_id' => [1]], range(1, 450));
+
+        $this->assertSame(450, DB::table('task_users')->where('user_id', 1)->distinct()->count('task_id'));
+    }
+
+    public function test_a_stopped_task_run_sends_its_email_for_what_was_done(): void
+    {
+        $this->send(TaskController::class, ['action_type' => 'delete', 'row_ids' => '1,2,3', 'bulk_run_id' => 'r']);
+        Notification::assertNothingSent();
+
+        $this->send(TaskController::class, ['action_type' => 'finish_bulk_run', 'bulk_run_id' => 'r']);
+        $this->send(TaskController::class, ['action_type' => 'finish_bulk_run', 'bulk_run_id' => 'r']);
+
+        $this->assertOneEmailFor(3);
+    }
+
+    public function test_a_task_run_is_refused_before_its_first_batch(): void
+    {
+        $this->permissions = ['delete_tasks' => 'owned', 'edit_tasks' => 'owned', 'change_status' => 'owned'];
+
+        foreach ([['delete', []], ['change-assignee', []], ['change-status', []], ['bulk_update', ['status']], ['bulk_update', ['priority']]] as [$action, $fields]) {
+            $this->assertRefused(TaskController::class, $action, $fields);
+        }
+
+        // Changing the status alone does not need edit_tasks.
+        $this->permissions['change_status'] = 'all';
+        $response = $this->send(TaskController::class, ['action_type' => 'resolve_ids', 'for_action' => 'bulk_update', 'for_fields' => ['status'], 'row_ids' => '1,2']);
+        $this->assertSame([1, 2], $response['ids']);
+    }
+
+    public function test_a_deal_delete_run_skips_locked_deals_and_sends_one_email(): void
+    {
+        $this->mock(DealNotificationService::class)->shouldReceive('notifyDealDeleted')->times(449);
+
+        $responses = $this->runInBatches(DealController::class, ['action_type' => 'delete'], range(1, 450));
+
+        $this->assertSame([7], DB::table('deals')->pluck('id')->all());
+        $this->assertSame(449, array_sum(array_map(fn ($r) => $r['summary']['deleted'], $responses)));
+        $this->assertSame(1, array_sum(array_map(fn ($r) => $r['summary']['skipped'][0]['count'], $responses)));
+        $this->assertOneEmailFor(449);
+    }
+
+    public function test_a_deal_delete_run_needs_the_delete_permission(): void
+    {
+        $this->permissions = ['delete_deals' => 'owned'];
+
+        $this->assertRefused(DealController::class, 'delete');
+    }
+
+    private function runInBatches(string $controller, array $action, array $ids): array
+    {
+        $resolved = $this->send($controller, [
+            'action_type' => 'resolve_ids',
+            'for_action' => $action['action_type'],
+            'for_fields' => $action['fields'] ?? null,
+            'row_ids' => implode(',', $ids),
+        ]);
+        $this->assertSame($ids, $resolved['ids']);
+
+        $batches = array_chunk($resolved['ids'], 50);
+        $responses = [];
+        foreach ($batches as $i => $batch) {
+            $responses[] = $response = $this->send($controller, $action + [
+                'row_ids' => implode(',', $batch),
+                'bulk_run_id' => 'run',
+                'bulk_run_final' => $i === count($batches) - 1,
+            ]);
+            $this->assertSame('success', $response['status']);
+        }
+
+        return $responses;
+    }
+
+    private function send(string $controller, array $data): array
+    {
+        $request = Request::create('/apply-quick-action', 'POST', $data, server: ['HTTP_ACCEPT' => 'application/json']);
+        $this->app->instance('request', $request);
+
+        return app($controller)->applyQuickAction($request);
+    }
+
+    private function assertRefused(string $controller, string $action, array $fields = []): void
+    {
+        try {
+            $this->send($controller, ['action_type' => 'resolve_ids', 'for_action' => $action, 'for_fields' => $fields, 'row_ids' => '1,2']);
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+
+            return;
+        }
+        $this->fail("Expected a 403 for {$action}.");
+    }
+
+    private function assertOneEmailFor(int $count): void
+    {
+        $sent = Notification::sent($this->actor, BulkActionCompleted::class);
+        $this->assertCount(1, $sent);
+        $this->assertSame($count, (fn () => $this->count)->call($sent->first()));
+    }
+}

@@ -6751,5 +6751,6 @@ return [
         'updating' => 'Wird aktualisiert…',
         'deleting' => 'Wird gelöscht…',
         'keep_page_open' => 'Große Aktualisierungen laufen in Schritten. Lassen Sie diese Seite geöffnet, bis der Vorgang abgeschlossen ist.',
+        'stopped_after' => 'Nach {{done}} von {{total}} angehalten.',
     ],
 ];

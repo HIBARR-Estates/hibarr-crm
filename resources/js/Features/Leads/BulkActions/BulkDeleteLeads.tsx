@@ -23,7 +23,6 @@ const BulkDeleteLeads: React.FC<Props> = ({ open, onClose, target, onCompleted }
     const { t } = useTranslation();
     const { run, running: loading, progress } = useBulkRunner(
         route("lead-contact.apply_quick_action"),
-        { batched: true },
     );
 
     const handleBulkDelete = async () => {
