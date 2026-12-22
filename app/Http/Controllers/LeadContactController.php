@@ -1819,10 +1819,24 @@ class LeadContactController extends AccountBaseController
     public function applyQuickAction(Request $request)
     {
         $actionType = $request->action_type ?? 'delete';
-        $permissionName = $actionType === 'delete' ? 'delete_lead' : 'edit_lead';
+        // `resolve_ids` is the first step of a batched run: which leads it covers. Fixed
+        // once, because the batches themselves can change which leads match the filters.
+        // `for_action` names the action that follows, so the right permission is checked.
+        $permissionAction = $actionType === 'resolve_ids' ? $request->input('for_action') : $actionType;
+        $permissionName = $permissionAction === 'delete' ? 'delete_lead' : 'edit_lead';
 
         if (user()->permission($permissionName) === 'none') {
             return Reply::error(__('messages.permissionDenied'));
+        }
+
+        // End of a run the client split into batches: send what was held back until now.
+        if ($actionType === 'finish_bulk_run') {
+            if ($request->filled('bulk_run_id')) {
+                app(\App\Services\LeadRelationshipManagerService::class)
+                    ->finishBulkRun((string) $request->input('bulk_run_id'), user());
+            }
+
+            return Reply::success(__('messages.updateSuccess'));
         }
 
         [$rowIds, $skipped] = $this->resolveBulkLeadIds($request, $permissionName);
@@ -1836,6 +1850,9 @@ class LeadContactController extends AccountBaseController
         }
 
         switch ($actionType) {
+            case 'resolve_ids':
+                return Reply::successWithData('', ['ids' => $rowIds, 'skipped_count' => $skipped]);
+
             case 'bulk_update':
                 $fields = $request->input('fields', []);
                 if (! is_array($fields) || $fields === []) {
@@ -2123,6 +2140,7 @@ class LeadContactController extends AccountBaseController
                         $this->bulkRelationshipManagerIds($request),
                         (string) $request->input('relationship_manager_mode', 'add'),
                         user(),
+                        runId: $request->filled('bulk_run_id') ? (string) $request->input('bulk_run_id') : null,
                     );
                     $this->bulkRelationshipManagerSkips = $result['skipped'];
                     break;

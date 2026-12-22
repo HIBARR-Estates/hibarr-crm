@@ -9,7 +9,9 @@ use App\Notifications\LeadRelationshipManagerAssigned;
 use App\Scopes\ActiveScope;
 use App\Services\Visibility\RecordVisibility;
 use App\Traits\RecordsCrmEvents;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -28,6 +30,9 @@ class LeadRelationshipManagerService
     public const SOURCE_MANUAL = 'manual';
 
     public const SOURCE_AUTOMATION = 'automation';
+
+    /** How long the digest counts of an unfinished batched bulk run are kept. */
+    private const BULK_RUN_TTL_SECONDS = 7200;
 
     /**
      * Make $userId a relationship manager of $lead.
@@ -53,9 +58,7 @@ class LeadRelationshipManagerService
         }
 
         $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
-        if ($user === null
-            || $user->status !== 'active'
-            || (int) $user->company_id !== (int) $lead->company_id) {
+        if (! $this->isEligible($user, $lead)) {
             return null;
         }
 
@@ -67,21 +70,27 @@ class LeadRelationshipManagerService
             return $existing;
         }
 
-        $row = DB::transaction(function () use ($lead, $userId, $source, $canSeeCommission, $assignedBy) {
-            return LeadRelationshipManager::create([
-                'company_id' => $lead->company_id,
-                'lead_id' => $lead->id,
-                'user_id' => $userId,
-                'assigned_by' => $assignedBy,
-                'source' => $source,
-                'can_see_commission' => $canSeeCommission,
-            ]);
-        });
-
-        $this->recordTimeline('lead_relationship_manager_added', $lead, $user, $assignedBy);
+        $row = $this->createRow($lead, $user, $source, $canSeeCommission, $assignedBy);
         if ($notify) {
             $this->notify($user, $lead, LeadRelationshipManagerAssigned::EVENT_ASSIGNED, $assignedBy);
         }
+
+        return $row;
+    }
+
+    /** Writes the row and its timeline event. The caller has already made every eligibility check. */
+    private function createRow(Lead $lead, User $user, string $source, bool $canSeeCommission, ?int $assignedBy): LeadRelationshipManager
+    {
+        $row = LeadRelationshipManager::create([
+            'company_id' => $lead->company_id,
+            'lead_id' => $lead->id,
+            'user_id' => $user->id,
+            'assigned_by' => $assignedBy,
+            'source' => $source,
+            'can_see_commission' => $canSeeCommission,
+        ]);
+
+        $this->recordTimeline('lead_relationship_manager_added', $lead, $user, $assignedBy);
 
         return $row;
     }
@@ -123,23 +132,29 @@ class LeadRelationshipManagerService
     /**
      * Bulk add / remove / replace RMs across leads (the leads list's Bulk update).
      *
-     * Always per lead through assign()/remove(), so every change is audited and
-     * timeline-logged and every refusal (owner, inactive, other company) holds. Each
-     * added RM gets ONE digest notification, not one per lead.
+     * Always one model write per lead, so every change is audited and timeline-logged,
+     * with the same refusals as assign() (owner, inactive, other company). The people
+     * and current managers are loaded up front rather than queried again per lead.
+     *
+     * Each added RM gets ONE digest notification, not one per lead. When the client
+     * splits a large run into several requests it passes the same $runId with each;
+     * the digest then waits for finishBulkRun().
      *
      * @param  list<int>  $leadIds
      * @param  list<int>  $userIds
      * @param  'add'|'remove'|'replace'  $mode
      * @return array{changed:int, skipped:array<string,int>}
      */
-    public function bulkApply(array $leadIds, array $userIds, string $mode, User $actor, bool $canSeeCommission = true): array
+    public function bulkApply(array $leadIds, array $userIds, string $mode, User $actor, bool $canSeeCommission = true, ?string $runId = null): array
     {
+        $enabled = app(RecordVisibility::class)->rmEnabled();
+        $users = User::withoutGlobalScope(ActiveScope::class)->whereIn('id', $userIds)->get()->keyBy('id');
         $skipped = ['no_permission' => 0, 'owner' => 0, 'already' => 0, 'not_manager' => 0, 'refused' => 0];
         $changed = 0;
         $added = []; // user id => [first lead, count]
 
         Lead::query()->whereIn('id', $leadIds)->orderBy('id')->chunkById(200, function ($leads) use (
-            $userIds, $mode, $actor, $canSeeCommission, &$skipped, &$changed, &$added
+            $userIds, $mode, $actor, $canSeeCommission, $enabled, $users, &$skipped, &$changed, &$added
         ) {
             $managers = LeadRelationshipManager::query()
                 ->whereIn('lead_id', $leads->pluck('id'))
@@ -177,11 +192,19 @@ class LeadRelationshipManagerService
                         $skipped['owner']++;
                     } elseif (in_array($userId, $current, true)) {
                         $skipped['already']++;
-                    } elseif ($this->assign($lead, $userId, self::SOURCE_MANUAL, $canSeeCommission, (int) $actor->id, notify: false) !== null) {
+                    } elseif (! $enabled || ! $this->isEligible($users->get($userId), $lead)) {
+                        $skipped['refused']++;
+                    } else {
+                        try {
+                            $this->createRow($lead, $users->get($userId), self::SOURCE_MANUAL, $canSeeCommission, (int) $actor->id);
+                        } catch (UniqueConstraintViolationException) {
+                            // Added by someone else (or a repeated run) since the managers were loaded.
+                            $skipped['already']++;
+
+                            continue;
+                        }
                         $touched = true;
                         $added[$userId] = [$added[$userId][0] ?? $lead, ($added[$userId][1] ?? 0) + 1];
-                    } else {
-                        $skipped['refused']++;
                     }
                 }
 
@@ -189,14 +212,54 @@ class LeadRelationshipManagerService
             }
         });
 
-        foreach ($added as $userId => [$firstLead, $count]) {
-            $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
-            if ($user !== null) {
-                $this->notifyDigest($user, $firstLead, $count, (int) $actor->id);
+        if ($runId !== null) {
+            $this->rememberBulkRun($runId, (int) $actor->id, $added);
+        } else {
+            foreach ($added as $userId => [$firstLead, $count]) {
+                $this->notifyDigest($users->get($userId), $firstLead, $count, (int) $actor->id);
             }
         }
 
         return ['changed' => $changed, 'skipped' => array_filter($skipped)];
+    }
+
+    /** Sends the digests of a batched bulk run, once. Also called when a run stops part-way. */
+    public function finishBulkRun(string $runId, User $actor): void
+    {
+        foreach (Cache::pull($this->bulkRunKey($runId, (int) $actor->id), []) as $userId => [$leadId, $count]) {
+            $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
+            $lead = Lead::query()->find($leadId);
+            if ($user !== null && $lead !== null) {
+                $this->notifyDigest($user, $lead, $count, (int) $actor->id);
+            }
+        }
+    }
+
+    /** @param array<int, array{0: Lead, 1: int}> $added */
+    private function rememberBulkRun(string $runId, int $actorId, array $added): void
+    {
+        if ($added === []) {
+            return;
+        }
+
+        $key = $this->bulkRunKey($runId, $actorId);
+        $totals = Cache::get($key, []);
+        foreach ($added as $userId => [$firstLead, $count]) {
+            $totals[$userId] = [$totals[$userId][0] ?? (int) $firstLead->id, ($totals[$userId][1] ?? 0) + $count];
+        }
+        Cache::put($key, $totals, self::BULK_RUN_TTL_SECONDS);
+    }
+
+    private function bulkRunKey(string $runId, int $actorId): string
+    {
+        return 'lead-rm-bulk-run:'.$actorId.':'.sha1($runId);
+    }
+
+    private function isEligible(?User $user, Lead $lead): bool
+    {
+        return $user !== null
+            && $user->status === 'active'
+            && (int) $user->company_id === (int) $lead->company_id;
     }
 
     public function remove(Lead $lead, int $userId): bool

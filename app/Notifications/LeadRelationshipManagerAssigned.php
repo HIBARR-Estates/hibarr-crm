@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\Company;
 use App\Models\Lead;
 
 /**
@@ -43,7 +44,10 @@ class LeadRelationshipManagerAssigned extends BaseNotification
         $this->leadName = $this->safeMailText($lead->getAttributes()['client_name'] ?? $lead->client_name ?? '', 200);
         $this->event = $event;
         $this->companyId = $lead->company_id !== null ? (int) $lead->company_id : null;
-        $this->company = $this->resolveCompany();
+        // Few columns only: the notification is serialised onto the queue.
+        $this->company = $this->companyId !== null
+            ? Company::query()->select(['id', 'company_name', 'date_format'])->find($this->companyId)
+            : null;
 
         $this->captureTriggeredByUser();
         $this->initUnsRouting();

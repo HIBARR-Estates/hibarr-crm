@@ -3022,6 +3022,13 @@ class DealController extends AccountBaseController
             $records = [];
 
             switch ($request->action_type) {
+                // First step of a batched bulk update: fix the ids once, because the
+                // batches can change which deals match the filters.
+                case 'resolve_ids':
+                    abort_403(user()->permission('edit_deals') != 'all');
+
+                    return Reply::successWithData('', ['ids' => $rowIds, 'skipped_count' => 0]);
+
                 case 'delete':
                     $deals = Deal::whereIn('id', $rowIds)
                         ->where('is_locked', false)

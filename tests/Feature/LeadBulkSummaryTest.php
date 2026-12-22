@@ -127,6 +127,39 @@ class LeadBulkSummaryTest extends TestCase
         $this->assertSame(7, (int) Lead::findOrFail($takenA)->referred_by_agent_id);
     }
 
+    public function test_resolve_ids_returns_the_leads_a_batched_run_covers(): void
+    {
+        $a = $this->insertLead(['client_name' => 'A']);
+        $b = $this->insertLead(['client_name' => 'B']);
+
+        $response = $this->quickAction(['action_type' => 'resolve_ids', 'for_action' => 'bulk_update', 'row_ids' => "{$a},{$b},999"]);
+
+        $this->assertSame('success', $response['status']);
+        $this->assertSame([$a, $b], $response['ids']);
+        $this->assertSame(1, $response['skipped_count']);
+    }
+
+    public function test_resolve_ids_for_delete_needs_the_delete_permission(): void
+    {
+        $a = $this->insertLead(['client_name' => 'A']);
+        DB::table('permissions')->insert(['id' => 2, 'name' => 'delete_lead']);
+        DB::table('permission_types')->insert(['id' => 2, 'name' => 'none']);
+        DB::table('user_permissions')->insert(['user_id' => 1, 'permission_id' => 2, 'permission_type_id' => 2]);
+
+        $response = $this->quickAction(['action_type' => 'resolve_ids', 'for_action' => 'delete', 'row_ids' => (string) $a]);
+
+        $this->assertNotSame('success', $response['status']);
+        $this->assertArrayNotHasKey('ids', $response);
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function quickAction(array $payload): array
+    {
+        return app(LeadContactController::class)->applyQuickAction(
+            Request::create('/lead-contact/apply-quick-action', 'POST', $payload)
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      * @param  list<int>  $rowIds
