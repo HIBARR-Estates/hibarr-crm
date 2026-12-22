@@ -19,6 +19,7 @@ import {
 } from "../lead-info/LeadAttributionFields";
 import DossierField from "./DossierField";
 import DossierSection from "./DossierSection";
+import EngagementChecklist from "./EngagementChecklist";
 
 /** Dossier keys that edit in place instead of rendering a read-only value. */
 const EDITABLE_FIELDS: Partial<
@@ -58,13 +59,26 @@ export default function LeadDossier({
 
     const sectionCounts = useMemo(
         () =>
-            DOSSIER_SECTIONS.map((section) => ({
-                id: section.id,
-                ...countFilledFields(
-                    lead,
-                    section.fields.map((field) => field.key),
-                ),
-            })),
+            DOSSIER_SECTIONS.map((section) =>
+                section.layout === "checklist"
+                    ? {
+                          // Checklist header counts signals done, not fields filled.
+                          id: section.id,
+                          filled: section.fields.filter(
+                              (field) =>
+                                  getDossierFieldValue(lead, field.key) ===
+                                  "Yes",
+                          ).length,
+                          total: section.fields.length,
+                      }
+                    : {
+                          id: section.id,
+                          ...countFilledFields(
+                              lead,
+                              section.fields.map((field) => field.key),
+                          ),
+                      },
+            ),
         [lead],
     );
 
@@ -127,7 +141,9 @@ export default function LeadDossier({
                         onToggle={() => toggleSection(section.id)}
                         isLast={index === DOSSIER_SECTIONS.length - 1}
                     >
-                        {section.fields.map((field) => {
+                        {section.layout === "checklist" ? (
+                            <EngagementChecklist lead={lead} section={section} />
+                        ) : section.fields.map((field) => {
                             const displayValue = getDossierFieldValue(
                                 lead,
                                 field.key,

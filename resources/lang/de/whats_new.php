@@ -357,6 +357,15 @@ return [
                 '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
             ],
         ],
+        'lead-dossier-engagement' => [
+            'title' => 'Übersichtlicheres Marketing-Engagement bei Leads',
+            'summary' => 'Sehen Sie auf einen Blick, welche Marketing-Schritte ein Lead gemacht hat.',
+            'body' => 'Im Dossier eines Leads zeigt „Marketing-Engagement“ jetzt oben den Kontakt-Score und darunter eine Checkliste: ein grüner Haken für jeden Schritt, den der Lead gemacht hat, und ein leerer Kreis für die übrigen. „Übersicht“ und „Marketing-Engagement“ öffnen sich jetzt nacheinander, und beim Öffnen des Leads ist „Übersicht“ aufgeklappt.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead und suchen Sie rechts das Dossier.',
+                '2' => 'Klicken Sie auf „Marketing-Engagement“, um den Kontakt-Score und die Checkliste zu sehen. Mit „Übersicht“ kehren Sie zurück.',
+            ],
+        ],
         'automation-manual-run' => [
             'title' => 'Automatisierung selbst ausführen',
             'summary' => 'Führen Sie jede Automatisierung für einen Lead oder Deal Ihrer Wahl aus, wann immer Sie möchten.',

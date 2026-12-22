@@ -357,6 +357,15 @@ return [
                 '5' => 'Alıcı altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
             ],
         ],
+        'lead-dossier-engagement' => [
+            'title' => 'Potansiyel müşterilerde daha net pazarlama etkileşimi',
+            'summary' => 'Bir potansiyel müşterinin hangi pazarlama adımlarını attığını bir bakışta görün.',
+            'body' => 'Bir potansiyel müşterinin Dosyasında, Pazarlama etkileşimi artık en üstte iletişim puanını, altında da bir kontrol listesi gösteriyor: atılan her adım için yeşil bir onay işareti, diğerleri için boş bir daire. Genel bakış ve Pazarlama etkileşimi artık tek tek açılıyor ve sayfaya geldiğinizde Genel bakış açık oluyor.',
+            'guide' => [
+                '1' => 'Bir potansiyel müşteriyi açın ve sağdaki Dosyayı bulun.',
+                '2' => 'İletişim puanını ve kontrol listesini görmek için Pazarlama etkileşimi\'ne tıklayın. Geri dönmek için Genel bakış\'a tıklayın.',
+            ],
+        ],
         'automation-manual-run' => [
             'title' => 'Otomasyonu kendiniz çalıştırın',
             'summary' => 'Seçtiğiniz bir lead veya deal için istediğiniz otomasyonu istediğiniz zaman çalıştırın.',

@@ -25,6 +25,8 @@ export interface DossierFieldDef {
     placeholder?: string;
     /** Override section-level copyable for this field. */
     copyable?: boolean;
+    /** Checklist layout only: secondary value shown at the end of the line. */
+    metaKey?: DossierFieldKey;
 }
 
 export interface DossierSectionDef {
@@ -37,6 +39,14 @@ export interface DossierSectionDef {
     defaultOpen?: boolean;
     /** When false, values are display-only (no click-to-copy). */
     copyable?: boolean;
+    /**
+     * `rows` (default): label / value grid.
+     * `checklist`: a headline score field, then yes/no signals as ticked or
+     * empty items (see EngagementChecklist).
+     */
+    layout?: "rows" | "checklist";
+    /** Checklist layout only: the headline number shown above the items. */
+    scoreField?: DossierFieldDef;
     fields: DossierFieldDef[];
 }
 
@@ -66,22 +76,18 @@ export const DOSSIER_SECTIONS: DossierSectionDef[] = [
         id: "engagement",
         title: "Marketing engagement",
         copyable: false,
+        layout: "checklist",
+        scoreField: { key: "contactScore", label: "contact score" },
         fields: [
-            { key: "contactScore", label: "Contact score" },
-            { key: "hasRegisteredWebinar", label: "Webinar registered" },
-            { key: "hasAttendedWebinar", label: "Webinar attended" },
-            { key: "lastWebinarDate", label: "Last webinar" },
-            { key: "hasDownloadedEbook", label: "Ebook" },
+            { key: "hasRegisteredWebinar", label: "Registered for webinar" },
             {
-                key: "hasJoinedFbGroup",
-                label: "FB group",
-                mutedEmpty: true,
+                key: "hasAttendedWebinar",
+                label: "Attended webinar",
+                metaKey: "lastWebinarDate",
             },
-            {
-                key: "hasJoinedWhatsappGroup",
-                label: "WhatsApp group",
-                mutedEmpty: true,
-            },
+            { key: "hasDownloadedEbook", label: "Downloaded ebook" },
+            { key: "hasJoinedWhatsappGroup", label: "Joined WhatsApp group" },
+            { key: "hasJoinedFbGroup", label: "Joined Facebook group" },
         ],
     },
 ];
