@@ -131,7 +131,7 @@ export function useBulkRunner(endpoint: string) {
                 addSkipped([
                     {
                         count: resolved.skipped_count ?? 0,
-                        reason: "skipped (no access)",
+                        reason: "skipped (no access or no longer exist)",
                     },
                 ]);
             }

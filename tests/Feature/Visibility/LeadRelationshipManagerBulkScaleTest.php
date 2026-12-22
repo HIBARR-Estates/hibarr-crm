@@ -83,11 +83,13 @@ class LeadRelationshipManagerBulkScaleTest extends TestCase
         }
         Notification::assertNothingSent();
 
+        // The digest names the first lead, which may be gone by the time it is sent.
+        DB::table('leads')->where('id', 1)->delete();
         $service->finishBulkRun('run-1', $actor);
         $service->finishBulkRun('run-1', $actor);
 
         Notification::assertSentToTimes(User::find(2), LeadRelationshipManagerAssigned::class, 1);
-        Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 120);
+        Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 120 && $n->leadName === 'L1');
     }
 
     public function test_the_last_batch_sends_the_digest_without_a_further_request(): void

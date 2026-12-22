@@ -226,10 +226,11 @@ class LeadRelationshipManagerService
     /** Sends the digests of a batched bulk run, once. Also called when a run stops part-way. */
     public function finishBulkRun(string $runId, User $actor): void
     {
-        foreach (Cache::pull($this->bulkRunKey($runId, (int) $actor->id), []) as $userId => [$leadId, $count]) {
+        foreach (Cache::pull($this->bulkRunKey($runId, (int) $actor->id), []) as $userId => [$leadAttributes, $count]) {
             $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
-            $lead = Lead::query()->find($leadId);
-            if ($user !== null && $lead !== null) {
+            if ($user !== null) {
+                // Not read again: the lead may have been deleted since its batch ran.
+                $lead = (new Lead)->setRawAttributes($leadAttributes);
                 $this->notifyDigest($user, $lead, $count, (int) $actor->id);
             }
         }
@@ -245,7 +246,13 @@ class LeadRelationshipManagerService
         $key = $this->bulkRunKey($runId, $actorId);
         $totals = Cache::get($key, []);
         foreach ($added as $userId => [$firstLead, $count]) {
-            $totals[$userId] = [$totals[$userId][0] ?? (int) $firstLead->id, ($totals[$userId][1] ?? 0) + $count];
+            $totals[$userId] = [
+                $totals[$userId][0] ?? array_intersect_key(
+                    $firstLead->getAttributes(),
+                    array_flip(['id', 'company_id', 'client_name']),
+                ),
+                ($totals[$userId][1] ?? 0) + $count,
+            ];
         }
         Cache::put($key, $totals, self::BULK_RUN_TTL_SECONDS);
     }

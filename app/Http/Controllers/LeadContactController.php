@@ -1880,7 +1880,7 @@ class LeadContactController extends AccountBaseController
                         'summary' => [
                             'updated' => count($rowIds),
                             'skipped' => array_merge([
-                                ['count' => $skipped, 'reason' => 'skipped (no access)'],
+                                ['count' => $skipped, 'reason' => 'skipped (no access or no longer exist)'],
                                 ['count' => $referrerKept, 'reason' => 'kept their existing referrer'],
                             ], $this->bulkRelationshipManagerSkipRows($rmSkipped)),
                         ],
@@ -1930,7 +1930,7 @@ class LeadContactController extends AccountBaseController
                         'summary' => [
                             'deleted' => count($rowIds),
                             'skipped' => [
-                                ['count' => $skipped, 'reason' => 'skipped (no access)'],
+                                ['count' => $skipped, 'reason' => 'skipped (no access or no longer exist)'],
                             ],
                         ],
                     ]
