@@ -41,7 +41,6 @@ export default function MarketingSection({ marketing }: { marketing: LeadMarketi
         flag("downloaded_ebook", marketing.has_downloaded_the_ebook);
         flag("joined_facebook_group", marketing.has_joined_the_facebook_group);
         flag("joined_whatsapp_group", marketing.has_joined_the_whatsapp_group);
-        flag("registered_for_zoom", marketing.registered_for_zoom_meeting);
     }
 
     return (

@@ -569,13 +569,17 @@ function buildRows(
         });
     }
 
-    if (combined.engagement?.length) {
+    // "Registered for Zoom" is still merged server-side but hidden from every display.
+    const engagement = (combined.engagement ?? []).filter(
+        (f) => f.key !== "registered_for_zoom_meeting",
+    );
+    if (engagement.length) {
         add("marketing", {
             kind: "combined",
             key: "engagement",
             label: t("pages.lead_merge.row_engagement"),
-            same: combined.engagement.every((f) => f.primary === f.duplicate),
-            result: combined.engagement.map((f) => t(`pages.lead_merge.flag_${f.key}`)).join(" · "),
+            same: engagement.every((f) => f.primary === f.duplicate),
+            result: engagement.map((f) => t(`pages.lead_merge.flag_${f.key}`)).join(" · "),
             hint: t("pages.lead_merge.hint_engagement"),
         });
     }

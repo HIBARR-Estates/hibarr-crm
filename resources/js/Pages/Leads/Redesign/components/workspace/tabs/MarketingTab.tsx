@@ -282,11 +282,6 @@ export default function MarketingTab() {
                     labelKey: "pages.leads.marketing.downloaded_ebook",
                     value: marketing.has_downloaded_the_ebook,
                 },
-                {
-                    kind: "bool",
-                    labelKey: "pages.leads.marketing.registered_for_zoom",
-                    value: marketing.registered_for_zoom_meeting,
-                },
             ],
         },
     ];

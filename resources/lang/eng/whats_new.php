@@ -366,6 +366,15 @@ return [
                 '5' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
             ],
         ],
+        'lead-dossier-engagement' => [
+            'title' => 'Clearer marketing engagement on leads',
+            'summary' => 'See at a glance which marketing steps a lead has taken.',
+            'body' => 'In the Dossier on a lead, Marketing engagement now shows the contact score on top and a checklist below it: a green tick for each step the lead has taken and an empty circle for the rest. Overview and Marketing engagement now open one at a time, and Overview is open when you arrive.',
+            'guide' => [
+                '1' => 'Open a lead and find the Dossier on the right.',
+                '2' => 'Click Marketing engagement to see the contact score and the checklist. Click Overview to go back.',
+            ],
+        ],
         'automation-manual-run' => [
             'title' => 'Run an automation yourself',
             'summary' => 'Run any automation on a lead or deal you pick, whenever you want.',
