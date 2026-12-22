@@ -52,7 +52,8 @@ export interface DossierSectionDef {
 
 /**
  * Dossier is a read-only snapshot of the most important lead signals.
- * Editable profile fields live under Lead info.
+ * Editable profile fields live under Lead info. Sections open one at a time;
+ * "Registered for Zoom" is intentionally not shown here or anywhere else.
  */
 export const DOSSIER_SECTIONS: DossierSectionDef[] = [
     {
