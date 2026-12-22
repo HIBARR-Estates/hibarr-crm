@@ -119,6 +119,41 @@ class LeadRelationshipManagerBulkScaleTest extends TestCase
         Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 70);
     }
 
+    public function test_finish_bulk_run_sends_the_digest_of_a_run_that_stopped_early(): void
+    {
+        $actor = $this->actor();
+        $actor->shouldReceive('permission')->andReturn('all');
+        session(['user' => $actor, 'company' => Company::find(1)]);
+        app(LeadRelationshipManagerService::class)->bulkApply(range(1, 50), [2], 'add', $actor, runId: 'run-3');
+
+        $finish = fn (array $payload) => app(LeadContactController::class)->applyQuickAction(
+            Request::create('/lead-contact/apply-quick-action', 'POST', ['action_type' => 'finish_bulk_run'] + $payload)
+        );
+
+        // No row_ids are sent, so this must answer before the selection is resolved.
+        $this->assertSame('success', $finish([])['status']);
+        Notification::assertNothingSent();
+
+        $this->assertSame('success', $finish(['bulk_run_id' => 'run-3'])['status']);
+        Notification::assertSentToTimes(User::find(2), LeadRelationshipManagerAssigned::class, 1);
+        Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 50);
+    }
+
+    public function test_finish_bulk_run_needs_the_edit_lead_permission(): void
+    {
+        $actor = $this->actor();
+        $actor->shouldReceive('permission')->with('edit_lead')->andReturn('none');
+        session(['user' => $actor, 'company' => Company::find(1)]);
+        app(LeadRelationshipManagerService::class)->bulkApply([1], [2], 'add', $actor, runId: 'run-4');
+
+        $response = app(LeadContactController::class)->applyQuickAction(
+            Request::create('/lead-contact/apply-quick-action', 'POST', ['action_type' => 'finish_bulk_run', 'bulk_run_id' => 'run-4'])
+        );
+
+        $this->assertNotSame('success', $response['status']);
+        Notification::assertNothingSent();
+    }
+
     public function test_repeating_a_partly_finished_run_only_adds_the_rest(): void
     {
         $service = app(LeadRelationshipManagerService::class);

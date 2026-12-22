@@ -2,14 +2,14 @@
 
 namespace App\Notifications;
 
-use App\Models\Company;
 use App\Models\Lead;
 
 /**
  * In-app notice to a lead's relationship manager about a key event on that lead.
  *
  * Database channel only. Public scalars only (no Eloquent model), for the same
- * queue-serialisation reasons as LeadOwnerAssigned.
+ * queue-serialisation reasons as LeadOwnerAssigned. $company stays null: only the
+ * mail and Slack channels read it.
  */
 class LeadRelationshipManagerAssigned extends BaseNotification
 {
@@ -44,10 +44,6 @@ class LeadRelationshipManagerAssigned extends BaseNotification
         $this->leadName = $this->safeMailText($lead->getAttributes()['client_name'] ?? $lead->client_name ?? '', 200);
         $this->event = $event;
         $this->companyId = $lead->company_id !== null ? (int) $lead->company_id : null;
-        // Few columns only: the notification is serialised onto the queue.
-        $this->company = $this->companyId !== null
-            ? Company::query()->select(['id', 'company_name', 'date_format'])->find($this->companyId)
-            : null;
 
         $this->captureTriggeredByUser();
         $this->initUnsRouting();
