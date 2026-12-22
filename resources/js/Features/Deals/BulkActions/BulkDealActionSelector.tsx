@@ -113,6 +113,7 @@ const BulkDealActionSelector: React.FC<Props> = ({
                     target={target}
                     fields={updateFields}
                     endpoint={route("deals.apply_quick_action")}
+                    batched
                     entityLabel="deal"
                     reloadOnly="deals"
                     onCompleted={onCompleted}

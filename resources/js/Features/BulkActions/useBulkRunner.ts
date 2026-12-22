@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import axios from "axios";
 import { usePage } from "@inertiajs/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -48,28 +48,26 @@ function errorMessage(error: unknown): string | undefined {
  * per-batch summaries. The server first says which rows the run covers, so rows
  * that stop matching the filters part-way are still reached, and rows the user
  * may not touch are counted as skipped instead of failing a batch.
+ *
+ * Batching is opt-in: the endpoint must support `resolve_ids`. Without `batched`
+ * the whole target goes out in one request.
  */
-export function useBulkRunner(endpoint: string) {
+export function useBulkRunner(
+    endpoint: string,
+    { batched = false }: { batched?: boolean } = {},
+) {
     const auth = usePage().props.auth as
         | { user?: { company_id?: number | string } }
         | undefined;
     const queryClient = useQueryClient();
     const runningRef = useRef(false);
+    /** What a stopped run had left, for the same submission made again. */
+    const unfinishedRef = useRef<{ key: string; ids: number[] } | null>(null);
     const [progress, setProgress] = useState<{
         processed: number;
         total: number;
     } | null>(null);
     const running = progress !== null;
-
-    // The browser sends the batches, so unloading the document (close, refresh, a
-    // legacy Blade page) would stop the run. An Inertia visit does not unload it:
-    // run() is not tied to this component being mounted and goes on to the end.
-    useEffect(() => {
-        if (!running) return;
-        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-        window.addEventListener("beforeunload", warn);
-        return () => window.removeEventListener("beforeunload", warn);
-    }, [running]);
 
     const post = async (
         data: Record<string, unknown>,
@@ -108,21 +106,59 @@ export function useBulkRunner(endpoint: string) {
                 }
             });
 
-        let runId: string | null = null;
         setProgress({ processed: 0, total: target.count });
 
+        if (!batched) {
+            try {
+                const { summary } = await post({
+                    ...buildBulkTargetPayload(target),
+                    ...getCurrentQueryParams(),
+                    ...action,
+                });
+                result.affected =
+                    summary?.updated ?? summary?.deleted ?? target.count;
+                result.skipped = summary?.skipped ?? [];
+                result.processed = target.count;
+                invalidateOnSuccess(queryClient, endpoint);
+            } catch (error) {
+                result.error = { message: errorMessage(error) };
+            }
+            runningRef.current = false;
+            setProgress(null);
+            return result;
+        }
+
+        // The browser sends the batches, so unloading the document (close, refresh, a
+        // legacy Blade page) would stop the run. An Inertia visit does not unload it:
+        // the run goes on after this component unmounts, and so must the warning.
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener("beforeunload", warn);
+
+        let runId: string | null = null;
+        let ids: number[] = [];
+        // Only "all matching" depends on the filters in the URL.
+        const query =
+            target.mode === "all_matching" ? getCurrentQueryParams() : {};
+        delete query.page;
+        delete query.per_page;
+        const key = JSON.stringify([
+            query,
+            buildBulkTargetPayload(target),
+            action,
+        ]);
+        const unfinished = unfinishedRef.current;
+        unfinishedRef.current = null;
+
         try {
-            let ids: number[];
-            if (target.mode === "ids" && target.count <= BULK_BATCH_SIZE) {
+            if (unfinished?.key === key) {
+                // Resolving again could reach other rows than the stopped run covered.
+                ids = unfinished.ids;
+            } else if (
+                target.mode === "ids" &&
+                target.count <= BULK_BATCH_SIZE
+            ) {
                 ids = target.ids;
             } else {
-                // Only "all matching" depends on the filters in the URL.
-                const query =
-                    target.mode === "all_matching"
-                        ? getCurrentQueryParams()
-                        : {};
-                delete query.page;
-                delete query.per_page;
                 const resolved = await post({
                     ...query,
                     ...buildBulkTargetPayload(target),
@@ -171,6 +207,8 @@ export function useBulkRunner(endpoint: string) {
             }
         } catch (error) {
             result.error = { message: errorMessage(error) };
+            const left = ids.slice(result.processed);
+            if (left.length > 0) unfinishedRef.current = { key, ids: left };
         }
 
         if (result.error && runId && "relationship_manager_mode" in action) {
@@ -187,10 +225,16 @@ export function useBulkRunner(endpoint: string) {
             reason,
             count,
         }));
+        window.removeEventListener("beforeunload", warn);
         runningRef.current = false;
         setProgress(null);
         return result;
     };
 
-    return { run, running, progress };
+    /** Makes the next run start afresh instead of finishing a stopped one. */
+    const forgetUnfinished = useCallback(() => {
+        unfinishedRef.current = null;
+    }, []);
+
+    return { run, running, progress, forgetUnfinished };
 }

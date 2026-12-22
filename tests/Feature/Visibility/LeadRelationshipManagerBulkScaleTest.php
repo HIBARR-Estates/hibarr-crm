@@ -139,6 +139,32 @@ class LeadRelationshipManagerBulkScaleTest extends TestCase
         Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 50);
     }
 
+    public function test_a_batch_that_ends_after_the_run_was_finished_still_notifies(): void
+    {
+        $actor = $this->actor();
+        $service = app(LeadRelationshipManagerService::class);
+
+        $service->bulkApply(range(1, 50), [2], 'add', $actor, runId: 'run-5');
+        $service->finishBulkRun('run-5', $actor);
+        // The client gave up on this batch, but the server went on with it.
+        $service->bulkApply(range(51, 60), [2], 'add', $actor, runId: 'run-5');
+
+        $counts = Notification::sent(User::find(2), LeadRelationshipManagerAssigned::class)->pluck('count')->all();
+        $this->assertSame([50, 10], $counts);
+    }
+
+    public function test_a_manager_deactivated_during_the_run_is_not_notified(): void
+    {
+        $actor = $this->actor();
+        $service = app(LeadRelationshipManagerService::class);
+
+        $service->bulkApply([1], [2], 'add', $actor, runId: 'run-6');
+        DB::table('users')->where('id', 2)->update(['status' => 'deactive']);
+        $service->finishBulkRun('run-6', $actor);
+
+        Notification::assertNothingSent();
+    }
+
     public function test_finish_bulk_run_needs_the_edit_lead_permission(): void
     {
         $actor = $this->actor();

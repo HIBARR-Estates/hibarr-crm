@@ -9,6 +9,7 @@ use App\Notifications\LeadRelationshipManagerAssigned;
 use App\Scopes\ActiveScope;
 use App\Services\Visibility\RecordVisibility;
 use App\Traits\RecordsCrmEvents;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -212,9 +213,7 @@ class LeadRelationshipManagerService
             }
         });
 
-        if ($runId !== null) {
-            $this->rememberBulkRun($runId, (int) $actor->id, $added);
-        } else {
+        if ($runId === null || ! $this->rememberBulkRun($runId, (int) $actor->id, $added)) {
             foreach ($added as $userId => [$firstLead, $count]) {
                 $this->notifyDigest($users->get($userId), $firstLead, $count, (int) $actor->id);
             }
@@ -223,12 +222,30 @@ class LeadRelationshipManagerService
         return ['changed' => $changed, 'skipped' => array_filter($skipped)];
     }
 
-    /** Sends the digests of a batched bulk run, once. Also called when a run stops part-way. */
+    /**
+     * Sends the digests of a batched bulk run, once. Also called when a run stops
+     * part-way, possibly while the server is still working on its last batch.
+     */
     public function finishBulkRun(string $runId, User $actor): void
     {
-        foreach (Cache::pull($this->bulkRunKey($runId, (int) $actor->id), []) as $userId => [$leadAttributes, $count]) {
+        $key = $this->bulkRunKey($runId, (int) $actor->id);
+
+        try {
+            $totals = Cache::lock($key.':lock', 10)->block(5, function () use ($key) {
+                Cache::put($key.':finished', true, self::BULK_RUN_TTL_SECONDS);
+
+                return Cache::pull($key, []);
+            });
+        } catch (LockTimeoutException) {
+            Log::warning('Lead relationship manager bulk digest skipped: run is locked', ['actor_id' => $actor->id]);
+
+            return;
+        }
+
+        foreach ($totals as $userId => [$leadAttributes, $count]) {
             $user = User::withoutGlobalScope(ActiveScope::class)->find($userId);
-            if ($user !== null) {
+            // May have been deactivated since the batch ran.
+            if ($user !== null && $user->status === 'active') {
                 // Not read again: the lead may have been deleted since its batch ran.
                 $lead = (new Lead)->setRawAttributes($leadAttributes);
                 $this->notifyDigest($user, $lead, $count, (int) $actor->id);
@@ -236,14 +253,37 @@ class LeadRelationshipManagerService
         }
     }
 
-    /** @param array<int, array{0: Lead, 1: int}> $added */
-    private function rememberBulkRun(string $runId, int $actorId, array $added): void
+    /**
+     * Adds a batch's counts to its run. False when the caller has to send the digest
+     * itself: the run was finished before this batch was, or its counts are locked.
+     *
+     * @param  array<int, array{0: Lead, 1: int}>  $added
+     */
+    private function rememberBulkRun(string $runId, int $actorId, array $added): bool
     {
         if ($added === []) {
-            return;
+            return true;
         }
 
         $key = $this->bulkRunKey($runId, $actorId);
+
+        try {
+            return Cache::lock($key.':lock', 10)->block(5, function () use ($key, $added) {
+                if (Cache::has($key.':finished')) {
+                    return false;
+                }
+                $this->addToBulkRun($key, $added);
+
+                return true;
+            });
+        } catch (LockTimeoutException) {
+            return false;
+        }
+    }
+
+    /** @param array<int, array{0: Lead, 1: int}> $added */
+    private function addToBulkRun(string $key, array $added): void
+    {
         $totals = Cache::get($key, []);
         foreach ($added as $userId => [$firstLead, $count]) {
             $totals[$userId] = [

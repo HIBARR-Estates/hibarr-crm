@@ -31,6 +31,8 @@ interface Props {
     fields: BulkUpdateFieldDef[];
     /** POST endpoint accepting `action_type: "bulk_update"`. */
     endpoint: string;
+    /** Send large selections in batches; the endpoint must support `resolve_ids`. */
+    batched?: boolean;
     /** Singular noun for the copy, e.g. "lead" / "deal". */
     entityLabel: string;
     /** Inertia prop to refresh after a successful update. */
@@ -111,6 +113,7 @@ export default function BulkUpdateModal({
     target,
     fields,
     endpoint,
+    batched = false,
     entityLabel,
     reloadOnly,
     onCompleted,
@@ -168,9 +171,19 @@ export default function BulkUpdateModal({
             fieldIsReady(field, draft[field.key] ?? null, modeOf(field)),
         );
 
-    const { run, running: loading, progress } = useBulkRunner(endpoint);
+    const {
+        run,
+        running: loading,
+        progress,
+        forgetUnfinished,
+    } = useBulkRunner(endpoint, { batched });
+
+    useEffect(() => {
+        if (open) forgetUnfinished();
+    }, [open, forgetUnfinished]);
+
     const progressLabel = `${t("pages.bulk_actions.updating")}${
-        progress && progress.total > BULK_BATCH_SIZE
+        batched && progress && progress.total > BULK_BATCH_SIZE
             ? ` ${fmt(progress.processed)} / ${fmt(progress.total)}`
             : ""
     }`;
@@ -254,13 +267,13 @@ export default function BulkUpdateModal({
 
         if (actionNote) notes.push(actionNote);
 
-        if (target.count > BULK_BATCH_SIZE) {
+        if (batched && target.count > BULK_BATCH_SIZE) {
             notes.push(t("pages.bulk_actions.keep_page_open"));
         }
 
         return notes;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pendingFields, modeDraft, target.mode, target.count, entityLabel, actionNote, td, t]);
+    }, [pendingFields, modeDraft, target.mode, target.count, entityLabel, actionNote, batched, td, t]);
 
     const handleSubmit = () => {
         if (!buildPayload()) return;
@@ -287,10 +300,10 @@ export default function BulkUpdateModal({
             }
 
             // Earlier batches are saved. The modal and selection stay as they
-            // are, so submitting again picks up the rest.
+            // are: submitting the same changes again covers only the rest.
             message.error(
                 `${detail} ${td(
-                    `Stopped after ${fmt(result.processed)} of ${fmt(result.total)} ${entityLabel}s. Run it again to finish the rest.`,
+                    `Stopped after ${fmt(result.processed)} of ${fmt(result.total)} ${entityLabel}s. Submit again without changes to finish the rest.`,
                     { source: "en" },
                 )}`,
                 10,

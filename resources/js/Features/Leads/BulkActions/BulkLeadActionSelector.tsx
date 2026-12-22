@@ -159,6 +159,7 @@ const BulkLeadActionSelector: React.FC<Props> = ({
                     target={target}
                     fields={updateFields}
                     endpoint={route("lead-contact.apply_quick_action")}
+                    batched
                     entityLabel="lead"
                     reloadOnly="leads"
                     onCompleted={onCompleted}
