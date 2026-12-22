@@ -20,6 +20,8 @@ return [
     'stopTheTimer' => 'Aktif zamanlayıcısı olan görevler kaldırılamaz.',
     'confirm' => 'Onayla',
     'updateSuccess' => 'Başarıyla güncellendi.',
+    'selectAtleastOne' => 'En az bir kayıt seçin.',
+    'noDealsMatchSelection' => 'Bu seçimle eşleşen anlaşma yok.',
     'dealUpdateSuccess' => 'Anlaşma başarıyla güncellendi.',
     'dealLocked' => 'Bu anlaşma kilitli ve değiştirilemez.',
     'dealReferralLockedByCommission' => 'Bu anlaşmanın komisyonu zaten hesaplandı, bu yüzden yönlendirme payı artık değiştirilemez.',

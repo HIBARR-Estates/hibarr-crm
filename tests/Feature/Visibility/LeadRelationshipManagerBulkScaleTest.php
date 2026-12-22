@@ -119,6 +119,27 @@ class LeadRelationshipManagerBulkScaleTest extends TestCase
         Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 70);
     }
 
+    public function test_the_updated_count_leaves_out_leads_that_already_had_the_manager(): void
+    {
+        $this->setFeatureFlag('crm.lead-bulk-relationship-managers', true);
+        $actor = $this->actor();
+        $actor->shouldReceive('permission')->andReturn('all');
+        session(['user' => $actor, 'company' => Company::find(1)]);
+
+        $updated = fn (array $ids) => app(LeadContactController::class)->applyQuickAction(
+            Request::create('/', 'POST', [
+                'action_type' => 'bulk_update',
+                'fields' => ['relationship_managers'],
+                'relationship_manager_ids' => [2],
+                'relationship_manager_mode' => 'add',
+                'row_ids' => implode(',', $ids),
+            ])
+        )['summary']['updated'];
+
+        $this->assertSame(10, $updated(range(1, 10)));
+        $this->assertSame(5, $updated(range(6, 15)));
+    }
+
     public function test_finish_bulk_run_sends_the_digest_of_a_run_that_stopped_early(): void
     {
         $actor = $this->actor();

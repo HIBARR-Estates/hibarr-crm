@@ -1874,11 +1874,19 @@ class LeadContactController extends AccountBaseController
 
                 $rmSkipped = $this->bulkRelationshipManagerSkips;
 
+                // These two fields can leave a lead as it was. With any other field in the
+                // same update, every lead is written.
+                $updated = match (array_values(array_unique($fields))) {
+                    ['referred_by_agent_id'] => count($rowIds) - $referrerKept,
+                    ['relationship_managers'] => $this->bulkRelationshipManagerChanged,
+                    default => count($rowIds),
+                };
+
                 return Reply::successWithData(
                     $this->bulkUpdateSuccessMessage($skipped + $referrerKept + array_sum($rmSkipped)),
                     [
                         'summary' => [
-                            'updated' => count($rowIds),
+                            'updated' => $updated,
                             'skipped' => array_merge([
                                 ['count' => $skipped, 'reason' => 'skipped (no access or no longer exist)'],
                                 ['count' => $referrerKept, 'reason' => 'kept their existing referrer'],
@@ -1983,6 +1991,9 @@ class LeadContactController extends AccountBaseController
 
     /** Per-reason skip counts of the last bulk relationship-manager run (reported in the summary). */
     private array $bulkRelationshipManagerSkips = [];
+
+    /** Leads whose relationship managers the last bulk update changed. */
+    private int $bulkRelationshipManagerChanged = 0;
 
     /** @return list<int> */
     private function bulkRelationshipManagerIds(Request $request): array
@@ -2144,6 +2155,7 @@ class LeadContactController extends AccountBaseController
                         runId: $request->filled('bulk_run_id') ? (string) $request->input('bulk_run_id') : null,
                     );
                     $this->bulkRelationshipManagerSkips = $result['skipped'];
+                    $this->bulkRelationshipManagerChanged = $result['changed'];
                     if ($request->filled('bulk_run_id') && $request->boolean('bulk_run_final')) {
                         app(\App\Services\LeadRelationshipManagerService::class)
                             ->finishBulkRun((string) $request->input('bulk_run_id'), user());

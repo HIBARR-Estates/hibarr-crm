@@ -43,6 +43,8 @@ return [
     'fristSignAndQrCodeError' => 'Auto clock-in employee by first sign in and QR Code cannot be turned ON at the same time.',
     'qrCodeAndFirstSignError' => '\'QR Code\' and \'Auto clock-in employee by first sign in\' cannot be enabled simultaneously. To enable QR Code, please first disable \'Auto Clock-In by First Sign-In\'.',
     'updateSuccess' => 'Updated successfully.',
+    'selectAtleastOne' => 'Select at least one record.',
+    'noDealsMatchSelection' => 'No deals match this selection.',
     'dealUpdateSuccess' => 'Deal updated successfully.',
     'dealLocked' => 'This deal is locked and cannot be modified.',
     'dealValueLockedByCommission' => 'Commission has already been calculated for this deal, so its value can no longer be changed.',

@@ -33,7 +33,7 @@ export interface BulkRunResult {
     /** Rows the server reported as updated / deleted, earlier parts of a resumed run included. */
     affected: number;
     skipped: SkippedRows;
-    /** Rows in batches that completed, out of `total`. */
+    /** Rows in batches that completed, out of `total`; both cover a resumed run as a whole. */
     processed: number;
     total: number;
     /** The server's own message for the last batch. */
@@ -84,6 +84,7 @@ export function useBulkRunner(
     const unfinishedRef = useRef<{
         key: string;
         ids: number[];
+        processed: number;
         affected: number;
         skipped: SkippedRows;
     } | null>(null);
@@ -147,6 +148,8 @@ export function useBulkRunner(
 
         let runId: string | null = null;
         let ids: number[] = [];
+        /** Of `ids`; `result.processed` also counts what a stopped run did before. */
+        let done = 0;
         // Only "all matching" depends on the list's filters, and never on its paging.
         const query: Record<string, unknown> =
             target.mode === "all_matching"
@@ -166,6 +169,7 @@ export function useBulkRunner(
             if (unfinished?.key === key) {
                 // Resolving again could reach other rows than the stopped run covered.
                 ids = unfinished.ids;
+                result.processed = unfinished.processed;
                 result.affected = unfinished.affected;
                 addSkipped(unfinished.skipped);
             } else if (
@@ -190,8 +194,8 @@ export function useBulkRunner(
                 ]);
             }
             if (ids.length === 0) throw new Error("");
-            result.total = ids.length;
-            setProgress({ processed: 0, total: ids.length });
+            result.total = result.processed + ids.length;
+            setProgress({ processed: result.processed, total: result.total });
 
             // Lets the server send one notification for the run, not one per batch.
             // A resumed run sends its own: the stopped one already notified for the
@@ -218,19 +222,21 @@ export function useBulkRunner(
                     summary?.updated ?? summary?.deleted ?? batch.length;
                 result.message = message;
                 addSkipped(summary?.skipped);
+                done += batch.length;
                 result.processed += batch.length;
                 setProgress({
                     processed: result.processed,
-                    total: ids.length,
+                    total: result.total,
                 });
             }
         } catch (error) {
             result.error = { message: errorMessage(error) };
-            const left = ids.slice(result.processed);
+            const left = ids.slice(done);
             if (left.length > 0) {
                 unfinishedRef.current = {
                     key,
                     ids: left,
+                    processed: result.processed,
                     affected: result.affected,
                     skipped: skippedRows(),
                 };

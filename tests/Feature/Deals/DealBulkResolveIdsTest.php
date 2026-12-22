@@ -83,7 +83,10 @@ class DealBulkResolveIdsTest extends TestCase
         $response = $this->resolveIds('');
 
         $this->assertSame('fail', $response['status']);
-        $this->assertSame('No deals match this selection.', $response['message']);
+        $this->assertSame(__('messages.noDealsMatchSelection'), $response['message']);
+        foreach (['eng', 'de', 'tr', 'ru'] as $locale) {
+            $this->assertNotEmpty((require lang_path("{$locale}/messages.php"))['noDealsMatchSelection'] ?? null, $locale);
+        }
     }
 
     private function grantEditDeals(string $scope): void

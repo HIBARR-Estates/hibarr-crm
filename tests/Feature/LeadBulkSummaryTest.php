@@ -123,6 +123,7 @@ class LeadBulkSummaryTest extends TestCase
 
         $this->assertNotNull($kept, 'referrer skips must be reported separately');
         $this->assertSame(2, $kept['count']);
+        $this->assertSame(1, $response['summary']['updated'], 'only the lead without a referrer changed');
         $this->assertSame(9, (int) Lead::findOrFail($empty)->referred_by_agent_id);
         $this->assertSame(7, (int) Lead::findOrFail($takenA)->referred_by_agent_id);
     }

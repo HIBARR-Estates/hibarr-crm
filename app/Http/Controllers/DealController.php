@@ -3041,7 +3041,7 @@ class DealController extends AccountBaseController
                     abort_403(user()->permission($permission) != 'all');
 
                     if ($rowIds === []) {
-                        return Reply::error('No deals match this selection.');
+                        return Reply::error(__('messages.noDealsMatchSelection'));
                     }
 
                     return Reply::successWithData('', ['ids' => $rowIds, 'skipped_count' => 0]);

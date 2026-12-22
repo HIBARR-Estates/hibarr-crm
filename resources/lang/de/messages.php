@@ -20,6 +20,8 @@ return [
     'stopTheTimer' => 'Aufgaben mit aktivem Timer können nicht entfernt werden.',
     'confirm' => 'Bestätigen',
     'updateSuccess' => 'Erfolgreich aktualisiert.',
+    'selectAtleastOne' => 'Wählen Sie mindestens einen Eintrag aus.',
+    'noDealsMatchSelection' => 'Keine Deals entsprechen dieser Auswahl.',
     'dealUpdateSuccess' => 'Angebot erfolgreich aktualisiert.',
     'dealLocked' => 'Dieses Angebot ist gesperrt und kann nicht geändert werden.',
     'dealReferralLockedByCommission' => 'Die Provision für dieses Angebot wurde bereits berechnet, daher kann der Empfehlungsanteil nicht mehr geändert werden.',
