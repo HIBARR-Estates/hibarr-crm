@@ -61,7 +61,9 @@ export function useBulkRunner(endpoint: string) {
     } | null>(null);
     const running = progress !== null;
 
-    // The browser sends the batches, so leaving the page would stop the run.
+    // The browser sends the batches, so unloading the document (close, refresh, a
+    // legacy Blade page) would stop the run. An Inertia visit does not unload it:
+    // run() is not tied to this component being mounted and goes on to the end.
     useEffect(() => {
         if (!running) return;
         const warn = (event: BeforeUnloadEvent) => event.preventDefault();
