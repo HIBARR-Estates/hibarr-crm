@@ -3022,6 +3022,8 @@ class DealController extends AccountBaseController
         try {
             // A batched run that stopped early: send its email for what was done.
             if ($request->action_type === 'finish_bulk_run') {
+                abort_403(user()->permission('edit_deals') != 'all' && user()->permission('delete_deals') != 'all');
+
                 $this->finishBulkRunNotification($request);
 
                 return Reply::success('');

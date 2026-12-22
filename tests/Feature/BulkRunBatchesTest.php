@@ -16,12 +16,14 @@ use Illuminate\Support\Facades\Schema;
 use Mockery;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Concerns\BuildsVisibilitySchema;
+use Tests\Concerns\SetsFeatureFlags;
 use Tests\TestCase;
 
 /** Task and deal bulk actions over 200 records, sent the way useBulkRunner sends them. */
 class BulkRunBatchesTest extends TestCase
 {
     use BuildsVisibilitySchema;
+    use SetsFeatureFlags;
 
     private User $actor;
 
@@ -115,6 +117,35 @@ class BulkRunBatchesTest extends TestCase
         $this->assertSame([1, 2], $response['ids']);
     }
 
+    public function test_an_all_matching_task_run_covers_the_filtered_tasks_only(): void
+    {
+        $this->setFeatureFlag('crm.tasks-workspace-redesign', true);
+        // 1-300 match the priority filter; of those, 1-250 are the viewer's own.
+        DB::table('tasks')->where('id', '>', 300)->update(['priority' => 'medium']);
+        DB::table('task_users')->insert(array_map(fn ($id) => ['task_id' => $id, 'user_id' => 1], [...range(1, 250), ...range(400, 420)]));
+        $action = ['action_type' => 'bulk_update', 'fields' => ['priority'], 'priority' => 'high'];
+
+        // As useBulkRunner sends it: the filters on screen, and the new priority left out.
+        $this->runInBatches(TaskController::class, $action, range(1, 250), [
+            'select_all_matching' => true,
+            'priority' => 'low',
+            'quick_filter' => 'mine',
+        ]);
+
+        $this->assertSame(range(1, 250), DB::table('tasks')->where('priority', 'high')->orderBy('id')->pluck('id')->all());
+        $this->assertSame(50, DB::table('tasks')->where('priority', 'low')->count());
+        $this->assertSame(150, DB::table('tasks')->where('priority', 'medium')->count());
+    }
+
+    public function test_finishing_a_run_needs_access_to_the_module(): void
+    {
+        $this->permissions = ['view_tasks' => 'none', 'edit_deals' => 'owned', 'delete_deals' => 'none'];
+
+        foreach ([TaskController::class, DealController::class] as $controller) {
+            $this->assertForbidden($controller, ['action_type' => 'finish_bulk_run', 'bulk_run_id' => 'r']);
+        }
+    }
+
     public function test_a_deal_delete_run_skips_locked_deals_and_sends_one_email(): void
     {
         $this->mock(DealNotificationService::class)->shouldReceive('notifyDealDeleted')->times(449);
@@ -134,14 +165,14 @@ class BulkRunBatchesTest extends TestCase
         $this->assertRefused(DealController::class, 'delete');
     }
 
-    private function runInBatches(string $controller, array $action, array $ids): array
+    /** @param  array<string, mixed>|null  $target  what is selected, when not the ids themselves */
+    private function runInBatches(string $controller, array $action, array $ids, ?array $target = null): array
     {
         $resolved = $this->send($controller, [
             'action_type' => 'resolve_ids',
             'for_action' => $action['action_type'],
             'for_fields' => $action['fields'] ?? null,
-            'row_ids' => implode(',', $ids),
-        ]);
+        ] + ($target ?? ['row_ids' => implode(',', $ids)]));
         $this->assertSame($ids, $resolved['ids']);
 
         $batches = array_chunk($resolved['ids'], 50);
@@ -168,14 +199,19 @@ class BulkRunBatchesTest extends TestCase
 
     private function assertRefused(string $controller, string $action, array $fields = []): void
     {
+        $this->assertForbidden($controller, ['action_type' => 'resolve_ids', 'for_action' => $action, 'for_fields' => $fields, 'row_ids' => '1,2']);
+    }
+
+    private function assertForbidden(string $controller, array $data): void
+    {
         try {
-            $this->send($controller, ['action_type' => 'resolve_ids', 'for_action' => $action, 'for_fields' => $fields, 'row_ids' => '1,2']);
+            $this->send($controller, $data);
         } catch (HttpException $e) {
             $this->assertSame(403, $e->getStatusCode());
 
             return;
         }
-        $this->fail("Expected a 403 for {$action}.");
+        $this->fail("Expected a 403 from {$controller} for {$data['action_type']}.");
     }
 
     private function assertOneEmailFor(int $count): void

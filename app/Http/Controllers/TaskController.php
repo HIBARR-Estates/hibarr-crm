@@ -777,6 +777,10 @@ class TaskController extends AccountBaseController
         try {
             // A batched run that stopped early: send its email for what was done.
             if ($request->action_type === 'finish_bulk_run') {
+                // Not a stricter gate: a project admin may run a status change without any
+                // edit permission, and each batch has checked its own already.
+                abort_403(! in_array(user()->permission('view_tasks'), ['all', 'added', 'owned', 'both']));
+
                 $this->finishBulkRunNotification($request);
 
                 return Reply::success('');
