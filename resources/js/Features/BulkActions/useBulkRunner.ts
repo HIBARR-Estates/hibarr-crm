@@ -116,11 +116,16 @@ export function useBulkRunner(
 
         setProgress({ processed: 0, total: target.count });
 
+        // The list's filters, without its paging: the action is not about one page.
+        const filters = getCurrentQueryParams();
+        delete filters.page;
+        delete filters.per_page;
+
         if (!batched) {
             try {
                 const { summary } = await post({
                     ...buildBulkTargetPayload(target),
-                    ...getCurrentQueryParams(),
+                    ...filters,
                     ...action,
                 });
                 result.affected =
@@ -145,10 +150,7 @@ export function useBulkRunner(
         let runId: string | null = null;
         let ids: number[] = [];
         // Only "all matching" depends on the filters in the URL.
-        const query =
-            target.mode === "all_matching" ? getCurrentQueryParams() : {};
-        delete query.page;
-        delete query.per_page;
+        const query = target.mode === "all_matching" ? filters : {};
         const key = JSON.stringify([
             query,
             buildBulkTargetPayload(target),
@@ -188,6 +190,8 @@ export function useBulkRunner(
             setProgress({ processed: 0, total: ids.length });
 
             // Lets the server send one notification for the run, not one per batch.
+            // A resumed run sends its own: the stopped one already notified for the
+            // rows it saved, as nobody may ever come back to finish it.
             if (ids.length > BULK_BATCH_SIZE) {
                 runId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
             }
