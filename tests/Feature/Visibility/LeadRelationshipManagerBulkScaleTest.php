@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Visibility;
 
+use App\Http\Controllers\LeadContactController;
+use App\Models\Company;
 use App\Models\LeadRelationshipManager;
 use App\Models\User;
 use App\Notifications\LeadRelationshipManagerAssigned;
 use App\Services\LeadRelationshipManagerService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Mockery;
@@ -85,6 +88,33 @@ class LeadRelationshipManagerBulkScaleTest extends TestCase
 
         Notification::assertSentToTimes(User::find(2), LeadRelationshipManagerAssigned::class, 1);
         Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 120);
+    }
+
+    public function test_the_last_batch_sends_the_digest_without_a_further_request(): void
+    {
+        $this->setFeatureFlag('crm.lead-bulk-relationship-managers', true);
+        $actor = $this->actor();
+        $actor->shouldReceive('permission')->andReturn('all');
+        session(['user' => $actor, 'company' => Company::find(1)]);
+
+        $send = fn (array $ids, bool $final) => app(LeadContactController::class)->applyQuickAction(
+            Request::create('/lead-contact/apply-quick-action', 'POST', [
+                'action_type' => 'bulk_update',
+                'fields' => ['relationship_managers'],
+                'relationship_manager_ids' => [2],
+                'relationship_manager_mode' => 'add',
+                'row_ids' => implode(',', $ids),
+                'bulk_run_id' => 'run-2',
+                'bulk_run_final' => $final,
+            ])
+        );
+
+        $this->assertSame('success', $send(range(1, 50), false)['status']);
+        Notification::assertNothingSent();
+
+        $this->assertSame('success', $send(range(51, 70), true)['status']);
+        Notification::assertSentToTimes(User::find(2), LeadRelationshipManagerAssigned::class, 1);
+        Notification::assertSentTo(User::find(2), LeadRelationshipManagerAssigned::class, fn ($n) => $n->count === 70);
     }
 
     public function test_repeating_a_partly_finished_run_only_adds_the_rest(): void

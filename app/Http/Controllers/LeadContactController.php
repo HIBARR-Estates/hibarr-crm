@@ -1829,7 +1829,8 @@ class LeadContactController extends AccountBaseController
             return Reply::error(__('messages.permissionDenied'));
         }
 
-        // End of a run the client split into batches: send what was held back until now.
+        // A batched run that stopped early: send what was held back until now. A run that
+        // completes sends it with its last batch (`bulk_run_final`).
         if ($actionType === 'finish_bulk_run') {
             if ($request->filled('bulk_run_id')) {
                 app(\App\Services\LeadRelationshipManagerService::class)
@@ -2143,6 +2144,10 @@ class LeadContactController extends AccountBaseController
                         runId: $request->filled('bulk_run_id') ? (string) $request->input('bulk_run_id') : null,
                     );
                     $this->bulkRelationshipManagerSkips = $result['skipped'];
+                    if ($request->filled('bulk_run_id') && $request->boolean('bulk_run_final')) {
+                        app(\App\Services\LeadRelationshipManagerService::class)
+                            ->finishBulkRun((string) $request->input('bulk_run_id'), user());
+                    }
                     break;
 
                 case 'temperature':

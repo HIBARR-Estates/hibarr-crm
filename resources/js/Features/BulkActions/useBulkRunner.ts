@@ -149,7 +149,14 @@ export function useBulkRunner(endpoint: string) {
                 const { summary } = await post({
                     ...action,
                     row_ids: batch.join(","),
-                    ...(runId ? { bulk_run_id: runId } : {}),
+                    // The last batch also sends the run's single notification.
+                    ...(runId
+                        ? {
+                              bulk_run_id: runId,
+                              bulk_run_final:
+                                  start + BULK_BATCH_SIZE >= ids.length,
+                          }
+                        : {}),
                 });
                 result.affected +=
                     summary?.updated ?? summary?.deleted ?? batch.length;
@@ -164,8 +171,9 @@ export function useBulkRunner(endpoint: string) {
             result.error = { message: errorMessage(error) };
         }
 
-        if (runId && "relationship_manager_mode" in action) {
-            // Best effort: the rows are already saved, only the notice depends on it.
+        if (result.error && runId && "relationship_manager_mode" in action) {
+            // Stopped early, so no last batch went out: notify for the rows already
+            // saved. Best effort, as the rows themselves do not depend on it.
             await post({
                 action_type: "finish_bulk_run",
                 bulk_run_id: runId,

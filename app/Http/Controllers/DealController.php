@@ -3023,7 +3023,8 @@ class DealController extends AccountBaseController
 
             switch ($request->action_type) {
                 // First step of a batched bulk update: fix the ids once, because the
-                // batches can change which deals match the filters.
+                // batches can change which deals match the filters. Same permission as
+                // the update itself (applyDealBulkUpdateFields).
                 case 'resolve_ids':
                     abort_403(user()->permission('edit_deals') != 'all');
 
