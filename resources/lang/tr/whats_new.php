@@ -357,15 +357,6 @@ return [
                 '5' => 'Alıcı altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
             ],
         ],
-        'large-bulk-actions' => [
-            'title' => 'Büyük seçimler için toplu işlemler',
-            'summary' => 'Yüzlerce kaydı tek seferde güncelleyin veya silin ve ilerlemeyi izleyin.',
-            'body' => 'Potansiyel müşteri, anlaşma ve görevlerde toplu güncelleme ve silme, mülk silme ile temsilcilerde rol değiştirme ve silme artık 50’şerlik adımlarla yapılıyor; böylece büyük seçimler yarıda takılmıyor. Kaç kaydın tamamlandığını görürsünüz, örneğin 50 / 400. İşlem durursa tamamlanan kısım kayıtlı kalır ve nereye kadar gelindiği size bildirilir. Görevlerde eşleşenlerin tümünü seçtiğinizde artık tam olarak ekranınızdaki filtreler kullanılır.',
-            'guide' => [
-                '1' => 'Listeden kayıtları seçin ve bir toplu işlem belirleyin.',
-                '2' => 'Onaylayın ve sayaç tamamlanana kadar sayfayı açık tutun.',
-            ],
-        ],
         'lead-dossier-engagement' => [
             'title' => 'Potansiyel müşterilerde daha net pazarlama etkileşimi',
             'summary' => 'Bir potansiyel müşterinin hangi pazarlama adımlarını attığını bir bakışta görün.',

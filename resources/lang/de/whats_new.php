@@ -357,15 +357,6 @@ return [
                 '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
             ],
         ],
-        'large-bulk-actions' => [
-            'title' => 'Sammelaktionen für große Auswahlen',
-            'summary' => 'Aktualisieren oder löschen Sie Hunderte Einträge auf einmal und verfolgen Sie den Fortschritt.',
-            'body' => 'Das Aktualisieren und Löschen mehrerer Leads, Deals und Aufgaben, das Löschen von Immobilien sowie Rollenänderungen und das Löschen von Agenten laufen jetzt in Schritten von 50, sodass große Auswahlen nicht mehr mittendrin stehen bleiben. Sie sehen, wie viele erledigt sind, zum Beispiel 50 / 400. Wird der Vorgang unterbrochen, bleibt der erledigte Teil gespeichert und Sie erfahren, wie weit er gekommen ist. Wenn Sie bei den Aufgaben alle passenden auswählen, gelten jetzt genau die Filter, die Sie auf dem Bildschirm sehen.',
-            'guide' => [
-                '1' => 'Wählen Sie die Einträge in der Liste aus und dann eine Sammelaktion.',
-                '2' => 'Bestätigen Sie und lassen Sie die Seite geöffnet, bis der Zähler durchgelaufen ist.',
-            ],
-        ],
         'lead-dossier-engagement' => [
             'title' => 'Übersichtlicheres Marketing-Engagement bei Leads',
             'summary' => 'Sehen Sie auf einen Blick, welche Marketing-Schritte ein Lead gemacht hat.',
