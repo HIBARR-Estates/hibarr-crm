@@ -24,7 +24,7 @@ interface BulkResponse {
 }
 
 export interface BulkRunResult {
-    /** Rows the server reported as updated / deleted. */
+    /** Rows the server reported as updated / deleted, earlier parts of a resumed run included. */
     affected: number;
     skipped: SkippedRows;
     /** Rows in batches that completed, out of `total`. */
@@ -61,8 +61,13 @@ export function useBulkRunner(
         | undefined;
     const queryClient = useQueryClient();
     const runningRef = useRef(false);
-    /** What a stopped run had left, for the same submission made again. */
-    const unfinishedRef = useRef<{ key: string; ids: number[] } | null>(null);
+    /** What a stopped run had left and its totals so far, for the same submission made again. */
+    const unfinishedRef = useRef<{
+        key: string;
+        ids: number[];
+        affected: number;
+        skipped: SkippedRows;
+    } | null>(null);
     const [progress, setProgress] = useState<{
         processed: number;
         total: number;
@@ -105,6 +110,9 @@ export function useBulkRunner(
                     skipped.set(reason, (skipped.get(reason) ?? 0) + count);
                 }
             });
+
+        const skippedRows = (): SkippedRows =>
+            Array.from(skipped, ([reason, count]) => ({ reason, count }));
 
         setProgress({ processed: 0, total: target.count });
 
@@ -153,6 +161,8 @@ export function useBulkRunner(
             if (unfinished?.key === key) {
                 // Resolving again could reach other rows than the stopped run covered.
                 ids = unfinished.ids;
+                result.affected = unfinished.affected;
+                addSkipped(unfinished.skipped);
             } else if (
                 target.mode === "ids" &&
                 target.count <= BULK_BATCH_SIZE
@@ -208,7 +218,14 @@ export function useBulkRunner(
         } catch (error) {
             result.error = { message: errorMessage(error) };
             const left = ids.slice(result.processed);
-            if (left.length > 0) unfinishedRef.current = { key, ids: left };
+            if (left.length > 0) {
+                unfinishedRef.current = {
+                    key,
+                    ids: left,
+                    affected: result.affected,
+                    skipped: skippedRows(),
+                };
+            }
         }
 
         if (result.error && runId && "relationship_manager_mode" in action) {
@@ -221,10 +238,7 @@ export function useBulkRunner(
         }
 
         if (result.processed > 0) invalidateOnSuccess(queryClient, endpoint);
-        result.skipped = Array.from(skipped, ([reason, count]) => ({
-            reason,
-            count,
-        }));
+        result.skipped = skippedRows();
         window.removeEventListener("beforeunload", warn);
         runningRef.current = false;
         setProgress(null);
