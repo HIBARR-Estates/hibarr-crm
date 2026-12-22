@@ -138,7 +138,11 @@ export function useBulkRunner(
         // The browser sends the batches, so unloading the document (close, refresh, a
         // legacy Blade page) would stop the run. An Inertia visit does not unload it:
         // the run goes on after this component unmounts, and so must the warning.
-        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        const warn = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            // Older browsers only ask when this is set.
+            event.returnValue = true;
+        };
         window.addEventListener("beforeunload", warn);
 
         let runId: string | null = null;

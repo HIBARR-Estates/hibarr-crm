@@ -3040,6 +3040,10 @@ class DealController extends AccountBaseController
                     $permission = $request->input('for_action') === 'delete' ? 'delete_deals' : 'edit_deals';
                     abort_403(user()->permission($permission) != 'all');
 
+                    if ($rowIds === []) {
+                        return Reply::error('No deals match this selection.');
+                    }
+
                     return Reply::successWithData('', ['ids' => $rowIds, 'skipped_count' => 0]);
 
                 case 'delete':

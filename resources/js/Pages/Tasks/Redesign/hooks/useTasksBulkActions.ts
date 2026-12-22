@@ -116,24 +116,23 @@ export default function useTasksBulkActions({
             only: ["tableTasks", "kanbanTasks", "taskQuickCounts", "stats"],
         });
 
+    const updateText = {
+        busy: t("pages.bulk_actions.updating"),
+        failed: td("Failed to update tasks", { source: "en" }),
+    };
+
     const applyBulkAction = async (
         action: Record<string, unknown> & { action_type: string },
-        label: string,
+        { busy, failed }: { busy: string; failed: string },
         patchSelected: (prev: Task[]) => Task[],
     ) => {
-        setBusyLabel(label);
+        setBusyLabel(busy);
         const result = await run(target, action);
         if (!result) return;
         setConfirmBulkDelete(false);
 
         if (result.error) {
-            message.error(
-                describeFailure(
-                    result,
-                    td("Failed to update tasks", { source: "en" }),
-                ),
-                10,
-            );
+            message.error(describeFailure(result, failed), 10);
             // Earlier batches are saved; the selection stays for another try.
             if (result.processed > 0) reloadTaskList();
             return;
@@ -148,7 +147,7 @@ export default function useTasksBulkActions({
     const bulkSetStatus = (column: TaskboardColumn) =>
         applyBulkAction(
             { action_type: "change-status", status: column.id },
-            t("pages.bulk_actions.updating"),
+            updateText,
             (prev) =>
                 prev.map((task) =>
                     selected.has(task.id)
@@ -175,7 +174,7 @@ export default function useTasksBulkActions({
         const assignee = users.find((user) => user.id === assigneeId);
         return applyBulkAction(
             { action_type: "change-assignee", user_id: [assigneeId] },
-            t("pages.bulk_actions.updating"),
+            updateText,
             (prev) =>
                 prev.map((task) =>
                     selected.has(task.id)
@@ -199,7 +198,10 @@ export default function useTasksBulkActions({
     const bulkDelete = () =>
         applyBulkAction(
             { action_type: "delete" },
-            t("pages.bulk_actions.deleting"),
+            {
+                busy: t("pages.bulk_actions.deleting"),
+                failed: td("Failed to delete tasks", { source: "en" }),
+            },
             (prev) => prev.filter((task) => !selected.has(task.id)),
         );
 

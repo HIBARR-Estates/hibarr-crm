@@ -76,6 +76,16 @@ class DealBulkResolveIdsTest extends TestCase
         }
     }
 
+    public function test_an_empty_selection_says_so_instead_of_starting_a_run(): void
+    {
+        $this->grantEditDeals('all');
+
+        $response = $this->resolveIds('');
+
+        $this->assertSame('fail', $response['status']);
+        $this->assertSame('No deals match this selection.', $response['message']);
+    }
+
     private function grantEditDeals(string $scope): void
     {
         DB::table('permission_types')->insert(['id' => 1, 'name' => $scope]);
