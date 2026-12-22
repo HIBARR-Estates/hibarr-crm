@@ -10,6 +10,7 @@ import { BULK_BATCH_SIZE, useBulkRunner } from "@/Features/BulkActions/useBulkRu
 import { fmt } from "@/Features/Filters/controls";
 import type { BulkActionSummaryData } from "@/Features/BulkActions/BulkActionSummary";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface Props extends IModalProps {
     target: BulkTarget;
@@ -19,6 +20,7 @@ interface Props extends IModalProps {
 
 const BulkDeleteLeads: React.FC<Props> = ({ open, onClose, target, onCompleted }) => {
     const { td } = useTd();
+    const { t } = useTranslation();
     const { run, running: loading, progress } = useBulkRunner(
         route("lead-contact.apply_quick_action"),
     );
@@ -77,7 +79,7 @@ const BulkDeleteLeads: React.FC<Props> = ({ open, onClose, target, onCompleted }
             icon={<DeleteOutlined className="text-red-500 text-3xl" />}
             confirmText={
                 progress && progress.total > BULK_BATCH_SIZE
-                    ? `${td("Deleting…", { source: "en" })} ${fmt(progress.processed)} / ${fmt(progress.total)}`
+                    ? `${t("pages.bulk_actions.deleting")} ${fmt(progress.processed)} / ${fmt(progress.total)}`
                     : td("Yes, Delete All", { source: "en" })
             }
             cancelText={td("Cancel", { source: "en" })}

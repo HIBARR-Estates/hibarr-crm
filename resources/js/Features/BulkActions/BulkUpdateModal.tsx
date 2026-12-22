@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, message } from "antd";
 import { router } from "@inertiajs/react";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import type { TdFn } from "@/lib/dynamicTranslation";
 import {
     CheckList,
@@ -117,6 +118,7 @@ export default function BulkUpdateModal({
     optionsLoading = false,
 }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const paneRef = useRef<HTMLDivElement | null>(null);
     const sections = useMemo(
         () => groupBulkUpdateFieldsBySection(fields),
@@ -167,7 +169,7 @@ export default function BulkUpdateModal({
         );
 
     const { run, running: loading, progress } = useBulkRunner(endpoint);
-    const progressLabel = `${td("Updating…", { source: "en" })}${
+    const progressLabel = `${t("pages.bulk_actions.updating")}${
         progress && progress.total > BULK_BATCH_SIZE
             ? ` ${fmt(progress.processed)} / ${fmt(progress.total)}`
             : ""
@@ -253,17 +255,12 @@ export default function BulkUpdateModal({
         if (actionNote) notes.push(actionNote);
 
         if (target.count > BULK_BATCH_SIZE) {
-            notes.push(
-                td(
-                    "Large updates run in steps. Keep this page open until it finishes.",
-                    { source: "en" },
-                ),
-            );
+            notes.push(t("pages.bulk_actions.keep_page_open"));
         }
 
         return notes;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pendingFields, modeDraft, target.mode, target.count, entityLabel, actionNote, td]);
+    }, [pendingFields, modeDraft, target.mode, target.count, entityLabel, actionNote, td, t]);
 
     const handleSubmit = () => {
         if (!buildPayload()) return;

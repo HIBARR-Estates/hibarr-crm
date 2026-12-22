@@ -6820,4 +6820,10 @@ return [
         'view_admin_note' => 'You can edit this as an admin',
         'view_locked' => 'Only {{name}} or an admin can change this view.',
     ],
+
+    'bulk_actions' => [
+        'updating' => 'Updating…',
+        'deleting' => 'Deleting…',
+        'keep_page_open' => 'Large updates run in steps. Keep this page open until it finishes.',
+    ],
 ];
