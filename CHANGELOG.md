@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Large bulk actions run in batches (HIB-2188).** Bulk update and delete on leads, deals and tasks, the Tasks bar's status and reassign actions, property delete, and agent role change and delete go out in requests of 50 (`useBulkRunner`), one after the other, with a progress count; the page must stay open. For leads, deals and tasks the records are fixed first (`resolve_ids`), and a run sends one relationship manager notice or completion email (`BulkRunBuffer`; `finish_bulk_run` when it stops early). Finished batches stay saved if a later one fails. What's New entry `large-bulk-actions` (`2026_12_22_120000`). `I18N_DICT_VERSION` 231.
+- **Tasks "all matching" bulk actions use the filters on screen.** The new status or priority no longer replaces the list filter of the same name when the tasks are chosen, and the default quick filter is respected.
+- **Relationship manager notifications are sent again.** `LeadRelationshipManagerAssigned` called a missing `resolveCompany()`, so they always failed.
 - **"You" for your own name in the v2 tables.** When the agent or owner is the logged-in user, the Leads owner column, the Deals agent, the Tasks assignees and assigner, and the saved summaries author read "You" instead of the name. Only with `crm.leads-table-v2`, `crm.deals-table-v2`, `crm.tasks-table-v2` or `crm.reports-table-v2` on.
 
 ### Added

@@ -366,6 +366,15 @@ return [
                 '5' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
             ],
         ],
+        'large-bulk-actions' => [
+            'title' => 'Bulk actions for large selections',
+            'summary' => 'Update or delete hundreds of records at once and watch the progress.',
+            'body' => 'Bulk updates and deletes on leads, deals and tasks, property deletes, and agent role changes and deletes now run in steps of 50, so large selections no longer stall partway. You see how many are done, for example 50 / 400. If something stops the run, the finished part stays saved and you are told how far it got. In Tasks, selecting all matching tasks now uses exactly the filters on your screen.',
+            'guide' => [
+                '1' => 'Select the records in the list and choose a bulk action.',
+                '2' => 'Confirm it and keep the page open until the count finishes.',
+            ],
+        ],
         'lead-dossier-engagement' => [
             'title' => 'Clearer marketing engagement on leads',
             'summary' => 'See at a glance which marketing steps a lead has taken.',
