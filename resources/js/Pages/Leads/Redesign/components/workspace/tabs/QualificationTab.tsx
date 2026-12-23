@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePage } from "@inertiajs/react";
+import type { PageProps } from "@/Components/DashboardLayout";
 import type {
     LeadQualification,
     QualificationOutcome,
@@ -27,7 +29,9 @@ import {
     Icon,
 } from "@/Components/Redesign";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign";
+import DealSavePanel from "@/Features/Leads/QualificationMapping/DealSavePanel";
 import {
+    useDealSave,
     useScriptMapping,
     type FieldMappingRow,
 } from "@/Features/Leads/QualificationMapping/mappingApi";
@@ -463,6 +467,9 @@ function CallDetail({
     const [deleting, setDeleting] = useState(false);
 
     const mapping = useScriptMapping(call.template_id);
+    const dealMappingOn =
+        usePage<PageProps>().props.featureFlags?.["crm.qualification-deal-mapping"] === true;
+    const dealSave = useDealSave(call.id, dealMappingOn && call.status === "completed");
 
     useEffect(() => {
         const cached = treeCache.current.get(call.template_id);
@@ -642,6 +649,8 @@ function CallDetail({
                     <WrittenTo label={fieldLabelFor(entrySegment.key)!} />
                 ) : null}
             </div>
+
+            {dealSave ? <DealSavePanel summary={dealSave} /> : null}
 
             <div
                 className="rounded-xl overflow-hidden"
