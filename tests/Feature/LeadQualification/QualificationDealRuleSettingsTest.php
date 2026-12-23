@@ -108,6 +108,21 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
         $this->assertSame([], $saved[1]['pipeline_ids']);
     }
 
+    public function test_options_all_left_empty_are_not_replaced_by_their_labels(): void
+    {
+        $row = ['segment_key' => 'why', 'deal_field' => 'motivation'];
+        $deal = $this->deal();
+
+        $rules = $this->saveRules([$this->ruleData(['pipeline_ids' => [10], 'mappings' => [$row + ['option_map' => ['a' => null, 'b' => '']]]])])['deal_rules'];
+        $this->assertSame(['a' => '', 'b' => ''], $rules[0]['mappings'][0]['option_map']);
+        app(QualificationDealFieldWriter::class)->applyOnCallEnd($this->finishedCall(['why' => [['a'], ['Investment']]]));
+        $this->assertNull($this->dealDetail($deal, 'motivation'));
+
+        $this->saveRules([['mappings' => [$row + ['option_map' => []]]] + $rules[0]]);
+        app(QualificationDealFieldWriter::class)->applyOnCallEnd($this->finishedCall(['why' => [['a'], ['Investment']]]));
+        $this->assertSame('Investment', $this->dealDetail($deal, 'motivation'));
+    }
+
     public function test_pipelines_can_swap_rules_and_rows_keep_their_ids(): void
     {
         [$a, $b] = $this->saveRules([$this->ruleData(['pipeline_ids' => [10]]), $this->ruleData(['pipeline_ids' => [11]])])['deal_rules'];

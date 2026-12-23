@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 
 export type WriteMode = "fill_empty" | "overwrite";
@@ -214,29 +214,35 @@ export function useDealSave(
 ): [DealSaveSummary | null, (summary: DealSaveSummary | null) => void] {
     const [loaded, setLoaded] = useState<{ id: number; summary: DealSaveSummary | null } | null>(null);
 
+    // Only the newest answer counts: a save by hand must not be undone by a read that started before it.
+    const latest = useRef(0);
+
     useEffect(() => {
         if (!enabled) return;
 
-        let cancelled = false;
+        const request = ++latest.current;
         void axios
             .get(route("lead-qualifications.deal-save", { qualification: qualificationId }), {
                 headers: { Accept: "application/json" },
             })
             .then((response) => {
-                if (!cancelled) setLoaded({ id: qualificationId, summary: response.data?.deal_save ?? null });
+                if (request === latest.current) setLoaded({ id: qualificationId, summary: response.data?.deal_save ?? null });
             })
             .catch(() => {
                 // The call itself still renders without this panel.
             });
 
         return () => {
-            cancelled = true;
+            latest.current++;
         };
     }, [enabled, qualificationId, refreshKey]);
 
     return [
         enabled && loaded?.id === qualificationId ? loaded.summary : null,
-        (summary) => setLoaded({ id: qualificationId, summary }),
+        (summary) => {
+            latest.current++;
+            setLoaded({ id: qualificationId, summary });
+        },
     ];
 }
 

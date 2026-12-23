@@ -155,13 +155,16 @@ class QualificationDealRuleStore
             }
 
             $keptKeys[] = $row['segment_key'];
+            $options = $row['option_map'] ?? [];
+            $targets = array_filter($options, fn ($value) => filled($value));
 
             QualificationDealFieldMapping::updateOrCreate(
                 ['rule_id' => $rule->id, 'segment_key' => $row['segment_key']],
                 [
                     'deal_field' => $row['deal_field'],
                     'write_mode' => $row['write_mode'] ?? QualificationFieldMapping::MODE_FILL_EMPTY,
-                    'option_map' => array_filter($row['option_map'] ?? [], fn ($value) => filled($value)),
+                    // No map means "use the option labels"; a map with only empty targets means "write none of them".
+                    'option_map' => $targets ?: array_map(fn () => '', $options),
                 ]
             );
         }

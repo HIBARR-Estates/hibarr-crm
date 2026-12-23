@@ -97,6 +97,23 @@ class QualificationDealPushTest extends LeadQualificationTestCase
         $this->assertDatabaseCount('qualification_deal_writes', 0);
     }
 
+    public function test_an_option_with_a_comma_is_not_the_same_as_two_options(): void
+    {
+        $this->rule([10], ['type' => 'custom_field_5']);
+        $call = $this->finishedCall(['type' => [['a', 'b'], ['Villa', 'Flat']]]);
+        $stored = ['Two options' => ['Villa', 'Flat'], 'One option' => ['Villa, Flat']];
+
+        foreach ($stored as $name => $value) {
+            DB::table('custom_fields_data')->insert([
+                'custom_field_id' => 5, 'model' => Deal::CUSTOM_FIELD_MODEL, 'model_id' => $this->deal(['name' => $name]), 'value' => json_encode($value),
+            ]);
+        }
+
+        $statuses = collect($this->preview($call))->mapWithKeys(fn (array $deal) => [$deal['name'] => $deal['fields'][0]['status']]);
+
+        $this->assertEquals(['Two options' => 'same', 'One option' => 'has_value'], $statuses->all());
+    }
+
     public function test_a_call_can_be_saved_again_to_chosen_deals_only(): void
     {
         $first = $this->deal();

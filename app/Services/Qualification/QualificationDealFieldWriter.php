@@ -122,14 +122,14 @@ class QualificationDealFieldWriter
         foreach ($values + $replacing + $skipped as $field => $ignored) {
             $value = $values[$field] ?? $replacing[$field] ?? null;
             $isDate = in_array($field, $dates, true);
+            $stored = $this->currentValue($deal, $field);
             $new = $this->readable($field, $value, $isDate);
-            $current = $this->readable($field, $this->currentValue($deal, $field), $isDate);
 
             $rows[] = [
                 'field' => $field,
-                'status' => $new !== null && $new === $current ? 'same' : ($skipped[$field] ?? 'write'),
+                'status' => $new !== null && $this->parts($value, $isDate) === $this->parts($stored, $isDate) ? 'same' : ($skipped[$field] ?? 'write'),
                 'value' => $new,
-                'current' => $current,
+                'current' => $this->readable($field, $stored, $isDate),
             ];
         }
 
@@ -445,14 +445,29 @@ class QualificationDealFieldWriter
     {
         if ($field === DealFieldCatalog::CATEGORY && $value) {
             $value = LeadCategory::withoutGlobalScopes()->find($value)?->category_name;
-        } elseif ($isDate && filled($value)) {
-            $value = rescue(fn () => Carbon::parse($value)->format(company()?->date_format ?? 'Y-m-d'), $value, false);
-        } elseif (is_string($value) && str_starts_with($value, '[')) {
-            $list = json_decode($value, true);
-            $value = is_array($list) ? implode(', ', $list) : $value;
         }
 
-        return blank($value) ? null : (string) $value;
+        return implode(', ', $this->parts($value, $isDate)) ?: null;
+    }
+
+    /**
+     * The separate values in a stored value, so a list and one option with a comma in it stay different.
+     *
+     * @return list<string>
+     */
+    private function parts(mixed $value, bool $isDate): array
+    {
+        if (blank($value)) {
+            return [];
+        }
+
+        if ($isDate) {
+            return [(string) rescue(fn () => Carbon::parse($value)->format(company()?->date_format ?? 'Y-m-d'), $value, false)];
+        }
+
+        $list = is_string($value) && str_starts_with($value, '[') ? json_decode($value, true) : null;
+
+        return array_map('strval', is_array($list) ? array_values($list) : [$value]);
     }
 
     /** @param  array<string, mixed>  $values */

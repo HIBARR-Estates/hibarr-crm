@@ -163,7 +163,7 @@ class LeadQualificationController extends AccountBaseController
         $this->authorizeDealPush($qualification);
 
         $validated = $request->validate([
-            'deal_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'deal_ids' => ['required', 'array', 'min:1', 'max:1000'],
             'deal_ids.*' => ['integer', 'distinct'],
             'replace' => ['required', 'boolean'],
         ]);

@@ -29,15 +29,18 @@ export function countMappedOptions(
  * An answer stores either the option's `key` or its `id` (see
  * mapOptionIdsToStoredValues / matchOptionByStoredValue), so the saved map
  * carries both — the server-side writer resolves by plain lookup.
+ *
+ * With every option left empty the map keeps blank targets: for deals, no map at all means "use the labels".
  */
 export function expandOptionMap(
     segment: Segment,
     byKey: Record<string, string>,
 ): Record<string, string> {
     const expanded: Record<string, string> = {};
+    const noneMapped = !Object.values(byKey).some(Boolean);
     for (const option of segment.options ?? []) {
-        const target = byKey[option.key];
-        if (!target) continue;
+        const target = byKey[option.key] ?? "";
+        if (!target && !noneMapped) continue;
         expanded[option.key] = target;
         if (option.id && option.id !== option.key) expanded[option.id] = target;
     }

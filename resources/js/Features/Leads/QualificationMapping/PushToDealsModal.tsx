@@ -30,6 +30,8 @@ export default function PushToDealsModal({ qualificationId, onSaved, onClose }: 
     const [picked, setPicked] = useState<number[]>([]);
     const [replace, setReplace] = useState(false);
     const [saving, setSaving] = useState(false);
+    /** Nothing is left to show behind this window; the panel goes away once it is closed. */
+    const [panelEmpty, setPanelEmpty] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -57,6 +59,12 @@ export default function PushToDealsModal({ qualificationId, onSaved, onClose }: 
         deal.fields.some((field) => field.status === "has_value" && field.value !== null),
     );
 
+    const close = () => {
+        if (saving) return;
+        if (panelEmpty) onSaved(null);
+        onClose();
+    };
+
     const save = async () => {
         setSaving(true);
         setError(null);
@@ -66,7 +74,10 @@ export default function PushToDealsModal({ qualificationId, onSaved, onClose }: 
                 chosen.map((deal) => deal.id),
                 replace,
             );
-            onSaved(result.summary);
+            // An empty summary removes the panel and this window with it, so failures are shown first.
+            const nothingLeft = result.summary === null && result.failedIds.length > 0;
+            setPanelEmpty(nothingLeft);
+            if (!nothingLeft) onSaved(result.summary);
             if (result.failedIds.length === 0) {
                 onClose();
                 return;
@@ -110,14 +121,12 @@ export default function PushToDealsModal({ qualificationId, onSaved, onClose }: 
             open
             title={t(`${K}.push_title`)}
             subtitle={t(`${K}.push_subtitle`)}
-            onClose={() => {
-                if (!saving) onClose();
-            }}
+            onClose={close}
             dirty={saving || chosen.length > 0}
             maxWidth={600}
             footer={
                 <>
-                    <Button onClick={onClose} disabled={saving}>
+                    <Button onClick={close} disabled={saving}>
                         {t("pages.redesign_ui.cancel")}
                     </Button>
                     <Button
