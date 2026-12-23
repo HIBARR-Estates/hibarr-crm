@@ -76,6 +76,9 @@ return [
         'crm.mlm-tables-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
+        // Qualification script answers written to deals: per-pipeline rules, on call end and/or when a deal is
+        // created (plan: .claude/briefs/qualification-deal-mapping.md). Off: answers only reach the lead, as before.
+        'crm.qualification-deal-mapping',
         'crm.expose-share-links',
         'crm.deal-exposes-tab',
         'crm.tasks-workspace-redesign',

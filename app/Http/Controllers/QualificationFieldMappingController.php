@@ -3,10 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Helper\Reply;
+use App\Models\LeadPipeline;
 use App\Models\QualificationFieldMapping;
 use App\Models\QualificationScriptSetting;
 use App\Services\FinancialAssessment\AssessmentFieldRegistry;
+use App\Services\Qualification\DealFieldCatalog;
 use App\Services\Qualification\LeadFieldCatalog;
+use App\Services\Qualification\QualificationDealFieldWriter;
+use App\Services\Qualification\QualificationDealRuleStore;
+use App\Support\FeatureFlags;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -21,8 +26,11 @@ use Inertia\Inertia;
  */
 class QualificationFieldMappingController extends AccountBaseController
 {
-    public function __construct(private LeadFieldCatalog $catalog)
-    {
+    public function __construct(
+        private LeadFieldCatalog $catalog,
+        private DealFieldCatalog $dealCatalog,
+        private QualificationDealRuleStore $dealRules,
+    ) {
         parent::__construct();
 
         $this->pageTitle = 'Qualification script field mapping';
@@ -52,6 +60,15 @@ class QualificationFieldMappingController extends AccountBaseController
             'financialOptions' => app(AssessmentFieldRegistry::class)->enabled()
                 ? app(AssessmentFieldRegistry::class)->mappingOptions((int) company()->id)
                 : null,
+            // Deal fields and pipelines for the "Deal fields" tab; null while the feature is off.
+            'dealMapping' => $this->dealMappingEnabled()
+                ? [
+                    'fields' => $this->dealCatalog->fields((int) company()->id),
+                    'pipelines' => LeadPipeline::query()->orderByDesc('default')->orderBy('name')->get(['id', 'name'])
+                        ->map(fn (LeadPipeline $pipeline) => ['id' => $pipeline->id, 'name' => $pipeline->name])
+                        ->values(),
+                ]
+                : null,
         ]);
     }
 
@@ -76,6 +93,7 @@ class QualificationFieldMappingController extends AccountBaseController
                     'target_options' => $mapping->target_options ?: new \stdClass,
                 ])->values()
                 : [],
+            ...($this->dealMappingEnabled() ? ['deal_rules' => $this->dealRules->forSetting($setting, (int) company()->id)] : []),
         ]);
     }
 
@@ -101,7 +119,12 @@ class QualificationFieldMappingController extends AccountBaseController
             'mappings.*.target_options.certainty' => ['nullable', Rule::in(array_map(fn ($case) => $case->value, \App\Enums\FinancialLineCertainty::cases()))],
         ]);
 
-        DB::transaction(function () use ($templateId, $validated) {
+        // Missing key (an older page, or the feature off): saved deal rules stay as they are.
+        $dealRules = $this->dealMappingEnabled() && $request->has('deal_rules')
+            ? $this->dealRules->validate($request, (int) company()->id)
+            : null;
+
+        $setting = DB::transaction(function () use ($templateId, $validated, $dealRules) {
             $setting = QualificationScriptSetting::updateOrCreate(
                 ['company_id' => company()->id, 'template_id' => $templateId],
                 [
@@ -136,9 +159,21 @@ class QualificationFieldMappingController extends AccountBaseController
             QualificationFieldMapping::where('script_setting_id', $setting->id)
                 ->whereNotIn('segment_key', $keptKeys ?: [''])
                 ->delete();
+
+            if ($dealRules !== null) {
+                $this->dealRules->replace($setting, $dealRules);
+            }
+
+            return $setting;
         });
 
-        return Reply::success(__('messages.updateSuccess'));
+        if ($dealRules === null) {
+            return Reply::success(__('messages.updateSuccess'));
+        }
+
+        return Reply::successWithData(__('messages.updateSuccess'), [
+            'deal_rules' => $this->dealRules->forSetting($setting, (int) company()->id),
+        ]);
     }
 
     /**
@@ -169,6 +204,11 @@ class QualificationFieldMappingController extends AccountBaseController
         return QualificationScriptSetting::where('template_id', $templateId)
             ->with('mappings')
             ->first();
+    }
+
+    private function dealMappingEnabled(): bool
+    {
+        return FeatureFlags::enabled(QualificationDealFieldWriter::FLAG);
     }
 
     private function assertCanManage(): void
