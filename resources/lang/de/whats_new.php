@@ -527,5 +527,17 @@ return [
                 '2' => 'Geben Sie im Lead-Feld einen Teil des Namens, der E-Mail, der Telefonnummer oder der Firma ein und wählen Sie den Lead aus.',
             ],
         ],
+        'qualification-deal-mapping' => [
+            'title' => 'Anrufantworten in Deals speichern',
+            'summary' => 'Antworten aus einem Qualifizierungsanruf füllen jetzt auch Deal-Felder, nicht nur Lead-Felder.',
+            'body' => 'Antworten aus einem Qualifizierungsanruf können bei Anrufende in allen offenen Deals des Leads gespeichert werden, beim Erstellen in neuen Deals oder in beiden Fällen, sodass niemand sie doppelt eintippt. Mit In Deals speichern können Sie einen beendeten Anruf auch selbst speichern: Wählen Sie die Deals und sehen Sie vorher, was sich ändert. Das funktioniert, sobald Regeln für das Skript eingerichtet sind.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead, gehen Sie zum Tab Qualifizierung und öffnen Sie einen beendeten Anruf.',
+                '2' => 'Klicken Sie auf In Deals speichern, wählen Sie einen oder mehrere Deals, prüfen Sie die Änderungen und speichern Sie.',
+                '3' => 'Zum Einrichten der Regeln benötigen Sie die Berechtigung für die Skriptzuordnung: Öffnen Sie die Feldzuordnung für Qualifizierungsskripte, wählen Sie ein Skript und öffnen Sie den Tab Deal-Felder.',
+                '4' => 'Klicken Sie auf Regel hinzufügen und wählen Sie Alle Pipelines oder die gewünschten Pipelines.',
+                '5' => 'Legen Sie fest, wann gespeichert wird, wählen Sie für jede Frage ein Deal-Feld und speichern Sie die Zuordnung.',
+            ],
+        ],
     ],
 ];

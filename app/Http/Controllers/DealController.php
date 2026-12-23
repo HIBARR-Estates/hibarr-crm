@@ -70,6 +70,7 @@ use App\Services\PackagePipelineRouterService;
 use App\Services\PackageRoutingFieldCatalog;
 use App\Services\PermissionService;
 use App\Services\PipelineScopeResolverService;
+use App\Services\Qualification\QualificationDealFieldWriter;
 use App\Services\Reminders\MeetingReminderSync;
 use App\Services\SallyMeetingInsightService;
 use App\Services\SallySuggestionLogService;
@@ -1869,6 +1870,9 @@ class DealController extends AccountBaseController
                 $request->has('package_id') && $request->package_id,
             );
         }
+
+        // Last, so what the agent typed in the form wins and the routed pipeline's rule applies.
+        app(QualificationDealFieldWriter::class)->applyOnDealCreated($deal, (bool) $request->package_id);
 
         $deal = $deal->fresh(['products', 'packages', 'company', 'leadStage']);
 
