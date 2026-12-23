@@ -74,6 +74,11 @@ export default function MenuSelect({
         !searchable,
     );
 
+    // An open menu must not outlive its trigger being disabled.
+    useEffect(() => {
+        if (isDisabled) setOpen(false);
+    }, [isDisabled]);
+
     useEffect(() => {
         if (!open) {
             setQuery("");

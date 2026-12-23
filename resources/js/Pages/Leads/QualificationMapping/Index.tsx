@@ -305,7 +305,9 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                                     value: item.id,
                                     label: item.name,
                                 }))}
-                                onChange={(value) => setTemplateId(String(value))}
+                                onChange={(value) => {
+                                    if (!saving) setTemplateId(String(value));
+                                }}
                                 // The save response belongs to the script on screen.
                                 disabled={saving}
                                 placeholder={td("Select a script", {
@@ -358,12 +360,15 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                     </div>
                 ) : null}
 
-                {/* Locked while saving: the response replaces what is on screen. */}
+                {/* Locked while saving: the response replaces what is on screen. Menus opened
+                    before the save are portaled out of here, so their changes are refused too. */}
                 <div className="flex flex-col gap-4" inert={saving}>
                 {dealMapping && tab === "deal" ? (
                     <DealRulesTab
                         rules={dealRules}
-                        onChange={setDealRules}
+                        onChange={(rules) => {
+                            if (!saving) setDealRules(rules);
+                        }}
                         selectedUid={selectedRule}
                         onSelect={setSelectedRule}
                         options={dealMapping}
@@ -471,9 +476,9 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                         const { lead_field, ...row } = rowFor(key);
                         return { ...row, field: lead_field };
                     }}
-                    onPatch={(key, { field, ...patch }) =>
-                        patchRow(key, field === undefined ? patch : { ...patch, lead_field: field })
-                    }
+                    onPatch={(key, { field, ...patch }) => {
+                        if (!saving) patchRow(key, field === undefined ? patch : { ...patch, lead_field: field });
+                    }}
                     labels={{
                         field: td("Lead field", { source: "en" }),
                         conflict: td("On conflict", { source: "en" }),
