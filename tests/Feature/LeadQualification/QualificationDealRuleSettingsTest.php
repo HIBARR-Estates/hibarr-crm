@@ -234,6 +234,24 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
         $this->assertSame([['Rental']], array_column($this->waiting($newer), 'pipelines'));
     }
 
+    public function test_hidden_fields_are_left_out_and_more_pipelines_do_not_reload_the_answers(): void
+    {
+        DB::table('pipeline_field_scopes')->insert([
+            'company_id' => 1, 'model' => Deal::CUSTOM_FIELD_MODEL, 'pipeline_id' => 11, 'scopeable_type' => 'hibarr_field', 'scopeable_key' => 'message',
+        ]);
+        $this->rule(null, ['why' => 'motivation', 'msg' => 'message'], ['write_on_call_end' => false]);
+        $call = $this->finishedCall(['why' => 'Investment', 'msg' => 'Hello']);
+
+        DB::enableQueryLog();
+        $waiting = $this->waiting($call);
+        $queries = array_column(DB::getQueryLog(), 'query');
+        DB::disableQueryLog();
+
+        $this->assertSame([['Sales', 'Resale'], ['Rental']], array_column($waiting, 'pipelines'));
+        $this->assertSame(['message'], array_column($waiting[1]['fields'], 'field'));
+        $this->assertCount(1, array_filter($queries, fn (string $sql) => str_contains($sql, 'from "lead_qualification_answers"')));
+    }
+
     private function waiting(LeadQualification $call): array
     {
         return app(QualificationDealSaveSummary::class)->forQualification($call, $this->viewer)['waiting'] ?? [];

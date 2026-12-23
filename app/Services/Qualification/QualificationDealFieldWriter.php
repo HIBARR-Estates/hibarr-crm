@@ -136,13 +136,14 @@ class QualificationDealFieldWriter
     }
 
     /**
-     * The fields a call would write into a new, still empty deal in this pipeline.
+     * The fields a call would write into a new, still empty deal, before hiding: the caller takes off the fields
+     * each pipeline hides, so the answers are read and converted once.
      *
      * @return list<string>
      */
-    public function fieldsForNewDeal(LeadQualification $qualification, QualificationDealRule $rule, int $pipelineId): array
+    public function fieldsForNewDeal(LeadQualification $qualification, QualificationDealRule $rule): array
     {
-        $deal = (new Deal)->forceFill(['company_id' => $qualification->company_id, 'lead_pipeline_id' => $pipelineId]);
+        $deal = (new Deal)->forceFill(['company_id' => $qualification->company_id]);
 
         return array_keys($this->collectValues($qualification, $deal, $rule)[0]);
     }

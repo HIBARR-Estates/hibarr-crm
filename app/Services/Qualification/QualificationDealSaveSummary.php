@@ -81,6 +81,8 @@ class QualificationDealSaveSummary
     private function waiting(LeadQualification $qualification, callable $named, array $pipelineNames): array
     {
         $candidates = $this->writer->newDealCandidates((int) $qualification->company_id, (int) $qualification->lead_id);
+        $customFields = $this->catalog->customFields((int) $qualification->company_id);
+        $fieldsByRule = [];
         $groups = [];
 
         foreach ($pipelineNames as $pipelineId => $name) {
@@ -92,7 +94,14 @@ class QualificationDealSaveSummary
             }
 
             $rule = $this->writer->ruleForPipeline($source['rules'], $pipelineId);
-            $fields = $this->writer->fieldsForNewDeal($qualification, $rule, $pipelineId);
+            $fieldsByRule[$rule->id] ??= $this->writer->fieldsForNewDeal($qualification, $rule);
+
+            if ($fieldsByRule[$rule->id] === []) {
+                continue;
+            }
+
+            $hidden = $this->catalog->hiddenFields($pipelineId, (int) $qualification->company_id, $customFields);
+            $fields = array_values(array_diff($fieldsByRule[$rule->id], $hidden));
 
             if ($fields !== []) {
                 $key = implode('|', $fields);
