@@ -2,12 +2,12 @@ import { IModalProps } from "@/Types/common";
 import { Role } from "@/Types";
 import { router } from "@inertiajs/react";
 import { message, Modal, Form, Select } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TeamOutlined } from "@ant-design/icons";
-import { pluralOrSingular, isLoading as getLoadingStatus } from "@/lib/utils";
-import { useApiMutate } from "@/lib/api/client";
-import { ApiResponse } from "@/lib/api/types";
+import { pluralOrSingular } from "@/lib/utils";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { useBulkRunner } from "@/Features/BulkActions/useBulkRunner";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface Props extends IModalProps {
     ids: number[];
@@ -16,49 +16,55 @@ interface Props extends IModalProps {
 
 const BulkChangeAgentRole: React.FC<Props> = ({ open, onClose, ids, roles = [] }) => {
     const { td } = useTd();
+    const { t } = useTranslation();
     const [roleId, setRoleId] = useState<number | null>(null);
     const [form] = Form.useForm();
 
-    const { mutate: bulkUpdate, status } = useApiMutate<
-        { row_ids: string; action_type: string; role_id: number | null },
-        any,
-        ApiResponse<any>
-    >(route("agents.apply_quick_action"), "POST");
+    const { run, running, withProgress, describeFailure, forgetUnfinished } =
+        useBulkRunner(route("agents.apply_quick_action"), { resolve: false });
 
-    const handleBulkChangeRole = () => {
+    // A retry skips the agents already done, but only while this dialog stays open.
+    useEffect(() => {
+        if (open) forgetUnfinished();
+    }, [open, forgetUnfinished]);
+
+    const handleBulkChangeRole = async () => {
         if (!roleId) {
             message.warning(td("Please select a role", { source: "en" }));
             return;
         }
 
-        bulkUpdate(
-            {
-                row_ids: ids.join(","),
-                action_type: "change_role",
-                role_id: roleId,
-            },
-            {
-                onSuccess: () => {
-                    message.success(td("Role updated successfully", { source: "en" }));
-                    setRoleId(null);
-                    form.resetFields();
-                    onClose(true);
-                    router.reload();
-                },
-                onError: () => {
-                    message.error(td("Failed to update role", { source: "en" }));
-                },
-            },
+        const result = await run(
+            { mode: "ids", ids, count: ids.length },
+            { action_type: "change_role", role_id: roleId },
         );
+        if (!result) return;
+
+        if (result.error) {
+            // The modal stays open: submitting again covers only the rest.
+            message.error(
+                describeFailure(
+                    result,
+                    td("Failed to update role", { source: "en" }),
+                ),
+                10,
+            );
+            return;
+        }
+
+        message.success(td("Role updated successfully", { source: "en" }));
+        setRoleId(null);
+        form.resetFields();
+        onClose(true);
+        router.reload();
     };
 
     const handleClose = () => {
+        if (running) return;
         setRoleId(null);
         form.resetFields();
         onClose();
     };
-
-    const loading = getLoadingStatus({ status });
 
     return (
         <Modal
@@ -71,9 +77,13 @@ const BulkChangeAgentRole: React.FC<Props> = ({ open, onClose, ids, roles = [] }
                     <span>{td("Change Role", { source: "en" })}</span>
                 </div>
             }
-            okText={td("Update Role", { source: "en" })}
+            okText={
+                running
+                    ? withProgress(t("pages.bulk_actions.updating"))
+                    : td("Update Role", { source: "en" })
+            }
             cancelText={td("Cancel", { source: "en" })}
-            confirmLoading={loading}
+            confirmLoading={running}
         >
             <div className="py-4">
                 <p className="text-gray-600 mb-4">

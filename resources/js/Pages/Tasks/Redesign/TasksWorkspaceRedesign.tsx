@@ -816,14 +816,10 @@ export default function TasksWorkspaceRedesign({
                 bulkUpdateOpen={bulk.bulkUpdateOpen}
                 onCloseBulkUpdate={(operationSucceeded) => {
                     bulk.setBulkUpdateOpen(false);
-                    if (operationSucceeded) {
-                        clearSelection();
-                        router.reload({
-                            only: ["tableTasks", "taskQuickCounts", "stats"],
-                        });
-                    }
+                    if (operationSucceeded) clearSelection();
                 }}
                 bulkUpdateTarget={bulk.bulkUpdateTarget}
+                bulkFilterScope={bulk.bulkFilterScope}
                 bulkUpdateFields={bulk.bulkUpdateFields}
                 taskSettingsOpen={taskSettingsOpen}
                 onCloseTaskSettings={() => setTaskSettingsOpen(false)}

@@ -6724,4 +6724,11 @@ return [
         'view_admin_note' => 'Yönetici olarak düzenleyebilirsiniz',
         'view_locked' => 'Bu görünümü yalnızca {{name}} veya bir yönetici değiştirebilir.',
     ],
+
+    'bulk_actions' => [
+        'updating' => 'Güncelleniyor…',
+        'deleting' => 'Siliniyor…',
+        'keep_page_open' => 'Büyük güncellemeler adım adım yapılır. İşlem bitene kadar bu sayfayı açık tutun.',
+        'stopped_after' => '{{total}} kayıttan {{done}} tanesi tamamlandıktan sonra durdu.',
+    ],
 ];

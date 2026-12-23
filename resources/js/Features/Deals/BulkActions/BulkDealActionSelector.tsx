@@ -114,7 +114,7 @@ const BulkDealActionSelector: React.FC<Props> = ({
                     fields={updateFields}
                     endpoint={route("deals.apply_quick_action")}
                     entityLabel="deal"
-                    reloadOnly="deals"
+                    reloadOnly={["deals"]}
                     onCompleted={onCompleted}
                     actionNote={td("Locked deals are skipped.", {
                         source: "en",
@@ -128,6 +128,7 @@ const BulkDealActionSelector: React.FC<Props> = ({
                     target={target}
                     onClose={onClose}
                     open={action === "delete"}
+                    onCompleted={onCompleted}
                 />
             ) : null}
 

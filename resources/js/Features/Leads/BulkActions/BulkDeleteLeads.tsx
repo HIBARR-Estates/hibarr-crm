@@ -4,15 +4,13 @@ import { IModalProps } from "@/Types/common";
 import { router } from "@inertiajs/react";
 import { message } from "antd";
 import { DeleteOutlined } from "@ant-design/icons";
-import { pluralOrSingular, isLoading as getLoadingStatus } from "@/lib/utils";
-import { useApiMutate } from "@/lib/api/client";
-import { ApiResponse } from "@/lib/api/types";
-import { getCurrentQueryParams } from "@/lib/inertiaQuery";
+import { pluralOrSingular } from "@/lib/utils";
 import type { BulkTarget } from "@/Features/BulkActions/bulkTarget";
-import { buildBulkTargetPayload } from "@/Features/BulkActions/bulkTarget";
+import { BULK_BATCH_SIZE, useBulkRunner } from "@/Features/BulkActions/useBulkRunner";
 import { fmt } from "@/Features/Filters/controls";
 import type { BulkActionSummaryData } from "@/Features/BulkActions/BulkActionSummary";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface Props extends IModalProps {
     target: BulkTarget;
@@ -22,47 +20,46 @@ interface Props extends IModalProps {
 
 const BulkDeleteLeads: React.FC<Props> = ({ open, onClose, target, onCompleted }) => {
     const { td } = useTd();
-    const { mutate: bulkDelete, status } = useApiMutate<
-        Record<string, unknown>,
-        any,
-        ApiResponse<any>
-    >(route("lead-contact.apply_quick_action"), "POST");
+    const { t } = useTranslation();
+    const { run, running: loading, progress } = useBulkRunner(
+        route("lead-contact.apply_quick_action"),
+    );
 
-    const handleBulkDelete = () => {
-        const payload: Record<string, unknown> = {
-            ...buildBulkTargetPayload(target),
-            ...getCurrentQueryParams(),
-            action_type: "delete",
-        };
-        delete payload.page;
-        delete payload.per_page;
+    const handleBulkDelete = async () => {
+        const result = await run(target, { action_type: "delete" });
+        if (!result) return;
 
-        bulkDelete(payload, {
-            onSuccess: (response) => {
-                const result = response as {
-                    summary?: {
-                        deleted?: number;
-                        skipped?: Array<{ count: number; reason: string }>;
-                    };
-                };
+        if (result.error) {
+            const detail =
+                result.error.message ||
+                td("Failed to delete leads", { source: "en" });
 
-                message.success(td("Leads deleted successfully", { source: "en" }));
-                onCompleted?.({
-                    verb: "deleted",
-                    entityLabel: "leads",
-                    count: result?.summary?.deleted ?? target.count,
-                    skipped: result?.summary?.skipped ?? [],
-                });
-                onClose(true);
-                router.reload({ only: ["leads"] });
-            },
-            onError: () => {
-                message.error(td("Failed to delete leads", { source: "en" }));
-            },
+            if (result.processed === 0) {
+                message.error(detail);
+                return;
+            }
+
+            message.error(
+                `${detail} ${td(
+                    `Stopped after ${fmt(result.processed)} of ${fmt(result.total)} leads. Select the rest and delete them again.`,
+                    { source: "en" },
+                )}`,
+                10,
+            );
+        } else {
+            message.success(td("Leads deleted successfully", { source: "en" }));
+        }
+
+        onCompleted?.({
+            verb: "deleted",
+            entityLabel: "leads",
+            count: result.affected,
+            skipped: result.skipped,
         });
+        onClose(true);
+        router.reload({ only: ["leads"] });
     };
 
-    const loading = getLoadingStatus({ status });
     const count = target.count;
 
     return (
@@ -80,7 +77,11 @@ const BulkDeleteLeads: React.FC<Props> = ({ open, onClose, target, onCompleted }
                     : pluralOrSingular(count, "this contact", `${fmt(count)} contacts`)
             }? This action cannot be undone.`}
             icon={<DeleteOutlined className="text-red-500 text-3xl" />}
-            confirmText={td("Yes, Delete All", { source: "en" })}
+            confirmText={
+                progress && progress.total > BULK_BATCH_SIZE
+                    ? `${t("pages.bulk_actions.deleting")} ${fmt(progress.processed)} / ${fmt(progress.total)}`
+                    : td("Yes, Delete All", { source: "en" })
+            }
             cancelText={td("Cancel", { source: "en" })}
             confirmType="primary"
             confirmDanger={true}

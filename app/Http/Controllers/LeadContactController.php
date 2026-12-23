@@ -1819,10 +1819,25 @@ class LeadContactController extends AccountBaseController
     public function applyQuickAction(Request $request)
     {
         $actionType = $request->action_type ?? 'delete';
-        $permissionName = $actionType === 'delete' ? 'delete_lead' : 'edit_lead';
+        // `resolve_ids` is the first step of a batched run: which leads it covers. Fixed
+        // once, because the batches themselves can change which leads match the filters.
+        // `for_action` names the action that follows, so the right permission is checked.
+        $permissionAction = $actionType === 'resolve_ids' ? $request->input('for_action') : $actionType;
+        $permissionName = $permissionAction === 'delete' ? 'delete_lead' : 'edit_lead';
 
         if (user()->permission($permissionName) === 'none') {
             return Reply::error(__('messages.permissionDenied'));
+        }
+
+        // A batched run that stopped early: send what was held back until now. A run that
+        // completes sends it with its last batch (`bulk_run_final`).
+        if ($actionType === 'finish_bulk_run') {
+            if ($request->filled('bulk_run_id')) {
+                app(\App\Services\LeadRelationshipManagerService::class)
+                    ->finishBulkRun((string) $request->input('bulk_run_id'), user());
+            }
+
+            return Reply::success(__('messages.updateSuccess'));
         }
 
         [$rowIds, $skipped] = $this->resolveBulkLeadIds($request, $permissionName);
@@ -1836,6 +1851,9 @@ class LeadContactController extends AccountBaseController
         }
 
         switch ($actionType) {
+            case 'resolve_ids':
+                return Reply::successWithData('', ['ids' => $rowIds, 'skipped_count' => $skipped]);
+
             case 'bulk_update':
                 $fields = $request->input('fields', []);
                 if (! is_array($fields) || $fields === []) {
@@ -1856,13 +1874,21 @@ class LeadContactController extends AccountBaseController
 
                 $rmSkipped = $this->bulkRelationshipManagerSkips;
 
+                // These two fields can leave a lead as it was. With any other field in the
+                // same update, every lead is written.
+                $updated = match (array_values(array_unique($fields))) {
+                    ['referred_by_agent_id'] => count($rowIds) - $referrerKept,
+                    ['relationship_managers'] => $this->bulkRelationshipManagerChanged,
+                    default => count($rowIds),
+                };
+
                 return Reply::successWithData(
                     $this->bulkUpdateSuccessMessage($skipped + $referrerKept + array_sum($rmSkipped)),
                     [
                         'summary' => [
-                            'updated' => count($rowIds),
+                            'updated' => $updated,
                             'skipped' => array_merge([
-                                ['count' => $skipped, 'reason' => 'skipped (no access)'],
+                                ['count' => $skipped, 'reason' => 'skipped (no access or no longer exist)'],
                                 ['count' => $referrerKept, 'reason' => 'kept their existing referrer'],
                             ], $this->bulkRelationshipManagerSkipRows($rmSkipped)),
                         ],
@@ -1912,7 +1938,7 @@ class LeadContactController extends AccountBaseController
                         'summary' => [
                             'deleted' => count($rowIds),
                             'skipped' => [
-                                ['count' => $skipped, 'reason' => 'skipped (no access)'],
+                                ['count' => $skipped, 'reason' => 'skipped (no access or no longer exist)'],
                             ],
                         ],
                     ]
@@ -1965,6 +1991,9 @@ class LeadContactController extends AccountBaseController
 
     /** Per-reason skip counts of the last bulk relationship-manager run (reported in the summary). */
     private array $bulkRelationshipManagerSkips = [];
+
+    /** Leads whose relationship managers the last bulk update changed. */
+    private int $bulkRelationshipManagerChanged = 0;
 
     /** @return list<int> */
     private function bulkRelationshipManagerIds(Request $request): array
@@ -2123,8 +2152,14 @@ class LeadContactController extends AccountBaseController
                         $this->bulkRelationshipManagerIds($request),
                         (string) $request->input('relationship_manager_mode', 'add'),
                         user(),
+                        runId: $request->filled('bulk_run_id') ? (string) $request->input('bulk_run_id') : null,
                     );
                     $this->bulkRelationshipManagerSkips = $result['skipped'];
+                    $this->bulkRelationshipManagerChanged = $result['changed'];
+                    if ($request->filled('bulk_run_id') && $request->boolean('bulk_run_final')) {
+                        app(\App\Services\LeadRelationshipManagerService::class)
+                            ->finishBulkRun((string) $request->input('bulk_run_id'), user());
+                    }
                     break;
 
                 case 'temperature':

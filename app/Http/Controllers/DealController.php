@@ -80,6 +80,7 @@ use App\Support\FeatureFlags;
 use App\Support\UserTimezone;
 use App\Traits\DealAutomationTrait;
 use App\Traits\ImportExcel;
+use App\Traits\NotifiesBulkRunOnce;
 use Carbon\Carbon;
 use GuzzleHttp\Client;
 use Illuminate\Http\RedirectResponse;
@@ -98,6 +99,7 @@ class DealController extends AccountBaseController
     use AttachesSourceEmail;
     use DealAutomationTrait;
     use ImportExcel;
+    use NotifiesBulkRunOnce;
 
     public function __construct()
     {
@@ -3018,10 +3020,32 @@ class DealController extends AccountBaseController
         app()->instance('suppress_bulk_notifications', true);
 
         try {
+            // A batched run that stopped early: send its email for what was done.
+            if ($request->action_type === 'finish_bulk_run') {
+                abort_403(user()->permission('edit_deals') != 'all' && user()->permission('delete_deals') != 'all');
+
+                $this->finishBulkRunNotification($request);
+
+                return Reply::success('');
+            }
+
             $rowIds = $this->resolveBulkDealIds($request);
             $records = [];
 
             switch ($request->action_type) {
+                // First step of a batched run: fix the ids once, because the batches can
+                // change which deals match the filters. Same permission as the action
+                // itself (deleteRecords / applyDealBulkUpdateFields).
+                case 'resolve_ids':
+                    $permission = $request->input('for_action') === 'delete' ? 'delete_deals' : 'edit_deals';
+                    abort_403(user()->permission($permission) != 'all');
+
+                    if ($rowIds === []) {
+                        return Reply::error(__('messages.noDealsMatchSelection'));
+                    }
+
+                    return Reply::successWithData('', ['ids' => $rowIds, 'skipped_count' => 0]);
+
                 case 'delete':
                     $deals = Deal::whereIn('id', $rowIds)
                         ->where('is_locked', false)
@@ -3036,8 +3060,20 @@ class DealController extends AccountBaseController
 
                     $this->deleteRecords($request, $deletableIds);
 
-                    if (user() && ! empty($records)) {
-                        user()->notify(new \App\Notifications\BulkActionCompleted('deal', 'delete', count($records), $records));
+                    $this->notifyBulkAction($request, 'deal', 'delete', $records);
+
+                    if ($request->expectsJson()) {
+                        return Reply::successWithData(__('messages.deleteSuccess'), [
+                            'summary' => [
+                                'deleted' => count($deletableIds),
+                                'skipped' => [
+                                    [
+                                        'count' => count($rowIds) - count($deletableIds),
+                                        'reason' => 'locked and left unchanged',
+                                    ],
+                                ],
+                            ],
+                        ]);
                     }
 
                     return back()->with([
@@ -3099,9 +3135,7 @@ class DealController extends AccountBaseController
 
                     $this->changeBulkStatus($request, $editableIds);
 
-                    if (user() && ! empty($records)) {
-                        user()->notify(new \App\Notifications\BulkActionCompleted('deal', 'change-status', count($records), $records));
-                    }
+                    $this->notifyBulkAction($request, 'deal', 'change-status', $records);
 
                     return back()->with([
                         'status' => 'success',
@@ -3121,9 +3155,7 @@ class DealController extends AccountBaseController
 
                     $this->changeAgentStatus($request, $eligibleDeals);
 
-                    if (user() && ! empty($records)) {
-                        user()->notify(new \App\Notifications\BulkActionCompleted('deal', 'change-deal-agents', count($records), $records));
-                    }
+                    $this->notifyBulkAction($request, 'deal', 'change-deal-agents', $records);
 
                     return back()->with([
                         'status' => 'success',

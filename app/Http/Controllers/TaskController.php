@@ -47,6 +47,7 @@ use App\Services\Visibility\TaskAccess;
 use App\Support\TaskPresenter;
 use App\Support\TaskWallClock;
 use App\Support\UserTimezone;
+use App\Traits\NotifiesBulkRunOnce;
 use App\Traits\ProjectProgress;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -56,6 +57,7 @@ use Inertia\Inertia;
 
 class TaskController extends AccountBaseController
 {
+    use NotifiesBulkRunOnce;
     use ProjectProgress;
 
     protected $taskService;
@@ -773,6 +775,17 @@ class TaskController extends AccountBaseController
         app()->instance('suppress_bulk_notifications', true);
 
         try {
+            // A batched run that stopped early: send its email for what was done.
+            if ($request->action_type === 'finish_bulk_run') {
+                // Not a stricter gate: a project admin may run a status change without any
+                // edit permission, and each batch has checked its own already.
+                abort_403(! in_array(user()->permission('view_tasks'), ['all', 'added', 'owned', 'both']));
+
+                $this->finishBulkRunNotification($request);
+
+                return Reply::success('');
+            }
+
             try {
                 $ids = $this->resolveBulkTaskIds($request);
             } catch (\RuntimeException $e) {
@@ -791,6 +804,13 @@ class TaskController extends AccountBaseController
             $records = [];
 
             switch ($request->action_type) {
+                // First step of a batched run: fix the ids once, because the batches can
+                // change which tasks match the filters, and refuse the run as a whole.
+                case 'resolve_ids':
+                    $this->authorizeBulkTaskRun($request, $ids);
+
+                    return Reply::successWithData('', ['ids' => $ids, 'skipped_count' => 0]);
+
                 case 'delete':
                     $tasks = Task::whereIn('id', $ids)->get(['id', 'heading']);
                     $records = $tasks->map(function (Task $task) {
@@ -802,9 +822,7 @@ class TaskController extends AccountBaseController
 
                     $this->deleteRecords($request);
 
-                    if (user() && ! empty($records)) {
-                        user()->notify(new \App\Notifications\BulkActionCompleted('task', 'delete', count($records), $records));
-                    }
+                    $this->notifyBulkAction($request, 'task', 'delete', $records);
 
                     return Reply::success(__('messages.deleteSuccess'));
                 case 'change-status':
@@ -822,9 +840,7 @@ class TaskController extends AccountBaseController
 
                     $this->changeBulkStatus($request);
 
-                    if (user() && ! empty($records)) {
-                        user()->notify(new \App\Notifications\BulkActionCompleted('task', 'change-status', count($records), $records));
-                    }
+                    $this->notifyBulkAction($request, 'task', 'change-status', $records);
 
                     return Reply::success(__('messages.updateSuccess'));
                 case 'change-assignee':
@@ -850,9 +866,7 @@ class TaskController extends AccountBaseController
                         ];
                     })->values()->all();
 
-                    if (user() && ! empty($records)) {
-                        user()->notify(new \App\Notifications\BulkActionCompleted('task', 'bulk_update', count($records), $records));
-                    }
+                    $this->notifyBulkAction($request, 'task', 'bulk_update', $records);
 
                     return Reply::success(__('messages.updateSuccess'));
                 case 'milestone':
@@ -868,9 +882,7 @@ class TaskController extends AccountBaseController
 
                     $this->changeMilestones($request);
 
-                    if (user() && ! empty($records)) {
-                        user()->notify(new \App\Notifications\BulkActionCompleted('task', 'milestone', count($records), $records));
-                    }
+                    $this->notifyBulkAction($request, 'task', 'milestone', $records);
 
                     return Reply::success(__('messages.updateSuccess'));
                 default:
@@ -878,6 +890,31 @@ class TaskController extends AccountBaseController
             }
         } finally {
             app()->forgetInstance('suppress_bulk_notifications');
+        }
+    }
+
+    /**
+     * The checks each batch of a run makes, made for all of its tasks before the first.
+     *
+     * @param  array<int, int>  $taskIds
+     */
+    private function authorizeBulkTaskRun(Request $request, array $taskIds): void
+    {
+        $action = $request->input('for_action');
+        $fields = $action === 'bulk_update' ? (array) $request->input('for_fields', []) : [];
+
+        if ($action === 'delete') {
+            abort_403(user()->permission('delete_tasks') != 'all');
+
+            return;
+        }
+
+        $changesStatus = $action === 'change-status' || in_array('status', $fields, true);
+        if ($changesStatus) {
+            $this->authorizeBulkTaskStatusChange($taskIds);
+        }
+        if (! $changesStatus || array_diff($fields, ['status']) !== []) {
+            abort_403(user()->permission('edit_tasks') != 'all');
         }
     }
 

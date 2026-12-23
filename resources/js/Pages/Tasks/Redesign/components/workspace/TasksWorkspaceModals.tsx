@@ -8,7 +8,10 @@ import ConfirmDialog from "@/Components/Redesign/primitives/ConfirmDialog";
 import EntityFilterModal from "@/Features/Filters/EntityFilterModal";
 import BulkUpdateModal from "@/Features/BulkActions/BulkUpdateModal";
 import type { BulkUpdateFieldDef } from "@/Features/BulkActions/bulkUpdateFields";
-import type { BulkTarget } from "@/Features/BulkActions/bulkTarget";
+import type {
+    BulkFilterScope,
+    BulkTarget,
+} from "@/Features/BulkActions/bulkTarget";
 import type { FilterConfig } from "@/contexts/FilterContext";
 import type { Task } from "@/Types/Task";
 import type { TaskboardColumn } from "@/Features/Dashboard/Components/TaskStatusDropdownPill";
@@ -88,6 +91,7 @@ interface TasksWorkspaceModalsProps {
     bulkUpdateOpen: boolean;
     onCloseBulkUpdate: (succeeded?: boolean) => void;
     bulkUpdateTarget: BulkTarget;
+    bulkFilterScope: BulkFilterScope;
     bulkUpdateFields: BulkUpdateFieldDef[];
     taskSettingsOpen: boolean;
     onCloseTaskSettings: () => void;
@@ -140,6 +144,7 @@ export default function TasksWorkspaceModals({
     bulkUpdateOpen,
     onCloseBulkUpdate,
     bulkUpdateTarget,
+    bulkFilterScope,
     bulkUpdateFields,
     taskSettingsOpen,
     onCloseTaskSettings,
@@ -281,10 +286,16 @@ export default function TasksWorkspaceModals({
                 open={bulkUpdateOpen}
                 onClose={onCloseBulkUpdate}
                 target={bulkUpdateTarget}
+                filterScope={bulkFilterScope}
                 fields={bulkUpdateFields}
                 endpoint={route("tasks.apply_quick_action")}
                 entityLabel="task"
-                reloadOnly="kanbanTasks"
+                reloadOnly={[
+                    "tableTasks",
+                    "kanbanTasks",
+                    "taskQuickCounts",
+                    "stats",
+                ]}
             />
 
             <Modal

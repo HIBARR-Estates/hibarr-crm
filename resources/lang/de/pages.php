@@ -6746,4 +6746,11 @@ return [
         'view_admin_note' => 'Als Admin bearbeitbar',
         'view_locked' => 'Nur {{name}} oder ein Admin kann diese Ansicht ändern.',
     ],
+
+    'bulk_actions' => [
+        'updating' => 'Wird aktualisiert…',
+        'deleting' => 'Wird gelöscht…',
+        'keep_page_open' => 'Große Aktualisierungen laufen in Schritten. Lassen Sie diese Seite geöffnet, bis der Vorgang abgeschlossen ist.',
+        'stopped_after' => 'Nach {{done}} von {{total}} angehalten.',
+    ],
 ];

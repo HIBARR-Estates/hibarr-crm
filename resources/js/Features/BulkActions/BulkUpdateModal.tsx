@@ -1,12 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, message } from "antd";
 import { router } from "@inertiajs/react";
-import { useApiMutate } from "@/lib/api/client";
-import type { ApiResponse } from "@/lib/api/types";
-import { isLoading as getLoadingStatus } from "@/lib/utils";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import useTranslation from "@/Hooks/useTranslation";
 import type { TdFn } from "@/lib/dynamicTranslation";
-import { getCurrentQueryParams } from "@/lib/inertiaQuery";
 import {
     CheckList,
     FieldShell,
@@ -21,10 +18,10 @@ import {
     type BulkUpdateFieldDef,
     type BulkUpdateValue as DraftValue,
 } from "./bulkUpdateFields";
-import type { BulkTarget } from "./bulkTarget";
+import type { BulkFilterScope, BulkTarget } from "./bulkTarget";
 import type { BulkActionSummaryData } from "./BulkActionSummary";
 import BulkActionConfirm from "./BulkActionConfirm";
-import { buildBulkTargetPayload } from "./bulkTarget";
+import { BULK_BATCH_SIZE, useBulkRunner } from "./useBulkRunner";
 
 interface Props {
     open: boolean;
@@ -34,10 +31,12 @@ interface Props {
     fields: BulkUpdateFieldDef[];
     /** POST endpoint accepting `action_type: "bulk_update"`. */
     endpoint: string;
+    /** Filters of an "all matching" target that the page's URL may not carry. */
+    filterScope?: BulkFilterScope;
     /** Singular noun for the copy, e.g. "lead" / "deal". */
     entityLabel: string;
-    /** Inertia prop to refresh after a successful update. */
-    reloadOnly: string;
+    /** Inertia props to refresh once rows were updated, also when the run stopped part-way. */
+    reloadOnly: string[];
     /** Receipt for the list view once the update lands. */
     onCompleted?: (summary: BulkActionSummaryData) => void;
     /** Entity-wide caveat for the confirmation step, e.g. locked rows. */
@@ -111,9 +110,10 @@ function fieldIsReady(
 export default function BulkUpdateModal({
     open,
     onClose,
-    target,
+    target: selectedTarget,
     fields,
     endpoint,
+    filterScope,
     entityLabel,
     reloadOnly,
     onCompleted,
@@ -121,6 +121,7 @@ export default function BulkUpdateModal({
     optionsLoading = false,
 }: Props) {
     const { td } = useTd();
+    const { t } = useTranslation();
     const paneRef = useRef<HTMLDivElement | null>(null);
     const sections = useMemo(
         () => groupBulkUpdateFieldsBySection(fields),
@@ -136,6 +137,10 @@ export default function BulkUpdateModal({
     const modeOf = (field: BulkUpdateFieldDef) =>
         field.modes ? (modeDraft[field.key] ?? field.defaultMode ?? field.modes[0]?.value) : undefined;
     const [confirming, setConfirming] = useState(false);
+    // Reloading the list after a stopped run can drop its "all matching" selection.
+    // Submitting again must still cover that run's rows, not just the loaded page.
+    const [stoppedTarget, setStoppedTarget] = useState<BulkTarget | null>(null);
+    const target = stoppedTarget ?? selectedTarget;
 
     useEffect(() => {
         if (!open) return;
@@ -170,13 +175,20 @@ export default function BulkUpdateModal({
             fieldIsReady(field, draft[field.key] ?? null, modeOf(field)),
         );
 
-    const { mutate: bulkUpdate, status } = useApiMutate<
-        Record<string, unknown>,
-        unknown,
-        ApiResponse<{ message?: string }>
-    >(endpoint, "POST");
+    const {
+        run,
+        running: loading,
+        withProgress,
+        forgetUnfinished,
+    } = useBulkRunner(endpoint, { filterScope });
 
-    const loading = getLoadingStatus({ status });
+    useEffect(() => {
+        if (!open) return;
+        forgetUnfinished();
+        setStoppedTarget(null);
+    }, [open, forgetUnfinished]);
+
+    const progressLabel = withProgress(t("pages.bulk_actions.updating"));
     const countPhrase = `${fmt(target.count)} ${
         target.count === 1 ? entityLabel : `${entityLabel}s`
     }`;
@@ -217,19 +229,13 @@ export default function BulkUpdateModal({
         return counts;
     }, [sections, draft]);
 
-    const buildPayload = (): Record<string, unknown> | null => {
+    const buildPayload = () => {
         if (!canSubmit) return null;
 
-        const payload: Record<string, unknown> = {
-            ...buildBulkTargetPayload(target),
-            ...getCurrentQueryParams(),
+        const payload: Record<string, unknown> & { action_type: string } = {
             action_type: "bulk_update",
             fields: pendingFields.map((field) => field.key),
         };
-
-        // Drop pagination noise from the URL merge.
-        delete payload.page;
-        delete payload.per_page;
 
         for (const field of pendingFields) {
             Object.assign(
@@ -263,56 +269,72 @@ export default function BulkUpdateModal({
 
         if (actionNote) notes.push(actionNote);
 
+        if (target.count > BULK_BATCH_SIZE) {
+            notes.push(t("pages.bulk_actions.keep_page_open"));
+        }
+
         return notes;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [pendingFields, modeDraft, target.mode, entityLabel, actionNote, td]);
+    }, [pendingFields, modeDraft, target.mode, target.count, entityLabel, actionNote, td, t]);
 
     const handleSubmit = () => {
         if (!buildPayload()) return;
         setConfirming(true);
     };
 
-    const runUpdate = () => {
+    const runUpdate = async () => {
         const payload = buildPayload();
         if (!payload) return;
 
-        bulkUpdate(payload, {
-            suppressSuccessToast: true,
-            onSuccess: (response) => {
-                const result = response as {
-                    message?: string;
-                    summary?: {
-                        updated?: number;
-                        skipped?: Array<{ count: number; reason: string }>;
-                    };
-                };
+        const result = await run(target, payload);
+        if (!result) return;
 
-                message.success(
-                    result?.message || td(`Updated ${countPhrase}`, { source: "en" }),
-                );
+        setConfirming(false);
 
-                // The toast goes away; the receipt above the list does not.
-                onCompleted?.({
-                    verb: td("updated", { source: "en" }),
-                    entityLabel: `${entityLabel}s`,
-                    count: result?.summary?.updated ?? target.count,
-                    changes: summaries,
-                    skipped: result?.summary?.skipped ?? [],
-                });
+        if (result.error) {
+            const detail =
+                result.error.message ||
+                td(`Failed to update ${entityLabel}s`, { source: "en" });
 
-                setConfirming(false);
-                onClose(true);
-                router.reload({ only: [reloadOnly] });
-            },
-            onError: (error: unknown) => {
-                const detail =
-                    (error as { response?: { data?: { message?: string } } })
-                        ?.response?.data?.message ||
-                    td(`Failed to update ${entityLabel}s`, { source: "en" });
+            if (result.processed === 0) {
                 message.error(detail);
-                setConfirming(false);
-            },
+                return;
+            }
+
+            // Earlier batches are saved. The modal and selection stay as they
+            // are: submitting the same changes again covers only the rest.
+            message.error(
+                `${detail} ${td(
+                    `Stopped after ${fmt(result.processed)} of ${fmt(result.total)} ${entityLabel}s. Submit again without changes to finish the rest.`,
+                    { source: "en" },
+                )}`,
+                10,
+            );
+            setStoppedTarget(target);
+            router.reload({ only: reloadOnly });
+            return;
+        }
+
+        message.success(
+            td(
+                `Updated ${fmt(result.affected)} ${
+                    result.affected === 1 ? entityLabel : `${entityLabel}s`
+                }`,
+                { source: "en" },
+            ),
+        );
+
+        // The toast goes away; the receipt above the list does not.
+        onCompleted?.({
+            verb: td("updated", { source: "en" }),
+            entityLabel: `${entityLabel}s`,
+            count: result.affected,
+            changes: summaries,
+            skipped: result.skipped,
         });
+
+        onClose(true);
+        router.reload({ only: reloadOnly });
     };
 
     const handleClose = () => {
@@ -599,7 +621,7 @@ export default function BulkUpdateModal({
                             disabled={!canSubmit || loading}
                         >
                             {loading
-                                ? td("Updating…", { source: "en" })
+                                ? progressLabel
                                 : td(`Review ${countPhrase}`, {
                                       source: "en",
                                   })}
@@ -616,7 +638,11 @@ export default function BulkUpdateModal({
                 }
                 changes={summaries}
                 notes={confirmNotes}
-                confirmLabel={td(`Update ${countPhrase}`, { source: "en" })}
+                confirmLabel={
+                    loading
+                        ? progressLabel
+                        : td(`Update ${countPhrase}`, { source: "en" })
+                }
                 loading={loading}
                 onConfirm={runUpdate}
                 onCancel={() => setConfirming(false)}
