@@ -4,7 +4,8 @@ use App\Support\WhatsNew\FeatureAnnouncements;
 use Illuminate\Database\Migrations\Migration;
 
 /**
- * What's New entry. Copy: whats_new.entries.qualification-deal-mapping.* in resources/lang/{eng,de,tr,ru}/whats_new.php.
+ * What's New entry, for every agent: "Save to deals" is on the lead page. Setting up the rules needs a permission,
+ * which the guide says. Copy: whats_new.entries.qualification-deal-mapping.* in resources/lang/{eng,de,tr,ru}/whats_new.php.
  */
 return new class extends Migration
 {
@@ -14,11 +15,10 @@ return new class extends Migration
             'slug' => 'qualification-deal-mapping',
             'category' => 'leads',
             'kind' => 'new',
-            'target_url' => '/account/qualification-field-mapping',
+            'target_url' => '/account/lead-contact',
             'feature_flag' => 'crm.qualification-deal-mapping',
-            'permission' => 'manage_qualification_mapping',
             'audience' => 'staff',
-            'guide_steps' => 3,
+            'guide_steps' => 5,
         ]);
     }
 

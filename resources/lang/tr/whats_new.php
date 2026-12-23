@@ -530,11 +530,13 @@ return [
         'qualification-deal-mapping' => [
             'title' => 'Görüşme yanıtlarını anlaşmalara kaydedin',
             'summary' => 'Nitelendirme görüşmesindeki yanıtlar artık yalnızca aday alanlarını değil, anlaşma alanlarını da doldurabilir.',
-            'body' => 'Her betik sorusunu, tüm satış hatları veya yalnızca seçtikleriniz için bir anlaşma alanına eşleyin. Yanıtlar görüşme bittiğinde adayın tüm açık anlaşmalarına, anlaşma oluşturulduğunda yeni anlaşmaya veya her ikisine kaydedilir; kimse aynı bilgiyi iki kez yazmaz. Biten bir görüşmeyi yeniden kaydetmek için adayın Nitelendirme sekmesinde açın ve Anlaşmalara kaydet\'e tıklayın.',
+            'body' => 'Nitelendirme görüşmesindeki yanıtlar, görüşme bittiğinde adayın tüm açık anlaşmalarına, anlaşma oluşturulduğunda yeni anlaşmaya veya her ikisine kaydedilebilir; kimse aynı bilgiyi iki kez yazmaz. Anlaşmalara kaydet ile biten bir görüşmeyi kendiniz de kaydedebilirsiniz: anlaşmaları seçin ve önce nelerin değişeceğini görün. Bu, betik için kurallar ayarlandıktan sonra çalışır.',
             'guide' => [
-                '1' => 'Nitelendirme betiği alan eşlemesini açın, bir betik seçin ve Anlaşma alanları sekmesini açın.',
-                '2' => 'Kural ekle\'ye tıklayın ve Tüm satış hatları\'nı veya istediğiniz satış hatlarını seçin.',
-                '3' => 'Ne zaman kaydedileceğini seçin, her soru için bir anlaşma alanı belirleyin ve eşlemeyi kaydedin.',
+                '1' => 'Bir aday açın, Nitelendirme sekmesine gidin ve biten bir görüşmeyi açın.',
+                '2' => 'Anlaşmalara kaydet\'e tıklayın, bir veya daha fazla anlaşma seçin, değişiklikleri kontrol edin ve kaydedin.',
+                '3' => 'Kuralları ayarlamak için betik eşlemesini yönetme izniniz olmalıdır: Nitelendirme betiği alan eşlemesini açın, bir betik seçin ve Anlaşma alanları sekmesini açın.',
+                '4' => 'Kural ekle\'ye tıklayın ve Tüm satış hatları\'nı veya istediğiniz satış hatlarını seçin.',
+                '5' => 'Ne zaman kaydedileceğini seçin, her soru için bir anlaşma alanı belirleyin ve eşlemeyi kaydedin.',
             ],
         ],
     ],

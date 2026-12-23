@@ -539,11 +539,13 @@ return [
         'qualification-deal-mapping' => [
             'title' => 'Save call answers to deals',
             'summary' => 'Answers from a qualification call can now fill deal fields, not only lead fields.',
-            'body' => 'Map each script question to a deal field, for all pipelines or only the ones you choose. Answers are saved to all of the lead\'s open deals when the call ends, to new deals when they are created, or both, so nobody types them twice. To save a finished call again, open it on the lead\'s Qualification tab and click Save to deals.',
+            'body' => 'Answers from a qualification call can be saved to all of the lead\'s open deals when the call ends, to new deals when they are created, or both, so nobody types them twice. With Save to deals you can also save a finished call yourself: pick the deals and see what will change first. This works once rules are set up for the script.',
             'guide' => [
-                '1' => 'Open Qualification script field mapping, choose a script and open the Deal fields tab.',
-                '2' => 'Click Add rule and choose All pipelines or the pipelines you want.',
-                '3' => 'Choose when to save, pick a deal field for each question and click Save mapping.',
+                '1' => 'Open a lead, go to the Qualification tab and open a finished call.',
+                '2' => 'Click Save to deals, pick one or more deals, check what will change and save.',
+                '3' => 'To set up the rules, you need permission to manage the script mapping: open Qualification script field mapping, choose a script and open the Deal fields tab.',
+                '4' => 'Click Add rule and choose All pipelines or the pipelines you want.',
+                '5' => 'Choose when to save, pick a deal field for each question and click Save mapping.',
             ],
         ],
     ],
