@@ -1,6 +1,7 @@
 # Qualification script mapping to deals: plan
 
 Status: **Plan, awaiting approval. Nothing is built.**
+Jira: HIB-2191 (one subtask per phase)
 Proposed feature flag: `crm.qualification-deal-mapping`
 
 ## 1. Goal
@@ -38,7 +39,8 @@ Lead mapping keeps working as it does now.
 A script has a list of **deal rules**. Each rule holds its pipelines, its timing and its own question-to-field table.
 
 - A pipeline can be in **one rule per script**, so two rules never compete.
-- One optional rule can cover **All other pipelines**. This is an explicit choice; a rule left with no pipelines writes nothing.
+- One rule per script can be set to **All pipelines**. It covers every pipeline, including ones added later. A pipeline that has its own rule uses that rule instead, and the page says which pipelines those are.
+- "All pipelines" is an explicit choice; a rule left with no pipelines writes nothing.
 - A question can be mapped to a lead field and to a deal field at the same time.
 
 ### When to write
@@ -69,7 +71,7 @@ A field hidden in one of a rule's pipelines gets a warning in settings and is sk
 
 New tables only, so existing lead mappings need no migration.
 
-**`qualification_deal_rules`**: `script_setting_id` (FK, cascade), `is_active`, `write_on_call_end`, `write_on_deal_create`, `is_fallback` ("All other pipelines"), `sort_order`
+**`qualification_deal_rules`**: `script_setting_id` (FK, cascade), `is_active`, `write_on_call_end`, `write_on_deal_create`, `applies_to_all_pipelines` (at most one per script), `sort_order`
 
 **`qualification_deal_rule_pipelines`**: `rule_id` (FK, cascade), `script_setting_id`, `lead_pipeline_id` (FK, cascade), **unique (`script_setting_id`, `lead_pipeline_id`)**
 
@@ -112,6 +114,7 @@ Settings page, built from `Components/Redesign` primitives (`Segmented`, `MenuSe
 
 - Two tabs: **Lead fields** (today's table) and **Deal fields**.
 - Deal fields: rule list on the left; pipelines, timing and mapping table on the right.
+- The pipeline picker has **All pipelines** at the top. Choosing it clears the single choices.
 - **Add rule** dialog: pipelines already in a rule are disabled with the reason; a new rule can copy another rule's fields.
 - One **Save mapping** button covers both tabs.
 - Split `Index.tsx` (about 900 lines): share the mapping table and option dialog between tabs instead of copying them.
@@ -135,7 +138,7 @@ New copy goes in the four language files with `t()`. Bump `I18N_DICT_VERSION`.
 Phases 3 and 4 can ship separately. Hide a timing option until its phase is live.
 
 ### Tests that matter most
-- Pipeline rule beats "All other pipelines"; a pipeline cannot be saved in two rules.
+- A pipeline's own rule beats "All pipelines"; "All pipelines" covers a pipeline added later; a pipeline cannot be saved in two rules, nor "All pipelines" twice.
 - No matching pipeline, rule off, or rule with no pipelines: nothing is written.
 - Form values survive "Only if empty" on `deals.store`.
 - API-created deals are filled, and a later API push does not blank them.
