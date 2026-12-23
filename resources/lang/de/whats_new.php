@@ -518,5 +518,14 @@ return [
                 '3' => 'Speichern Sie. Der Beitrittslink erscheint am Meeting, sobald Zoom es erstellt hat. Sie können weiterhin Ihren eigenen Zoom-Link einfügen.',
             ],
         ],
+        'deal-lead-search' => [
+            'title' => 'Jeden Lead im Deal finden',
+            'summary' => 'Das Lead-Feld in den Deal-Formularen durchsucht jetzt alle Leads, auf die Sie Zugriff haben.',
+            'body' => 'Geben Sie beim Anlegen oder Bearbeiten eines Deals einen Namen, eine E-Mail, eine Telefonnummer oder eine Firma ein, um den Lead zu finden, egal wann er angelegt wurde. Sie sehen nur Leads, auf die Sie Zugriff haben.',
+            'guide' => [
+                '1' => 'Öffnen Sie Deals und legen Sie einen neuen Deal an oder bearbeiten Sie einen vorhandenen.',
+                '2' => 'Geben Sie im Lead-Feld einen Teil des Namens, der E-Mail, der Telefonnummer oder der Firma ein und wählen Sie den Lead aus.',
+            ],
+        ],
     ],
 ];

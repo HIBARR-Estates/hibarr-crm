@@ -518,5 +518,14 @@ return [
                 '3' => 'Kaydedin. Zoom toplantıyı oluşturduğunda Katıl bağlantısı toplantıda görünür. İsterseniz yine kendi Zoom bağlantınızı yapıştırabilirsiniz.',
             ],
         ],
+        'deal-lead-search' => [
+            'title' => 'Anlaşmada istediğiniz adayı bulun',
+            'summary' => 'Anlaşma formlarındaki aday kutusu artık erişebildiğiniz tüm adaylarda arama yapar.',
+            'body' => 'Anlaşma oluştururken veya düzenlerken adayı bulmak için ad, e-posta, telefon numarası veya şirket yazın; adayın ne zaman eklendiği fark etmez. Yalnızca erişiminiz olan adayları görürsünüz.',
+            'guide' => [
+                '1' => 'Anlaşmalar sayfasını açın ve yeni bir anlaşma ekleyin ya da mevcut birini düzenleyin.',
+                '2' => 'Aday kutusuna adın, e-postanın, telefon numarasının veya şirketin bir bölümünü yazın ve adayı seçin.',
+            ],
+        ],
     ],
 ];

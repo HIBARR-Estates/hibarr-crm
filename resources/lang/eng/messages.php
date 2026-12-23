@@ -47,6 +47,7 @@ return [
     'noDealsMatchSelection' => 'No deals match this selection.',
     'dealUpdateSuccess' => 'Deal updated successfully.',
     'dealLocked' => 'This deal is locked and cannot be modified.',
+    'dealLeadNotAccessible' => 'The selected lead was not found or you do not have access to it.',
     'dealValueLockedByCommission' => 'Commission has already been calculated for this deal, so its value can no longer be changed.',
     'dealValueLockedByPaymentRequest' => 'The client has already started paying this deal\'s payment request, so its value can no longer be changed.',
     'paymentRequestDeleteOnlyCancelled' => 'Only a cancelled payment request can be deleted.',

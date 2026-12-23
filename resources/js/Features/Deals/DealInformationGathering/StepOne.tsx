@@ -20,8 +20,10 @@ import { useApiMutate } from "@/lib/api/client";
 import { ApiResponse } from "@/lib/api/types";
 import { isLoading } from "@/lib/utils";
 import FormDataSelector from "@/Components/FormDataSelector";
+import LeadSearchSelect from "@/Components/LeadSearchSelect";
 import PhoneInput from "antd-phone-input";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { useTranslation } from "@/Hooks/useTranslation";
 
 type FlowStep = "search" | "create" | "selected";
 
@@ -39,6 +41,7 @@ const StepOne: React.FC<StepOneProps> = ({
     pipelineId,
 }) => {
     const { td } = useTd();
+    const { t } = useTranslation();
     const { props } = usePage<any>();
     const { permissions } = props;
     const [form] = Form.useForm();
@@ -159,16 +162,14 @@ const StepOne: React.FC<StepOneProps> = ({
                     {td("Find an Existing Lead", { source: "en" })}
                 </h3>
                 <p className="text-gray-500 max-w-md mx-auto">
-                    {td("Search for an existing lead by name, email, or company. If you can't find them, you can create a new lead.", { source: "en" })}
+                    {t("pages.deals.lead_search.intro")}
                 </p>
             </div>
 
             <div className="max-w-md mx-auto mb-8">
-                <FormDataSelector
-                    type="leads"
-                    placeholder={td("Search by name, email, or company...", { source: "en" })}
+                <LeadSearchSelect
                     className="w-full"
-                    onSelect={(_, entity) => handleSelectLead(entity)}
+                    onLeadChange={handleSelectLead}
                 />
             </div>
 

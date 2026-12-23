@@ -24,6 +24,7 @@ return [
     'noDealsMatchSelection' => 'Keine Deals entsprechen dieser Auswahl.',
     'dealUpdateSuccess' => 'Angebot erfolgreich aktualisiert.',
     'dealLocked' => 'Dieses Angebot ist gesperrt und kann nicht geändert werden.',
+    'dealLeadNotAccessible' => 'Der ausgewählte Lead wurde nicht gefunden oder Sie haben keinen Zugriff darauf.',
     'dealReferralLockedByCommission' => 'Die Provision für dieses Angebot wurde bereits berechnet, daher kann der Empfehlungsanteil nicht mehr geändert werden.',
     'dealReferralAmountTooHigh' => 'Die Empfehlungsprovision darf die für dieses Angebot mögliche Provision (:max) nicht übersteigen.',
     'packageOverrideNeedsTerms' => 'Legen Sie fest, was dieser Agent als Abschließender, als Empfehler oder in beiden Rollen verdient.',
