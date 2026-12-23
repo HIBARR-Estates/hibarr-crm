@@ -741,6 +741,8 @@ Route::group(['middleware' => ['auth', 'partner.restrict'], 'prefix' => 'account
     Route::patch('lead-qualifications/{qualification}/navigation', [LeadQualificationController::class, 'updateNavigation'])->name('lead-qualifications.navigation');
     Route::post('lead-qualifications/{qualification}/complete', [LeadQualificationController::class, 'complete'])->name('lead-qualifications.complete');
     Route::get('lead-qualifications/{qualification}/deal-save', [LeadQualificationController::class, 'dealSave'])->name('lead-qualifications.deal-save');
+    Route::get('lead-qualifications/{qualification}/deal-push', [LeadQualificationController::class, 'dealPushPreview'])->name('lead-qualifications.deal-push.preview');
+    Route::post('lead-qualifications/{qualification}/deal-push', [LeadQualificationController::class, 'dealPush'])->name('lead-qualifications.deal-push');
     Route::post('lead-qualifications/{qualification}/abandon', [LeadQualificationController::class, 'abandon'])->name('lead-qualifications.abandon');
     Route::delete('lead-qualifications/{qualification}', [LeadQualificationController::class, 'destroy'])->name('lead-qualifications.destroy');
     Route::delete('lead-qualifications/{qualification}/branch-answers', [LeadQualificationController::class, 'clearBranchAnswers'])->name('lead-qualifications.clear-branch-answers');

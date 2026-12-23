@@ -18,6 +18,8 @@ use App\Services\CustomFieldMapping\CustomFieldValueConverter;
 use App\Services\PackagePipelineRouterService;
 use App\Services\PackageRoutingFieldCatalog;
 use App\Support\FeatureFlags;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -64,13 +66,8 @@ class QualificationDealFieldWriter
                 return null;
             }
 
-            return Deal::query()
-                ->where('company_id', $qualification->company_id)
-                ->where('lead_id', $qualification->lead_id)
-                ->whereNull('outcome_status')
+            return $this->openDeals($qualification)
                 ->where('is_locked', false)
-                ->orderByDesc('created_at')
-                ->orderByDesc('id')
                 ->get(['id', 'lead_pipeline_id'])
                 ->filter(fn (Deal $deal) => $this->ruleForPipeline($rules, (int) $deal->lead_pipeline_id)
                     ?->writesOn(QualificationDealWrite::TRIGGER_CALL_END))
@@ -82,6 +79,61 @@ class QualificationDealFieldWriter
                 ->values()
                 ->toBase();
         }, $context) ?? collect();
+    }
+
+    /** The deals of the call's lead that are not won or lost, newest first. */
+    public function openDeals(LeadQualification $qualification): Builder
+    {
+        return Deal::query()
+            ->where('company_id', $qualification->company_id)
+            ->where('lead_id', $qualification->lead_id)
+            ->whereNull('outcome_status')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * An agent saves a completed call to a deal by hand, also when it was saved there before.
+     *
+     * @param  bool  $replace  also write over values where the mapping says "Only if empty"
+     * @return bool false when the deal can no longer be saved to, or saving failed
+     */
+    public function push(LeadQualification $qualification, int $dealId, bool $replace): bool
+    {
+        return $this->guarded(
+            fn () => $this->write($qualification, $dealId, $this->rulesFor($qualification), QualificationDealWrite::TRIGGER_MANUAL, replace: $replace),
+            ['qualification_id' => $qualification->id, 'deal_id' => $dealId]
+        ) !== null;
+    }
+
+    /**
+     * What push() would do to each mapped field that has an answer. `status` is "write", "same" (the deal already
+     * has this value) or a skip reason; a "has_value" field is written when the agent chooses to replace.
+     *
+     * @return list<array{field: string, status: string, value: ?string, current: ?string}>
+     */
+    public function preview(LeadQualification $qualification, Deal $deal, QualificationDealRule $rule): array
+    {
+        [$values, $skipped] = $this->collectValues($qualification, $deal, $rule);
+        [$replacing] = $this->collectValues($qualification, $deal, $rule, replace: true);
+        $dates = $this->catalog->customFields((int) $deal->company_id)->where('type', 'date')->map(fn (CustomField $field) => 'custom_field_'.$field->id)->all();
+        $rows = [];
+
+        foreach ($values + $replacing + $skipped as $field => $ignored) {
+            $value = $values[$field] ?? $replacing[$field] ?? null;
+            $isDate = in_array($field, $dates, true);
+            $new = $this->readable($field, $value, $isDate);
+            $current = $this->readable($field, $this->currentValue($deal, $field), $isDate);
+
+            $rows[] = [
+                'field' => $field,
+                'status' => $new !== null && $new === $current ? 'same' : ($skipped[$field] ?? 'write'),
+                'value' => $new,
+                'current' => $current,
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -189,8 +241,10 @@ class QualificationDealFieldWriter
         Collection $rules,
         string $trigger,
         bool $packageExplicitlySelected = false,
+        bool $replace = false,
     ): ?QualificationDealWrite {
-        $write = DB::transaction(function () use ($qualification, $dealId, $rules, $trigger) {
+        $written = [];
+        $write = DB::transaction(function () use ($qualification, $dealId, $rules, $trigger, $replace, &$written) {
             $deal = Deal::query()->where('company_id', $qualification->company_id)->lockForUpdate()->find($dealId);
 
             // updateCustomFieldData() does not check the lock, so it is checked here, under the row lock.
@@ -203,28 +257,37 @@ class QualificationDealFieldWriter
 
             if ((int) $deal->lead_id !== (int) $qualification->lead_id
                 || ! $rule?->writesOn($trigger)
-                || ($trigger === QualificationDealWrite::TRIGGER_CALL_END && $deal->outcome_status !== null)) {
+                || ($trigger !== QualificationDealWrite::TRIGGER_DEAL_CREATED && $deal->outcome_status !== null)) {
                 return null;
             }
 
-            if (QualificationDealWrite::where('lead_qualification_id', $qualification->id)->where('deal_id', $dealId)->exists()) {
+            $earlier = QualificationDealWrite::where('lead_qualification_id', $qualification->id)->where('deal_id', $dealId)->first();
+
+            // Automatic saves run once per call and deal; only an agent can repeat one.
+            if ($earlier && $trigger !== QualificationDealWrite::TRIGGER_MANUAL) {
                 return null;
             }
 
-            [$values, $skipped] = $this->collectValues($qualification, $deal, $rule);
+            [$values, $skipped] = $this->collectValues($qualification, $deal, $rule, $replace);
 
             if ($values === [] && $skipped === []) {
                 return null;
             }
 
             $this->store($deal, $values, $trigger);
+            $written = array_keys($values);
 
-            return QualificationDealWrite::create([
+            // What an earlier save wrote stays listed as saved, not as "already had a value".
+            $saved = array_values(array_unique([...($earlier?->written_fields ?? []), ...$written]));
+            $skipped = array_diff_key($skipped, array_flip($saved));
+
+            return QualificationDealWrite::updateOrCreate([
                 'lead_qualification_id' => $qualification->id,
                 'deal_id' => $dealId,
+            ], [
                 'rule_id' => $rule->id,
                 'trigger' => $trigger,
-                'written_fields' => array_keys($values),
+                'written_fields' => $saved,
                 'skipped_fields' => array_map(
                     fn (string $field, string $reason) => ['field' => $field, 'reason' => $reason],
                     array_keys($skipped),
@@ -233,8 +296,8 @@ class QualificationDealFieldWriter
             ]);
         });
 
-        if ($write && $write->written_fields !== []) {
-            $this->routeByWrittenFields($dealId, $write->written_fields, $packageExplicitlySelected);
+        if ($write && $written !== []) {
+            $this->routeByWrittenFields($dealId, $written, $packageExplicitlySelected);
         }
 
         return $write;
@@ -243,7 +306,7 @@ class QualificationDealFieldWriter
     /**
      * @return array{0: array<string, mixed>, 1: array<string, string>} [field => value, field => skip reason]
      */
-    private function collectValues(LeadQualification $qualification, Deal $deal, QualificationDealRule $rule): array
+    private function collectValues(LeadQualification $qualification, Deal $deal, QualificationDealRule $rule, bool $replace = false): array
     {
         $companyId = (int) $deal->company_id;
         $mappings = $rule->mappings->keyBy('segment_key');
@@ -275,7 +338,7 @@ class QualificationDealFieldWriter
             }
 
             if ($mapping->write_mode !== QualificationFieldMapping::MODE_OVERWRITE
-                && (array_key_exists($field, $values) || ! $this->isEmptyOnDeal($deal, $field))) {
+                && (array_key_exists($field, $values) || (! $replace && ! $this->isEmptyOnDeal($deal, $field)))) {
                 $skipped[$field] ??= self::SKIP_HAS_VALUE;
 
                 continue;
@@ -363,17 +426,33 @@ class QualificationDealFieldWriter
             return true;
         }
 
-        if (in_array($field, DealFieldCatalog::DETAIL_FIELDS, true)) {
-            return blank($deal->hibarrFields?->getAttribute($field));
-        }
-
-        if (! LeadFieldCatalog::isCustomField($field)) {
-            return blank($deal->getAttribute($field));
-        }
-
-        $value = $deal->getCustomFieldsData()['field_'.$this->customFieldId($field)] ?? null;
+        $value = $this->currentValue($deal, $field);
 
         return blank($value) || trim((string) $value) === '[]';
+    }
+
+    private function currentValue(Deal $deal, string $field): mixed
+    {
+        return match (true) {
+            in_array($field, DealFieldCatalog::DETAIL_FIELDS, true) => $deal->hibarrFields?->getAttribute($field),
+            LeadFieldCatalog::isCustomField($field) => $deal->getCustomFieldsData()['field_'.$this->customFieldId($field)] ?? null,
+            default => $deal->getAttribute($field),
+        };
+    }
+
+    /** A stored value as an agent reads it; null when there is none. */
+    private function readable(string $field, mixed $value, bool $isDate): ?string
+    {
+        if ($field === DealFieldCatalog::CATEGORY && $value) {
+            $value = LeadCategory::withoutGlobalScopes()->find($value)?->category_name;
+        } elseif ($isDate && filled($value)) {
+            $value = rescue(fn () => Carbon::parse($value)->format(company()?->date_format ?? 'Y-m-d'), $value, false);
+        } elseif (is_string($value) && str_starts_with($value, '[')) {
+            $list = json_decode($value, true);
+            $value = is_array($list) ? implode(', ', $list) : $value;
+        }
+
+        return blank($value) ? null : (string) $value;
     }
 
     /** @param  array<string, mixed>  $values */

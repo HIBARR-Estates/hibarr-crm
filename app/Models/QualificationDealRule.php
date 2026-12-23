@@ -48,6 +48,8 @@ class QualificationDealRule extends BaseModel
         return $this->is_active && match ($trigger) {
             QualificationDealWrite::TRIGGER_CALL_END => $this->write_on_call_end,
             QualificationDealWrite::TRIGGER_DEAL_CREATED => $this->write_on_deal_create,
+            // The timing is about automatic saves; only a rule that is off stops this one.
+            QualificationDealWrite::TRIGGER_MANUAL => true,
             default => false,
         };
     }

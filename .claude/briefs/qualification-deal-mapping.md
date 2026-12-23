@@ -67,6 +67,13 @@ Not offered: deal value, currency, products and packages (they affect payment re
 
 A field hidden in one of a rule's pipelines gets a warning in settings and is skipped for that pipeline.
 
+### Saving a call again
+"Save to deals" on a finished call (lead's Qualification tab) lets an agent save its answers to one, some or all open deals of the lead, also when they were saved before.
+
+- Lists the open deals the agent may edit. Locked deals and deals whose pipeline has no active rule are shown but cannot be picked. The rule's timing does not matter here.
+- Shows per deal what is written, kept, already there or skipped. "Replace values already on the deal" also writes over "Only if empty" fields.
+- The call and deal keep one write record, updated by each save.
+
 ## 4. Data model
 
 New tables only, so existing lead mappings need no migration.
@@ -77,7 +84,7 @@ New tables only, so existing lead mappings need no migration.
 
 **`qualification_deal_field_mappings`**: `rule_id` (FK, cascade), `segment_key`, `deal_field`, `write_mode`, `option_map` (json), **unique (`rule_id`, `segment_key`)**
 
-**`qualification_deal_writes`**: `lead_qualification_id`, `deal_id`, `rule_id` (nullable), `trigger` (`call_end` or `deal_created`), `written_fields`, `skipped_fields` (json, field and reason), **unique (`lead_qualification_id`, `deal_id`)**
+**`qualification_deal_writes`**: `lead_qualification_id`, `deal_id`, `rule_id` (nullable), `trigger` (`call_end`, `deal_created` or `manual`), `written_fields`, `skipped_fields` (json, field and reason), **unique (`lead_qualification_id`, `deal_id`)**
 
 The last table stops a retry writing twice and feeds the "Saved from this call" panel.
 

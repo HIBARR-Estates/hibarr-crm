@@ -19,12 +19,14 @@ class QualificationDealSaveSummary
     public function __construct(
         private DealFieldCatalog $catalog,
         private QualificationDealFieldWriter $writer,
+        private QualificationDealPush $push,
     ) {}
 
     /**
      * @return array{
      *     deals: list<array{key: int, name: ?string, url: ?string, pipeline: ?string, written: list<array{field: string, label: string}>, skipped: list<array{field: string, label: string, reason: string}>}>,
      *     waiting: list<array{all_pipelines: bool, pipelines: list<string>, fields: list<array{field: string, label: string}>}>
+     *     can_push: bool,
      * }|null null when there is nothing to show
      */
     public function forQualification(LeadQualification $qualification, User $viewer): ?array
@@ -67,7 +69,9 @@ class QualificationDealSaveSummary
 
         $waiting = $this->waiting($qualification, $named, $pipelineNames->all());
 
-        return $deals === [] && $waiting === [] ? null : ['deals' => $deals, 'waiting' => $waiting];
+        $canPush = $this->push->isPossible($qualification, $viewer);
+
+        return $deals === [] && $waiting === [] && ! $canPush ? null : ['deals' => $deals, 'waiting' => $waiting, 'can_push' => $canPush];
     }
 
     /**

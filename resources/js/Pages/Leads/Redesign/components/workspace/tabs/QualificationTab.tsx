@@ -472,7 +472,7 @@ function CallDetail({
         usePage<PageProps>().props.featureFlags?.["crm.qualification-deal-mapping"] === true;
     // A deal created on this page may have just received this call's answers.
     const { deals } = useLeadWorkspace();
-    const dealSave = useDealSave(
+    const [dealSave, setDealSave] = useDealSave(
         call.id,
         dealMappingOn && call.status === "completed",
         deals.map((deal) => deal.id).join(),
@@ -657,7 +657,9 @@ function CallDetail({
                 ) : null}
             </div>
 
-            {dealSave ? <DealSavePanel summary={dealSave} /> : null}
+            {dealSave ? (
+                <DealSavePanel key={call.id} summary={dealSave} qualificationId={call.id} onSaved={setDealSave} />
+            ) : null}
 
             <div
                 className="rounded-xl overflow-hidden"

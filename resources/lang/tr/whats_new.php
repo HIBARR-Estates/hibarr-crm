@@ -530,7 +530,7 @@ return [
         'qualification-deal-mapping' => [
             'title' => 'Görüşme yanıtlarını anlaşmalara kaydedin',
             'summary' => 'Nitelendirme görüşmesindeki yanıtlar artık yalnızca aday alanlarını değil, anlaşma alanlarını da doldurabilir.',
-            'body' => 'Her betik sorusunu, tüm satış hatları veya yalnızca seçtikleriniz için bir anlaşma alanına eşleyin. Yanıtlar görüşme bittiğinde adayın tüm açık anlaşmalarına, anlaşma oluşturulduğunda yeni anlaşmaya veya her ikisine kaydedilir; kimse aynı bilgiyi iki kez yazmaz.',
+            'body' => 'Her betik sorusunu, tüm satış hatları veya yalnızca seçtikleriniz için bir anlaşma alanına eşleyin. Yanıtlar görüşme bittiğinde adayın tüm açık anlaşmalarına, anlaşma oluşturulduğunda yeni anlaşmaya veya her ikisine kaydedilir; kimse aynı bilgiyi iki kez yazmaz. Biten bir görüşmeyi yeniden kaydetmek için adayın Nitelendirme sekmesinde açın ve Anlaşmalara kaydet\'e tıklayın.',
             'guide' => [
                 '1' => 'Nitelendirme betiği alan eşlemesini açın, bir betik seçin ve Anlaşma alanları sekmesini açın.',
                 '2' => 'Kural ekle\'ye tıklayın ve Tüm satış hatları\'nı veya istediğiniz satış hatlarını seçin.',

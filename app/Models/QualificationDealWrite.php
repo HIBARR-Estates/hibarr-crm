@@ -13,6 +13,9 @@ class QualificationDealWrite extends BaseModel
 
     public const TRIGGER_DEAL_CREATED = 'deal_created';
 
+    /** An agent saved the call to the deal by hand. */
+    public const TRIGGER_MANUAL = 'manual';
+
     protected $fillable = [
         'lead_qualification_id',
         'deal_id',

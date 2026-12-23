@@ -163,13 +163,55 @@ export interface DealSaveSummary {
     }>;
     /** Answers the next new deal will receive, grouped by the pipelines that get the same fields. */
     waiting: Array<{ all_pipelines: boolean; pipelines: string[]; fields: NamedDealField[] }>;
+    /** The viewer can save this call to at least one open deal by hand. */
+    can_push: boolean;
+}
+
+export interface DealPushField extends NamedDealField {
+    /** "write", "same" (already on the deal) or the reason it is skipped. */
+    status: string;
+    value: string | null;
+    current: string | null;
+}
+
+/** An open deal of the call's lead that the viewer may edit. */
+export interface DealPushTarget {
+    id: number;
+    name: string | null;
+    pipeline: string | null;
+    blocked: "locked" | "no_rule" | null;
+    fields: DealPushField[];
+}
+
+export async function fetchDealPush(qualificationId: number): Promise<DealPushTarget[]> {
+    const response = await axios.get(route("lead-qualifications.deal-push.preview", { qualification: qualificationId }), {
+        headers: { Accept: "application/json" },
+    });
+    return response.data.deals;
+}
+
+export async function pushToDeals(
+    qualificationId: number,
+    dealIds: number[],
+    replace: boolean,
+): Promise<{ failedIds: number[]; summary: DealSaveSummary | null }> {
+    const response = await axios.post(
+        route("lead-qualifications.deal-push", { qualification: qualificationId }),
+        { deal_ids: dealIds, replace },
+        { headers: { Accept: "application/json" } },
+    );
+    return { failedIds: response.data.failed_ids, summary: response.data.deal_save };
 }
 
 /**
  * What a completed call saved to deals; null while loading or when there is nothing to show.
- * A new `refreshKey` loads it again.
+ * A new `refreshKey` loads it again; the returned setter takes the summary a save by hand came back with.
  */
-export function useDealSave(qualificationId: number, enabled: boolean, refreshKey: string): DealSaveSummary | null {
+export function useDealSave(
+    qualificationId: number,
+    enabled: boolean,
+    refreshKey: string,
+): [DealSaveSummary | null, (summary: DealSaveSummary | null) => void] {
     const [loaded, setLoaded] = useState<{ id: number; summary: DealSaveSummary | null } | null>(null);
 
     useEffect(() => {
@@ -192,7 +234,10 @@ export function useDealSave(qualificationId: number, enabled: boolean, refreshKe
         };
     }, [enabled, qualificationId, refreshKey]);
 
-    return enabled && loaded?.id === qualificationId ? loaded.summary : null;
+    return [
+        enabled && loaded?.id === qualificationId ? loaded.summary : null,
+        (summary) => setLoaded({ id: qualificationId, summary }),
+    ];
 }
 
 /** Read-only mapping lookup for the qualification tab's "Written to" badges. */

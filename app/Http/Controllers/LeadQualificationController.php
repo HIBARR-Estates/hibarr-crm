@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\QualificationStatus;
 use App\Helper\Reply;
 use App\Models\Lead;
 use App\Models\LeadQualification;
 use App\Services\LeadQualificationService;
 use App\Services\PermissionService;
+use App\Services\Qualification\QualificationDealFieldWriter;
+use App\Services\Qualification\QualificationDealPush;
 use App\Services\Qualification\QualificationDealSaveSummary;
+use App\Support\FeatureFlags;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -146,6 +150,35 @@ class LeadQualificationController extends AccountBaseController
         ]);
     }
 
+    /** The deals this call can be saved to by hand, and what would change on each. */
+    public function dealPushPreview(LeadQualification $qualification)
+    {
+        $this->authorizeDealPush($qualification);
+
+        return Reply::dataOnly(['deals' => app(QualificationDealPush::class)->preview($qualification, user())]);
+    }
+
+    public function dealPush(Request $request, LeadQualification $qualification)
+    {
+        $this->authorizeDealPush($qualification);
+
+        $validated = $request->validate([
+            'deal_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'deal_ids.*' => ['integer', 'distinct'],
+            'replace' => ['required', 'boolean'],
+        ]);
+
+        return Reply::dataOnly([
+            'failed_ids' => app(QualificationDealPush::class)->push(
+                $qualification,
+                user(),
+                array_map('intval', $validated['deal_ids']),
+                (bool) $validated['replace']
+            ),
+            'deal_save' => app(QualificationDealSaveSummary::class)->forQualification($qualification, user()),
+        ]);
+    }
+
     public function executeAction(
         Request $request,
         LeadQualification $qualification,
@@ -231,6 +264,15 @@ class LeadQualificationController extends AccountBaseController
                 'permission' => [__('messages.permissionDenied')],
             ]);
         }
+    }
+
+    private function authorizeDealPush(LeadQualification $qualification): void
+    {
+        abort_unless(
+            FeatureFlags::enabled(QualificationDealFieldWriter::FLAG) && $qualification->status === QualificationStatus::Completed,
+            404
+        );
+        $this->authorizeQualificationAccess($qualification);
     }
 
     private function authorizeQualificationAccess(LeadQualification $qualification): void

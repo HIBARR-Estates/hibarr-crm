@@ -1,12 +1,23 @@
-import { Icon, REDESIGN_TOKENS as T } from "@/Components/Redesign";
+import { useState } from "react";
+import { Button, Icon, REDESIGN_TOKENS as T } from "@/Components/Redesign";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 import useTranslation from "@/Hooks/useTranslation";
 import { isBuiltInDealField, type DealSaveSummary, type NamedDealField } from "./mappingApi";
+import PushToDealsModal from "./PushToDealsModal";
 
 const K = "pages.leads.qualification_mapping";
 
 /** What a completed call saved to deals, what it left alone and why, and what waits for a new deal. */
-export default function DealSavePanel({ summary }: { summary: DealSaveSummary }) {
+export default function DealSavePanel({
+    summary,
+    qualificationId,
+    onSaved,
+}: {
+    summary: DealSaveSummary;
+    qualificationId: number;
+    onSaved: (summary: DealSaveSummary | null) => void;
+}) {
+    const [pushing, setPushing] = useState(false);
     const { t } = useTranslation();
     const { td } = useTd();
     // Pipeline and custom field names are server data, so they go through the dynamic translation.
@@ -24,9 +35,22 @@ export default function DealSavePanel({ summary }: { summary: DealSaveSummary })
             className="rounded-xl px-5 py-4"
             style={{ background: T.SURFACE, border: `1px solid ${T.BORDER}` }}
         >
-            <h3 className="m-0 text-[13px] font-semibold" style={{ color: T.TEXT_MUTED }}>
-                {t(`${K}.saved_title`)}
-            </h3>
+            <div className="flex items-center gap-2.5">
+                <h3 className="m-0 flex-1 text-[13px] font-semibold" style={{ color: T.TEXT_MUTED }}>
+                    {t(`${K}.saved_title`)}
+                </h3>
+                {summary.can_push ? (
+                    <Button size="sm" onClick={() => setPushing(true)}>
+                        {t(`${K}.push_title`)}
+                    </Button>
+                ) : null}
+            </div>
+
+            {deals.length === 0 && waiting.length === 0 ? (
+                <p className="mt-2 mb-0 text-[13px]" style={{ color: T.TEXT_MUTED }}>
+                    {t(`${K}.push_not_saved`)}
+                </p>
+            ) : null}
 
             {deals.map((deal) => (
                 <div key={deal.key} className="mt-3 flex items-start gap-2.5">
@@ -80,6 +104,14 @@ export default function DealSavePanel({ summary }: { summary: DealSaveSummary })
                         ))}
                     </div>
                 </div>
+            ) : null}
+
+            {pushing ? (
+                <PushToDealsModal
+                    qualificationId={qualificationId}
+                    onSaved={onSaved}
+                    onClose={() => setPushing(false)}
+                />
             ) : null}
         </section>
     );
