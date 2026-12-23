@@ -15,7 +15,6 @@ use App\Models\QualificationDealWrite;
 use App\Models\QualificationFieldMapping;
 use App\Models\QualificationScriptSetting;
 use App\Services\CustomFieldMapping\CustomFieldValueConverter;
-use App\Services\CustomFieldMapping\DefinedFieldRegistry;
 use App\Services\PackagePipelineRouterService;
 use App\Services\PackageRoutingFieldCatalog;
 use App\Support\FeatureFlags;
@@ -71,7 +70,7 @@ class QualificationDealFieldWriter
                 $rule = $this->ruleForPipeline($rules, (int) $deal->lead_pipeline_id);
 
                 if ($rule?->writesOn(QualificationDealWrite::TRIGGER_CALL_END)) {
-                    return $this->write($qualification, (int) $deal->id, $rule, QualificationDealWrite::TRIGGER_CALL_END);
+                    return $this->write($qualification, (int) $deal->id, $rules, QualificationDealWrite::TRIGGER_CALL_END);
                 }
             }
 
@@ -93,26 +92,59 @@ class QualificationDealFieldWriter
                 return null;
             }
 
-            $calls = LeadQualification::query()
-                ->where('company_id', $deal->company_id)
-                ->where('lead_id', $deal->lead_id)
-                ->where('status', QualificationStatus::Completed)
-                ->orderByDesc('completed_at')
-                ->orderByDesc('id')
-                ->get()
-                // Only the latest call of each script can win.
-                ->unique('template_id');
+            $source = $this->sourceForNewDeal(
+                $this->newDealCandidates((int) $deal->company_id, (int) $deal->lead_id),
+                (int) $deal->lead_pipeline_id
+            );
 
-            foreach ($calls as $call) {
-                $rule = $this->ruleForPipeline($this->rulesFor($call), (int) $deal->lead_pipeline_id);
-
-                if ($rule?->writesOn(QualificationDealWrite::TRIGGER_DEAL_CREATED)) {
-                    return $this->write($call, (int) $deal->id, $rule, QualificationDealWrite::TRIGGER_DEAL_CREATED, $packageExplicitlySelected);
-                }
-            }
-
-            return null;
+            return $source
+                ? $this->write($source['call'], (int) $deal->id, $source['rules'], QualificationDealWrite::TRIGGER_DEAL_CREATED, $packageExplicitlySelected)
+                : null;
         }, ['deal_id' => $deal->id]);
+    }
+
+    /**
+     * The calls a new deal of this lead can be filled from, newest first: the latest completed one of each script.
+     *
+     * @return Collection<int, array{call: LeadQualification, rules: Collection<int, QualificationDealRule>}>
+     */
+    public function newDealCandidates(int $companyId, int $leadId): Collection
+    {
+        return LeadQualification::query()
+            ->where('company_id', $companyId)
+            ->where('lead_id', $leadId)
+            ->where('status', QualificationStatus::Completed)
+            ->orderByDesc('completed_at')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('template_id')
+            ->values()
+            ->map(fn (LeadQualification $call) => ['call' => $call, 'rules' => $this->rulesFor($call)]);
+    }
+
+    /**
+     * The one call that fills a new deal in this pipeline.
+     *
+     * @param  Collection<int, array{call: LeadQualification, rules: Collection<int, QualificationDealRule>}>  $candidates
+     * @return array{call: LeadQualification, rules: Collection<int, QualificationDealRule>}|null
+     */
+    public function sourceForNewDeal(Collection $candidates, int $pipelineId): ?array
+    {
+        return $candidates->first(
+            fn (array $candidate) => $this->ruleForPipeline($candidate['rules'], $pipelineId)?->writesOn(QualificationDealWrite::TRIGGER_DEAL_CREATED)
+        );
+    }
+
+    /**
+     * The fields a call would write into a new, still empty deal in this pipeline.
+     *
+     * @return list<string>
+     */
+    public function fieldsForNewDeal(LeadQualification $qualification, QualificationDealRule $rule, int $pipelineId): array
+    {
+        $deal = (new Deal)->forceFill(['company_id' => $qualification->company_id, 'lead_pipeline_id' => $pipelineId]);
+
+        return array_keys($this->collectValues($qualification, $deal, $rule)[0]);
     }
 
     /** @return Collection<int, QualificationDealRule> */
@@ -143,18 +175,28 @@ class QualificationDealFieldWriter
             ?? $rules->first(fn (QualificationDealRule $rule) => $rule->applies_to_all_pipelines);
     }
 
+    /** @param  Collection<int, QualificationDealRule>  $rules */
     private function write(
         LeadQualification $qualification,
         int $dealId,
-        QualificationDealRule $rule,
+        Collection $rules,
         string $trigger,
         bool $packageExplicitlySelected = false,
     ): ?QualificationDealWrite {
-        $write = DB::transaction(function () use ($qualification, $dealId, $rule, $trigger) {
+        $write = DB::transaction(function () use ($qualification, $dealId, $rules, $trigger) {
             $deal = Deal::query()->where('company_id', $qualification->company_id)->lockForUpdate()->find($dealId);
 
             // updateCustomFieldData() does not check the lock, so it is checked here, under the row lock.
             if (! $deal || $deal->is_locked) {
+                return null;
+            }
+
+            // The deal may have moved to another lead or pipeline, or been closed, since it was picked.
+            $rule = $this->ruleForPipeline($rules, (int) $deal->lead_pipeline_id);
+
+            if ((int) $deal->lead_id !== (int) $qualification->lead_id
+                || ! $rule?->writesOn($trigger)
+                || ($trigger === QualificationDealWrite::TRIGGER_CALL_END && $deal->outcome_status !== null)) {
                 return null;
             }
 
@@ -250,7 +292,7 @@ class QualificationDealFieldWriter
     /** @param  Collection<string, CustomField>  $customFields */
     private function isKnownField(string $field, Collection $customFields): bool
     {
-        return in_array($field, [...DealFieldCatalog::DETAIL_FIELDS, DealFieldCatalog::CLOSE_DATE, DealFieldCatalog::CATEGORY], true)
+        return in_array($field, [...DealFieldCatalog::DETAIL_FIELDS, DealFieldCatalog::CATEGORY], true)
             || $customFields->has($field);
     }
 
@@ -271,10 +313,6 @@ class QualificationDealFieldWriter
             return mb_strlen($text) > DealFieldCatalog::DETAIL_MAX_LENGTH
                 ? ['value' => null, 'reason' => self::SKIP_TOO_LONG]
                 : ['value' => $text, 'reason' => null];
-        }
-
-        if ($field === DealFieldCatalog::CLOSE_DATE) {
-            return $this->result($this->converter->toDefinedField($neutral, ['kind' => DefinedFieldRegistry::KIND_DATE, 'max' => null]));
         }
 
         if ($field === DealFieldCatalog::CATEGORY) {
@@ -314,6 +352,10 @@ class QualificationDealFieldWriter
 
     private function isEmptyOnDeal(Deal $deal, string $field): bool
     {
+        if (! $deal->exists) {
+            return true;
+        }
+
         if (in_array($field, DealFieldCatalog::DETAIL_FIELDS, true)) {
             return blank($deal->hibarrFields?->getAttribute($field));
         }
@@ -331,7 +373,7 @@ class QualificationDealFieldWriter
     private function store(Deal $deal, array $values, string $trigger): void
     {
         $details = array_intersect_key($values, array_flip(DealFieldCatalog::DETAIL_FIELDS));
-        $columns = array_intersect_key($values, array_flip([DealFieldCatalog::CLOSE_DATE, DealFieldCatalog::CATEGORY]));
+        $columns = array_intersect_key($values, array_flip([DealFieldCatalog::CATEGORY]));
         $custom = [];
 
         foreach ($values as $field => $value) {

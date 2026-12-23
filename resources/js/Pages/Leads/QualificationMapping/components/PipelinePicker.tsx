@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon, SelectCheckbox, REDESIGN_TOKENS as T, useFloatingMenuPosition } from "@/Components/Redesign";
+import useFloatingMenuFocus from "@/Components/Redesign/hooks/useFloatingMenuFocus";
 import useTranslation from "@/Hooks/useTranslation";
 import type { DealMappingOptions } from "@/Features/Leads/QualificationMapping/mappingApi";
 import type { DealRuleDraft } from "../dealRuleDraft";
@@ -25,6 +26,7 @@ export default function PipelinePicker({ value, onChange, pipelines, otherRules 
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
     const menuStyle = useFloatingMenuPosition(open, triggerRef, { maxHeight: 300 });
+    const onMenuKeyDown = useFloatingMenuFocus(open && menuStyle !== null, triggerRef, menuRef, () => setOpen(false));
 
     useEffect(() => {
         if (!open) return undefined;
@@ -111,6 +113,7 @@ export default function PipelinePicker({ value, onChange, pipelines, otherRules 
                           className="dr-menu"
                           role="group"
                           aria-label={t("pages.leads.qualification_mapping.pipelines")}
+                          onKeyDown={onMenuKeyDown}
                           style={{ ...menuStyle, minWidth: triggerRef.current?.offsetWidth, overflowY: "auto" }}
                       >
                           {option("all", allLabel, value.applies_to_all_pipelines, allTaken, () =>

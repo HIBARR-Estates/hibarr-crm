@@ -133,6 +133,23 @@ export async function saveScriptMapping(
     return response.data?.deal_rules ? normalizeDealRules(response.data.deal_rules) : null;
 }
 
+export interface NamedDealField {
+    field: string;
+    label: string;
+}
+
+/** Built-in deal fields have translated names; any other field is a custom field named by the company. */
+const BUILT_IN_DEAL_FIELDS = [
+    "interested_in",
+    "motivation",
+    "purchase_timeline",
+    "budget_range",
+    "message",
+    "category_id",
+];
+
+export const isBuiltInDealField = (field: string) => BUILT_IN_DEAL_FIELDS.includes(field);
+
 export interface DealSaveSummary {
     deals: Array<{
         key: number;
@@ -140,15 +157,19 @@ export interface DealSaveSummary {
         name: string | null;
         url: string | null;
         pipeline: string | null;
-        written: string[];
-        skipped: Array<{ label: string; reason: string }>;
+        /** Empty when the viewer may not open the deal. */
+        written: NamedDealField[];
+        skipped: Array<NamedDealField & { reason: string }>;
     }>;
-    /** Answers the next deal in these pipelines will receive. */
-    waiting: { all_pipelines: boolean; pipelines: string[]; fields: string[] } | null;
+    /** Answers the next new deal will receive, grouped by the pipelines that get the same fields. */
+    waiting: Array<{ all_pipelines: boolean; pipelines: string[]; fields: NamedDealField[] }>;
 }
 
-/** What a completed call saved to deals; null while loading or when there is nothing to show. */
-export function useDealSave(qualificationId: number, enabled: boolean): DealSaveSummary | null {
+/**
+ * What a completed call saved to deals; null while loading or when there is nothing to show.
+ * A new `refreshKey` loads it again.
+ */
+export function useDealSave(qualificationId: number, enabled: boolean, refreshKey: string): DealSaveSummary | null {
     const [loaded, setLoaded] = useState<{ id: number; summary: DealSaveSummary | null } | null>(null);
 
     useEffect(() => {
@@ -169,7 +190,7 @@ export function useDealSave(qualificationId: number, enabled: boolean): DealSave
         return () => {
             cancelled = true;
         };
-    }, [enabled, qualificationId]);
+    }, [enabled, qualificationId, refreshKey]);
 
     return enabled && loaded?.id === qualificationId ? loaded.summary : null;
 }

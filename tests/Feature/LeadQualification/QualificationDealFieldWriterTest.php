@@ -141,18 +141,18 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
 
     public function test_fill_empty_keeps_existing_values_and_overwrite_replaces_them(): void
     {
-        $deal = $this->deal(['close_date' => '2027-01-01']);
+        $deal = $this->deal(['category_id' => 5]);
         DB::table('hibarr_deal_custom_fields')->insert(['deal_id' => $deal, 'motivation' => 'Typed', 'message' => 'Typed', 'budget_range' => '']);
         DB::table('custom_fields_data')->insert(['model' => Deal::CUSTOM_FIELD_MODEL, 'model_id' => $deal, 'custom_field_id' => 1, 'value' => 'Typed']);
         $this->rule([10], [
-            'a' => 'motivation', 'b' => ['message', 'overwrite'], 'c' => 'budget_range', 'd' => 'close_date', 'e' => 'custom_field_1',
+            'a' => 'motivation', 'b' => ['message', 'overwrite'], 'c' => 'budget_range', 'd' => 'category_id', 'e' => 'custom_field_1',
         ]);
 
-        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => '2028-02-02', 'e' => 'E']));
+        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'Investor', 'e' => 'E']));
 
         $this->assertSame(['message', 'budget_range'], $write->written_fields);
         $this->assertSame(
-            [['field' => 'motivation', 'reason' => 'has_value'], ['field' => 'close_date', 'reason' => 'has_value'], ['field' => 'custom_field_1', 'reason' => 'has_value']],
+            [['field' => 'motivation', 'reason' => 'has_value'], ['field' => 'category_id', 'reason' => 'has_value'], ['field' => 'custom_field_1', 'reason' => 'has_value']],
             $write->skipped_fields
         );
         $this->assertSame('Typed', $this->dealDetail($deal, 'motivation'));
@@ -164,12 +164,12 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
     {
         $deal = $this->deal();
         $this->rule([10], [
-            'rooms' => 'custom_field_2', 'day' => 'custom_field_3', 'close' => 'close_date', 'long' => 'message', 'cat' => 'category_id',
+            'rooms' => 'custom_field_2', 'day' => 'custom_field_3', 'long' => 'message', 'cat' => 'category_id',
             'type' => 'custom_field_5', 'window' => ['custom_field_4', 'fill_empty', ['o1' => 'Later, maybe']], 'area' => 'custom_field_1',
         ]);
 
         $write = $this->writer()->applyOnCallEnd($this->finishedCall([
-            'rooms' => '3', 'day' => '01.05.2027', 'close' => 'next friday', 'long' => str_repeat('x', 256), 'cat' => 'investor',
+            'rooms' => '3', 'day' => '01.05.2027', 'long' => str_repeat('x', 256), 'cat' => 'investor',
             'type' => [['k1', 'k2'], ['villa', 'Flat']], 'window' => [['o1'], ['In a year']], 'area' => [['k9'], ['North, by the sea'], 'a side note'],
         ]));
 
@@ -180,9 +180,48 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         $this->assertSame('North, by the sea', $this->dealCustomValue($deal, 1));
         $this->assertSame(5, (int) DB::table('deals')->where('id', $deal)->value('category_id'));
         $this->assertSame(
-            [['field' => 'close_date', 'reason' => 'not_convertible'], ['field' => 'message', 'reason' => 'too_long']],
+            [['field' => 'message', 'reason' => 'too_long']],
             $write->skipped_fields
         );
+
+        DB::table('deals')->update(['outcome_status' => 'lost']);
+        $this->deal();
+        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['day' => 'next friday']));
+        $this->assertSame([['field' => 'custom_field_3', 'reason' => 'not_convertible']], $write->skipped_fields);
+    }
+
+    /** @param  array<string, mixed>  $change */
+    #[\PHPUnit\Framework\Attributes\DataProvider('changesBeforeTheLock')]
+    public function test_a_deal_that_changed_after_it_was_picked_is_checked_again(array $change, ?string $message): void
+    {
+        $deal = $this->deal();
+        $this->rule([10], ['why' => 'motivation']);
+        $this->rule([11], ['why' => 'message']);
+        $this->rule([12], ['why' => 'motivation'], ['is_active' => false]);
+        $call = $this->finishedCall(['why' => 'Investment']);
+        $changed = false;
+        DB::listen(function ($query) use (&$changed, $deal, $change) {
+            if (! $changed && str_contains($query->sql, 'from "deals"')) {
+                $changed = true;
+                DB::table('deals')->where('id', $deal)->update($change);
+            }
+        });
+
+        $this->writer()->applyOnCallEnd($call);
+
+        $this->assertTrue($changed);
+        $this->assertNull($this->dealDetail($deal, 'motivation'));
+        $this->assertSame($message, $this->dealDetail($deal, 'message'));
+    }
+
+    public static function changesBeforeTheLock(): array
+    {
+        return [
+            'another lead' => [['lead_id' => 2], null],
+            'a pipeline that opted out' => [['lead_pipeline_id' => 12], null],
+            'a pipeline with its own rule uses that rule' => [['lead_pipeline_id' => 11], 'Investment'],
+            'closed' => [['outcome_status' => 'won'], null],
+        ];
     }
 
     public function test_raw_option_keys_and_foreign_categories_are_never_written(): void

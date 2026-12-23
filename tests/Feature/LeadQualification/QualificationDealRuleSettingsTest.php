@@ -5,6 +5,7 @@ namespace Tests\Feature\LeadQualification;
 use App\Http\Controllers\QualificationFieldMappingController;
 use App\Models\Company;
 use App\Models\Deal;
+use App\Models\LeadQualification;
 use App\Models\QualificationDealRule;
 use App\Models\User;
 use App\Services\PackageRoutingFieldCatalog;
@@ -181,7 +182,7 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
         $this->assertSame([], $fields['motivation']['hidden_in']);
         $this->assertSame(['Now', 'Later, maybe'], array_column($fields['custom_field_4']['values'], 'value'));
         $this->assertSame(['Investor'], array_column($fields['category_id']['values'], 'label'));
-        foreach (['value', 'agent_id', 'lead_pipeline_id', 'custom_field_6'] as $absent) {
+        foreach (['value', 'close_date', 'agent_id', 'lead_pipeline_id', 'custom_field_6'] as $absent) {
             $this->assertFalse($fields->has($absent));
         }
     }
@@ -198,18 +199,44 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
         $summary = app(QualificationDealSaveSummary::class)->forQualification($call, $this->viewer);
 
         $this->assertSame('Seaview', $summary['deals'][0]['name']);
-        $this->assertSame(['Motivation'], $summary['deals'][0]['written']);
-        $this->assertSame([['label' => 'Message', 'reason' => 'has_value']], $summary['deals'][0]['skipped']);
-        $this->assertSame(['all_pipelines' => false, 'pipelines' => ['Rental', 'Resale'], 'fields' => ['Motivation']], $summary['waiting']);
+        $this->assertSame([['field' => 'motivation', 'label' => 'Motivation']], $summary['deals'][0]['written']);
+        $this->assertSame([['field' => 'message', 'reason' => 'has_value', 'label' => 'Message']], $summary['deals'][0]['skipped']);
+        $motivation = [['field' => 'motivation', 'label' => 'Motivation']];
+        $this->assertSame([['all_pipelines' => false, 'pipelines' => ['Rental', 'Resale'], 'fields' => $motivation]], $summary['waiting']);
 
         // "Both" keeps filling new deals after it wrote at call end, and the summary says so.
         DB::table('qualification_deal_rules')->update(['write_on_deal_create' => true]);
-        $this->assertSame(['Sales', 'Rental', 'Resale'], app(QualificationDealSaveSummary::class)->forQualification($call, $this->viewer)['waiting']['pipelines']);
+        $this->assertSame([['Sales'], ['Rental', 'Resale']], array_column($this->waiting($call), 'pipelines'));
         $this->assertNotNull(app(QualificationDealFieldWriter::class)->applyOnDealCreated(Deal::findOrFail($this->deal())));
 
         // A newer call of the same script takes over as the one that waits.
         $this->finishedCall(['why' => 'Newer'], ['completed_at' => now()->addMinute()]);
-        $this->assertNull(app(QualificationDealSaveSummary::class)->forQualification($call, $this->viewer)['waiting']);
+        $this->assertSame([], $this->waiting($call));
+    }
+
+    public function test_only_answers_the_writer_would_save_are_waiting(): void
+    {
+        $this->rule(null, ['why' => 'motivation', 'msg' => 'message'], ['write_on_call_end' => false]);
+        $call = $this->finishedCall(['why' => str_repeat('x', 256), 'msg' => 'Hello']);
+
+        // The motivation is too long for its field.
+        $this->assertSame([['message']], array_map(fn (array $group) => array_column($group['fields'], 'field'), $this->waiting($call)));
+        $this->assertTrue($this->waiting($call)[0]['all_pipelines']);
+
+        // A pipeline with a rule that is off opts out of "All pipelines".
+        $this->rule([10], ['msg' => 'message'], ['is_active' => false]);
+        $this->assertSame([['Rental', 'Resale']], array_column($this->waiting($call), 'pipelines'));
+
+        // A newer call of another script takes Rental over, and only Rental.
+        $this->rule([11], ['why' => 'motivation'], template: 'other');
+        $newer = $this->finishedCall(['why' => 'Newer'], ['template_id' => 'other', 'completed_at' => now()->addMinute()]);
+        $this->assertSame([['Resale']], array_column($this->waiting($call), 'pipelines'));
+        $this->assertSame([['Rental']], array_column($this->waiting($newer), 'pipelines'));
+    }
+
+    private function waiting(LeadQualification $call): array
+    {
+        return app(QualificationDealSaveSummary::class)->forQualification($call, $this->viewer)['waiting'] ?? [];
     }
 
     public function test_the_summary_does_not_name_a_deal_the_viewer_cannot_open(): void
@@ -224,6 +251,6 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
 
         $this->assertStringNotContainsString('Secret', json_encode($summary));
         $this->assertNull($summary['deals'][0]['url']);
-        $this->assertSame(['Motivation'], $summary['deals'][0]['written']);
+        $this->assertSame([], $summary['deals'][0]['written']);
     }
 }

@@ -10,9 +10,10 @@ import {
 } from "@/Components/Redesign";
 import useTranslation from "@/Hooks/useTranslation";
 import type { Segment } from "@/Types/qualification";
-import type {
-    DealFieldOption,
-    DealMappingOptions,
+import {
+    isBuiltInDealField,
+    type DealFieldOption,
+    type DealMappingOptions,
 } from "@/Features/Leads/QualificationMapping/mappingApi";
 import {
     mappedCount,
@@ -54,7 +55,16 @@ export default function DealRulesTab({
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState(false);
 
-    const { fields, pipelines } = options;
+    const { pipelines } = options;
+    // Built-in fields and the group names are fixed copy; custom fields keep the name the company gave them.
+    const fields = options.fields.map((field) => {
+        const builtIn = isBuiltInDealField(field.value);
+        return {
+            ...field,
+            label: builtIn ? t(`${K}.fields.${field.value}`) : field.label,
+            group: t(`${K}.${builtIn ? "group_details" : "group_custom"}`),
+        };
+    });
     const questionKeys = questions.map((segment) => segment.key);
     const rule = rules.find((item) => item.uid === selectedUid) ?? rules[0] ?? null;
     const others = rules.filter((item) => item !== rule);

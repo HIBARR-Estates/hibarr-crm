@@ -72,6 +72,8 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
     const [tree, setTree] = useState<TemplateTree | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    /** The script whose questions and mapping are on screen; null after a failed load. */
+    const [loadedId, setLoadedId] = useState<string | null>(null);
 
     const [autoWrite, setAutoWrite] = useState(true);
     const [webinarId, setWebinarId] = useState("");
@@ -121,6 +123,7 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
         let cancelled = false;
         setLoading(true);
         setTree(null);
+        setLoadedId(null);
 
         void Promise.all([
             templateService.getTemplateTree(templateId),
@@ -129,6 +132,7 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
             .then(([treeResponse, mapping]) => {
                 if (cancelled) return;
                 setTree(treeResponse.data);
+                setLoadedId(templateId);
                 const next: Draft = {};
                 for (const row of mapping.mappings) {
                     next[row.segment_key] = row;
@@ -147,7 +151,11 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                 });
             })
             .catch(() => {
-                if (!cancelled) message.error(td("Failed to load the script mapping", { source: "en" }));
+                if (cancelled) return;
+                // Don't leave the previous script's rules under this script's name.
+                setDealRules([]);
+                setSaved((prev) => ({ ...prev, dealRules: [] }));
+                message.error(td("Failed to load the script mapping", { source: "en" }));
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
@@ -203,9 +211,9 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
         JSON.stringify(dealRules) !== JSON.stringify(saved.dealRules);
 
     const handleSave = async () => {
-        // Saving mid-load would post an empty question list and wipe the
-        // mapping rows that haven't arrived yet.
-        if (!templateId || saving || loading) return;
+        // Saving mid-load, or after a failed load, would post an empty question
+        // list and the previous script's rules over this script's mapping.
+        if (!templateId || saving || loadedId !== templateId) return;
         setSaving(true);
         try {
             const mappings = questions.map((segment) => rowFor(segment.key));
@@ -298,6 +306,8 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                                     label: item.name,
                                 }))}
                                 onChange={(value) => setTemplateId(String(value))}
+                                // The save response belongs to the script on screen.
+                                disabled={saving}
                                 placeholder={td("Select a script", {
                                     source: "en",
                                 })}
@@ -317,7 +327,7 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                             variant="primary"
                             icon={<Icon name="check" size={13} />}
                             loading={saving}
-                            disabled={!templateId || !dirty || loading}
+                            disabled={!templateId || !dirty || loadedId !== templateId}
                             onClick={() => void handleSave()}
                         >
                             {td("Save mapping", { source: "en" })}
@@ -348,6 +358,8 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                     </div>
                 ) : null}
 
+                {/* Locked while saving: the response replaces what is on screen. */}
+                <div className="flex flex-col gap-4" inert={saving}>
                 {dealMapping && tab === "deal" ? (
                     <DealRulesTab
                         rules={dealRules}
@@ -475,6 +487,7 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                 />
                     </>
                 )}
+                </div>
             </div>
         </PageLayout>
     );

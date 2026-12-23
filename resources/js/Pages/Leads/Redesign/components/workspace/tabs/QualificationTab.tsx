@@ -29,6 +29,7 @@ import {
     Icon,
 } from "@/Components/Redesign";
 import { REDESIGN_TOKENS as T } from "@/Components/Redesign";
+import { useLeadWorkspace } from "../../../context/LeadWorkspaceContext";
 import DealSavePanel from "@/Features/Leads/QualificationMapping/DealSavePanel";
 import {
     useDealSave,
@@ -469,7 +470,13 @@ function CallDetail({
     const mapping = useScriptMapping(call.template_id);
     const dealMappingOn =
         usePage<PageProps>().props.featureFlags?.["crm.qualification-deal-mapping"] === true;
-    const dealSave = useDealSave(call.id, dealMappingOn && call.status === "completed");
+    // A deal created on this page may have just received this call's answers.
+    const { deals } = useLeadWorkspace();
+    const dealSave = useDealSave(
+        call.id,
+        dealMappingOn && call.status === "completed",
+        deals.map((deal) => deal.id).join(),
+    );
 
     useEffect(() => {
         const cached = treeCache.current.get(call.template_id);

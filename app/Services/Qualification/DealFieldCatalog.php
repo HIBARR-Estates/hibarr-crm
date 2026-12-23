@@ -16,14 +16,13 @@ use Illuminate\Support\Collection;
  * The deal fields a qualification answer may be written into. The deal-side twin of LeadFieldCatalog.
  *
  * Deliberately absent: value, currency, products and packages (they feed payment requests and commission),
- * agent, pipeline, stage, outcome, lock, files, and payment or contract statuses.
+ * agent, pipeline, stage, outcome, lock, files, and payment or contract statuses. Close date too: a deal with
+ * one counts as closed, so deal creation would stop finding it and add a duplicate.
  */
 class DealFieldCatalog
 {
     /** Text columns on `hibarr_deal_custom_fields` (varchar 255). */
     public const DETAIL_FIELDS = ['interested_in', 'motivation', 'purchase_timeline', 'budget_range', 'message'];
-
-    public const CLOSE_DATE = 'close_date';
 
     public const CATEGORY = 'category_id';
 
@@ -87,10 +86,8 @@ class DealFieldCatalog
             }
         }
 
-        foreach ([self::CLOSE_DATE, self::CATEGORY] as $field) {
-            if ($isHiddenKey(PipelineFieldScope::TYPE_NATIVE_FIELD, $field)) {
-                $hidden[] = $field;
-            }
+        if ($isHiddenKey(PipelineFieldScope::TYPE_NATIVE_FIELD, self::CATEGORY)) {
+            $hidden[] = self::CATEGORY;
         }
 
         foreach ($customFields ?? $this->customFields($companyId) as $customField) {
@@ -131,7 +128,6 @@ class DealFieldCatalog
             $fields[] = ['value' => $name, 'label' => ucfirst(str_replace('_', ' ', $name)), 'group' => 'Deal details', 'type' => 'text', 'values' => []];
         }
 
-        $fields[] = ['value' => self::CLOSE_DATE, 'label' => 'Close date', 'group' => 'Deal details', 'type' => 'date', 'values' => []];
         $fields[] = [
             'value' => self::CATEGORY,
             'label' => 'Category',

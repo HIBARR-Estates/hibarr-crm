@@ -60,7 +60,7 @@ A script has a list of **deal rules**. Each rule holds its pipelines, its timing
 
 ### Deal fields offered
 - `HibarrDealFields` text fields: interested in, motivation, purchase timeline, budget range, message.
-- Close date, and deal category.
+- Deal category. Not close date: a deal with one counts as closed, so deal creation would no longer find it and would add a duplicate.
 - Deal custom fields: text, number, date and choice types.
 
 Not offered: deal value, currency, products and packages (they affect payment requests and commission), agent, pipeline, stage, outcome, lock, files, and payment or contract status fields.
