@@ -1637,6 +1637,13 @@ return [
         ],
     ],
     'deals' => [
+        'lead_search' => [
+            'placeholder' => 'Ad, e-posta, telefon veya şirkete göre arayın',
+            'intro' => 'Mevcut bir adayı ad, e-posta, telefon veya şirkete göre arayın. Bulamazsanız yeni bir aday oluşturabilirsiniz.',
+            'searching' => 'Adaylar aranıyor…',
+            'no_results' => 'Aday bulunamadı',
+            'failed' => 'Adaylar yüklenemedi. Lütfen tekrar deneyin.',
+        ],
         'view' => [
             'analysis' => [
                 'no_name' => 'İsim yok',

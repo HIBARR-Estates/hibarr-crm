@@ -1656,6 +1656,13 @@ return [
         ],
     ],
     'deals' => [
+        'lead_search' => [
+            'placeholder' => 'Nach Name, E-Mail, Telefon oder Firma suchen',
+            'intro' => 'Suchen Sie einen vorhandenen Lead nach Name, E-Mail, Telefon oder Firma. Wenn Sie ihn nicht finden, können Sie einen neuen Lead anlegen.',
+            'searching' => 'Leads werden gesucht…',
+            'no_results' => 'Keine Leads gefunden',
+            'failed' => 'Die Leads konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
+        ],
         'view' => [
             'analysis' => [
                 'no_name' => 'Kein Name',
