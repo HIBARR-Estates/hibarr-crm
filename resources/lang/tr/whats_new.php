@@ -527,5 +527,15 @@ return [
                 '2' => 'Aday kutusuna adın, e-postanın, telefon numarasının veya şirketin bir bölümünü yazın ve adayı seçin.',
             ],
         ],
+        'qualification-deal-mapping' => [
+            'title' => 'Görüşme yanıtlarını anlaşmalara kaydedin',
+            'summary' => 'Nitelendirme görüşmesindeki yanıtlar artık yalnızca aday alanlarını değil, anlaşma alanlarını da doldurabilir.',
+            'body' => 'Her betik sorusunu, tüm satış hatları veya yalnızca seçtikleriniz için bir anlaşma alanına eşleyin. Yanıtlar görüşme bittiğinde, anlaşma oluşturulduğunda veya her ikisinde kaydedilir; kimse aynı bilgiyi iki kez yazmaz.',
+            'guide' => [
+                '1' => 'Nitelendirme betiği alan eşlemesini açın, bir betik seçin ve Anlaşma alanları sekmesini açın.',
+                '2' => 'Kural ekle\'ye tıklayın ve Tüm satış hatları\'nı veya istediğiniz satış hatlarını seçin.',
+                '3' => 'Ne zaman kaydedileceğini seçin, her soru için bir anlaşma alanı belirleyin ve eşlemeyi kaydedin.',
+            ],
+        ],
     ],
 ];
