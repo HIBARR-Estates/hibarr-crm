@@ -562,7 +562,7 @@ return [
             'skip_hidden' => 'in dieser Pipeline ausgeblendet',
             'skip_not_convertible' => 'die Antwort passt nicht zu diesem Feld',
             'skip_too_long' => 'die Antwort ist zu lang',
-            'waiting' => 'Wartet auf einen neuen Deal',
+            'waiting' => 'Für den nächsten neuen Deal',
             'waiting_all' => 'Diese Antworten werden im nächsten Deal dieses Leads gespeichert.',
             'waiting_in' => 'Diese Antworten werden im nächsten Deal dieses Leads gespeichert in: {{pipelines}}.',
         ],

@@ -63,21 +63,20 @@ class QualificationDealSaveSummary
             ->values()
             ->all();
 
-        $waiting = $this->waiting($qualification, $label, $pipelineNames->all(), $writes->pluck('rule_id')->filter()->all());
+        $waiting = $this->waiting($qualification, $label, $pipelineNames->all());
 
         return $deals === [] && $waiting === null ? null : ['deals' => $deals, 'waiting' => $waiting];
     }
 
     /**
-     * Answers a future deal would receive. Only the lead's latest completed call of a script can fill one,
-     * and a rule that already wrote this call to a deal is no longer waiting.
+     * Answers the next new deal would receive, also when this call already wrote to another deal: the writer
+     * limits one write per call and deal. Only the lead's latest completed call of a script can fill one.
      *
      * @param  callable(string): ?string  $label
      * @param  array<int, string>  $pipelineNames
-     * @param  list<int>  $usedRuleIds
      * @return array{all_pipelines: bool, pipelines: list<string>, fields: list<string>}|null
      */
-    private function waiting(LeadQualification $qualification, callable $label, array $pipelineNames, array $usedRuleIds): ?array
+    private function waiting(LeadQualification $qualification, callable $label, array $pipelineNames): ?array
     {
         $isLatest = ! LeadQualification::query()
             ->where('lead_id', $qualification->lead_id)
@@ -99,8 +98,7 @@ class QualificationDealSaveSummary
 
         /** @var QualificationDealRule $rule */
         foreach ($this->writer->rulesFor($qualification) as $rule) {
-            if (in_array($rule->id, $usedRuleIds, true)
-                || ! $rule->writesOn(QualificationDealWrite::TRIGGER_DEAL_CREATED)
+            if (! $rule->writesOn(QualificationDealWrite::TRIGGER_DEAL_CREATED)
                 || (! $rule->applies_to_all_pipelines && $rule->pipeline_ids === [])) {
                 continue;
             }

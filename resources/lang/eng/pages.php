@@ -570,7 +570,7 @@ return [
             'skip_hidden' => 'hidden in this pipeline',
             'skip_not_convertible' => 'the answer does not fit this field',
             'skip_too_long' => 'the answer is too long',
-            'waiting' => 'Waiting for a new deal',
+            'waiting' => 'For the next new deal',
             'waiting_all' => 'These answers are saved to the next deal created for this lead.',
             'waiting_in' => 'These answers are saved to the next deal created for this lead in: {{pipelines}}.',
         ],

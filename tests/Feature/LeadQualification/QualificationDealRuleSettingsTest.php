@@ -190,7 +190,7 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
     {
         $deal = $this->deal(['name' => 'Seaview']);
         DB::table('hibarr_deal_custom_fields')->insert(['deal_id' => $deal, 'message' => 'Typed']);
-        $this->rule([10], ['why' => 'motivation', 'msg' => 'message']);
+        $this->rule([10], ['why' => 'motivation', 'msg' => 'message'], ['write_on_deal_create' => false]);
         $this->rule([11, 12], ['why' => 'motivation'], ['write_on_call_end' => false]);
         $call = $this->finishedCall(['why' => 'Investment', 'msg' => 'Hello']);
         app(QualificationDealFieldWriter::class)->applyOnCallEnd($call);
@@ -201,6 +201,11 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
         $this->assertSame(['Motivation'], $summary['deals'][0]['written']);
         $this->assertSame([['label' => 'Message', 'reason' => 'has_value']], $summary['deals'][0]['skipped']);
         $this->assertSame(['all_pipelines' => false, 'pipelines' => ['Rental', 'Resale'], 'fields' => ['Motivation']], $summary['waiting']);
+
+        // "Both" keeps filling new deals after it wrote at call end, and the summary says so.
+        DB::table('qualification_deal_rules')->update(['write_on_deal_create' => true]);
+        $this->assertSame(['Sales', 'Rental', 'Resale'], app(QualificationDealSaveSummary::class)->forQualification($call, $this->viewer)['waiting']['pipelines']);
+        $this->assertNotNull(app(QualificationDealFieldWriter::class)->applyOnDealCreated(Deal::findOrFail($this->deal())));
 
         // A newer call of the same script takes over as the one that waits.
         $this->finishedCall(['why' => 'Newer'], ['completed_at' => now()->addMinute()]);

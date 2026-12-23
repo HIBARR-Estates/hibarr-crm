@@ -64,7 +64,7 @@ class QualificationFieldMappingController extends AccountBaseController
             'dealMapping' => $this->dealMappingEnabled()
                 ? [
                     'fields' => $this->dealCatalog->fields((int) company()->id),
-                    'pipelines' => LeadPipeline::query()->orderByDesc('default')->orderBy('name')->get(['id', 'name'])
+                    'pipelines' => LeadPipeline::where('company_id', company()->id)->orderByDesc('default')->orderBy('name')->get(['id', 'name'])
                         ->map(fn (LeadPipeline $pipeline) => ['id' => $pipeline->id, 'name' => $pipeline->name])
                         ->values(),
                 ]

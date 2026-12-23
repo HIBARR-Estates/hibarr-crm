@@ -543,7 +543,7 @@ return [
             'skip_hidden' => 'bu satış hattında gizli',
             'skip_not_convertible' => 'yanıt bu alana uymuyor',
             'skip_too_long' => 'yanıt çok uzun',
-            'waiting' => 'Yeni anlaşma bekleniyor',
+            'waiting' => 'Bir sonraki yeni anlaşma için',
             'waiting_all' => 'Bu yanıtlar, bu aday için oluşturulacak bir sonraki anlaşmaya kaydedilir.',
             'waiting_in' => 'Bu yanıtlar, bu aday için şurada oluşturulacak bir sonraki anlaşmaya kaydedilir: {{pipelines}}.',
         ],
