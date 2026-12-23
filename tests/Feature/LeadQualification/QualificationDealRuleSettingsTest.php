@@ -83,7 +83,9 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
     public function test_the_flag_and_route_are_registered(): void
     {
         $this->assertContains('crm.qualification-deal-mapping', config('features.known_flags'));
-        $this->assertTrue(Route::has('lead-qualifications.deal-save'));
+        foreach (['deal-save', 'deal-push', 'deal-push.preview'] as $route) {
+            $this->assertTrue(Route::has('lead-qualifications.'.$route));
+        }
     }
 
     public function test_rules_save_and_reload(): void
@@ -149,6 +151,7 @@ class QualificationDealRuleSettingsTest extends LeadQualificationTestCase
             'pipeline in two rules' => [[['pipeline_ids' => [10]], ['pipeline_ids' => [10, 11]]]],
             'All pipelines twice' => [[['applies_to_all_pipelines' => true], ['applies_to_all_pipelines' => true]]],
             'another company\'s pipeline' => [[['pipeline_ids' => [90]]]],
+            'the same rule twice' => [[['id' => 5, 'pipeline_ids' => [10]], ['id' => 5, 'pipeline_ids' => [11]]]],
             'no timing' => [[['pipeline_ids' => [10], 'write_on_call_end' => false, 'write_on_deal_create' => false]]],
             'a field that is not offered' => [[['mappings' => [['segment_key' => 'q', 'deal_field' => 'value']]]]],
         ];

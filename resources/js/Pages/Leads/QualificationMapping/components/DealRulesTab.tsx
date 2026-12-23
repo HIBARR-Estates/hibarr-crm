@@ -8,6 +8,7 @@ import {
     Switch,
     REDESIGN_TOKENS as T,
 } from "@/Components/Redesign";
+import { useTd } from "@/Hooks/useDynamicTranslation";
 import useTranslation from "@/Hooks/useTranslation";
 import type { Segment } from "@/Types/qualification";
 import {
@@ -52,16 +53,19 @@ export default function DealRulesTab({
     loading,
 }: DealRulesTabProps) {
     const { t } = useTranslation();
+    const { td } = useTd();
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState(false);
 
-    const { pipelines } = options;
-    // Built-in fields and the group names are fixed copy; custom fields keep the name the company gave them.
+    // Names the company gave are translated here once, for everything below; built-in fields and groups are fixed copy.
+    const name = (text: string) => td(text, { source: "en" });
+    const pipelines = options.pipelines.map((pipeline) => ({ ...pipeline, name: name(pipeline.name) }));
     const fields = options.fields.map((field) => {
         const builtIn = isBuiltInDealField(field.value);
         return {
             ...field,
-            label: builtIn ? t(`${K}.fields.${field.value}`) : field.label,
+            label: builtIn ? t(`${K}.fields.${field.value}`) : name(field.label),
+            values: field.values.map((value) => ({ ...value, label: name(value.label) })),
             group: t(`${K}.${builtIn ? "group_details" : "group_custom"}`),
         };
     });
@@ -267,6 +271,7 @@ export default function DealRulesTab({
                     questions={questions}
                     loading={loading}
                     fields={fields}
+                    localize={false}
                     writeModes={[
                         { value: "fill_empty", label: t(`${K}.keep`) },
                         { value: "overwrite", label: t(`${K}.replace`) },

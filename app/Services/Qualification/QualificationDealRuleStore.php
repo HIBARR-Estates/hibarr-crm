@@ -59,7 +59,7 @@ class QualificationDealRuleStore
     {
         $validator = Validator::make($request->only('deal_rules'), [
             'deal_rules' => ['present', 'array', 'max:100'],
-            'deal_rules.*.id' => ['nullable', 'integer'],
+            'deal_rules.*.id' => ['nullable', 'integer', 'distinct'],
             'deal_rules.*.is_active' => ['required', 'boolean'],
             'deal_rules.*.write_on_call_end' => ['required', 'boolean'],
             'deal_rules.*.write_on_deal_create' => ['required', 'boolean'],

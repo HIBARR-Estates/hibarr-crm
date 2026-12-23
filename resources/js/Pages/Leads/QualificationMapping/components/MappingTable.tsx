@@ -29,6 +29,8 @@ interface MappingTableProps {
     questions: Segment[];
     loading: boolean;
     fields: LeadFieldOption[];
+    /** False when the field names are already translated. */
+    localize?: boolean;
     writeModes: Array<{ value: WriteMode; label: string }>;
     rowFor: (segmentKey: string) => MappingTableRow;
     onPatch: (segmentKey: string, patch: Partial<MappingTableRow>) => void;
@@ -52,6 +54,7 @@ export default function MappingTable({
     questions,
     loading,
     fields,
+    localize = true,
     writeModes,
     rowFor,
     onPatch,
@@ -277,6 +280,7 @@ export default function MappingTable({
                 <OptionMapModal
                     segment={optionsFor}
                     field={fieldsByKey.get(rowFor(optionsFor.key).field ?? "") ?? null}
+                    localize={localize}
                     fallbackHeading={labels.field}
                     optionMap={rowFor(optionsFor.key).option_map}
                     onSave={(optionMap) => {

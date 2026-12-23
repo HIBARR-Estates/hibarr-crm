@@ -12,6 +12,7 @@ const LEAVE_EMPTY = "__empty__";
 export default function OptionMapModal({
     segment,
     field,
+    localize,
     fallbackHeading,
     optionMap,
     onSave,
@@ -19,6 +20,8 @@ export default function OptionMapModal({
 }: {
     segment: Segment;
     field: LeadFieldOption | null;
+    /** False when the field name is already translated. */
+    localize: boolean;
     /** Column title while the field is unknown. */
     fallbackHeading: string;
     optionMap: Record<string, string>;
@@ -26,6 +29,7 @@ export default function OptionMapModal({
     onClose: () => void;
 }) {
     const { td } = useTd();
+    const fieldName = field && (localize ? td(field.label, { source: "en" }) : field.label);
     // Collapse the stored key+id map back to one entry per option.
     const [local, setLocal] = useState<Record<string, string>>(() => {
         const byKey: Record<string, string> = {};
@@ -56,7 +60,7 @@ export default function OptionMapModal({
             title={stripHtmlTags(segment.label) || segment.key}
             subtitle={
                 field
-                    ? `${td("Answers write into", { source: "en" })} ${field.label}`
+                    ? `${td("Answers write into", { source: "en" })} ${fieldName}`
                     : undefined
             }
             headerTone="sunken"
@@ -93,7 +97,7 @@ export default function OptionMapModal({
                     }}
                 >
                     <span>{td("Script option", { source: "en" })}</span>
-                    <span>{field ? td(field.label, { source: "en" }) : fallbackHeading}</span>
+                    <span>{fieldName ?? fallbackHeading}</span>
                 </div>
 
                 {(segment.options ?? []).map((option) => (
