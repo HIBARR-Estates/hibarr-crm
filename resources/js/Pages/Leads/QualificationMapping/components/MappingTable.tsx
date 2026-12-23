@@ -15,7 +15,7 @@ import AmountTargetOptions from "./AmountTargetOptions";
 import OptionMapModal from "./OptionMapModal";
 
 const NO_FIELD = "__none__";
-const COLUMNS = "minmax(0, 1fr) minmax(0, 200px) minmax(0, 150px) minmax(0, 180px)";
+const COLUMNS = "minmax(0, 1fr) minmax(0, 200px) minmax(0, 170px) minmax(0, 180px)";
 
 /** One question's target, whichever record (lead or deal) the field belongs to. */
 export interface MappingTableRow {
