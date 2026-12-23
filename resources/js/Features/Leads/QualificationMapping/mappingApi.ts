@@ -30,12 +30,44 @@ export interface FieldMappingRow {
     target_options?: TargetOptions;
 }
 
+/** A deal field, with the pipelines whose deal page never shows it. */
+export interface DealFieldOption extends LeadFieldOption {
+    type: string;
+    hidden_in: number[];
+}
+
+export interface DealMappingOptions {
+    fields: DealFieldOption[];
+    pipelines: Array<{ id: number; name: string }>;
+}
+
+export interface DealFieldMappingRow {
+    segment_key: string;
+    deal_field: string | null;
+    write_mode: WriteMode;
+    option_map: Record<string, string>;
+}
+
+/** Which deals a script's answers go to, when, and into which fields. */
+export interface DealRule {
+    /** Missing until the rule is saved. */
+    id?: number;
+    is_active: boolean;
+    write_on_call_end: boolean;
+    write_on_deal_create: boolean;
+    applies_to_all_pipelines: boolean;
+    pipeline_ids: number[];
+    mappings: DealFieldMappingRow[];
+}
+
 export interface ScriptMapping {
     template_id: string;
     auto_write: boolean;
     /** OL webinar used by the inviteWebinar outcome when the script carries none. */
     webinar_id: string | null;
     mappings: FieldMappingRow[];
+    /** Absent while deal mapping is switched off. */
+    deal_rules?: DealRule[];
 }
 
 export interface LeadFieldOption {
@@ -48,6 +80,17 @@ export interface LeadFieldOption {
     amount?: boolean;
     defaults?: { frequency: string | null; certainty: string | null };
 }
+
+const normalizeDealRules = (rules: DealRule[]): DealRule[] =>
+    rules.map((rule) => ({
+        ...rule,
+        mappings: rule.mappings.map((row) => ({
+            segment_key: row.segment_key,
+            deal_field: row.deal_field ?? null,
+            write_mode: row.write_mode === "overwrite" ? "overwrite" : "fill_empty",
+            option_map: row.option_map ?? {},
+        })),
+    }));
 
 const normalize = (raw: unknown, templateId: string): ScriptMapping => {
     const data = (raw ?? {}) as Partial<ScriptMapping>;
@@ -63,6 +106,7 @@ const normalize = (raw: unknown, templateId: string): ScriptMapping => {
             option_map: (row.option_map ?? {}) as Record<string, string>,
             target_options: (row.target_options ?? {}) as TargetOptions,
         })),
+        ...(data.deal_rules ? { deal_rules: normalizeDealRules(data.deal_rules) } : {}),
     };
 };
 
@@ -79,12 +123,55 @@ export async function fetchScriptMapping(
 export async function saveScriptMapping(
     templateId: string,
     payload: { template_name?: string | null } & Omit<ScriptMapping, "template_id">,
-): Promise<void> {
-    await axios.put(
+): Promise<DealRule[] | null> {
+    const response = await axios.put(
         route("qualification-field-mapping.update", { templateId }),
         payload,
         { headers: { Accept: "application/json" } },
     );
+    // The saved deal rules come back with their ids.
+    return response.data?.deal_rules ? normalizeDealRules(response.data.deal_rules) : null;
+}
+
+export interface DealSaveSummary {
+    deals: Array<{
+        key: number;
+        /** Null when the viewer may not open the deal. */
+        name: string | null;
+        url: string | null;
+        pipeline: string | null;
+        written: string[];
+        skipped: Array<{ label: string; reason: string }>;
+    }>;
+    /** Answers the next deal in these pipelines will receive. */
+    waiting: { all_pipelines: boolean; pipelines: string[]; fields: string[] } | null;
+}
+
+/** What a completed call saved to deals; null while loading or when there is nothing to show. */
+export function useDealSave(qualificationId: number, enabled: boolean): DealSaveSummary | null {
+    const [loaded, setLoaded] = useState<{ id: number; summary: DealSaveSummary | null } | null>(null);
+
+    useEffect(() => {
+        if (!enabled) return;
+
+        let cancelled = false;
+        void axios
+            .get(route("lead-qualifications.deal-save", { qualification: qualificationId }), {
+                headers: { Accept: "application/json" },
+            })
+            .then((response) => {
+                if (!cancelled) setLoaded({ id: qualificationId, summary: response.data?.deal_save ?? null });
+            })
+            .catch(() => {
+                // The call itself still renders without this panel.
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [enabled, qualificationId]);
+
+    return enabled && loaded?.id === qualificationId ? loaded.summary : null;
 }
 
 /** Read-only mapping lookup for the qualification tab's "Written to" badges. */
