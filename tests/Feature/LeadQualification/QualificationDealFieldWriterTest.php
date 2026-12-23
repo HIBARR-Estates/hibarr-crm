@@ -5,11 +5,13 @@ namespace Tests\Feature\LeadQualification;
 use App\Models\Deal;
 use App\Models\QualificationDealWrite;
 use App\Services\CrmEventService;
+use App\Services\DealCreationService;
 use App\Services\LeadAutomationService;
 use App\Services\LeadQualificationService;
 use App\Services\PackagePipelineRouterService;
 use App\Services\PackageRoutingFieldCatalog;
 use App\Services\Qualification\QualificationDealFieldWriter;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use Tests\Concerns\BuildsQualificationDealSchema;
@@ -306,6 +308,19 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
 
         app(LeadQualificationService::class)->complete($call, ['outcomes' => ['callback']]);
 
+        $this->assertSame('Investment', $this->dealDetail($deal, 'motivation'));
+    }
+
+    public function test_a_deal_api_push_writes_only_the_details_it_sends(): void
+    {
+        $deal = $this->deal();
+        DB::table('hibarr_deal_custom_fields')->insert(['deal_id' => $deal, 'motivation' => 'Investment', 'budget_range' => '100k']);
+        $service = (new \ReflectionClass(DealCreationService::class))->newInstanceWithoutConstructor();
+        $upsert = new \ReflectionMethod($service, 'upsertHibarrFields');
+
+        $upsert->invoke($service, Deal::findOrFail($deal), Request::create('/', 'POST', ['customerBudget' => '200k']));
+
+        $this->assertSame('200k', $this->dealDetail($deal, 'budget_range'));
         $this->assertSame('Investment', $this->dealDetail($deal, 'motivation'));
     }
 }
