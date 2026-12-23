@@ -273,8 +273,8 @@ export default function DealRulesTab({
                     fields={fields}
                     localize={false}
                     writeModes={[
-                        { value: "fill_empty", label: t(`${K}.keep`) },
-                        { value: "overwrite", label: t(`${K}.replace`) },
+                        { value: "fill_empty", label: t(`${K}.write_fill_empty`) },
+                        { value: "overwrite", label: t(`${K}.write_overwrite`) },
                     ]}
                     rowFor={(key) => {
                         const row = rule.rows[key];
@@ -300,7 +300,7 @@ export default function DealRulesTab({
                     warningFor={hiddenWarning}
                     labels={{
                         field: t(`${K}.deal_field`),
-                        conflict: t(`${K}.if_has_value`),
+                        conflict: t(`${K}.on_conflict`),
                         search: t(`${K}.search_deal_fields`),
                         // Name first, so it stays readable in the narrower column.
                         option: (field) => `${field.label} · ${field.group}`,

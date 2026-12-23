@@ -471,7 +471,10 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                     questions={questions}
                     loading={loading}
                     fields={leadFields}
-                    writeModes={writeModes}
+                    writeModes={writeModes.map(({ value }) => ({
+                        value,
+                        label: t(`pages.leads.qualification_mapping.write_${value}`),
+                    }))}
                     rowFor={(key) => {
                         const { lead_field, ...row } = rowFor(key);
                         return { ...row, field: lead_field };
@@ -481,7 +484,7 @@ const QualificationMappingIndex = ({ leadFields, writeModes, financialOptions, d
                     }}
                     labels={{
                         field: td("Lead field", { source: "en" }),
-                        conflict: td("On conflict", { source: "en" }),
+                        conflict: t("pages.leads.qualification_mapping.on_conflict"),
                         search: td("Search lead fields…", { source: "en" }),
                         footer: td("Unmapped questions still show on the call — they just never touch the lead.", {
                             source: "en",
