@@ -7,6 +7,7 @@ use App\Models\Lead;
 use App\Models\LeadQualification;
 use App\Services\LeadQualificationService;
 use App\Services\PermissionService;
+use App\Services\Qualification\QualificationDealSaveSummary;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -132,6 +133,16 @@ class LeadQualificationController extends AccountBaseController
         return Reply::successWithData(__('messages.recordSaved'), [
             'qualification' => $result['qualification'],
             'lead' => $result['lead'],
+        ]);
+    }
+
+    /** What this call wrote to deals, and what still waits for one ("Saved from this call"). */
+    public function dealSave(LeadQualification $qualification)
+    {
+        $this->authorizeQualificationAccess($qualification);
+
+        return Reply::dataOnly([
+            'deal_save' => app(QualificationDealSaveSummary::class)->forQualification($qualification, user()),
         ]);
     }
 

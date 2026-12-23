@@ -16,6 +16,7 @@ use App\Models\MeetingType;
 use App\Models\User;
 use App\Events\DealEvent;
 use App\Notifications\LeadAgentAssigned;
+use App\Services\Qualification\QualificationDealFieldWriter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
@@ -459,6 +460,14 @@ class DealCreationService
                         $companyId,
                         $packageExplicitlySelected,
                     );
+                });
+
+                // After routing, so the final pipeline's rule applies; before api_automation, so
+                // its conditions see the answers.
+                $runStep('qualification_mapping', function () use (&$deal, $isNewDeal, $packageExplicitlySelected): void {
+                    if ($isNewDeal && app(QualificationDealFieldWriter::class)->applyOnDealCreated($deal, $packageExplicitlySelected)) {
+                        $deal = $deal->fresh(['packages', 'company', 'products', 'leadStage']) ?? $deal;
+                    }
                 });
 
                 // Sync deal watchers and participants (non-critical)
@@ -982,11 +991,14 @@ class DealCreationService
             return;
         }
         
-        $hibarrFields = [
-            'budget_range' => $request->input('customerBudget') ?? '',
-            'motivation' => $request->input('motivation') ?? '',
-            'message' => $request->input('message') ?? '',
-        ];
+        // Only what the caller sent: blanking the rest would erase values agents typed or
+        // qualification answers wrote, on every later push for the same deal.
+        $hibarrFields = [];
+        foreach (['budget_range' => 'customerBudget', 'motivation' => 'motivation', 'message' => 'message'] as $column => $input) {
+            if ($request->has($input)) {
+                $hibarrFields[$column] = $request->input($input) ?? '';
+            }
+        }
 
         HibarrDealFields::updateOrCreate(
             ['deal_id' => $deal->id],

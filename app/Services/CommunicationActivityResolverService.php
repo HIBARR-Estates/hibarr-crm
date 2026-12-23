@@ -11,6 +11,7 @@ use App\Models\PipelineStage;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use App\Jobs\ProcessCommunicationActivityJob;
+use App\Services\Qualification\QualificationDealFieldWriter;
 
 class CommunicationActivityResolverService
 {
@@ -420,6 +421,10 @@ class CommunicationActivityResolverService
         $activity->save();
 
         Log::info('Created new deal with ID ' . $deal->id . ' for lead ID ' . $lead->id);
+
+        if (app(QualificationDealFieldWriter::class)->applyOnDealCreated($deal)) {
+            $deal->refresh();
+        }
 
         return $deal;
     }
