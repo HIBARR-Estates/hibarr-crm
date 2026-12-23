@@ -527,5 +527,14 @@ return [
                 '3' => 'Save. The Join link appears on the meeting once Zoom has created it. You can still paste your own Zoom link instead.',
             ],
         ],
+        'deal-lead-search' => [
+            'title' => 'Find any lead when you work on a deal',
+            'summary' => 'The lead box in the deal forms now searches every lead you can access.',
+            'body' => 'When you create or edit a deal, type a name, email, phone number or company to find the lead, however long ago it was added. You only see leads you have access to.',
+            'guide' => [
+                '1' => 'Open Deals and add a new deal, or edit an existing one.',
+                '2' => 'Type part of the name, email, phone number or company in the lead box and pick the lead.',
+            ],
+        ],
     ],
 ];

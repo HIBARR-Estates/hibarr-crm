@@ -24,6 +24,7 @@ return [
     'noDealsMatchSelection' => 'Bu seçimle eşleşen anlaşma yok.',
     'dealUpdateSuccess' => 'Anlaşma başarıyla güncellendi.',
     'dealLocked' => 'Bu anlaşma kilitli ve değiştirilemez.',
+    'dealLeadNotAccessible' => 'Seçilen aday bulunamadı veya bu adaya erişiminiz yok.',
     'dealReferralLockedByCommission' => 'Bu anlaşmanın komisyonu zaten hesaplandı, bu yüzden yönlendirme payı artık değiştirilemez.',
     'dealReferralAmountTooHigh' => 'Yönlendirme komisyonu bu anlaşmanın taşıyabileceği komisyonu (:max) aşamaz.',
     'packageOverrideNeedsTerms' => 'Bu temsilcinin kapatan, yönlendiren veya her iki rolde ne kazanacağını belirleyin.',

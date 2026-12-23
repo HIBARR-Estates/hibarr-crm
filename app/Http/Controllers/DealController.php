@@ -2032,6 +2032,31 @@ class DealController extends AccountBaseController
     }
 
     /**
+     * Point the deal at another lead (not saved here). The viewer must be able to see the
+     * new lead; keeping the current one is always fine, even when they cannot see it.
+     */
+    private function linkDealToLead(Deal $deal, int $leadId): void
+    {
+        if ($leadId === (int) $deal->lead_id) {
+            return;
+        }
+
+        $lead = Lead::find($leadId);
+        $canView = $lead && PermissionService::checkAccess(user(), 'view_lead', $lead, [
+            'added' => 'added_by',
+            'owned' => 'lead_owner',
+        ])['canAccess'];
+
+        if (! $canView) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'lead_contact' => [__('messages.dealLeadNotAccessible')],
+            ]);
+        }
+
+        $deal->lead_id = $lead->id;
+    }
+
+    /**
      * @param  int  $id
      * @return array|void
      *
@@ -2063,6 +2088,11 @@ class DealController extends AccountBaseController
                 return redirect()->back()->with('error', __('messages.permissionDenied'));
             }
             abort(403);
+        }
+
+        // Before anything is written: a refused lead must not leave an agent picked for it behind.
+        if ($request->filled('lead_contact')) {
+            $this->linkDealToLead($deal, (int) $request->lead_contact);
         }
 
         if (! is_null($request->agent_id)) {
