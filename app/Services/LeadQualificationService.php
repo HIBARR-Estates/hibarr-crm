@@ -154,7 +154,7 @@ class LeadQualificationService
         // Write captured answers into the lead per the script's field mapping.
         $qualification->load('answers');
         $writtenFields = app(QualificationLeadFieldWriter::class)->apply($qualification, $lead);
-        $dealWrite = app(QualificationDealFieldWriter::class)->applyOnCallEnd($qualification);
+        $dealWrites = app(QualificationDealFieldWriter::class)->applyOnCallEnd($qualification);
 
         $this->recordCrmEvent('qualification_completed', $lead ?? $qualification, [
             'metadata' => [
@@ -168,7 +168,7 @@ class LeadQualificationService
                 'outcome_comment' => $qualification->outcome_comment,
                 'written_lead_fields' => $writtenFields,
                 // Fields only: the lead timeline is open to people who may not see the deal.
-                ...($dealWrite ? ['written_deal_fields' => $dealWrite->written_fields] : []),
+                ...($dealWrites->isNotEmpty() ? ['written_deal_fields' => $dealWrites->flatMap->written_fields->unique()->values()->all()] : []),
                 'comment' => $this->outcomeComment($winner, $data),
             ],
         ]);

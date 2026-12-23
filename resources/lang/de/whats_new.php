@@ -530,7 +530,7 @@ return [
         'qualification-deal-mapping' => [
             'title' => 'Anrufantworten in Deals speichern',
             'summary' => 'Antworten aus einem Qualifizierungsanruf füllen jetzt auch Deal-Felder, nicht nur Lead-Felder.',
-            'body' => 'Ordnen Sie jeder Skriptfrage ein Deal-Feld zu, für alle Pipelines oder nur die gewünschten. Antworten werden gespeichert, wenn der Anruf endet, wenn ein Deal erstellt wird oder in beiden Fällen, sodass niemand sie doppelt eintippt.',
+            'body' => 'Ordnen Sie jeder Skriptfrage ein Deal-Feld zu, für alle Pipelines oder nur die gewünschten. Antworten werden bei Anrufende in allen offenen Deals des Leads gespeichert, beim Erstellen in neuen Deals oder in beiden Fällen, sodass niemand sie doppelt eintippt.',
             'guide' => [
                 '1' => 'Öffnen Sie die Feldzuordnung für Qualifizierungsskripte, wählen Sie ein Skript und öffnen Sie den Tab Deal-Felder.',
                 '2' => 'Klicken Sie auf Regel hinzufügen und wählen Sie Alle Pipelines oder die gewünschten Pipelines.',

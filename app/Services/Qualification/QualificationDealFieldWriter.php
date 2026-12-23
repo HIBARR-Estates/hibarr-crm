@@ -47,35 +47,41 @@ class QualificationDealFieldWriter
         private CustomFieldValueConverter $converter,
     ) {}
 
-    /** The call just ended: update the lead's newest open deal that a rule covers. */
-    public function applyOnCallEnd(LeadQualification $qualification): ?QualificationDealWrite
+    /**
+     * The call just ended: update every open, unlocked deal of the lead that a rule covers. Fields hidden in a
+     * deal's pipeline are left out for that deal. One deal that fails does not stop the others.
+     *
+     * @return Collection<int, QualificationDealWrite>
+     */
+    public function applyOnCallEnd(LeadQualification $qualification): Collection
     {
-        return $this->guarded(function () use ($qualification) {
+        $context = ['qualification_id' => $qualification->id];
+
+        return $this->guarded(function () use ($qualification, $context) {
             $rules = $this->rulesFor($qualification);
 
             if ($rules->isEmpty()) {
                 return null;
             }
 
-            $deals = Deal::query()
+            return Deal::query()
                 ->where('company_id', $qualification->company_id)
                 ->where('lead_id', $qualification->lead_id)
                 ->whereNull('outcome_status')
                 ->where('is_locked', false)
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
-                ->get(['id', 'lead_pipeline_id']);
-
-            foreach ($deals as $deal) {
-                $rule = $this->ruleForPipeline($rules, (int) $deal->lead_pipeline_id);
-
-                if ($rule?->writesOn(QualificationDealWrite::TRIGGER_CALL_END)) {
-                    return $this->write($qualification, (int) $deal->id, $rules, QualificationDealWrite::TRIGGER_CALL_END);
-                }
-            }
-
-            return null;
-        }, ['qualification_id' => $qualification->id]);
+                ->get(['id', 'lead_pipeline_id'])
+                ->filter(fn (Deal $deal) => $this->ruleForPipeline($rules, (int) $deal->lead_pipeline_id)
+                    ?->writesOn(QualificationDealWrite::TRIGGER_CALL_END))
+                ->map(fn (Deal $deal) => $this->guarded(
+                    fn () => $this->write($qualification, (int) $deal->id, $rules, QualificationDealWrite::TRIGGER_CALL_END),
+                    $context + ['deal_id' => $deal->id]
+                ))
+                ->filter()
+                ->values()
+                ->toBase();
+        }, $context) ?? collect();
     }
 
     /**
@@ -426,10 +432,13 @@ class QualificationDealFieldWriter
     }
 
     /**
-     * @param  callable(): ?QualificationDealWrite  $operation
+     * @template T
+     *
+     * @param  callable(): T  $operation
      * @param  array<string, mixed>  $context
+     * @return T|null null as well when the flag is off or the operation failed
      */
-    private function guarded(callable $operation, array $context): ?QualificationDealWrite
+    private function guarded(callable $operation, array $context): mixed
     {
         try {
             return FeatureFlags::enabled(self::FLAG) ? $operation() : null;

@@ -539,7 +539,7 @@ return [
         'qualification-deal-mapping' => [
             'title' => 'Save call answers to deals',
             'summary' => 'Answers from a qualification call can now fill deal fields, not only lead fields.',
-            'body' => 'Map each script question to a deal field, for all pipelines or only the ones you choose. Answers are saved when the call ends, when a deal is created, or both, so nobody types them twice.',
+            'body' => 'Map each script question to a deal field, for all pipelines or only the ones you choose. Answers are saved to all of the lead\'s open deals when the call ends, to new deals when they are created, or both, so nobody types them twice.',
             'guide' => [
                 '1' => 'Open Qualification script field mapping, choose a script and open the Deal fields tab.',
                 '2' => 'Click Add rule and choose All pipelines or the pipelines you want.',

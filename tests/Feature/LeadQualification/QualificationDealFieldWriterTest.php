@@ -51,24 +51,60 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         return $this->writer()->applyOnDealCreated(Deal::findOrFail($dealId));
     }
 
-    public function test_call_end_updates_the_newest_open_deal_a_rule_covers(): void
+    public function test_call_end_updates_every_open_unlocked_deal_a_rule_covers(): void
     {
         $older = $this->deal(['created_at' => now()->subDays(3)]);
         $newest = $this->deal(['created_at' => now()->subDays(2)]);
+        $resale = $this->deal(['lead_pipeline_id' => 12, 'created_at' => now()->subDays(4)]);
         $otherPipeline = $this->deal(['lead_pipeline_id' => 11]);
         $won = $this->deal(['outcome_status' => 'won']);
         $locked = $this->deal(['is_locked' => true]);
         $otherLead = $this->deal(['lead_id' => 2]);
         $this->rule([10], ['why' => 'motivation']);
+        $this->rule([12], ['why' => 'message']);
 
-        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['why' => 'Investment']));
+        $writes = $this->writer()->applyOnCallEnd($this->finishedCall(['why' => 'Investment']));
 
-        $this->assertSame($newest, $write->deal_id);
-        $this->assertSame(['motivation'], $write->written_fields);
+        $this->assertSame([$newest, $older, $resale], $writes->pluck('deal_id')->all());
+        $this->assertSame([['motivation'], ['motivation'], ['message']], $writes->pluck('written_fields')->all());
+        $this->assertSame('Investment', $this->dealDetail($older, 'motivation'));
         $this->assertSame('Investment', $this->dealDetail($newest, 'motivation'));
-        foreach ([$older, $otherPipeline, $won, $locked, $otherLead] as $untouched) {
+        $this->assertSame('Investment', $this->dealDetail($resale, 'message'));
+        foreach ([$otherPipeline, $won, $locked, $otherLead] as $untouched) {
             $this->assertNull($this->dealDetail($untouched, 'motivation'));
         }
+    }
+
+    public function test_call_end_fills_a_field_only_in_the_pipelines_that_show_it(): void
+    {
+        DB::table('pipeline_field_scopes')->insert([
+            'company_id' => 1, 'model' => Deal::CUSTOM_FIELD_MODEL, 'pipeline_id' => 10, 'scopeable_type' => 'hibarr_field', 'scopeable_key' => 'message',
+        ]);
+        $sales = $this->deal();
+        $rental = $this->deal(['lead_pipeline_id' => 11]);
+        $this->rule(null, ['why' => ['motivation', 'overwrite'], 'msg' => 'message']);
+
+        $writes = $this->writer()->applyOnCallEnd($this->finishedCall(['why' => 'Investment', 'msg' => 'Hello']))->keyBy('deal_id');
+
+        $this->assertNull($this->dealDetail($sales, 'motivation'));
+        $this->assertSame('Hello', $this->dealDetail($sales, 'message'));
+        $this->assertSame([['field' => 'motivation', 'reason' => 'hidden']], $writes[$sales]->skipped_fields);
+        $this->assertSame('Investment', $this->dealDetail($rental, 'motivation'));
+        $this->assertSame('Hello', $this->dealDetail($rental, 'message'));
+    }
+
+    public function test_one_failing_deal_does_not_stop_the_others(): void
+    {
+        $older = $this->deal(['created_at' => now()->subDay()]);
+        $newest = $this->deal();
+        $this->rule([10], ['why' => 'motivation']);
+        DB::statement("CREATE TRIGGER fail_newest BEFORE INSERT ON hibarr_deal_custom_fields WHEN NEW.deal_id = {$newest} BEGIN SELECT RAISE(ABORT, 'broken'); END");
+
+        $writes = $this->writer()->applyOnCallEnd($this->finishedCall(['why' => 'Investment']));
+
+        $this->assertSame([$older], $writes->pluck('deal_id')->all());
+        $this->assertSame('Investment', $this->dealDetail($older, 'motivation'));
+        $this->assertNull($this->dealDetail($newest, 'motivation'));
     }
 
     public function test_deal_created_fills_from_the_latest_completed_call_only(): void
@@ -116,12 +152,12 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
 
         $call = $this->finishedCall(['why' => 'Investment']);
         $rental = $this->deal(['lead_pipeline_id' => 11]);
-        $this->assertNull($this->writer()->applyOnCallEnd($call));
+        $this->assertEmpty($this->writer()->applyOnCallEnd($call));
         $this->assertNotNull($this->created($rental));
 
         $sales = $this->deal();
         $this->assertNull($this->created($sales));
-        $this->assertNotNull($this->writer()->applyOnCallEnd($call));
+        $this->assertCount(1, $this->writer()->applyOnCallEnd($call));
     }
 
     public function test_nothing_is_written_without_a_pipeline_a_flag_or_a_rule(): void
@@ -129,12 +165,12 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         $this->rule([], ['why' => 'motivation']);
         $call = $this->finishedCall(['why' => 'Investment']);
         $deal = $this->deal();
-        $this->assertNull($this->writer()->applyOnCallEnd($call));
+        $this->assertEmpty($this->writer()->applyOnCallEnd($call));
         $this->assertNull($this->created($deal));
 
         $this->rule(null, ['why' => 'motivation']);
         $this->setFeatureFlag('crm.qualification-deal-mapping', false);
-        $this->assertNull($this->writer()->applyOnCallEnd($call));
+        $this->assertEmpty($this->writer()->applyOnCallEnd($call));
         $this->assertNull($this->created($deal));
         $this->assertSame(0, QualificationDealWrite::count());
     }
@@ -148,7 +184,7 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
             'a' => 'motivation', 'b' => ['message', 'overwrite'], 'c' => 'budget_range', 'd' => 'category_id', 'e' => 'custom_field_1',
         ]);
 
-        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'Investor', 'e' => 'E']));
+        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['a' => 'A', 'b' => 'B', 'c' => 'C', 'd' => 'Investor', 'e' => 'E']))->sole();
 
         $this->assertSame(['message', 'budget_range'], $write->written_fields);
         $this->assertSame(
@@ -171,7 +207,7 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         $write = $this->writer()->applyOnCallEnd($this->finishedCall([
             'rooms' => '3', 'day' => '01.05.2027', 'long' => str_repeat('x', 256), 'cat' => 'investor',
             'type' => [['k1', 'k2'], ['villa', 'Flat']], 'window' => [['o1'], ['In a year']], 'area' => [['k9'], ['North, by the sea'], 'a side note'],
-        ]));
+        ]))->sole();
 
         $this->assertSame('3', $this->dealCustomValue($deal, 2));
         $this->assertSame('2027-05-01', $this->dealCustomValue($deal, 3));
@@ -186,7 +222,7 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
 
         DB::table('deals')->update(['outcome_status' => 'lost']);
         $this->deal();
-        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['day' => 'next friday']));
+        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['day' => 'next friday']))->sole();
         $this->assertSame([['field' => 'custom_field_3', 'reason' => 'not_convertible']], $write->skipped_fields);
     }
 
@@ -229,7 +265,7 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         $deal = $this->deal();
         $this->rule([10], ['why' => 'motivation', 'cat' => ['category_id', 'fill_empty', ['x' => '6']]]);
 
-        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['why' => [['opt_7f3'], []], 'cat' => [['x'], ['X']]]));
+        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['why' => [['opt_7f3'], []], 'cat' => [['x'], ['X']]]))->sole();
 
         $this->assertNull($this->dealDetail($deal, 'motivation'));
         $this->assertNull(DB::table('deals')->where('id', $deal)->value('category_id'));
@@ -265,9 +301,9 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         $this->rule(null, ['why' => ['motivation', 'overwrite']]);
         $call = $this->finishedCall(['why' => 'Investment']);
 
-        $this->assertNotNull($this->writer()->applyOnCallEnd($call));
+        $this->assertCount(1, $this->writer()->applyOnCallEnd($call));
         DB::table('hibarr_deal_custom_fields')->where('deal_id', $deal)->update(['motivation' => 'Edited since']);
-        $this->assertNull($this->writer()->applyOnCallEnd($call));
+        $this->assertEmpty($this->writer()->applyOnCallEnd($call));
         $this->assertNull($this->created($deal));
         $this->assertSame('Edited since', $this->dealDetail($deal, 'motivation'));
     }
@@ -277,7 +313,7 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         $deal = $this->deal();
         $this->rule([10], ['a' => 'motivation', 'b' => 'motivation']);
 
-        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['a' => 'First', 'b' => 'Second']));
+        $write = $this->writer()->applyOnCallEnd($this->finishedCall(['a' => 'First', 'b' => 'Second']))->sole();
 
         $this->assertSame('First', $this->dealDetail($deal, 'motivation'));
         $this->assertSame([], $write->skipped_fields);
@@ -290,7 +326,7 @@ class QualificationDealFieldWriterTest extends LeadQualificationTestCase
         $foreign = $this->deal(['company_id' => 2, 'lead_pipeline_id' => 90]);
 
         $this->assertNull($this->created($this->deal()));
-        $this->assertNull($this->writer()->applyOnCallEnd($this->finishedCall(['why' => 'Mine'], ['lead_id' => 7])));
+        $this->assertEmpty($this->writer()->applyOnCallEnd($this->finishedCall(['why' => 'Mine'], ['lead_id' => 7])));
         $this->assertNull($this->dealDetail($foreign, 'motivation'));
     }
 

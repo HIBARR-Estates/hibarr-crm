@@ -47,12 +47,12 @@ A script has a list of **deal rules**. Each rule holds its pipelines, its timing
 
 | Setting | What happens |
 |---|---|
-| When the call ends | Writes to the lead's open deal in the rule's pipelines. If there is none, nothing is written later |
+| When the call ends | Writes to every open deal of the lead in the rule's pipelines. If there is none, nothing is written later |
 | When a deal is created | Fills in each new deal of that lead, in the rule's pipelines, from the lead's latest completed call |
-| Both (default) | The open deal now, and new deals later |
+| Both (default) | The open deals now, and new deals later |
 
 - **Open deal** means `outcome_status` is null and the deal is not locked.
-- **Several open deals match:** write to the most recently created one only (decision D1).
+- **Several open deals match:** write to all of them, each with its own pipeline's rule and only the fields that pipeline shows (decision D1).
 - **Latest call:** the latest completed qualification that has an active rule for the deal's pipeline. Abandoned and unfinished calls are never used.
 - **If the field has a value:** the same two modes as leads. "Only if empty" stays the default, so values typed in the deal form win.
 - **Imports** (CSV and Bitrix) do not trigger mapping, because they load historical data.
@@ -130,7 +130,7 @@ New copy goes in the four language files with `t()`. Bump `I18N_DICT_VERSION`.
 |---|---|---|
 | 1. Foundation | Flag, tables, models, deal field catalog, shared answer resolver | Existing lead mapping tests pass unchanged |
 | 2. Settings | Endpoints, tabs, rules, Add rule dialog, warnings | Rules save, reload and validate |
-| 3. Call end | Writer, `complete()`, write records | The right open deal is updated |
+| 3. Call end | Writer, `complete()`, write records | Every covered open deal is updated |
 | 4. Deal creation | Four call sites, `upsertHibarrFields()` fix | Every listed creation path is tested |
 | 5. Agent view | "Saved from this call" panel | Written, kept and waiting states show |
 | 6. Release | What's New entry, translations, flag on | Checked with a real script |
@@ -151,7 +151,7 @@ Phases 3 and 4 can ship separately. Hide a timing option until its phase is live
 
 | # | Question | Recommendation |
 |---|---|---|
-| D1 | Lead has several open deals in the rule's pipelines | Update the newest only |
+| D1 | Lead has several open deals in the rule's pipelines | Decided: update all open, unlocked deals |
 | D2 | A deal moves into a mapped pipeline later | Leave out of the first version |
 | D3 | How old may a call be and still fill a new deal? | No limit at first; "Only if empty" and the write record keep it traceable |
 | D4 | Should deal value be mappable? | No, because of payment requests and commission |
