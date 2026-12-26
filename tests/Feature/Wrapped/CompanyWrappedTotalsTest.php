@@ -1,0 +1,365 @@
+<?php
+
+namespace Tests\Feature\Wrapped;
+
+use App\Models\ApiToken;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\Concerns\SetsFeatureFlags;
+use Tests\TestCase;
+
+class CompanyWrappedTotalsTest extends TestCase
+{
+    use SetsFeatureFlags;
+
+    private const COMPANY = 1;
+
+    private const OTHER_COMPANY = 2;
+
+    private const CALL_ENDED = 10;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Config::set('database.default', 'sqlite');
+        Config::set('database.connections.sqlite.database', ':memory:');
+        DB::purge('sqlite');
+        DB::reconnect('sqlite');
+
+        $this->createSchema();
+        $this->setFeatureFlag('crm.wrapped', true);
+        Carbon::setTestNow('2027-01-05 09:00:00');
+
+        DB::table('companies')->insert([
+            ['id' => self::COMPANY, 'timezone' => 'Asia/Nicosia'],
+            ['id' => self::OTHER_COMPANY, 'timezone' => 'UTC'],
+        ]);
+        DB::table('countries')->insert([
+            ['iso' => 'DE', 'iso3' => 'DEU', 'name' => 'GERMANY', 'nicename' => 'Germany'],
+            ['iso' => 'AT', 'iso3' => 'AUT', 'name' => 'AUSTRIA', 'nicename' => 'Austria'],
+        ]);
+        DB::table('api_tokens')->insert([
+            'token' => ApiToken::hashToken('test-token'),
+            'company_id' => self::COMPANY,
+            'unrestricted' => true,
+            'revoked' => false,
+        ]);
+        DB::table('crm_event_types')->insert(['id' => self::CALL_ENDED, 'company_id' => null, 'slug' => 'call_ended']);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_it_is_hidden_while_the_flag_is_off(): void
+    {
+        $this->setFeatureFlag('crm.wrapped', false);
+
+        $this->totals()->assertNotFound();
+    }
+
+    public function test_it_needs_a_token(): void
+    {
+        $this->getJson('/api/v1/internal/wrapped/2026/company')->assertUnauthorized();
+    }
+
+    public function test_a_scoped_token_without_the_scope_is_refused(): void
+    {
+        DB::table('api_tokens')->update([
+            'unrestricted' => false,
+            'permissions' => json_encode(['scopes' => ['api.internal.commissions.levels.index']]),
+        ]);
+        $this->totals()->assertForbidden();
+
+        DB::table('api_tokens')->update([
+            'permissions' => json_encode(['scopes' => ['api.internal.wrapped.company.show']]),
+        ]);
+        $this->totals()->assertOk();
+    }
+
+    public function test_a_year_outside_the_range_is_rejected(): void
+    {
+        $this->totals('2028')->assertUnprocessable();
+        $this->totals('2010')->assertUnprocessable();
+        $this->totals('abcd')->assertUnprocessable();
+    }
+
+    public function test_an_empty_year_returns_zeros(): void
+    {
+        $this->totals()
+            ->assertOk()
+            ->assertJsonPath('data.periodClosed', true)
+            ->assertJsonPath('data.countries.total', 0)
+            ->assertJsonPath('data.deals.won', 0)
+            ->assertJsonPath('data.meetings.held', 0)
+            ->assertJsonPath('data.calls.answered', 0)
+            ->assertJsonPath('data.calls.byWeekday', [0, 0, 0, 0, 0, 0, 0]);
+    }
+
+    public function test_a_running_year_is_marked_open(): void
+    {
+        Carbon::setTestNow('2026-12-26 09:00:00');
+
+        $this->totals()->assertJsonPath('data.periodClosed', false);
+    }
+
+    public function test_countries_are_matched_across_spellings(): void
+    {
+        foreach (['Germany', 'deutschland', ' DE ', 'Austria', 'Atlantis', ''] as $country) {
+            $this->lead($country);
+        }
+        $this->lead('Austria', ['deleted_at' => '2026-06-01 00:00:00']);
+        $this->lead('Austria', ['company_id' => self::OTHER_COMPANY]);
+        $this->lead('Austria', ['created_at' => '2025-05-01 10:00:00']);
+
+        $this->totals()
+            ->assertJsonPath('data.countries.total', 2)
+            ->assertJsonPath('data.countries.leadsWithCountry', 4)
+            ->assertJsonPath('data.countries.unrecognised', 1)
+            ->assertJsonPath('data.countries.top', [
+                ['iso' => 'DE', 'name' => 'Germany', 'leads' => 3],
+                ['iso' => 'AT', 'name' => 'Austria', 'leads' => 1],
+            ]);
+    }
+
+    public function test_the_year_starts_at_midnight_in_the_company_time_zone(): void
+    {
+        // Nicosia is two hours ahead of UTC in winter.
+        $this->lead('Germany', ['created_at' => '2025-12-31 21:59:59']);
+        $this->lead('Germany', ['created_at' => '2025-12-31 22:00:00']);
+        $this->lead('Germany', ['created_at' => '2026-12-31 21:59:59']);
+        $this->lead('Germany', ['created_at' => '2026-12-31 22:00:00']);
+
+        $this->totals()->assertJsonPath('data.countries.leadsWithCountry', 2);
+    }
+
+    public function test_it_counts_through_the_day_it_is_asked_for(): void
+    {
+        // 26 December ends at 22:00 UTC in Nicosia.
+        $this->lead('Germany', ['created_at' => '2026-12-26 21:59:59']);
+        $this->lead('Germany', ['created_at' => '2026-12-26 22:00:00']);
+        Carbon::setTestNow('2026-12-26 21:59:59');
+
+        $this->totals('2026', '?through=2026-12-26')
+            ->assertJsonPath('data.through', '2026-12-26')
+            ->assertJsonPath('data.periodClosed', false)
+            ->assertJsonPath('data.countries.leadsWithCountry', 1);
+
+        Carbon::setTestNow('2026-12-26 22:00:00');
+        $this->totals('2026', '?through=2026-12-26')->assertJsonPath('data.periodClosed', true);
+    }
+
+    public function test_the_last_day_must_be_a_real_day_of_that_year(): void
+    {
+        foreach (['2025-12-26', '2026-02-30', '26.12.2026', 'today'] as $through) {
+            $this->totals('2026', "?through={$through}")->assertUnprocessable();
+        }
+    }
+
+    public function test_won_deals_and_their_homes(): void
+    {
+        DB::table('properties')->insert([['id' => 1, 'product_id' => 100], ['id' => 2, 'product_id' => 101]]);
+
+        $two = $this->deal(['won_at' => '2026-05-02 10:00:00']);
+        $undated = $this->deal(['won_at' => null, 'updated_at' => '2026-08-01 10:00:00']);
+        $package = $this->deal(['won_at' => '2026-05-03 10:00:00']);
+        // Won earlier, only edited this year: not a 2026 sale.
+        $old = $this->deal(['won_at' => '2025-05-03 10:00:00', 'updated_at' => '2026-05-03 10:00:00']);
+        $this->deal(['outcome_status' => 'lost', 'updated_at' => '2026-05-03 10:00:00']);
+        $foreign = $this->deal(['company_id' => self::OTHER_COMPANY, 'won_at' => '2026-05-03 10:00:00']);
+
+        foreach ([[$two, 100], [$two, 101], [$two, 101], [$undated, 100], [$package, 500], [$old, 100], [$foreign, 100]] as [$deal, $product]) {
+            DB::table('lead_products')->insert(['deal_id' => $deal, 'product_id' => $product]);
+        }
+
+        $this->totals()->assertJsonPath('data.deals', ['won' => 3, 'estimated' => 1, 'homes' => 3]);
+    }
+
+    public function test_held_meetings_and_answered_calls(): void
+    {
+        $deal = $this->deal([]);
+        $lead = $this->lead('Germany');
+        $foreignDeal = $this->deal(['company_id' => self::OTHER_COMPANY]);
+
+        // 22:30 UTC on Monday 7 September is already Tuesday in Nicosia.
+        $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-09-07 22:30:00', 'status' => 'completed', 'duration' => 45]);
+        $this->meeting(['lead_id' => $lead, 'next_follow_up_date' => '2026-09-07 08:00:00', 'status' => 'completed']);
+        $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-09-08 08:00:00', 'status' => 'scheduled']);
+        $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-09-08 08:00:00', 'status' => 'cancelled']);
+        $this->meeting(['deal_id' => $foreignDeal, 'next_follow_up_date' => '2026-09-08 08:00:00', 'status' => 'completed']);
+
+        // One call that rang two phones, one other call, one in another company.
+        $this->answeredCall('a', '2026-09-09 08:00:00', 300);
+        $this->answeredCall('a', '2026-09-09 08:00:01', 310);
+        $this->answeredCall('b', '2026-09-09 09:00:00', 60);
+        $this->answeredCall('c', '2026-09-09 09:00:00', 60, self::OTHER_COMPANY);
+
+        $this->totals()
+            ->assertJsonPath('data.meetings', ['held' => 2, 'minutes' => 75, 'byWeekday' => [1, 1, 0, 0, 0, 0, 0]])
+            ->assertJsonPath('data.calls.answered', 2)
+            ->assertJsonPath('data.calls.minutes', 6)
+            ->assertJsonPath('data.calls.complete', true)
+            ->assertJsonPath('data.calls.firstRecordedAt', '2026-09-09T08:00:00+00:00')
+            ->assertJsonPath('data.calls.byWeekday', [0, 0, 2, 0, 0, 0, 0]);
+    }
+
+    public function test_calls_are_incomplete_once_some_of_the_year_was_archived(): void
+    {
+        DB::table('crm_events_archive')->insert([
+            'company_id' => self::COMPANY,
+            'event_type_id' => self::CALL_ENDED,
+            'occurred_at' => '2026-03-01 08:00:00',
+        ]);
+
+        $this->totals()->assertJsonPath('data.calls.complete', false);
+    }
+
+    public function test_each_user_gets_their_own_counts(): void
+    {
+        DB::table('lead_agents')->insert(['id' => 3, 'user_id' => 30]);
+        DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
+        $german = $this->lead('Germany');
+        $austrian = $this->lead('Austria');
+        $sold = $this->deal(['lead_id' => $german, 'agent_id' => 3, 'won_at' => '2026-05-02 10:00:00']);
+        DB::table('lead_products')->insert(['deal_id' => $sold, 'product_id' => 100]);
+
+        // User 30 met the same client twice, once as host of a meeting someone else booked.
+        $this->meeting(['deal_id' => $sold, 'added_by' => 30, 'next_follow_up_date' => '2026-03-02 08:00:00', 'status' => 'completed']);
+        $this->meeting(['deal_id' => $sold, 'host_id' => 30, 'added_by' => 40, 'next_follow_up_date' => '2026-09-07 08:00:00', 'status' => 'completed']);
+        // 22:30 UTC on 30 September is already October in Nicosia.
+        $this->meeting(['lead_id' => $austrian, 'added_by' => 40, 'next_follow_up_date' => '2026-09-30 22:30:00', 'status' => 'completed']);
+        $this->meeting(['lead_id' => $austrian, 'added_by' => 40, 'next_follow_up_date' => '2026-12-27 08:00:00', 'status' => 'completed']);
+        // The call rang two phones and user 30 took it.
+        $this->answeredCall('a', '2026-09-09 08:00:00', 300, self::COMPANY, 30);
+        $this->answeredCall('b', '2026-09-09 08:00:00', 300, self::OTHER_COMPANY, 30);
+
+        $response = $this->totals('2026', '?through=2026-12-26', 'people')->assertOk()->assertJsonPath('data.callsComplete', true);
+        $people = collect($response->json('data.people'))->keyBy('userId');
+
+        $this->assertSame([30, 40], $people->keys()->all());
+        $this->assertSame([0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0], $people[30]['meetingsByMonth']);
+        $this->assertSame([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], $people[30]['callsByMonth']);
+        $this->assertSame(1, $people[30]['clients']);
+        $this->assertSame([['iso' => 'DE', 'name' => 'Germany', 'clients' => 1]], $people[30]['countries']);
+        $this->assertSame(1, $people[30]['homes']);
+        $this->assertSame([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], $people[40]['meetingsByMonth']);
+        $this->assertSame(0, $people[40]['homes']);
+    }
+
+    public function test_lead_origins_carry_signals_but_no_personal_data(): void
+    {
+        DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
+        $fromAd = $this->lead('Germany', ['source_id' => 10]);
+        $plain = $this->lead('Germany');
+        $this->lead('Germany', ['company_id' => self::OTHER_COMPANY]);
+        DB::table('lead_marketing')->insert([
+            'lead_id' => $fromAd, 'utm_source' => 'facebook', 'utm_medium' => 'paid', 'utm_campaign' => 'spring',
+            'facebook_click_id' => 'fb.1.1777600000000.abc', 'facebook_lead_id' => null,
+        ]);
+        $deal = $this->deal(['lead_id' => $fromAd, 'won_at' => '2026-06-02 10:00:00']);
+        DB::table('lead_products')->insert(['deal_id' => $deal, 'product_id' => 100]);
+        $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-05-07 08:00:00', 'status' => 'completed']);
+
+        $this->totals('2026', '', 'lead-origins')->assertOk()->assertJsonPath('data.leads', [
+            [
+                'leadId' => $fromAd, 'createdAt' => '2026-05-01T10:00:00+00:00', 'sourceId' => 10,
+                'utmSource' => 'facebook', 'utmMedium' => 'paid', 'utmCampaign' => 'spring',
+                'facebookForm' => false, 'facebookClickedAt' => '2026-05-01T01:46:40+00:00', 'met' => true, 'homes' => 1,
+            ],
+            [
+                'leadId' => $plain, 'createdAt' => '2026-05-01T10:00:00+00:00', 'sourceId' => null,
+                'utmSource' => null, 'utmMedium' => null, 'utmCampaign' => null,
+                'facebookForm' => false, 'facebookClickedAt' => null, 'met' => false, 'homes' => 0,
+            ],
+        ]);
+    }
+
+    public function test_the_team_endpoints_have_the_same_guards(): void
+    {
+        foreach (['people' => 'people', 'lead-origins' => 'lead-origins'] as $path => $scope) {
+            $this->getJson("/api/v1/internal/wrapped/2026/{$path}")->assertUnauthorized();
+            DB::table('api_tokens')->update(['unrestricted' => false, 'permissions' => json_encode(['scopes' => ['api.internal.wrapped.company.show']])]);
+            $this->totals('2026', '', $path)->assertForbidden();
+            DB::table('api_tokens')->update(['permissions' => json_encode(['scopes' => ["api.internal.wrapped.{$scope}.show"]])]);
+            $this->totals('2026', '', $path)->assertOk();
+        }
+
+        $this->setFeatureFlag('crm.wrapped', false);
+        $this->totals('2026', '', 'lead-origins')->assertNotFound();
+    }
+
+    private function totals(string $year = '2026', string $query = '', string $kind = 'company')
+    {
+        return $this->getJson("/api/v1/internal/wrapped/{$year}/{$kind}{$query}", [
+            'X-API-TOKEN' => 'test-token',
+            'X-COMPANY-ID' => (string) self::COMPANY,
+        ]);
+    }
+
+    private function lead(string $country, array $extra = []): int
+    {
+        return DB::table('leads')->insertGetId($extra + [
+            'company_id' => self::COMPANY,
+            'country' => $country,
+            'created_at' => '2026-05-01 10:00:00',
+        ]);
+    }
+
+    private function deal(array $extra): int
+    {
+        return DB::table('deals')->insertGetId($extra + [
+            'company_id' => self::COMPANY,
+            'outcome_status' => 'won',
+            'updated_at' => '2024-01-01 10:00:00',
+        ]);
+    }
+
+    private function meeting(array $extra): void
+    {
+        DB::table('lead_follow_up')->insert($extra + ['duration' => null]);
+    }
+
+    private function answeredCall(string $key, string $at, int $seconds, int $company = self::COMPANY, ?int $user = null): void
+    {
+        DB::table('crm_events')->insert([
+            'company_id' => $company,
+            'event_type_id' => self::CALL_ENDED,
+            'call_key' => $key,
+            'user_id' => $user,
+            'metadata' => json_encode(['duration' => $seconds]),
+            'occurred_at' => $at,
+        ]);
+    }
+
+    private function createSchema(): void
+    {
+        $tables = [
+            'companies' => fn (Blueprint $t) => [$t->increments('id'), $t->string('timezone')],
+            'countries' => fn (Blueprint $t) => [$t->increments('id'), $t->string('iso'), $t->string('iso3')->nullable(), $t->string('name'), $t->string('nicename')],
+            'api_tokens' => fn (Blueprint $t) => [$t->increments('id'), $t->string('token'), $t->unsignedInteger('company_id'), $t->text('permissions')->nullable(), $t->boolean('unrestricted'), $t->boolean('revoked'), $t->timestamp('last_used_at')->nullable(), $t->timestamps()],
+            'leads' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('country')->nullable(), $t->unsignedInteger('source_id')->nullable(), $t->timestamps(), $t->softDeletes()],
+            'deals' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('outcome_status')->nullable(), $t->unsignedInteger('lead_id')->nullable(), $t->unsignedInteger('agent_id')->nullable(), $t->timestamp('won_at')->nullable(), $t->timestamps()],
+            'lead_products' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id'), $t->unsignedInteger('product_id')],
+            'properties' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('product_id')],
+            'lead_follow_up' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id')->nullable(), $t->unsignedInteger('lead_id')->nullable(), $t->unsignedInteger('host_id')->nullable(), $t->unsignedInteger('added_by')->nullable(), $t->dateTime('next_follow_up_date'), $t->string('status'), $t->integer('duration')->nullable()],
+            'crm_event_types' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id')->nullable(), $t->string('slug')],
+            'crm_events' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->unsignedInteger('user_id')->nullable(), $t->string('call_key')->nullable(), $t->json('metadata')->nullable(), $t->timestamp('occurred_at')],
+            'lead_agents' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('user_id')],
+            'lead_marketing' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->string('utm_source')->nullable(), $t->string('utm_medium')->nullable(), $t->string('utm_campaign')->nullable(), $t->string('facebook_click_id')->nullable(), $t->string('facebook_lead_id')->nullable()],
+            'crm_events_archive' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->timestamp('occurred_at')],
+        ];
+
+        foreach ($tables as $name => $columns) {
+            Schema::dropIfExists($name);
+            Schema::create($name, function (Blueprint $table) use ($columns): void {
+                $columns($table);
+            });
+        }
+    }
+}

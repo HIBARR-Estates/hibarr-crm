@@ -22,6 +22,8 @@ return [
         // in place of the lifecycle banner. Off: the dropdown and banner stay.
         'crm.lead-status-strip',
         'crm.lead-merge',
+        // End-of-year Wrapped: the token-only endpoint the back office reads yearly company totals from. Off: 404.
+        'crm.wrapped',
         'crm.lead-automation-engine',
         'crm.notification-service-routing',
         'crm.notification-island-alerts',

@@ -127,6 +127,11 @@ ApiRoute::group(['namespace' => 'App\Http\Controllers'], function () {
         ApiRoute::get('internal/commissions/levels', ['as' => 'api.internal.commissions.levels.index', 'uses' => 'Api\CommissionLevelsInternalController@index']);
         ApiRoute::patch('internal/agents/{agentId}/level', ['as' => 'api.internal.agents.level.update', 'uses' => 'Api\AgentLevelInternalController@update']);
 
+        // Yearly totals for the end-of-year Wrapped stories (internal, counts and ids only)
+        ApiRoute::get('internal/wrapped/{year}/company', ['as' => 'api.internal.wrapped.company.show', 'uses' => 'Api\WrappedInternalController@company']);
+        ApiRoute::get('internal/wrapped/{year}/people', ['as' => 'api.internal.wrapped.people.show', 'uses' => 'Api\WrappedInternalController@people']);
+        ApiRoute::get('internal/wrapped/{year}/lead-origins', ['as' => 'api.internal.wrapped.lead-origins.show', 'uses' => 'Api\WrappedInternalController@leadOrigins']);
+
     });
 
 });
