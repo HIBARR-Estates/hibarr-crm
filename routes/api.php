@@ -131,6 +131,7 @@ ApiRoute::group(['namespace' => 'App\Http\Controllers'], function () {
         ApiRoute::get('internal/wrapped/{year}/company', ['as' => 'api.internal.wrapped.company.show', 'uses' => 'Api\WrappedInternalController@company']);
         ApiRoute::get('internal/wrapped/{year}/people', ['as' => 'api.internal.wrapped.people.show', 'uses' => 'Api\WrappedInternalController@people']);
         ApiRoute::get('internal/wrapped/{year}/lead-origins', ['as' => 'api.internal.wrapped.lead-origins.show', 'uses' => 'Api\WrappedInternalController@leadOrigins']);
+        ApiRoute::get('internal/wrapped/{year}/clients', ['as' => 'api.internal.wrapped.clients.show', 'uses' => 'Api\WrappedInternalController@clients']);
 
     });
 

@@ -279,10 +279,10 @@ class CompanyWrappedTotalsService
     protected function endedCalls(string $table, int $companyId, int $endedId, CarbonImmutable $from, CarbonImmutable $to): Builder
     {
         return DB::table($table)
-            ->where('company_id', $companyId)
-            ->where('event_type_id', $endedId)
-            ->where('occurred_at', '>=', $from->toDateTimeString())
-            ->where('occurred_at', '<', $to->toDateTimeString());
+            ->where("{$table}.company_id", $companyId)
+            ->where("{$table}.event_type_id", $endedId)
+            ->where("{$table}.occurred_at", '>=', $from->toDateTimeString())
+            ->where("{$table}.occurred_at", '<', $to->toDateTimeString());
     }
 
     /**

@@ -149,6 +149,7 @@ return [
                 'api.internal.wrapped.company.show' => 'Read the company\'s yearly Wrapped totals',
                 'api.internal.wrapped.people.show' => 'Read each user\'s own yearly Wrapped counts',
                 'api.internal.wrapped.lead-origins.show' => 'Read where the year\'s leads came from, for Wrapped',
+                'api.internal.wrapped.clients.show' => 'Read each client\'s own yearly Wrapped counts and dates',
             ],
         ],
     ],

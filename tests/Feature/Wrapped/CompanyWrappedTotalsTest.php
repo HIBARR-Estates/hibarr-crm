@@ -280,9 +280,65 @@ class CompanyWrappedTotalsTest extends TestCase
         ]);
     }
 
-    public function test_the_team_endpoints_have_the_same_guards(): void
+    public function test_a_client_gets_their_own_year_from_the_first_real_contact(): void
     {
-        foreach (['people' => 'people', 'lead-origins' => 'lead-origins'] as $path => $scope) {
+        DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
+        $buyer = $this->lead('Germany');
+        $deal = $this->deal(['lead_id' => $buyer, 'won_at' => '2026-06-21 22:30:00']);
+        DB::table('lead_products')->insert(['deal_id' => $deal, 'product_id' => 100]);
+
+        // The first meeting was the year before; only this year's are counted.
+        $this->meeting(['lead_id' => $buyer, 'next_follow_up_date' => '2025-11-20 08:00:00', 'status' => 'completed']);
+        $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-03-02 08:00:00', 'status' => 'completed', 'duration' => 45]);
+        $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-03-03 08:00:00', 'status' => 'cancelled']);
+        // One call on the client that rang two phones, one on their deal.
+        $onLead = ['model_type' => 'App\Models\Lead', 'model_id' => $buyer];
+        $this->answeredCall('a', '2026-02-11 08:00:00', 600, extra: $onLead);
+        $this->answeredCall('a', '2026-02-11 08:00:01', 660, extra: $onLead);
+        $this->answeredCall('b', '2026-02-12 08:00:00', 120, extra: ['model_type' => 'deal', 'model_id' => $deal]);
+        DB::table('lead_flight_itineraries')->insert([
+            ['lead_id' => $buyer, 'direction' => 'arrival', 'status' => 'not arrived', 'flight_date' => '2026-04-01 12:00:00'],
+            ['lead_id' => $buyer, 'direction' => 'arrival', 'status' => 'arrived', 'flight_date' => '2026-04-14 12:00:00'],
+            ['lead_id' => $buyer, 'direction' => 'departure', 'status' => 'departed', 'flight_date' => '2026-04-18 12:00:00'],
+        ]);
+
+        $this->totals('2026', '?through=2026-12-26', 'clients')->assertOk()
+            ->assertJsonPath('data.callsComplete', true)
+            ->assertJsonPath('data.clients', [[
+                'leadId' => $buyer, 'meetings' => 1, 'meetingMinutes' => 45, 'calls' => 2, 'callMinutes' => 13,
+                'firstMetOn' => '2025-11-20', 'firstCalledOn' => '2026-02-11',
+                // Half past ten in the evening UTC is already the next day in Nicosia.
+                'homes' => 1, 'boughtOn' => '2026-06-22', 'boughtOtherwise' => false,
+                'trip' => ['arrivedOn' => '2026-04-14', 'leftOn' => '2026-04-18'],
+            ]]);
+    }
+
+    public function test_earlier_and_undated_buyers_are_marked_and_strangers_left_out(): void
+    {
+        DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
+        $earlier = $this->lead('Germany');
+        $undated = $this->lead('Germany');
+        $deleted = $this->lead('Germany', ['deleted_at' => '2026-06-01 00:00:00']);
+        $foreign = $this->lead('Germany', ['company_id' => self::OTHER_COMPANY]);
+        $this->lead('Germany'); // never spoke to us
+        foreach ([[$earlier, '2025-05-02 10:00:00'], [$undated, null]] as [$lead, $wonAt]) {
+            $deal = $this->deal(['lead_id' => $lead, 'won_at' => $wonAt]);
+            DB::table('lead_products')->insert(['deal_id' => $deal, 'product_id' => 100]);
+        }
+        foreach ([$earlier, $undated, $deleted, $foreign] as $lead) {
+            $this->meeting(['lead_id' => $lead, 'next_follow_up_date' => '2026-03-02 08:00:00', 'status' => 'completed']);
+        }
+
+        $clients = $this->totals('2026', '', 'clients')->assertOk()->json('data.clients');
+
+        $this->assertSame([$earlier, $undated], array_column($clients, 'leadId'));
+        $this->assertSame([true, true], array_column($clients, 'boughtOtherwise'));
+        $this->assertSame([0, 0], array_column($clients, 'homes'));
+    }
+
+    public function test_the_other_endpoints_have_the_same_guards(): void
+    {
+        foreach (['people' => 'people', 'lead-origins' => 'lead-origins', 'clients' => 'clients'] as $path => $scope) {
             $this->getJson("/api/v1/internal/wrapped/2026/{$path}")->assertUnauthorized();
             DB::table('api_tokens')->update(['unrestricted' => false, 'permissions' => json_encode(['scopes' => ['api.internal.wrapped.company.show']])]);
             $this->totals('2026', '', $path)->assertForbidden();
@@ -291,7 +347,7 @@ class CompanyWrappedTotalsTest extends TestCase
         }
 
         $this->setFeatureFlag('crm.wrapped', false);
-        $this->totals('2026', '', 'lead-origins')->assertNotFound();
+        $this->totals('2026', '', 'clients')->assertNotFound();
     }
 
     private function totals(string $year = '2026', string $query = '', string $kind = 'company')
@@ -325,9 +381,9 @@ class CompanyWrappedTotalsTest extends TestCase
         DB::table('lead_follow_up')->insert($extra + ['duration' => null]);
     }
 
-    private function answeredCall(string $key, string $at, int $seconds, int $company = self::COMPANY, ?int $user = null): void
+    private function answeredCall(string $key, string $at, int $seconds, int $company = self::COMPANY, ?int $user = null, array $extra = []): void
     {
-        DB::table('crm_events')->insert([
+        DB::table('crm_events')->insert($extra + [
             'company_id' => $company,
             'event_type_id' => self::CALL_ENDED,
             'call_key' => $key,
@@ -349,8 +405,9 @@ class CompanyWrappedTotalsTest extends TestCase
             'properties' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('product_id')],
             'lead_follow_up' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id')->nullable(), $t->unsignedInteger('lead_id')->nullable(), $t->unsignedInteger('host_id')->nullable(), $t->unsignedInteger('added_by')->nullable(), $t->dateTime('next_follow_up_date'), $t->string('status'), $t->integer('duration')->nullable()],
             'crm_event_types' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id')->nullable(), $t->string('slug')],
-            'crm_events' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->unsignedInteger('user_id')->nullable(), $t->string('call_key')->nullable(), $t->json('metadata')->nullable(), $t->timestamp('occurred_at')],
+            'crm_events' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->unsignedInteger('user_id')->nullable(), $t->string('call_key')->nullable(), $t->string('model_type')->nullable(), $t->unsignedInteger('model_id')->nullable(), $t->json('metadata')->nullable(), $t->timestamp('occurred_at')],
             'lead_agents' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('user_id')],
+            'lead_flight_itineraries' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->string('direction'), $t->string('status'), $t->dateTime('flight_date')->nullable()],
             'lead_marketing' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->string('utm_source')->nullable(), $t->string('utm_medium')->nullable(), $t->string('utm_campaign')->nullable(), $t->string('facebook_click_id')->nullable(), $t->string('facebook_lead_id')->nullable()],
             'crm_events_archive' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->timestamp('occurred_at')],
         ];

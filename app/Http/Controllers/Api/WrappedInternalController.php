@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Wrapped\ClientWrappedTotalsService;
 use App\Services\Wrapped\CompanyWrappedTotalsService;
 use App\Services\Wrapped\TeamWrappedTotalsService;
 use App\Support\FeatureFlags;
@@ -20,7 +21,11 @@ class WrappedInternalController extends Controller
 {
     private const FIRST_YEAR = 2024;
 
-    public function __construct(private CompanyWrappedTotalsService $totals, private TeamWrappedTotalsService $teamTotals) {}
+    public function __construct(
+        private CompanyWrappedTotalsService $totals,
+        private TeamWrappedTotalsService $teamTotals,
+        private ClientWrappedTotalsService $clientTotals,
+    ) {}
 
     public function company(Request $request, string $year): JsonResponse
     {
@@ -37,6 +42,12 @@ class WrappedInternalController extends Controller
     public function leadOrigins(Request $request, string $year): JsonResponse
     {
         return $this->respond($request, $year, $this->teamTotals->leadOrigins(...));
+    }
+
+    /** Each client's own counts and dates, by lead id. */
+    public function clients(Request $request, string $year): JsonResponse
+    {
+        return $this->respond($request, $year, $this->clientTotals->forClients(...));
     }
 
     /** @param  Closure(int, int, string): array<string, mixed>  $totals */
