@@ -82,6 +82,9 @@ export default function useCalendarSync(
     // must not write its result onto the next meeting.
     const activeFollowUpIdRef = useRef(followup.id);
     activeFollowUpIdRef.current = followup.id;
+    // Bumped by each retry: an older "no Zoho Calendar" answer still in
+    // flight must not hide the attempt the retry just started.
+    const attemptRef = useRef(0);
 
     // A different meeting starts from its own stored state.
     useEffect(() => {
@@ -126,11 +129,13 @@ export default function useCalendarSync(
     useEffect(() => {
         if (!enabled || storedStatus !== "failed") return;
         const requestFollowUpId = followup.id;
+        const requestAttempt = attemptRef.current;
         service
             .getJobStatus(requestFollowUpId)
             .then((response) => {
                 if (
                     activeFollowUpIdRef.current === requestFollowUpId &&
+                    attemptRef.current === requestAttempt &&
                     response.data?.zohoCalendarConnected === false
                 ) {
                     setNoZohoCalendar(true);
@@ -146,6 +151,7 @@ export default function useCalendarSync(
         const isCurrent = () =>
             activeFollowUpIdRef.current === requestFollowUpId;
 
+        attemptRef.current += 1;
         setRetrying(true);
         try {
             const result = await service.retry(requestFollowUpId);
@@ -154,6 +160,8 @@ export default function useCalendarSync(
                 setNoZohoCalendar(true);
                 return;
             }
+            // Zoho Calendar is connected now: show this attempt.
+            setNoZohoCalendar(false);
             setJobId(result.data.jobId ?? null);
             setSyncStatus(
                 result.data.syncStatus ?? (result.ok ? "pending" : "failed"),

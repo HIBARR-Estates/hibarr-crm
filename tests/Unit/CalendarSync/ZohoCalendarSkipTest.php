@@ -261,4 +261,85 @@ class ZohoCalendarSkipTest extends TestCase
         $this->assertFalse($response->getData(true)['data']['zohoCalendarConnected']);
         $this->assertNull($followUp->refresh()->zoho_calendar_sync_status);
     }
+
+    public function test_status_asks_the_ol_job_while_one_is_tracked(): void
+    {
+        $followUp = $this->meeting([
+            'location' => 'office',
+            'zoho_calendar_job_id' => 'ol-job-7',
+        ]);
+
+        $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
+        $syncService->shouldNotReceive('hasZohoCalendar');
+        $syncService->shouldReceive('getJobStatus')->once()->with('ol-job-7')->andReturn(null);
+
+        $data = $this->controllerAs(9)->status($followUp, $syncService)->getData(true)['data'];
+
+        $this->assertArrayNotHasKey('zohoCalendarConnected', $data);
+        $this->assertSame('ol-job-7', $followUp->refresh()->zoho_calendar_job_id);
+    }
+
+    public function test_retry_keeps_outstanding_zoom_work_after_the_zoom_flag_is_turned_off(): void
+    {
+        $this->setFeatureFlag('crm.zoom-meeting-sync', false);
+        $followUp = $this->meeting([
+            'location' => 'zoom',
+            'meeting_link' => '',
+            'zoho_calendar_job_id' => 'ol-zoom-job',
+            'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED,
+        ]);
+
+        $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
+        $syncService->shouldNotReceive('hasZohoCalendar');
+
+        $this->controllerAs(9)->retry($followUp, $syncService);
+
+        $this->assertSame('ol-zoom-job', $followUp->refresh()->zoho_calendar_job_id);
+    }
+
+    public function test_a_sync_saved_meanwhile_is_not_cleared(): void
+    {
+        $followUp = $this->meeting([
+            'location' => 'office',
+            'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED,
+        ]);
+
+        $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
+        $syncService->shouldReceive('hasZohoCalendar')->once()->andReturnUsing(function () use ($followUp) {
+            // A new sync job is saved while OL is being asked.
+            DealFollowUp::query()->withoutGlobalScopes()->whereKey($followUp->id)->toBase()->update([
+                'zoho_calendar_job_id' => 'ol-new-job',
+                'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING,
+            ]);
+
+            return false;
+        });
+
+        $data = $this->controllerAs(9)->status($followUp, $syncService)->getData(true)['data'];
+
+        $this->assertArrayNotHasKey('zohoCalendarConnected', $data);
+        $followUp->refresh();
+        $this->assertSame('ol-new-job', $followUp->zoho_calendar_job_id);
+        $this->assertSame(DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING, $followUp->zoho_calendar_sync_status);
+    }
+
+    public function test_a_connected_zoho_calendar_is_cached_briefly_but_not_connected_is_not(): void
+    {
+        Http::fake([
+            'ol.test/v1/crm/events/integrations/9' => Http::response(['data' => [
+                'integrations' => [['slug' => 'zoho-calendar', 'connected' => false]],
+            ]]),
+            'ol.test/v1/crm/events/integrations/10' => Http::response(['data' => [
+                'integrations' => [['slug' => 'zoho-calendar', 'connected' => true]],
+            ]]),
+        ]);
+        $service = app(CalendarSyncService::class);
+
+        $service->hasZohoCalendar(9);
+        $service->hasZohoCalendar(9);
+        $service->hasZohoCalendar(10);
+        $service->hasZohoCalendar(10);
+
+        Http::assertSentCount(3);
+    }
 }

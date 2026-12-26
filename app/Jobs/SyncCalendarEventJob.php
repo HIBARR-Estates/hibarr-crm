@@ -87,11 +87,8 @@ class SyncCalendarEventJob implements ShouldQueue
                     'follow_up_id' => $followUp->id,
                     'organizer_user_id' => $organizerId,
                 ]);
-                $followUp->updateQuietly([
-                    'zoho_calendar_job_id' => null,
-                    'zoho_calendar_sync_status' => null,
-                    'zoho_calendar_sync_error' => null,
-                ]);
+                // A newer sync saved meanwhile keeps its state.
+                $followUp->clearZohoCalendarSyncIfUnchanged();
 
                 return;
             }

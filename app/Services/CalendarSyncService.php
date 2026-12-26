@@ -335,6 +335,14 @@ class CalendarSyncService
      */
     public function hasZohoCalendar(int $crmUserId): ?bool
     {
+        // Only "connected" is cached, briefly: status polls then skip the OL
+        // call, while a host who just connected Zoho Calendar is never kept
+        // on a stale "not connected".
+        $cacheKey = "calendar-sync:zoho-calendar-connected:{$crmUserId}";
+        if (Cache::get($cacheKey) === true) {
+            return true;
+        }
+
         $integrations = $this->userIntegrations($crmUserId);
         if ($integrations === null) {
             return null;
@@ -342,8 +350,12 @@ class CalendarSyncService
 
         $zohoCalendar = collect($integrations['integrations'] ?? [])
             ->firstWhere('slug', self::ZOHO_CALENDAR_SLUG);
+        $connected = ($zohoCalendar['connected'] ?? false) === true;
+        if ($connected) {
+            Cache::put($cacheKey, true, now()->addMinute());
+        }
 
-        return ($zohoCalendar['connected'] ?? false) === true;
+        return $connected;
     }
 
     public static function zoomAvailabilityCacheKey(int $crmUserId): string
