@@ -146,6 +146,7 @@ return [
                 'api.internal.agents.commission-profile.update' => 'Update agent commission profile',
                 'api.internal.commissions.levels.index' => 'List commission levels',
                 'api.internal.agents.level.update' => 'Update agent level',
+                'api.internal.wrapped.company.show' => 'Read the company\'s yearly Wrapped totals',
             ],
         ],
     ],
