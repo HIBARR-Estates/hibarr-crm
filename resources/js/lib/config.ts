@@ -2,7 +2,8 @@
  * Application Configuration Helper
  *
  * Provides type-safe access to environment variables with fallback defaults.
- * Uses Vite's import.meta.env for frontend environment variable access.
+ * Values come from the page at runtime (runtimeApiConfig.ts), then from the
+ * MIX_* variables inlined at build time, then from the defaults below.
  */
 
 import {
@@ -20,6 +21,7 @@ import {
     DEFAULT_OL_CONFIG,
     MAX_OL_RETRY_COUNT,
 } from "@/Types/qualification";
+import { getRuntimeApiConfig } from "@/lib/runtimeApiConfig";
 
 // ============================================================================
 // Default Values
@@ -59,22 +61,26 @@ const DEFAULT_OL_API_KEY =
  * Get the agent invitation base URL from environment or default
  */
 export const getAgentInvitationBaseUrl = (): string =>
+    getRuntimeApiConfig().agentInvitation?.baseUrl ||
     DEFAULT_AGENT_INVITATION_BASE_URL;
 
 /**
  * Get the file upload base URL from environment or default
  */
-export const getFileUploadBaseUrl = (): string => DEFAULT_FILE_UPLOAD_BASE_URL;
+export const getFileUploadBaseUrl = (): string =>
+    getRuntimeApiConfig().fileUpload?.baseUrl || DEFAULT_FILE_UPLOAD_BASE_URL;
 
 /**
  * Get the file upload API key from environment or default
  */
-export const getFileUploadApiKey = (): string => DEFAULT_FILE_UPLOAD_API_KEY;
+export const getFileUploadApiKey = (): string =>
+    getRuntimeApiConfig().fileUpload?.apiKey || DEFAULT_FILE_UPLOAD_API_KEY;
 
 /**
  * Get the agent invitation API key from environment or default
  */
 export const getAgentInvitationApiKey = (): string =>
+    getRuntimeApiConfig().agentInvitation?.apiKey ||
     DEFAULT_AGENT_INVITATION_API_KEY;
 
 /**
@@ -150,11 +156,11 @@ export const getInvitationConfig = (
 // ============================================================================
 
 export const getOlBaseUrl = (): string => {
-    return (hasProcessEnv && process.env.MIX_OL_BASE_URL) || DEFAULT_OL_BASE_URL;
+    return getRuntimeApiConfig().ol?.baseUrl || DEFAULT_OL_BASE_URL;
 };
 
 export const getOlApiKey = (): string => {
-    return (hasProcessEnv && process.env.MIX_OL_API_KEY) || DEFAULT_OL_API_KEY;
+    return getRuntimeApiConfig().ol?.apiKey || DEFAULT_OL_API_KEY;
 };
 
 export const clampOlRetryCount = (retryCount: number): number => {

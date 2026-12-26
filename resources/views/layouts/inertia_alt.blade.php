@@ -11,6 +11,8 @@
     
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
+    @include('layouts.partials.browser_api_config')
+
     {{-- Add Main CSS --}}
     {{-- <link type="text/css" rel="stylesheet" media="all" href="{{ mix('css/main.css') }}"> --}}
 

@@ -195,6 +195,24 @@ return [
         ),
     ],
 
+    // APIs the browser calls directly. These keys are printed into the page
+    // (App\Support\BrowserApiConfig), so never point them at the server's OL_API_KEY.
+    'browser_api' => [
+        'file_upload' => [
+            'base_url' => env('MIX_FILE_UPLOAD_BASE_URL'),
+            'api_key' => env('MIX_FILE_UPLOAD_API_KEY'),
+        ],
+        'agent_invitation' => [
+            'base_url' => env('MIX_AGENT_INVITATION_BASE_URL'),
+            'api_key' => env('MIX_AGENT_INVITATION_API_KEY'),
+        ],
+        'ol' => [
+            'base_url' => env('MIX_OL_BASE_URL'),
+            'api_key' => env('MIX_OL_API_KEY'), // falls back to the file upload key
+        ],
+        'ai_api_key' => env('MIX_AI_API_KEY'), // only on/off reaches the page
+    ],
+
     'call_bridge' => [
         'base_url' => env('OL_CALL_BRIDGE_BASE_URL', env('OL_BASE_URL', 'https://develop-api.hibarr.org/v1')),
         'api_key' => env('OL_CALL_BRIDGE_API_KEY', env('OL_API_KEY')),

@@ -42,6 +42,7 @@
     <meta name="msapplication-TileImage" content="{{ $company?->favicon_url ?? '/favicon.ico' }}">
     <meta name="theme-color" content="#ffffff">
     <meta name="csrf-token" content="{{ csrf_token() }}"/>
+    @include('layouts.partials.browser_api_config')
     
     @inertiaHead
     
