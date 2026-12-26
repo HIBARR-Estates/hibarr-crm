@@ -323,6 +323,28 @@ class ZohoCalendarSkipTest extends TestCase
         $this->assertSame(DealFollowUp::ZOHO_CALENDAR_SYNC_PENDING, $followUp->zoho_calendar_sync_status);
     }
 
+    public function test_an_already_cleared_meeting_still_reads_as_no_zoho_calendar(): void
+    {
+        $followUp = $this->meeting([
+            'location' => 'office',
+            'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED,
+        ]);
+
+        $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
+        $syncService->shouldReceive('hasZohoCalendar')->once()->andReturnUsing(function () use ($followUp) {
+            // Another request (or the sync job) cleared it meanwhile.
+            DealFollowUp::query()->withoutGlobalScopes()->whereKey($followUp->id)->toBase()->update([
+                'zoho_calendar_sync_status' => null,
+            ]);
+
+            return false;
+        });
+
+        $data = $this->controllerAs(9)->status($followUp, $syncService)->getData(true)['data'];
+
+        $this->assertFalse($data['zohoCalendarConnected']);
+    }
+
     public function test_a_connected_zoho_calendar_is_cached_briefly_but_not_connected_is_not(): void
     {
         Http::fake([

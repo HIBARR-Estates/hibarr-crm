@@ -427,9 +427,12 @@ class DealFollowUp extends BaseModel
             'zoho_calendar_sync_error' => null,
         ];
         if ($query->toBase()->update($cleared) === 0) {
+            // MySQL counts changed rows, not matched ones: a row another
+            // request already cleared also answers 0. That is not a newer sync.
             $this->refresh();
 
-            return false;
+            return $this->zoho_calendar_job_id === null
+                && $this->zoho_calendar_sync_status === null;
         }
 
         $this->forceFill($cleared)->syncOriginalAttributes(array_keys($cleared));
