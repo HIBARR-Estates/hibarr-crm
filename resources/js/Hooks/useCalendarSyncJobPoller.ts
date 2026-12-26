@@ -82,6 +82,13 @@ export function useCalendarSyncJobPoller({
                 const payload = response.data;
                 onStatusRef.current?.(payload);
 
+                // No Zoho Calendar: nothing is syncing, so stop and show nothing.
+                if (payload.zohoCalendarConnected === false) {
+                    setStatus(null);
+                    setIsPolling(false);
+                    return;
+                }
+
                 const nextStatus = mapProxyStatusToUiStatus(payload);
 
                 if (nextStatus !== "pending") {

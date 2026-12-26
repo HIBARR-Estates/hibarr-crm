@@ -76,6 +76,8 @@ export default function useCalendarSync(
         followup.zoho_calendar_sync_error ?? null,
     );
     const [retrying, setRetrying] = useState(false);
+    // The host has no Zoho Calendar connected: no sync state is shown.
+    const [noZohoCalendar, setNoZohoCalendar] = useState(false);
     // The meeting currently shown — a retry that resolves after a switch
     // must not write its result onto the next meeting.
     const activeFollowUpIdRef = useRef(followup.id);
@@ -87,6 +89,7 @@ export default function useCalendarSync(
         setSyncStatus(followup.zoho_calendar_sync_status ?? null);
         setError(followup.zoho_calendar_sync_error ?? null);
         setRetrying(false);
+        setNoZohoCalendar(false);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- reseed per meeting, not per re-render
     }, [followup.id]);
 
@@ -98,6 +101,10 @@ export default function useCalendarSync(
         intervalMs: 5000,
         maxAttempts: 5,
         onStatus: (data) => {
+            if (data.zohoCalendarConnected === false) {
+                setNoZohoCalendar(true);
+                return;
+            }
             if (data.jobId !== undefined) setJobId(data.jobId);
             if (data.syncStatus) setSyncStatus(data.syncStatus);
             setError(data.error?.message ?? null);
@@ -113,6 +120,27 @@ export default function useCalendarSync(
         },
     });
 
+    // A stored failure is not polled. Ask once whether it is only because the
+    // host has no Zoho Calendar, in which case the row disappears.
+    const storedStatus = followup.zoho_calendar_sync_status ?? null;
+    useEffect(() => {
+        if (!enabled || storedStatus !== "failed") return;
+        const requestFollowUpId = followup.id;
+        service
+            .getJobStatus(requestFollowUpId)
+            .then((response) => {
+                if (
+                    activeFollowUpIdRef.current === requestFollowUpId &&
+                    response.data?.zohoCalendarConnected === false
+                ) {
+                    setNoZohoCalendar(true);
+                }
+            })
+            .catch(() => {
+                // Keep showing the stored failure.
+            });
+    }, [enabled, followup.id, storedStatus, service]);
+
     const retry = useCallback(async () => {
         const requestFollowUpId = followup.id;
         const isCurrent = () =>
@@ -122,6 +150,10 @@ export default function useCalendarSync(
         try {
             const result = await service.retry(requestFollowUpId);
             if (!isCurrent()) return;
+            if (result.data.zohoCalendarConnected === false) {
+                setNoZohoCalendar(true);
+                return;
+            }
             setJobId(result.data.jobId ?? null);
             setSyncStatus(
                 result.data.syncStatus ?? (result.ok ? "pending" : "failed"),
@@ -146,5 +178,12 @@ export default function useCalendarSync(
         }
     }, [followup.id, refresh, service]);
 
-    return { status, error, retry, retrying, hasMaxAttempts, refresh };
+    return {
+        status: noZohoCalendar ? null : status,
+        error,
+        retry,
+        retrying,
+        hasMaxAttempts,
+        refresh,
+    };
 }

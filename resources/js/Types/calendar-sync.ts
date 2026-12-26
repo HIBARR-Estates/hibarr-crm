@@ -12,6 +12,11 @@ export interface CalendarSyncStatusData {
     /** The meeting's current link: set by OL once it created a Zoom meeting. */
     meetingLink?: string | null;
     error: CalendarSyncError;
+    /**
+     * False when the host has no Zoho Calendar connected: there is no sync,
+     * so the meeting shows no sync state at all.
+     */
+    zohoCalendarConnected?: boolean;
 }
 
 export interface CalendarSyncRetryResult {

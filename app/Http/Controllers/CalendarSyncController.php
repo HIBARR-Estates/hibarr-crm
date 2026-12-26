@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helper\Reply;
 use App\Models\DealFollowUp;
 use App\Services\CalendarSyncService;
+use App\Support\MeetingAttendeeResolver;
 use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
@@ -56,6 +57,11 @@ class CalendarSyncController extends AccountBaseController
                 Reply::error('This meeting is cancelled, so it is not synced.', 'calendar_sync_cancelled', $this->syncData($followUp)),
                 422
             );
+        }
+
+        // Nothing to retry into: the host has no Zoho Calendar connected.
+        if ($this->hostHasNoZohoCalendar($followUp, $syncService)) {
+            return $this->noZohoCalendarResponse($followUp);
         }
 
         $jobId = $followUp->zoho_calendar_job_id;
@@ -137,6 +143,12 @@ class CalendarSyncController extends AccountBaseController
     public function status(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
     {
         $this->authorizeSyncAccess($followUp);
+
+        // The host has no Zoho Calendar: there is no sync to report, so the
+        // meeting shows no "sync failed" or "syncing" state at all.
+        if ($this->hostHasNoZohoCalendar($followUp, $syncService)) {
+            return $this->noZohoCalendarResponse($followUp);
+        }
 
         $jobId = $followUp->zoho_calendar_job_id;
         if (! $jobId) {
@@ -349,6 +361,38 @@ class CalendarSyncController extends AccountBaseController
     {
         return filter_var($url, FILTER_VALIDATE_URL) !== false
             && strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
+    }
+
+    /**
+     * A plain calendar meeting (not a Zoom meeting OL creates) that is not
+     * synced yet, whose host has no Zoho Calendar connected. False when OL
+     * could not say, so a real failure is never hidden.
+     */
+    private function hostHasNoZohoCalendar(DealFollowUp $followUp, CalendarSyncService $syncService): bool
+    {
+        if (CalendarSyncService::platformFor($followUp) === CalendarSyncService::PLATFORM_ZOOM
+            || $followUp->zoho_calendar_sync_status === DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED) {
+            return false;
+        }
+
+        $organizerId = MeetingAttendeeResolver::organizerUserId($followUp);
+
+        return $organizerId !== null && $syncService->hasZohoCalendar($organizerId) === false;
+    }
+
+    /** Clears a stale "pending" or "failed" state and tells the page to hide the row. */
+    private function noZohoCalendarResponse(DealFollowUp $followUp): JsonResponse
+    {
+        $followUp->updateQuietly([
+            'zoho_calendar_job_id' => null,
+            'zoho_calendar_sync_status' => null,
+            'zoho_calendar_sync_error' => null,
+        ]);
+
+        $data = $this->syncData($followUp);
+        $data['zohoCalendarConnected'] = false;
+
+        return response()->json(Reply::successWithData('Calendar sync status', ['data' => $data]));
     }
 
     private function statusResponse(DealFollowUp $followUp, ?array $error, ?string $syncStatus = null): JsonResponse
