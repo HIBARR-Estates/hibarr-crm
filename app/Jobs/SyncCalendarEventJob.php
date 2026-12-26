@@ -6,6 +6,7 @@ use App\Models\DealFollowUp;
 use App\Scopes\ActiveScope;
 use App\Scopes\CompanyScope;
 use App\Services\CalendarSyncService;
+use App\Support\MeetingAttendeeResolver;
 use App\Support\ZoomMeetingObligations;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -74,6 +75,24 @@ class SyncCalendarEventJob implements ShouldQueue
         }
 
         $platform = CalendarSyncService::platformFor($followUp);
+
+        // A plain calendar event goes only to the host's Zoho Calendar: when
+        // they have none connected there is nothing to sync, so no job and no
+        // "sync failed" on the meeting. Zoom meetings still go to OL, which
+        // creates the Zoom meeting and skips the calendar copy itself.
+        if ($platform !== CalendarSyncService::PLATFORM_ZOOM) {
+            $organizerId = MeetingAttendeeResolver::organizerUserId($followUp);
+            if ($organizerId && $syncService->hasZohoCalendar($organizerId) === false) {
+                Log::info('SyncCalendarEventJob: host has no Zoho Calendar, skipping calendar sync', [
+                    'follow_up_id' => $followUp->id,
+                    'organizer_user_id' => $organizerId,
+                ]);
+                // A newer sync saved meanwhile keeps its state.
+                $followUp->clearZohoCalendarSyncIfUnchanged();
+
+                return;
+            }
+        }
 
         // Before OL is asked: from here on a cancel or delete knows the Zoom
         // meeting may exist (see ZoomMeetingObligations).

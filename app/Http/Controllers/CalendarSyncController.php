@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helper\Reply;
 use App\Models\DealFollowUp;
 use App\Services\CalendarSyncService;
+use App\Support\MeetingAttendeeResolver;
 use App\Support\ZoomMeetingObligations;
 use App\Support\FeatureFlags;
 use Illuminate\Http\JsonResponse;
@@ -49,6 +50,12 @@ class CalendarSyncController extends AccountBaseController
     {
         $this->authorizeSyncAccess($followUp);
 
+        return $this->markZoomWithoutCalendar($this->retrySync($followUp, $syncService), $followUp, $syncService);
+    }
+
+    private function retrySync(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
+    {
+
         // A cancelled meeting is being cleaned up: a new sync job would create
         // what the cleanup removes (and race it for the stored ids).
         if ($followUp->status === 'cancelled') {
@@ -56,6 +63,11 @@ class CalendarSyncController extends AccountBaseController
                 Reply::error('This meeting is cancelled, so it is not synced.', 'calendar_sync_cancelled', $this->syncData($followUp)),
                 422
             );
+        }
+
+        // Nothing to retry into: the host has no Zoho Calendar connected.
+        if ($this->hostHasNoZohoCalendar($followUp, $syncService)) {
+            return $this->noZohoCalendarResponse($followUp);
         }
 
         $jobId = $followUp->zoho_calendar_job_id;
@@ -138,7 +150,21 @@ class CalendarSyncController extends AccountBaseController
     {
         $this->authorizeSyncAccess($followUp);
 
+        return $this->markZoomWithoutCalendar($this->syncStatus($followUp, $syncService), $followUp, $syncService);
+    }
+
+    private function syncStatus(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
+    {
         $jobId = $followUp->zoho_calendar_job_id;
+
+        // The host has no Zoho Calendar: there is no sync to report, so the
+        // meeting shows no "sync failed" or "syncing" state at all. Only
+        // without an OL job: a job's own result is what counts (and its id
+        // must not be lost while it may still run).
+        if (! $jobId && $this->hostHasNoZohoCalendar($followUp, $syncService)) {
+            return $this->noZohoCalendarResponse($followUp);
+        }
+
         if (! $jobId) {
             // No OL job: either the sync dispatched after the save hasn't run
             // yet (pending), or OL rejected it outright (failed + stored reason).
@@ -349,6 +375,76 @@ class CalendarSyncController extends AccountBaseController
     {
         return filter_var($url, FILTER_VALIDATE_URL) !== false
             && strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
+    }
+
+    /**
+     * A plain calendar meeting (not a Zoom meeting OL creates) that is not
+     * synced yet, whose host has no Zoho Calendar connected. False when OL
+     * could not say, so a real failure is never hidden.
+     */
+    private function hostHasNoZohoCalendar(DealFollowUp $followUp, CalendarSyncService $syncService): bool
+    {
+        if (self::hasZoomWork($followUp)
+            || $followUp->zoho_calendar_sync_status === DealFollowUp::ZOHO_CALENDAR_SYNC_SYNCED) {
+            return false;
+        }
+
+        $organizerId = MeetingAttendeeResolver::organizerUserId($followUp);
+
+        return $organizerId !== null && $syncService->hasZohoCalendar($organizerId) === false;
+    }
+
+    /**
+     * A Zoom meeting OL creates or created, whatever crm.zoom-meeting-sync
+     * says now (platformFor follows the flag): its job delivers the join
+     * link, so it is never treated as a plain calendar event here.
+     */
+    private static function hasZoomWork(DealFollowUp $followUp): bool
+    {
+        return $followUp->location === CalendarSyncService::PLATFORM_ZOOM
+            && (trim((string) $followUp->meeting_link) === ''
+                || $followUp->meeting_provider === CalendarSyncService::PLATFORM_ZOOM);
+    }
+
+    /**
+     * A Zoom meeting whose host has no Zoho Calendar: its OL job still runs
+     * (it creates the Zoom meeting and delivers the join link), but nothing
+     * goes to a calendar. The answer says so, and the page then shows no
+     * calendar sync, as for any other meeting without Zoho Calendar. The
+     * job's state is kept: a failed Zoom meeting is still shown, as such.
+     */
+    private function markZoomWithoutCalendar(JsonResponse $response, DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
+    {
+        $payload = $response->getData(true);
+        // A cancelled meeting is being cleaned up: OL is not asked anything.
+        if ($followUp->status === 'cancelled'
+            || ! self::hasZoomWork($followUp) || ! is_array($payload['data'] ?? null)
+            || array_key_exists('zohoCalendarConnected', $payload['data'])) {
+            return $response;
+        }
+
+        $organizerId = MeetingAttendeeResolver::organizerUserId($followUp);
+        if ($organizerId === null || $syncService->hasZohoCalendar($organizerId) !== false) {
+            return $response;
+        }
+
+        $payload['data']['zohoCalendarConnected'] = false;
+
+        return $response->setData($payload);
+    }
+
+    /** Clears a stale "pending" or "failed" state and tells the page to hide the row. */
+    private function noZohoCalendarResponse(DealFollowUp $followUp): JsonResponse
+    {
+        // A sync saved since the model was loaded is reported, not cleared.
+        if (! $followUp->clearZohoCalendarSyncIfUnchanged()) {
+            return $this->statusResponse($followUp, $this->storedError($followUp));
+        }
+
+        $data = $this->syncData($followUp);
+        $data['zohoCalendarConnected'] = false;
+
+        return response()->json(Reply::successWithData('Calendar sync status', ['data' => $data]));
     }
 
     private function statusResponse(DealFollowUp $followUp, ?array $error, ?string $syncStatus = null): JsonResponse

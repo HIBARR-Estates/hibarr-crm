@@ -20,6 +20,9 @@ class CalendarSyncService
     public const PLATFORM_ZOHO = 'zoho';
     public const PLATFORM_ZOOM = 'zoom';
 
+    /** The Integrations Hub slug of a user's Zoho Calendar connection. */
+    public const ZOHO_CALENDAR_SLUG = 'zoho-calendar';
+
     /** Gates creating CRM Zoom meetings through OL (HIB-2168). */
     public const ZOOM_MEETING_SYNC_FLAG = 'crm.zoom-meeting-sync';
 
@@ -323,6 +326,36 @@ class CalendarSyncService
         $data = $response->json('data');
 
         return is_array($data) && is_array($data['integrations'] ?? null) ? $data : null;
+    }
+
+    /**
+     * Whether the user has Zoho Calendar connected in the Integrations Hub.
+     * Null when OL could not say: callers then sync as before rather than
+     * silently dropping the event.
+     */
+    public function hasZohoCalendar(int $crmUserId): ?bool
+    {
+        // Only "connected" is cached, briefly: status polls then skip the OL
+        // call, while a host who just connected Zoho Calendar is never kept
+        // on a stale "not connected".
+        $cacheKey = "calendar-sync:zoho-calendar-connected:{$crmUserId}";
+        if (Cache::get($cacheKey) === true) {
+            return true;
+        }
+
+        $integrations = $this->userIntegrations($crmUserId);
+        if ($integrations === null) {
+            return null;
+        }
+
+        $zohoCalendar = collect($integrations['integrations'] ?? [])
+            ->firstWhere('slug', self::ZOHO_CALENDAR_SLUG);
+        $connected = ($zohoCalendar['connected'] ?? false) === true;
+        if ($connected) {
+            Cache::put($cacheKey, true, now()->addMinute());
+        }
+
+        return $connected;
     }
 
     public static function zoomAvailabilityCacheKey(int $crmUserId): string
