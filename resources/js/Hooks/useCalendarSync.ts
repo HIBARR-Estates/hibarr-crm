@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router } from "@inertiajs/react";
 import { CalendarSyncService } from "@/Services/CalendarSyncService";
 import { useCalendarSyncJobPoller } from "@/Hooks/useCalendarSyncJobPoller";
-import type { CalendarSyncUiStatus } from "@/Types/calendar-sync";
+import type {
+    CalendarSyncStatusData,
+    CalendarSyncUiStatus,
+} from "@/Types/calendar-sync";
 import type { DealFollowup } from "@/Types/api/deal-followup";
 
 export const CALENDAR_SYNC_FLAG = "integrations.zoho-calendar-sync";
@@ -110,6 +113,28 @@ export default function useCalendarSync(
 
     const zoomWork = isZoomWork(followup);
 
+    // One status answer, from a poll or the stored-failure check. Each answer
+    // sets the "no Zoho Calendar" flag afresh: the host may connect it while
+    // a Zoom job is still being polled.
+    const applyStatus = (data: CalendarSyncStatusData) => {
+        const noCalendar = data.zohoCalendarConnected === false;
+        setNoZohoCalendar(noCalendar);
+        // A Zoom meeting's job goes on: keep its state and link.
+        if (noCalendar && !zoomWork) return;
+        if (data.jobId !== undefined) setJobId(data.jobId);
+        if (data.syncStatus) setSyncStatus(data.syncStatus);
+        setError(data.error?.message ?? null);
+        // OL just created the Zoom meeting: reload so the page shows Join.
+        if (
+            data.syncStatus === "synced" &&
+            data.meetingLink &&
+            !followup.meeting_link
+        ) {
+            announceMeetingLink(followup.id, data.meetingLink);
+            reloadForMeetingLink(followup.id);
+        }
+    };
+
     const { status, hasMaxAttempts, refresh } = useCalendarSyncJobPoller({
         followUpId: followup.id,
         jobId,
@@ -118,29 +143,12 @@ export default function useCalendarSync(
         intervalMs: 5000,
         maxAttempts: 5,
         pollWithoutCalendar: zoomWork,
-        onStatus: (data) => {
-            if (data.zohoCalendarConnected === false) {
-                setNoZohoCalendar(true);
-                // A Zoom meeting's job goes on: keep its state and link.
-                if (!zoomWork) return;
-            }
-            if (data.jobId !== undefined) setJobId(data.jobId);
-            if (data.syncStatus) setSyncStatus(data.syncStatus);
-            setError(data.error?.message ?? null);
-            // OL just created the Zoom meeting: reload so the page shows Join.
-            if (
-                data.syncStatus === "synced" &&
-                data.meetingLink &&
-                !followup.meeting_link
-            ) {
-                announceMeetingLink(followup.id, data.meetingLink);
-                reloadForMeetingLink(followup.id);
-            }
-        },
+        onStatus: applyStatus,
     });
 
-    // A stored failure is not polled. Ask once whether it is only because the
-    // host has no Zoho Calendar, in which case the row disappears.
+    // A stored failure is not polled. Ask once: the row disappears when it is
+    // only because the host has no Zoho Calendar, and otherwise shows the
+    // job's current state.
     const storedStatus = followup.zoho_calendar_sync_status ?? null;
     useEffect(() => {
         if (!enabled || storedStatus !== "failed") return;
@@ -152,15 +160,17 @@ export default function useCalendarSync(
                 if (
                     activeFollowUpIdRef.current === requestFollowUpId &&
                     attemptRef.current === requestAttempt &&
-                    response.data?.zohoCalendarConnected === false
+                    response.data
                 ) {
-                    setNoZohoCalendar(true);
+                    applyStatus(response.data);
                 }
             })
             .catch(() => {
                 // Keep showing the stored failure.
             });
-    }, [enabled, followup.id, storedStatus, service]);
+        // applyStatus is rebuilt each render; zoomWork is what it depends on.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [enabled, followup.id, storedStatus, service, zoomWork]);
 
     const retry = useCallback(async () => {
         const requestFollowUpId = followup.id;
@@ -199,17 +209,16 @@ export default function useCalendarSync(
             // The switch already reset `retrying` for the new meeting.
             if (isCurrent()) setRetrying(false);
         }
-    }, [followup.id, refresh, service]);
+    }, [followup.id, refresh, service, zoomWork]);
 
-    // No Zoho Calendar: no calendar sync to show, whatever the meeting. Only
-    // a Zoom meeting that could not be created is still shown, as such.
+    // No Zoho Calendar: no calendar sync to show, whatever the meeting. A Zoom
+    // meeting is still shown, as such, when it could not be created or is
+    // still unfinished after the last poll (with Refresh to ask again).
     const zoomOnly = noZohoCalendar && zoomWork;
+    const zoomNeedsAction =
+        status === "failed" || (status === "pending" && hasMaxAttempts);
     return {
-        status: noZohoCalendar
-            ? zoomOnly && status === "failed"
-                ? status
-                : null
-            : status,
+        status: noZohoCalendar ? (zoomOnly && zoomNeedsAction ? status : null) : status,
         zoomOnly,
         error,
         retry,

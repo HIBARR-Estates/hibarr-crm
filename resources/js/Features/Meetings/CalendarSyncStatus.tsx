@@ -92,7 +92,13 @@ export default function CalendarSyncStatus({
     return wrap(
         <span className="inline-flex items-center gap-2 text-[12px] font-medium rounded-full px-2 py-1 bg-amber-50 text-amber-700 border border-amber-100">
             <Spin size="small" />
-            <span>{hasMaxAttempts ? "Sync pending" : "Syncing to calendar…"}</span>
+            <span>
+                {zoomOnly
+                    ? td("Still waiting for Zoom", { source: "en" })
+                    : hasMaxAttempts
+                      ? "Sync pending"
+                      : "Syncing to calendar…"}
+            </span>
             {hasMaxAttempts && (
                 <Button
                     type="link"

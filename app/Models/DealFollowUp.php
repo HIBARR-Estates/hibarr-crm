@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Scopes\ActiveScope;
 use App\Services\DealMeetingLeadLinker;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -429,7 +430,12 @@ class DealFollowUp extends BaseModel
         if ($query->toBase()->update($cleared) === 0) {
             // MySQL counts changed rows, not matched ones: a row another
             // request already cleared also answers 0. That is not a newer sync.
-            $this->refresh();
+            // Deleted meanwhile: there is nothing left to show or clear.
+            try {
+                $this->refresh();
+            } catch (ModelNotFoundException) {
+                return true;
+            }
 
             return $this->zoho_calendar_job_id === null
                 && $this->zoho_calendar_sync_status === null;

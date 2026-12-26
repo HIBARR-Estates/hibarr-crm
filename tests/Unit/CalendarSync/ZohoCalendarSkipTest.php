@@ -401,6 +401,17 @@ class ZohoCalendarSkipTest extends TestCase
         $this->assertFalse($data['zohoCalendarConnected']);
     }
 
+    public function test_a_meeting_deleted_meanwhile_does_not_fail_the_clear(): void
+    {
+        $followUp = $this->meeting([
+            'location' => 'office',
+            'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED,
+        ]);
+        DealFollowUp::query()->withoutGlobalScopes()->whereKey($followUp->id)->toBase()->delete();
+
+        $this->assertTrue($followUp->clearZohoCalendarSyncIfUnchanged());
+    }
+
     public function test_a_connected_zoho_calendar_is_cached_briefly_but_not_connected_is_not(): void
     {
         Http::fake([

@@ -105,7 +105,9 @@ export default function MeetingCalendarSyncRow({
                         className="mt-px block"
                         style={{ fontSize: 12, color: T.TEXT_MUTED }}
                     >
-                        {hasMaxAttempts
+                        {zoomOnly
+                            ? td("Still waiting for Zoom to create the meeting.", { source: "en" })
+                            : hasMaxAttempts
                             ? t("pages.meetings.ui.still_waiting_on_the_calendar_service")
                             : t("pages.meetings.ui.adding_this_meeting_to_the_calendar")}
                     </span>
