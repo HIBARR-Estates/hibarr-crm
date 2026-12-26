@@ -39,16 +39,18 @@ export default function CalendarSyncStatus({
         );
 
     // Hooks run unconditionally — the early return comes after them.
-    const { status, error, retry, retrying, hasMaxAttempts, refresh } =
+    const { status, error, retry, retrying, hasMaxAttempts, refresh, zoomOnly } =
         useCalendarSync(followup, show);
+    // No Zoho Calendar: only a Zoom meeting that failed is shown, under its own name.
+    const label = zoomOnly ? td("Zoom meeting", { source: "en" }) : rowLabel;
 
     if (!show || !status) return null;
 
     const wrap = (pill: ReactNode) =>
-        rowLabel ? (
+        label ? (
             <div className="flex items-center gap-3 px-4 py-3">
                 <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide w-24 shrink-0">
-                    {rowLabel}
+                    {label}
                 </span>
                 {pill}
             </div>

@@ -226,7 +226,7 @@ class ZohoCalendarSkipTest extends TestCase
         $this->assertSame('Zoho rejected the event', $data['error']['message']);
     }
 
-    public function test_status_of_a_zoom_meeting_does_not_check_zoho_calendar(): void
+    public function test_a_zoom_meeting_without_zoho_calendar_says_so_but_keeps_its_state(): void
     {
         $followUp = $this->meeting([
             'location' => 'zoom',
@@ -236,11 +236,67 @@ class ZohoCalendarSkipTest extends TestCase
         ]);
 
         $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
-        $syncService->shouldNotReceive('hasZohoCalendar');
+        $syncService->shouldReceive('hasZohoCalendar')->once()->with(9)->andReturn(false);
 
         $data = $this->controllerAs(9)->status($followUp, $syncService)->getData(true)['data'];
 
+        // The page hides calendar sync, as for any meeting without Zoho
+        // Calendar, yet still sees that the Zoom meeting failed.
+        $this->assertFalse($data['zohoCalendarConnected']);
         $this->assertSame('failed', $data['syncStatus']);
+        $this->assertSame('Zoom is not connected', $data['error']['message']);
+        $this->assertSame(DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED, $followUp->refresh()->zoho_calendar_sync_status);
+    }
+
+    public function test_a_zoom_meetings_job_is_still_asked_without_zoho_calendar(): void
+    {
+        $followUp = $this->meeting([
+            'location' => 'zoom',
+            'meeting_link' => '',
+            'zoho_calendar_job_id' => 'ol-zoom-job',
+        ]);
+
+        $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
+        $syncService->shouldReceive('hasZohoCalendar')->once()->andReturn(false);
+        $syncService->shouldReceive('getJobStatus')->once()->with('ol-zoom-job')->andReturn(null);
+
+        $data = $this->controllerAs(9)->status($followUp, $syncService)->getData(true)['data'];
+
+        $this->assertFalse($data['zohoCalendarConnected']);
+        $this->assertSame('ol-zoom-job', $followUp->refresh()->zoho_calendar_job_id);
+    }
+
+    public function test_a_cancelled_zoom_meeting_does_not_ask_ol_about_the_calendar(): void
+    {
+        $followUp = $this->meeting([
+            'location' => 'zoom',
+            'meeting_link' => '',
+            'status' => 'cancelled',
+            'zoho_calendar_job_id' => 'ol-zoom-job',
+        ]);
+
+        $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
+        $syncService->shouldNotReceive('hasZohoCalendar');
+
+        $response = $this->controllerAs(9)->retry($followUp, $syncService);
+
+        $this->assertSame(422, $response->getStatusCode());
+    }
+
+    public function test_a_zoom_meeting_with_zoho_calendar_shows_calendar_sync(): void
+    {
+        $followUp = $this->meeting([
+            'location' => 'zoom',
+            'meeting_link' => '',
+            'zoho_calendar_sync_status' => DealFollowUp::ZOHO_CALENDAR_SYNC_FAILED,
+        ]);
+
+        $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
+        $syncService->shouldReceive('hasZohoCalendar')->once()->andReturn(true);
+
+        $data = $this->controllerAs(9)->status($followUp, $syncService)->getData(true)['data'];
+
+        $this->assertArrayNotHasKey('zohoCalendarConnected', $data);
     }
 
     public function test_retry_does_not_enqueue_when_the_host_has_no_zoho_calendar(): void
@@ -290,7 +346,7 @@ class ZohoCalendarSkipTest extends TestCase
         ]);
 
         $syncService = Mockery::mock(CalendarSyncService::class)->makePartial();
-        $syncService->shouldNotReceive('hasZohoCalendar');
+        $syncService->shouldReceive('hasZohoCalendar')->andReturn(false);
 
         $this->controllerAs(9)->retry($followUp, $syncService);
 

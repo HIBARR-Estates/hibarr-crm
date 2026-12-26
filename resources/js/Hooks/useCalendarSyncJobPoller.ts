@@ -12,6 +12,11 @@ type PollerOptions = {
     intervalMs?: number;
     maxAttempts?: number;
     enabled?: boolean;
+    /**
+     * Keep polling after a "no Zoho Calendar" answer: a Zoom meeting's job
+     * still runs, and its join link is still on the way.
+     */
+    pollWithoutCalendar?: boolean;
     onStatus?: (data: CalendarSyncStatusData) => void;
 };
 
@@ -32,6 +37,7 @@ export function useCalendarSyncJobPoller({
     intervalMs = 5000,
     maxAttempts = 5,
     enabled = true,
+    pollWithoutCalendar = false,
     onStatus,
 }: PollerOptions) {
     const service = useMemo(() => new CalendarSyncService(), []);
@@ -83,7 +89,10 @@ export function useCalendarSyncJobPoller({
                 onStatusRef.current?.(payload);
 
                 // No Zoho Calendar: nothing is syncing, so stop and show nothing.
-                if (payload.zohoCalendarConnected === false) {
+                if (
+                    payload.zohoCalendarConnected === false &&
+                    !pollWithoutCalendar
+                ) {
                     setStatus(null);
                     setIsPolling(false);
                     return;
@@ -137,6 +146,7 @@ export function useCalendarSyncJobPoller({
         hasMaxAttempts,
         intervalMs,
         maxAttempts,
+        pollWithoutCalendar,
         service,
     ]);
 

@@ -41,7 +41,7 @@ export default function MeetingCalendarSyncRow({
             meeting.zoho_calendar_job_id || meeting.zoho_calendar_sync_status,
         );
 
-    const { status, error, retry, retrying, hasMaxAttempts, refresh } =
+    const { status, error, retry, retrying, hasMaxAttempts, refresh, zoomOnly } =
         useCalendarSync(meeting, visible);
 
     if (!visible || !status) return null;
@@ -73,7 +73,10 @@ export default function MeetingCalendarSyncRow({
                     className="flex flex-wrap items-center gap-2 font-semibold"
                     style={{ fontSize: 13.5, color: T.TEXT }}
                 >
-                    {t("pages.meetings.ui.zoho_calendar")}
+                    {/* No Zoho Calendar: only a Zoom meeting that failed is shown, under its own name. */}
+                    {zoomOnly
+                        ? td("Zoom meeting", { source: "en" })
+                        : t("pages.meetings.ui.zoho_calendar")}
                     <span
                         className={pill.className}
                         style={

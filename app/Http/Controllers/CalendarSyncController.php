@@ -50,6 +50,12 @@ class CalendarSyncController extends AccountBaseController
     {
         $this->authorizeSyncAccess($followUp);
 
+        return $this->markZoomWithoutCalendar($this->retrySync($followUp, $syncService), $followUp, $syncService);
+    }
+
+    private function retrySync(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
+    {
+
         // A cancelled meeting is being cleaned up: a new sync job would create
         // what the cleanup removes (and race it for the stored ids).
         if ($followUp->status === 'cancelled') {
@@ -144,6 +150,11 @@ class CalendarSyncController extends AccountBaseController
     {
         $this->authorizeSyncAccess($followUp);
 
+        return $this->markZoomWithoutCalendar($this->syncStatus($followUp, $syncService), $followUp, $syncService);
+    }
+
+    private function syncStatus(DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
+    {
         $jobId = $followUp->zoho_calendar_job_id;
 
         // The host has no Zoho Calendar: there is no sync to report, so the
@@ -393,6 +404,33 @@ class CalendarSyncController extends AccountBaseController
         return $followUp->location === CalendarSyncService::PLATFORM_ZOOM
             && (trim((string) $followUp->meeting_link) === ''
                 || $followUp->meeting_provider === CalendarSyncService::PLATFORM_ZOOM);
+    }
+
+    /**
+     * A Zoom meeting whose host has no Zoho Calendar: its OL job still runs
+     * (it creates the Zoom meeting and delivers the join link), but nothing
+     * goes to a calendar. The answer says so, and the page then shows no
+     * calendar sync, as for any other meeting without Zoho Calendar. The
+     * job's state is kept: a failed Zoom meeting is still shown, as such.
+     */
+    private function markZoomWithoutCalendar(JsonResponse $response, DealFollowUp $followUp, CalendarSyncService $syncService): JsonResponse
+    {
+        $payload = $response->getData(true);
+        // A cancelled meeting is being cleaned up: OL is not asked anything.
+        if ($followUp->status === 'cancelled'
+            || ! self::hasZoomWork($followUp) || ! is_array($payload['data'] ?? null)
+            || array_key_exists('zohoCalendarConnected', $payload['data'])) {
+            return $response;
+        }
+
+        $organizerId = MeetingAttendeeResolver::organizerUserId($followUp);
+        if ($organizerId === null || $syncService->hasZohoCalendar($organizerId) !== false) {
+            return $response;
+        }
+
+        $payload['data']['zohoCalendarConnected'] = false;
+
+        return $response->setData($payload);
     }
 
     /** Clears a stale "pending" or "failed" state and tells the page to hide the row. */

@@ -284,6 +284,8 @@ class ZoomOlContractTest extends TestCase
                     17,
                 )
                 ->andReturn('ol-retry-job-1');
+            // The answer says whether calendar sync is shown for the host (9).
+            $syncService->shouldReceive('hasZohoCalendar')->with(9)->andReturn(true);
 
             $controller = new class extends CalendarSyncController
             {
