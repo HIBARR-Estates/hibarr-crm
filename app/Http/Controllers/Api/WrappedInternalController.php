@@ -4,22 +4,43 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Wrapped\CompanyWrappedTotalsService;
+use App\Services\Wrapped\TeamWrappedTotalsService;
 use App\Support\FeatureFlags;
 use App\Support\RequestCompany;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Yearly totals for the end-of-year Wrapped story, read by the back office.
- * Counts and country names only: no person, client, price or note leaves here.
+ * Yearly totals for the end-of-year Wrapped stories, read by the back office.
+ * Counts, country names and record ids only: no name, contact detail, price or
+ * note leaves here.
  */
 class WrappedInternalController extends Controller
 {
     private const FIRST_YEAR = 2024;
 
-    public function __construct(private CompanyWrappedTotalsService $totals) {}
+    public function __construct(private CompanyWrappedTotalsService $totals, private TeamWrappedTotalsService $teamTotals) {}
 
     public function company(Request $request, string $year): JsonResponse
+    {
+        return $this->respond($request, $year, $this->totals->forYear(...));
+    }
+
+    /** Each CRM user's own counts, by user id. */
+    public function people(Request $request, string $year): JsonResponse
+    {
+        return $this->respond($request, $year, $this->teamTotals->people(...));
+    }
+
+    /** The year's new leads with what is known of where they came from. */
+    public function leadOrigins(Request $request, string $year): JsonResponse
+    {
+        return $this->respond($request, $year, $this->teamTotals->leadOrigins(...));
+    }
+
+    /** @param  Closure(int, int, string): array<string, mixed>  $totals */
+    private function respond(Request $request, string $year, Closure $totals): JsonResponse
     {
         // The route group also lets a signed-in browser through. This endpoint
         // is for the back office's token only, so the token's company is required.
@@ -42,7 +63,7 @@ class WrappedInternalController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => $this->totals->forYear($companyId, (int) $year, $through),
+            'data' => $totals($companyId, (int) $year, $through),
         ]);
     }
 

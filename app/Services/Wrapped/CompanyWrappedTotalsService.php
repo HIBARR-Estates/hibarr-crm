@@ -42,14 +42,12 @@ class CompanyWrappedTotalsService
         'northern cyprus' => 'CY',
     ];
 
-    public function __construct(private CallKey $callKey) {}
+    public function __construct(protected CallKey $callKey) {}
 
     /** @return array<string, mixed> */
     public function forYear(int $companyId, int $year, string $through): array
     {
-        $timezone = $this->timezone($companyId);
-        $from = CarbonImmutable::create($year, 1, 1, 0, 0, 0, $timezone)->utc();
-        $to = CarbonImmutable::parse($through, $timezone)->startOfDay()->addDay()->utc();
+        [$timezone, $from, $to] = $this->period($companyId, $year, $through);
 
         return [
             'year' => $year,
@@ -65,7 +63,19 @@ class CompanyWrappedTotalsService
         ];
     }
 
-    private function timezone(int $companyId): string
+    /** @return array{0: string, 1: CarbonImmutable, 2: CarbonImmutable} time zone, first moment, first moment after the last day */
+    protected function period(int $companyId, int $year, string $through): array
+    {
+        $timezone = $this->timezone($companyId);
+
+        return [
+            $timezone,
+            CarbonImmutable::create($year, 1, 1, 0, 0, 0, $timezone)->utc(),
+            CarbonImmutable::parse($through, $timezone)->startOfDay()->addDay()->utc(),
+        ];
+    }
+
+    protected function timezone(int $companyId): string
     {
         $timezone = (string) DB::table('companies')->where('id', $companyId)->value('timezone');
 
@@ -126,7 +136,7 @@ class CompanyWrappedTotalsService
     }
 
     /** @return array{0: array<string, string>, 1: array<string, string>} lower-case spelling => ISO code, ISO code => name */
-    private function countryLookup(): array
+    protected function countryLookup(): array
     {
         $isoByName = self::COUNTRY_ALIASES;
         $names = [];
@@ -154,32 +164,56 @@ class CompanyWrappedTotalsService
      */
     private function deals(int $companyId, CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $won = fn (): Builder => DB::table('deals')
+        $won = fn (): Builder => $this->wonDeals($companyId, $from, $to);
+
+        return [
+            'won' => $won()->count(),
+            'estimated' => $won()->whereNull('deals.won_at')->count(),
+            'homes' => DB::query()->fromSub($this->homesOn($won()), 'homes')->count(),
+        ];
+    }
+
+    protected function wonDeals(int $companyId, CarbonImmutable $from, CarbonImmutable $to): Builder
+    {
+        return DB::table('deals')
             ->where('deals.company_id', $companyId)
             ->where('deals.outcome_status', 'won')
             ->whereRaw('COALESCE(deals.won_at, deals.updated_at) >= ?', [$from->toDateTimeString()])
             ->whereRaw('COALESCE(deals.won_at, deals.updated_at) < ?', [$to->toDateTimeString()]);
+    }
 
-        // One home per deal and product; package-only deals have none.
-        $homes = $won()
+    /** One home per deal and product; package-only deals have none. */
+    protected function homesOn(Builder $wonDeals): Builder
+    {
+        return $wonDeals
             ->join('lead_products', 'lead_products.deal_id', '=', 'deals.id')
             ->whereExists(fn (Builder $q) => $q->selectRaw('1')
                 ->from('properties')
                 ->whereColumn('properties.product_id', 'lead_products.product_id'))
             ->distinct()
             ->select('lead_products.deal_id', 'lead_products.product_id');
-
-        return [
-            'won' => $won()->count(),
-            'estimated' => $won()->whereNull('deals.won_at')->count(),
-            'homes' => DB::query()->fromSub($homes, 'homes')->count(),
-        ];
     }
 
     /** @return array{held: int, minutes: int, byWeekday: list<int>} */
     private function meetings(int $companyId, CarbonImmutable $from, CarbonImmutable $to, string $timezone): array
     {
-        $rows = DashboardMetricsService::heldMeetings()
+        $rows = $this->heldMeetings($companyId, $from, $to)
+            ->selectRaw('SUBSTR(lead_follow_up.next_follow_up_date, 1, 13) as hour')
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('SUM(COALESCE(lead_follow_up.duration, '.DealFollowUp::DEFAULT_DURATION_MINUTES.')) as minutes')
+            ->groupBy('hour')
+            ->get();
+
+        return [
+            'held' => (int) $rows->sum('total'),
+            'minutes' => (int) $rows->sum('minutes'),
+            'byWeekday' => $this->weekdays($rows, $timezone),
+        ];
+    }
+
+    protected function heldMeetings(int $companyId, CarbonImmutable $from, CarbonImmutable $to): Builder
+    {
+        return DashboardMetricsService::heldMeetings()
             // The table has no company column: it belongs to its deal's or lead's company.
             ->where(fn ($q) => $q
                 ->whereExists(fn (Builder $deal) => $deal->selectRaw('1')->from('deals')
@@ -192,18 +226,7 @@ class CompanyWrappedTotalsService
                         ->where('leads.company_id', $companyId))))
             ->where('lead_follow_up.next_follow_up_date', '>=', $from->toDateTimeString())
             ->where('lead_follow_up.next_follow_up_date', '<', $to->toDateTimeString())
-            ->toBase()
-            ->selectRaw('SUBSTR(lead_follow_up.next_follow_up_date, 1, 13) as hour')
-            ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(COALESCE(lead_follow_up.duration, '.DealFollowUp::DEFAULT_DURATION_MINUTES.')) as minutes')
-            ->groupBy('hour')
-            ->get();
-
-        return [
-            'held' => (int) $rows->sum('total'),
-            'minutes' => (int) $rows->sum('minutes'),
-            'byWeekday' => $this->weekdays($rows, $timezone),
-        ];
+            ->toBase();
     }
 
     /**
@@ -229,13 +252,7 @@ class CompanyWrappedTotalsService
             ];
         }
 
-        $inYear = fn (string $table): Builder => DB::table($table)
-            ->where('company_id', $companyId)
-            ->where('event_type_id', $endedId)
-            ->where('occurred_at', '>=', $from->toDateTimeString())
-            ->where('occurred_at', '<', $to->toDateTimeString());
-
-        $perCall = $inYear('crm_events')->whereNotNull('call_key');
+        $perCall = $this->endedCalls('crm_events', $companyId, $endedId, $from, $to)->whereNotNull('call_key');
         $duration = $perCall->getGrammar()->wrap('metadata->duration');
         $int = DB::connection()->getDriverName() === 'sqlite' ? 'INTEGER' : 'SIGNED';
         $perCall
@@ -253,10 +270,19 @@ class CompanyWrappedTotalsService
         return [
             'answered' => (int) $rows->sum('total'),
             'minutes' => intdiv((int) $rows->sum('seconds'), 60),
-            'complete' => ! $inYear('crm_events_archive')->exists(),
+            'complete' => ! $this->endedCalls('crm_events_archive', $companyId, $endedId, $from, $to)->exists(),
             'firstRecordedAt' => $first !== null ? CarbonImmutable::parse($first, 'UTC')->toIso8601String() : null,
             'byWeekday' => $this->weekdays($rows, $timezone),
         ];
+    }
+
+    protected function endedCalls(string $table, int $companyId, int $endedId, CarbonImmutable $from, CarbonImmutable $to): Builder
+    {
+        return DB::table($table)
+            ->where('company_id', $companyId)
+            ->where('event_type_id', $endedId)
+            ->where('occurred_at', '>=', $from->toDateTimeString())
+            ->where('occurred_at', '<', $to->toDateTimeString());
     }
 
     /**

@@ -147,6 +147,8 @@ return [
                 'api.internal.commissions.levels.index' => 'List commission levels',
                 'api.internal.agents.level.update' => 'Update agent level',
                 'api.internal.wrapped.company.show' => 'Read the company\'s yearly Wrapped totals',
+                'api.internal.wrapped.people.show' => 'Read each user\'s own yearly Wrapped counts',
+                'api.internal.wrapped.lead-origins.show' => 'Read where the year\'s leads came from, for Wrapped',
             ],
         ],
     ],
