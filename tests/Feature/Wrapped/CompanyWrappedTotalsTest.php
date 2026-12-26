@@ -321,7 +321,8 @@ class CompanyWrappedTotalsTest extends TestCase
         $deleted = $this->lead('Germany', ['deleted_at' => '2026-06-01 00:00:00']);
         $foreign = $this->lead('Germany', ['company_id' => self::OTHER_COMPANY]);
         $this->lead('Germany'); // never spoke to us
-        foreach ([[$earlier, '2025-05-02 10:00:00'], [$undated, null]] as [$lead, $wonAt]) {
+        $quiet = $this->lead('Germany');
+        foreach ([[$earlier, '2025-05-02 10:00:00'], [$undated, null], [$quiet, '2024-05-02 10:00:00']] as [$lead, $wonAt]) {
             $deal = $this->deal(['lead_id' => $lead, 'won_at' => $wonAt]);
             DB::table('lead_products')->insert(['deal_id' => $deal, 'product_id' => 100]);
         }
@@ -331,9 +332,21 @@ class CompanyWrappedTotalsTest extends TestCase
 
         $clients = $this->totals('2026', '', 'clients')->assertOk()->json('data.clients');
 
-        $this->assertSame([$earlier, $undated], array_column($clients, 'leadId'));
-        $this->assertSame([true, true], array_column($clients, 'boughtOtherwise'));
-        $this->assertSame([0, 0], array_column($clients, 'homes'));
+        $this->assertSame([$earlier, $undated, $quiet], array_column($clients, 'leadId'));
+        $this->assertSame([true, true, true], array_column($clients, 'boughtOtherwise'));
+        $this->assertSame([0, 0, 0], array_column($clients, 'homes'));
+    }
+
+    public function test_the_first_call_is_unknown_once_older_calls_were_archived(): void
+    {
+        $lead = $this->lead('Germany');
+        $this->answeredCall('a', '2026-02-11 08:00:00', 600, extra: ['model_type' => 'lead', 'model_id' => $lead]);
+        DB::table('crm_events_archive')->insert(['company_id' => self::COMPANY, 'event_type_id' => self::CALL_ENDED, 'occurred_at' => '2025-03-01 08:00:00']);
+
+        $this->totals('2026', '', 'clients')->assertOk()
+            ->assertJsonPath('data.callsComplete', true)
+            ->assertJsonPath('data.clients.0.calls', 1)
+            ->assertJsonPath('data.clients.0.firstCalledOn', null);
     }
 
     public function test_the_other_endpoints_have_the_same_guards(): void

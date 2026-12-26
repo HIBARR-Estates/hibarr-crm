@@ -19,7 +19,8 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
     private const THE_BEGINNING = '2000-01-01 00:00:00';
 
     /**
-     * Clients who bought, met us or spoke to us in the period.
+     * Clients who met us or spoke to us in the period, and everyone who ever
+     * bought: the back office must know them even when only a webinar brings them up.
      *
      * @return array{year: int, timezone: string, through: string, callsComplete: bool, clients: list<array<string, mixed>>}
      */
@@ -32,7 +33,7 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
         $calls = $this->callsByLead($companyId, $from, $to);
         $purchases = $this->purchasesByLead($companyId, $from, $to);
 
-        $leadIds = collect([$meetings, $calls['rows'], $purchases['now']])->flatMap(fn (Collection $rows) => $rows->keys())->unique()->sort()->values();
+        $leadIds = collect([$meetings, $calls['rows'], $purchases['now'], $purchases['otherwise']])->flatMap(fn (Collection $rows) => $rows->keys())->unique()->sort()->values();
         // Merged and deleted clients are out.
         $leadIds = $leadIds->chunk(1000)->flatMap(fn (Collection $ids) => DB::table('leads')
             ->where('company_id', $companyId)
@@ -43,7 +44,9 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
 
         $beginning = CarbonImmutable::parse(self::THE_BEGINNING, 'UTC');
         $firstMeetings = $this->meetingsByLead($companyId, $beginning, $to);
-        $firstCalls = $this->callsByLead($companyId, $beginning, $to)['rows'];
+        $everyCall = $this->callsByLead($companyId, $beginning, $to);
+        // Once older calls are archived, the first one on record may not be the first.
+        $firstCalls = $everyCall['complete'] ? $everyCall['rows'] : collect();
         $trips = $this->tripsByLead($from, $to, $timezone);
 
         return [
