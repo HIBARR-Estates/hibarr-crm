@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * Runs behind an API token, where no user is signed in and CompanyScope does
  * nothing, so every query here names the company itself.
  *
- * The year and the weekdays follow the company's own time zone.
+ * The year and the weekdays follow the company's own time zone. The reader
+ * names the last day to count, because a story can close before the year does.
  */
 class CompanyWrappedTotalsService
 {
@@ -44,17 +45,18 @@ class CompanyWrappedTotalsService
     public function __construct(private CallKey $callKey) {}
 
     /** @return array<string, mixed> */
-    public function forYear(int $companyId, int $year): array
+    public function forYear(int $companyId, int $year, string $through): array
     {
         $timezone = $this->timezone($companyId);
         $from = CarbonImmutable::create($year, 1, 1, 0, 0, 0, $timezone)->utc();
-        $to = CarbonImmutable::create($year + 1, 1, 1, 0, 0, 0, $timezone)->utc();
+        $to = CarbonImmutable::parse($through, $timezone)->startOfDay()->addDay()->utc();
 
         return [
             'year' => $year,
             'timezone' => $timezone,
-            // False while the year is still running: the numbers will move.
-            'yearClosed' => now()->greaterThanOrEqualTo($to),
+            'through' => $through,
+            // False until the last day is over: the numbers will move.
+            'periodClosed' => now()->greaterThanOrEqualTo($to),
             'generatedAt' => now()->toIso8601String(),
             'countries' => $this->countries($companyId, $from, $to),
             'deals' => $this->deals($companyId, $from, $to),

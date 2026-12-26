@@ -33,9 +33,24 @@ class WrappedInternalController extends Controller
             return response()->json(['status' => 'error', 'message' => 'The year is not available.'], 422);
         }
 
+        // The last day to count, that day included. Left out: the whole year.
+        $through = $request->query('through', "{$year}-12-31");
+
+        if (! $this->isDayIn($year, $through)) {
+            return response()->json(['status' => 'error', 'message' => 'The last day must be a date in that year.'], 422);
+        }
+
         return response()->json([
             'status' => 'success',
-            'data' => $this->totals->forYear($companyId, (int) $year),
+            'data' => $this->totals->forYear($companyId, (int) $year, $through),
         ]);
+    }
+
+    private function isDayIn(string $year, mixed $day): bool
+    {
+        return is_string($day)
+            && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $day, $part) === 1
+            && $part[1] === $year
+            && checkdate((int) $part[2], (int) $part[3], (int) $year);
     }
 }

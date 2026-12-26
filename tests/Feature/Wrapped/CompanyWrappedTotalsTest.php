@@ -94,7 +94,7 @@ class CompanyWrappedTotalsTest extends TestCase
     {
         $this->totals()
             ->assertOk()
-            ->assertJsonPath('data.yearClosed', true)
+            ->assertJsonPath('data.periodClosed', true)
             ->assertJsonPath('data.countries.total', 0)
             ->assertJsonPath('data.deals.won', 0)
             ->assertJsonPath('data.meetings.held', 0)
@@ -106,7 +106,7 @@ class CompanyWrappedTotalsTest extends TestCase
     {
         Carbon::setTestNow('2026-12-26 09:00:00');
 
-        $this->totals()->assertJsonPath('data.yearClosed', false);
+        $this->totals()->assertJsonPath('data.periodClosed', false);
     }
 
     public function test_countries_are_matched_across_spellings(): void
@@ -137,6 +137,29 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->lead('Germany', ['created_at' => '2026-12-31 22:00:00']);
 
         $this->totals()->assertJsonPath('data.countries.leadsWithCountry', 2);
+    }
+
+    public function test_it_counts_through_the_day_it_is_asked_for(): void
+    {
+        // 26 December ends at 22:00 UTC in Nicosia.
+        $this->lead('Germany', ['created_at' => '2026-12-26 21:59:59']);
+        $this->lead('Germany', ['created_at' => '2026-12-26 22:00:00']);
+        Carbon::setTestNow('2026-12-26 21:59:59');
+
+        $this->totals('2026', '?through=2026-12-26')
+            ->assertJsonPath('data.through', '2026-12-26')
+            ->assertJsonPath('data.periodClosed', false)
+            ->assertJsonPath('data.countries.leadsWithCountry', 1);
+
+        Carbon::setTestNow('2026-12-26 22:00:00');
+        $this->totals('2026', '?through=2026-12-26')->assertJsonPath('data.periodClosed', true);
+    }
+
+    public function test_the_last_day_must_be_a_real_day_of_that_year(): void
+    {
+        foreach (['2025-12-26', '2026-02-30', '26.12.2026', 'today'] as $through) {
+            $this->totals('2026', "?through={$through}")->assertUnprocessable();
+        }
     }
 
     public function test_won_deals_and_their_homes(): void
@@ -197,9 +220,9 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->totals()->assertJsonPath('data.calls.complete', false);
     }
 
-    private function totals(string $year = '2026')
+    private function totals(string $year = '2026', string $query = '')
     {
-        return $this->getJson("/api/v1/internal/wrapped/{$year}/company", [
+        return $this->getJson("/api/v1/internal/wrapped/{$year}/company{$query}", [
             'X-API-TOKEN' => 'test-token',
             'X-COMPANY-ID' => (string) self::COMPANY,
         ]);
