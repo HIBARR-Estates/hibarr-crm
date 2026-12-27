@@ -64,7 +64,8 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
                 'firstCalledOn' => $day($firstCalls->get($id)->first_at ?? null),
                 'homes' => (int) ($purchases['now']->get($id)->homes ?? 0),
                 'boughtOn' => $day($purchases['now']->get($id)->bought_at ?? null),
-                // Bought at a time this story cannot tell: an earlier year, or a sale without a date.
+                // Bought at a time this story cannot tell: an earlier year, a sale without a date, or after the
+                // last day counted. That last one must not get the story of someone who has yet to buy.
                 'boughtOtherwise' => $purchases['otherwise']->has($id),
                 'trip' => $trips->get($id),
             ])->values()->all(),

@@ -356,6 +356,19 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->assertSame([0, 0, 0], array_column($clients, 'homes'));
     }
 
+    public function test_a_client_who_bought_after_the_last_day_is_still_a_buyer(): void
+    {
+        DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
+        $lead = $this->lead('Germany');
+        $deal = $this->deal(['lead_id' => $lead, 'won_at' => '2026-12-27 10:00:00']);
+        DB::table('lead_products')->insert(['deal_id' => $deal, 'product_id' => 100]);
+
+        $this->totals('2026', '?through=2026-12-26', 'clients')->assertOk()
+            ->assertJsonPath('data.clients.0.homes', 0)
+            ->assertJsonPath('data.clients.0.boughtOn', null)
+            ->assertJsonPath('data.clients.0.boughtOtherwise', true);
+    }
+
     public function test_the_first_call_is_unknown_once_older_calls_were_archived(): void
     {
         $lead = $this->lead('Germany');
