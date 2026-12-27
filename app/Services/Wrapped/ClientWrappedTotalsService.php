@@ -47,7 +47,7 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
         $everyCall = $this->callsByLead($companyId, $beginning, $to);
         // Once older calls are archived, the first one on record may not be the first.
         $firstCalls = $everyCall['complete'] ? $everyCall['rows'] : collect();
-        $trips = $this->tripsByLead($from, $to, $timezone);
+        $trips = $this->tripsByLead($companyId, $from, $to, $timezone);
 
         return [
             'year' => $year,
@@ -148,9 +148,13 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
      *
      * @return Collection<int, array{arrivedOn: string, leftOn: string|null}>
      */
-    private function tripsByLead(CarbonImmutable $from, CarbonImmutable $to, string $timezone): Collection
+    private function tripsByLead(int $companyId, CarbonImmutable $from, CarbonImmutable $to, string $timezone): Collection
     {
         return DB::table('lead_flight_itineraries')
+            ->whereExists(fn (Builder $q) => $q->selectRaw('1')
+                ->from('leads')
+                ->whereColumn('leads.id', 'lead_flight_itineraries.lead_id')
+                ->where('leads.company_id', $companyId))
             ->whereNotNull('flight_date')
             ->where('flight_date', '>=', $from->setTimezone($timezone)->toDateTimeString())
             ->where('flight_date', '<', $to->setTimezone($timezone)->toDateTimeString())
