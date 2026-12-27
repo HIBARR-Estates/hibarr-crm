@@ -121,10 +121,9 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         }
 
         $perCall = $this->endedCalls('crm_events', $companyId, (int) $endedId, $from, $to)
-            ->whereNotNull('call_key')
             ->whereNotNull('user_id')
-            ->selectRaw('user_id, call_key, MIN(occurred_at) as ended_at')
-            ->groupBy('user_id', 'call_key');
+            ->selectRaw('user_id, '.self::ONE_CALL.', MIN(occurred_at) as ended_at')
+            ->groupBy('user_id', 'call_key', 'unkeyed_id');
 
         return [
             'rows' => DB::query()

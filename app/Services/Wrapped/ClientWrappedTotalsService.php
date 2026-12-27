@@ -100,14 +100,13 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
         }
 
         $perCall = $this->endedCalls('crm_events', $companyId, (int) $endedId, $from, $to)
-            ->whereNotNull('call_key')
             ->leftJoin('deals', fn ($join) => $join->on('deals.id', '=', 'crm_events.model_id')->whereIn('crm_events.model_type', ['App\Models\Deal', 'deal']))
             ->where(fn (Builder $q) => $q->whereNotNull('deals.lead_id')->orWhereIn('crm_events.model_type', ['App\Models\Lead', 'lead']));
         $duration = $perCall->getGrammar()->wrap('crm_events.metadata->duration');
         $int = DB::connection()->getDriverName() === 'sqlite' ? 'INTEGER' : 'SIGNED';
         $perCall
-            ->selectRaw("COALESCE(deals.lead_id, crm_events.model_id) as client_id, call_key, MIN(occurred_at) as started_at, MAX(CAST({$duration} AS {$int})) as seconds")
-            ->groupBy('client_id', 'call_key');
+            ->selectRaw('COALESCE(deals.lead_id, crm_events.model_id) as client_id, '.self::ONE_CALL.", MIN(occurred_at) as started_at, MAX(CAST({$duration} AS {$int})) as seconds")
+            ->groupBy('client_id', 'call_key', 'unkeyed_id');
 
         return [
             'rows' => DB::query()

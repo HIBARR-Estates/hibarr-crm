@@ -209,6 +209,25 @@ class CompanyWrappedTotalsTest extends TestCase
             ->assertJsonPath('data.calls.byWeekday', [0, 0, 2, 0, 0, 0, 0]);
     }
 
+    public function test_calls_whose_key_was_never_saved_count_one_by_one(): void
+    {
+        $lead = $this->lead('Germany');
+        $of = ['model_type' => 'lead', 'model_id' => $lead];
+        $this->answeredCall('a', '2026-09-09 08:00:00', 60, user: 30, extra: $of);
+        $this->answeredCall('a', '2026-09-09 08:00:01', 60, user: 30, extra: $of);
+        $this->answeredCall(null, '2026-09-10 08:00:00', 120, user: 30, extra: $of);
+        $this->answeredCall(null, '2026-09-10 09:00:00', 180, user: 30, extra: $of);
+
+        $this->totals()
+            ->assertJsonPath('data.calls.answered', 3)
+            ->assertJsonPath('data.calls.minutes', 6)
+            ->assertJsonPath('data.calls.complete', true);
+        $this->totals('2026', '', 'people')->assertJsonPath('data.people.0.callsByMonth.8', 3);
+        $this->totals('2026', '', 'clients')
+            ->assertJsonPath('data.clients.0.calls', 3)
+            ->assertJsonPath('data.clients.0.callMinutes', 6);
+    }
+
     public function test_calls_are_incomplete_once_some_of_the_year_was_archived(): void
     {
         DB::table('crm_events_archive')->insert([
@@ -394,7 +413,7 @@ class CompanyWrappedTotalsTest extends TestCase
         DB::table('lead_follow_up')->insert($extra + ['duration' => null]);
     }
 
-    private function answeredCall(string $key, string $at, int $seconds, int $company = self::COMPANY, ?int $user = null, array $extra = []): void
+    private function answeredCall(?string $key, string $at, int $seconds, int $company = self::COMPANY, ?int $user = null, array $extra = []): void
     {
         DB::table('crm_events')->insert($extra + [
             'company_id' => $company,

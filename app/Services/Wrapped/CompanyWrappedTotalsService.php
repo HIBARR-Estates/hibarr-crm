@@ -23,6 +23,13 @@ class CompanyWrappedTotalsService
 {
     private const TOP_COUNTRIES = 5;
 
+    /**
+     * What makes one call, to group by as `call_key` and `unkeyed_id`. An event
+     * whose key could not be saved (see CallKey::assignFor) counts as a call of
+     * its own, so one failed write cannot lose it.
+     */
+    protected const ONE_CALL = 'call_key, CASE WHEN call_key IS NULL THEN crm_events.id END as unkeyed_id';
+
     /** Spellings found in free-text country fields that the countries table does not hold. */
     private const COUNTRY_ALIASES = [
         'deutschland' => 'DE',
@@ -252,12 +259,12 @@ class CompanyWrappedTotalsService
             ];
         }
 
-        $perCall = $this->endedCalls('crm_events', $companyId, $endedId, $from, $to)->whereNotNull('call_key');
+        $perCall = $this->endedCalls('crm_events', $companyId, $endedId, $from, $to);
         $duration = $perCall->getGrammar()->wrap('metadata->duration');
         $int = DB::connection()->getDriverName() === 'sqlite' ? 'INTEGER' : 'SIGNED';
         $perCall
-            ->selectRaw("call_key, MIN(occurred_at) as ended_at, MAX(CAST({$duration} AS {$int})) as seconds")
-            ->groupBy('call_key');
+            ->selectRaw(self::ONE_CALL.", MIN(occurred_at) as ended_at, MAX(CAST({$duration} AS {$int})) as seconds")
+            ->groupBy('call_key', 'unkeyed_id');
 
         $rows = DB::query()
             ->fromSub($perCall, 'calls')
