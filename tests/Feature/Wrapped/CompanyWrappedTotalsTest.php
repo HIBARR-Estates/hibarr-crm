@@ -369,6 +369,17 @@ class CompanyWrappedTotalsTest extends TestCase
             ->assertJsonPath('data.clients.0.boughtOtherwise', true);
     }
 
+    public function test_a_client_known_only_by_their_trip_is_listed(): void
+    {
+        $lead = $this->lead('Germany');
+        DB::table('lead_flight_itineraries')->insert(['lead_id' => $lead, 'direction' => 'arrival', 'status' => 'arrived', 'flight_date' => '2026-04-14 12:00:00']);
+
+        $this->totals('2026', '?through=2026-12-26', 'clients')->assertOk()
+            ->assertJsonCount(1, 'data.clients')
+            ->assertJsonPath('data.clients.0.leadId', $lead)
+            ->assertJsonPath('data.clients.0.trip', ['arrivedOn' => '2026-04-14', 'leftOn' => null]);
+    }
+
     public function test_the_first_call_is_unknown_once_older_calls_were_archived(): void
     {
         $lead = $this->lead('Germany');
