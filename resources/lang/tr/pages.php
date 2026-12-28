@@ -4470,6 +4470,12 @@ return [
     ],
 
     'softphone' => [
+        'minimize_call' => 'Aramayı küçült',
+        'open_call' => 'Aramayı aç',
+        'call_bar' => 'Arama, küçültülmüş',
+        'mute' => 'Sessize al',
+        'unmute' => 'Sesi aç',
+        'end_call' => 'Aramayı bitir',
         'call_waiting' => 'Bekleyen arama',
         'end_and_answer' => 'Bitir ve yanıtla',
         'decline_waiting' => 'Reddet',

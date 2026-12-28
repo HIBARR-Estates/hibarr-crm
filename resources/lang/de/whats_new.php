@@ -539,5 +539,15 @@ return [
                 '5' => 'Legen Sie fest, wann gespeichert wird, wählen Sie für jede Frage ein Deal-Feld und speichern Sie die Zuordnung.',
             ],
         ],
+        'softphone-call-bar' => [
+            'title' => 'Während eines Anrufs weiterarbeiten',
+            'summary' => 'Das Anruffenster lässt sich jetzt zu einer schmalen Leiste verkleinern.',
+            'body' => 'Minimieren Sie das Anruffenster, um die Seite dahinter zu sehen. Die Leiste zeigt, mit wem und wie lange Sie sprechen; Stummschalten und Beenden sind einen Klick entfernt. Ihr nächster Anruf öffnet sich in diesem Browser so, wie Sie die Ansicht zuletzt verwendet haben.',
+            'guide' => [
+                '1' => 'Klicken Sie während eines Anrufs oben rechts im Anruffenster auf die Schaltfläche zum Minimieren.',
+                '2' => 'Schalten Sie den Anruf in der Leiste stumm oder beenden Sie ihn.',
+                '3' => 'Klicken Sie in der Leiste auf den Namen, um das ganze Anruffenster wieder zu öffnen.',
+            ],
+        ],
     ],
 ];

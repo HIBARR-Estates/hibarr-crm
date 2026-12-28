@@ -893,6 +893,10 @@
         overflow-y: auto;
         overscroll-behavior: contain;
     }
+    /* The cards clip their overflow, so without this a short window squashes them instead of scrolling. */
+    .lead-redesign .v2-dossier-column--scroll > * {
+        flex-shrink: 0;
+    }
 }
 
 .lead-redesign .v2-dossier {
@@ -919,6 +923,8 @@
 }
 
 .lead-redesign .v2-quick-actions {
+    flex-shrink: 0;
+    min-height: 92px;
     width: 100%;
     max-width: 100%;
     min-width: 0;
