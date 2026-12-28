@@ -2,7 +2,6 @@
 
 namespace App\Services\Wrapped;
 
-use App\Models\DealFollowUp;
 use App\Services\CallLog\CallKey;
 use App\Services\Dashboard\DashboardMetricsService;
 use Carbon\CarbonImmutable;
@@ -201,13 +200,18 @@ class CompanyWrappedTotalsService
             ->select('lead_products.deal_id', 'lead_products.product_id');
     }
 
-    /** @return array{held: int, minutes: int, byWeekday: list<int>} */
+    /**
+     * A meeting without a saved length counts as held but adds no minutes:
+     * a story tells what is on record, not what a meeting usually takes.
+     *
+     * @return array{held: int, minutes: int, byWeekday: list<int>}
+     */
     private function meetings(int $companyId, CarbonImmutable $from, CarbonImmutable $to, string $timezone): array
     {
         $rows = $this->heldMeetings($companyId, $from, $to)
             ->selectRaw('SUBSTR(lead_follow_up.next_follow_up_date, 1, 13) as hour')
             ->selectRaw('COUNT(*) as total')
-            ->selectRaw('SUM(COALESCE(lead_follow_up.duration, '.DealFollowUp::DEFAULT_DURATION_MINUTES.')) as minutes')
+            ->selectRaw('SUM(COALESCE(lead_follow_up.duration, 0)) as minutes')
             ->groupBy('hour')
             ->get();
 
@@ -260,10 +264,8 @@ class CompanyWrappedTotalsService
         }
 
         $perCall = $this->endedCalls('crm_events', $companyId, $endedId, $from, $to);
-        $duration = $perCall->getGrammar()->wrap('metadata->duration');
-        $int = DB::connection()->getDriverName() === 'sqlite' ? 'INTEGER' : 'SIGNED';
         $perCall
-            ->selectRaw(self::ONE_CALL.", MIN(occurred_at) as ended_at, MAX(CAST({$duration} AS {$int})) as seconds")
+            ->selectRaw(self::ONE_CALL.', MIN(occurred_at) as ended_at, '.$this->callSeconds($perCall, 'metadata').' as seconds')
             ->groupBy('call_key', 'unkeyed_id');
 
         $rows = DB::query()
@@ -283,6 +285,14 @@ class CompanyWrappedTotalsService
         ];
     }
 
+    /** SQL for the length of one call: the longest of its legs, as the phone system measured it. */
+    protected function callSeconds(Builder $query, string $column): string
+    {
+        $int = DB::connection()->getDriverName() === 'sqlite' ? 'INTEGER' : 'SIGNED';
+
+        return "MAX(CAST({$query->getGrammar()->wrap("{$column}->duration")} AS {$int}))";
+    }
+
     protected function endedCalls(string $table, int $companyId, int $endedId, CarbonImmutable $from, CarbonImmutable $to): Builder
     {
         return DB::table($table)
@@ -299,7 +309,7 @@ class CompanyWrappedTotalsService
      * @param  Collection<int, \stdClass>  $rows  `hour` as "Y-m-d H", `total`
      * @return list<int>
      */
-    private function weekdays(Collection $rows, string $timezone): array
+    protected function weekdays(Collection $rows, string $timezone): array
     {
         $days = array_fill(0, 7, 0);
 

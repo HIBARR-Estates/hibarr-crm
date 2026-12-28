@@ -2,7 +2,6 @@
 
 namespace App\Services\Wrapped;
 
-use App\Models\DealFollowUp;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -80,7 +79,7 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
             ->whereRaw('COALESCE(deals.lead_id, lead_follow_up.lead_id) IS NOT NULL')
             ->selectRaw('COALESCE(deals.lead_id, lead_follow_up.lead_id) as client_id')
             ->selectRaw('COUNT(*) as total, MIN(lead_follow_up.next_follow_up_date) as first_at')
-            ->selectRaw('SUM(COALESCE(lead_follow_up.duration, '.DealFollowUp::DEFAULT_DURATION_MINUTES.')) as minutes')
+            ->selectRaw('SUM(COALESCE(lead_follow_up.duration, 0)) as minutes')
             ->groupBy('client_id')
             ->get()
             ->keyBy('client_id');
@@ -103,10 +102,8 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
         $perCall = $this->endedCalls('crm_events', $companyId, (int) $endedId, $from, $to)
             ->leftJoin('deals', fn ($join) => $join->on('deals.id', '=', 'crm_events.model_id')->whereIn('crm_events.model_type', ['App\Models\Deal', 'deal']))
             ->where(fn (Builder $q) => $q->whereNotNull('deals.lead_id')->orWhereIn('crm_events.model_type', ['App\Models\Lead', 'lead']));
-        $duration = $perCall->getGrammar()->wrap('crm_events.metadata->duration');
-        $int = DB::connection()->getDriverName() === 'sqlite' ? 'INTEGER' : 'SIGNED';
         $perCall
-            ->selectRaw('COALESCE(deals.lead_id, crm_events.model_id) as client_id, '.self::ONE_CALL.", MIN(occurred_at) as started_at, MAX(CAST({$duration} AS {$int})) as seconds")
+            ->selectRaw('COALESCE(deals.lead_id, crm_events.model_id) as client_id, '.self::ONE_CALL.', MIN(occurred_at) as started_at, '.$this->callSeconds($perCall, 'crm_events.metadata').' as seconds')
             ->groupBy('client_id', 'call_key', 'unkeyed_id');
 
         return [
