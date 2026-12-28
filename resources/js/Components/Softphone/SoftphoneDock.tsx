@@ -1,7 +1,7 @@
 import { playFallbackVoiceMessage } from "./playFallbackVoiceMessage";
 import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BellOff, ExternalLink, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, UserPlus, X } from "lucide-react";
+import { Bell, BellOff, ExternalLink, Minus, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, UserPlus, X } from "lucide-react";
 import useSoftphone from "@/Hooks/useSoftphone";
 import useCallSounds from "@/Hooks/useCallSounds";
 import axios from "axios";
@@ -82,6 +82,8 @@ import CallIdentity from "./dock/components/CallIdentity";
 import CallStateBadge from "./dock/components/CallStateBadge";
 import CallWaitingBanner from "./dock/components/CallWaitingBanner";
 import CallFailedNotice from "./dock/components/CallFailedNotice";
+import MinimizedCallBar from "./dock/components/MinimizedCallBar";
+import { readCallMinimized, saveCallMinimized } from "./dock/callViewPreference";
 import { publishIncomingCall } from "./dock/incomingCallBridge";
 import { useTd } from "@/Hooks/useDynamicTranslation";
 
@@ -189,6 +191,20 @@ export default function SoftphoneDock({
     });
     const dragRef = useRef<{ x: number; y: number; position: { right: number; bottom: number } } | null>(null);
     const activeCall = state.call;
+    const activeCallId = activeCall?.id ?? null;
+    const [callMinimized, setCallMinimized] = useState(readCallMinimized);
+    // Whichever button switches the view: "minimise" in the popup, "open" in the bar.
+    const callViewToggleRef = useRef<HTMLButtonElement | null>(null);
+    // Each call opens the way the agent last left it, also when that was in another tab.
+    useEffect(() => {
+        if (activeCallId !== null) setCallMinimized(readCallMinimized());
+    }, [activeCallId]);
+    const changeCallView = (minimized: boolean) => {
+        setCallMinimized(minimized);
+        saveCallMinimized(minimized);
+        // The clicked button is gone after the switch: keep keyboard focus on its counterpart.
+        window.requestAnimationFrame(() => callViewToggleRef.current?.focus());
+    };
     const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
     // Stable ref callback: an inline arrow would be re-run on every render, detaching/reattaching the audio element (and resetting playback).
     const remoteAudioCallback = useCallback(
@@ -2268,7 +2284,20 @@ export default function SoftphoneDock({
             )}
 
             {/* Live / outbound call */}
-            {liveCallInDock && inCall && activeCall && (
+            {liveCallInDock && inCall && activeCall && callMinimized && (
+                <MinimizedCallBar
+                    call={activeCall}
+                    name={titleName}
+                    elapsed={elapsed}
+                    error={activeCall.stage === "connecting" ? (state.lastCallError ?? null) : null}
+                    callWaiting={callWaitingBanner}
+                    expandRef={callViewToggleRef}
+                    onExpand={() => changeCallView(false)}
+                    onToggleMute={() => setMuted(!activeCall.muted)}
+                    onEnd={() => void hangup()}
+                />
+            )}
+            {liveCallInDock && inCall && activeCall && !callMinimized && (
                 <section className="sp sp--active" aria-label={td("Phone, in call", { source: "en" })}>
                     <header className="sp__head">
                         <span className={statusDotClass} />
@@ -2312,6 +2341,16 @@ export default function SoftphoneDock({
                             <i />
                             <i />
                         </span>
+                        <button
+                            ref={callViewToggleRef}
+                            type="button"
+                            className="sp__minimize"
+                            onClick={() => changeCallView(true)}
+                            aria-label={t("pages.softphone.minimize_call")}
+                            title={t("pages.softphone.minimize_call")}
+                        >
+                            <Minus size={18} aria-hidden="true" />
+                        </button>
                     </header>
                     <div className="sp__body">
                         {callWaitingBanner}

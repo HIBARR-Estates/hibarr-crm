@@ -4492,6 +4492,12 @@ return [
     ],
 
     'softphone' => [
+        'minimize_call' => 'Anruf minimieren',
+        'open_call' => 'Anruf öffnen',
+        'call_bar' => 'Anruf, minimiert',
+        'mute' => 'Stummschalten',
+        'unmute' => 'Stummschaltung aufheben',
+        'end_call' => 'Anruf beenden',
         'call_waiting' => 'Anklopfen',
         'end_and_answer' => 'Beenden & annehmen',
         'decline_waiting' => 'Ablehnen',

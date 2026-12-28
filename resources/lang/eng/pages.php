@@ -4566,6 +4566,12 @@ return [
     ],
 
     'softphone' => [
+        'minimize_call' => 'Minimise call',
+        'open_call' => 'Open call',
+        'call_bar' => 'Call, minimised',
+        'mute' => 'Mute',
+        'unmute' => 'Unmute',
+        'end_call' => 'End call',
         'call_waiting' => 'Call waiting',
         'end_and_answer' => 'End & answer',
         'decline_waiting' => 'Decline',

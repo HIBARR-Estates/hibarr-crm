@@ -539,5 +539,15 @@ return [
                 '5' => 'Ne zaman kaydedileceğini seçin, her soru için bir anlaşma alanı belirleyin ve eşlemeyi kaydedin.',
             ],
         ],
+        'softphone-call-bar' => [
+            'title' => 'Görüşme sırasında çalışmaya devam edin',
+            'summary' => 'Arama penceresi artık ince bir çubuğa küçültülebilir.',
+            'body' => 'Arkadaki sayfayı görmek için arama penceresini küçültün. Çubuk kiminle ve ne kadar süredir görüştüğünüzü gösterir; sessize alma ve bitirme bir tık uzağınızdadır. Sonraki aramanız bu tarayıcıda en son kullandığınız görünümle açılır.',
+            'guide' => [
+                '1' => 'Görüşme sırasında arama penceresinin sağ üstündeki küçültme düğmesine tıklayın.',
+                '2' => 'Çubuktan aramayı sessize alın veya bitirin.',
+                '3' => 'Pencereyi yeniden tam açmak için çubuktaki isme tıklayın.',
+            ],
+        ],
     ],
 ];

@@ -548,5 +548,15 @@ return [
                 '5' => 'Choose when to save, pick a deal field for each question and click Save mapping.',
             ],
         ],
+        'softphone-call-bar' => [
+            'title' => 'Keep working while you are on a call',
+            'summary' => 'The call popup can now shrink to a slim bar.',
+            'body' => 'Minimise the call popup to see the page behind it. The bar shows who you are talking to and how long, with mute and end one click away. Your next call opens the way you left it, in this browser.',
+            'guide' => [
+                '1' => 'During a call, click the minimise button at the top right of the call popup.',
+                '2' => 'Mute or end the call from the bar.',
+                '3' => 'Click the name in the bar to open the full popup again.',
+            ],
+        ],
     ],
 ];
