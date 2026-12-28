@@ -295,16 +295,22 @@ class CompanyWrappedTotalsTest extends TestCase
 
     public function test_first_contacts_are_counted_for_the_one_who_made_them(): void
     {
-        $clock = fn (array $row) => DB::table('lead_contact_slas')->insert($row + [
-            'company_id' => self::COMPANY,
-            'status' => 'met',
-            'started_at' => '2026-11-30 08:00:00',
-            'contacted_at' => '2026-12-01 08:00:00',
-            'contacted_by_user_id' => 30,
-            'elapsed_working_seconds' => 720,
-            'met_in_time' => true,
-        ]);
+        $lead = 0;
+        $clock = function (array $row) use (&$lead) {
+            DB::table('lead_contact_slas')->insert($row + [
+                'lead_id' => ++$lead,
+                'company_id' => self::COMPANY,
+                'status' => 'met',
+                'started_at' => '2026-11-30 08:00:00',
+                'contacted_at' => '2026-12-01 08:00:00',
+                'contacted_by_user_id' => 30,
+                'elapsed_working_seconds' => 720,
+                'met_in_time' => true,
+            ]);
+        };
         $clock([]);
+        // The same lead through another channel, whose clock had already run out.
+        $clock(['lead_id' => 1, 'elapsed_working_seconds' => 7200, 'met_in_time' => false]);
         $clock(['elapsed_working_seconds' => 5]); // Too quick to be a real call.
         $clock(['elapsed_working_seconds' => 90000, 'met_in_time' => false]);
         $clock(['status' => 'running', 'contacted_at' => null, 'contacted_by_user_id' => null]);
@@ -315,7 +321,7 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->totals('2026', '?through=2026-12-26', 'people')->assertOk()
             ->assertJsonPath('data.firstContactsSince', '2026-11-30')
             ->assertJsonCount(1, 'data.people')
-            ->assertJsonPath('data.people.0.firstContacts', ['total' => 3, 'inTime' => 2, 'fastestMinutes' => 12]);
+            ->assertJsonPath('data.people.0.firstContacts', ['total' => 3, 'inTime' => 1, 'fastestMinutes' => 12]);
     }
 
     public function test_landed_clients_count_once_for_who_looks_after_them(): void
@@ -328,6 +334,9 @@ class CompanyWrappedTotalsTest extends TestCase
         $second = $this->lead('Austria', ['agent_id' => 3]);
         $flight($second, '2026-08-02 12:00:00', ['deal_id' => $this->deal(['lead_id' => $second, 'agent_id' => 4])]);
         $flight($this->lead('Austria', ['agent_id' => 3]), '2026-08-02 12:00:00', ['status' => 'not arrived']);
+
+        // A later trip looked after by somebody else is still the same client.
+        $flight($first, '2026-10-01 12:00:00', ['deal_id' => $this->deal(['lead_id' => $first, 'agent_id' => 4])]);
 
         $people = collect($this->totals('2026', '?through=2026-12-26', 'people')->assertOk()->json('data.people'))->keyBy('userId');
 
@@ -375,6 +384,10 @@ class CompanyWrappedTotalsTest extends TestCase
         ]);
 
         $this->totals('2026', '?through=2026-12-26', 'people')->assertJsonPath('data.newFeatures', 2);
+
+        // One that is planned for later today is not out yet.
+        Carbon::setTestNow('2026-12-02 09:00:00');
+        $this->totals('2026', '', 'people')->assertJsonPath('data.newFeatures', 0);
     }
 
     public function test_lead_origins_carry_signals_but_no_personal_data(): void
@@ -573,7 +586,7 @@ class CompanyWrappedTotalsTest extends TestCase
             'lead_flight_itineraries' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->unsignedInteger('deal_id')->nullable(), $t->string('direction'), $t->string('status'), $t->dateTime('flight_date')->nullable()],
             'lead_marketing' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->string('utm_source')->nullable(), $t->string('utm_medium')->nullable(), $t->string('utm_campaign')->nullable(), $t->string('facebook_click_id')->nullable(), $t->string('facebook_lead_id')->nullable()],
             'crm_events_archive' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->string('generation_type')->default('user_generated'), $t->unsignedInteger('user_id')->nullable(), $t->timestamp('occurred_at')],
-            'lead_contact_slas' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('status'), $t->timestamp('started_at')->nullable(), $t->timestamp('contacted_at')->nullable(), $t->unsignedInteger('contacted_by_user_id')->nullable(), $t->unsignedInteger('elapsed_working_seconds')->nullable(), $t->boolean('met_in_time')->nullable()],
+            'lead_contact_slas' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->unsignedInteger('company_id'), $t->string('status'), $t->timestamp('started_at')->nullable(), $t->timestamp('contacted_at')->nullable(), $t->unsignedInteger('contacted_by_user_id')->nullable(), $t->unsignedInteger('elapsed_working_seconds')->nullable(), $t->boolean('met_in_time')->nullable()],
             'lead_notes' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->unsignedInteger('added_by')->nullable(), $t->string('integration_origin')->nullable(), $t->timestamps()],
             'deal_notes' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id'), $t->unsignedInteger('added_by')->nullable(), $t->string('integration_origin')->nullable(), $t->timestamps()],
             'feature_announcements' => fn (Blueprint $t) => [$t->increments('id'), $t->string('kind'), $t->string('feature_flag')->nullable(), $t->timestamp('published_at')],

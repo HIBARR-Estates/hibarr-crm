@@ -239,8 +239,10 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
 
     /**
      * New leads each user was the first to contact, against the clock of the
-     * lead's entry channel. A clock that never started timed nobody. `fastest`
-     * is in working seconds; below a minute it is more likely a click than a call.
+     * lead's entry channel. A clock that never started timed nobody. A lead that
+     * came in through several channels has several clocks: it counts once, and as
+     * in time only if all of them were met. `fastest` is in working seconds;
+     * below a minute it is more likely a click than a call.
      *
      * @return array{rows: Collection<int, \stdClass>, since: string|null}
      */
@@ -249,15 +251,19 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         $clocks = fn (): Builder => DB::table('lead_contact_slas')->where('company_id', $companyId)->whereNotNull('started_at');
         $since = $clocks()->min('started_at');
 
+        $leads = $clocks()
+            ->where('status', LeadContactSla::STATUS_MET)
+            ->whereNotNull('contacted_by_user_id')
+            ->where('contacted_at', '>=', $from->toDateTimeString())
+            ->where('contacted_at', '<', $to->toDateTimeString())
+            ->selectRaw('contacted_by_user_id as user_id, MIN(CASE WHEN met_in_time = 1 THEN 1 ELSE 0 END) as in_time')
+            ->selectRaw('MIN(CASE WHEN elapsed_working_seconds >= 60 THEN elapsed_working_seconds END) as fastest')
+            ->groupBy('contacted_by_user_id', 'lead_id');
+
         return [
-            'rows' => $clocks()
-                ->where('status', LeadContactSla::STATUS_MET)
-                ->whereNotNull('contacted_by_user_id')
-                ->where('contacted_at', '>=', $from->toDateTimeString())
-                ->where('contacted_at', '<', $to->toDateTimeString())
-                ->selectRaw('contacted_by_user_id as user_id, COUNT(*) as total, SUM(CASE WHEN met_in_time = 1 THEN 1 ELSE 0 END) as in_time')
-                ->selectRaw('MIN(CASE WHEN elapsed_working_seconds >= 60 THEN elapsed_working_seconds END) as fastest')
-                ->groupBy('contacted_by_user_id')
+            'rows' => DB::query()->fromSub($leads, 'contacted')
+                ->selectRaw('user_id, COUNT(*) as total, SUM(in_time) as in_time, MIN(fastest) as fastest')
+                ->groupBy('user_id')
                 ->get()
                 ->keyBy('user_id'),
             'since' => $since !== null ? CarbonImmutable::parse($since, 'UTC')->setTimezone($timezone)->toDateString() : null,
@@ -276,17 +282,19 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         return DB::table('lead_flight_itineraries')
             ->join('leads', 'leads.id', '=', 'lead_flight_itineraries.lead_id')
             ->leftJoin('deals', 'deals.id', '=', 'lead_flight_itineraries.deal_id')
-            ->join('lead_agents', 'lead_agents.id', '=', DB::raw('COALESCE(deals.agent_id, leads.agent_id)'))
+            ->leftJoin('lead_agents', 'lead_agents.id', '=', DB::raw('COALESCE(deals.agent_id, leads.agent_id)'))
             ->where('leads.company_id', $companyId)
             ->whereNull('leads.deleted_at')
-            ->whereNotNull('lead_agents.user_id')
             ->where('direction', 'arrival')
             ->where('lead_flight_itineraries.status', 'arrived')
             ->where('flight_date', '>=', $from->setTimezone($timezone)->toDateTimeString())
             ->where('flight_date', '<', $to->setTimezone($timezone)->toDateTimeString())
-            ->groupBy('lead_agents.user_id', 'leads.id')
-            ->selectRaw('lead_agents.user_id as user_id, MIN(flight_date) as landed_at')
-            ->get()
+            ->orderBy('flight_date')
+            ->orderBy('lead_flight_itineraries.id')
+            ->get(['leads.id as lead_id', 'lead_agents.user_id', 'flight_date as landed_at'])
+            // The first arrival only, before anybody is credited: a later trip may be somebody else's.
+            ->unique('lead_id')
+            ->whereNotNull('user_id')
             ->groupBy('user_id')
             ->map(function (Collection $clients) {
                 $months = array_fill(0, 12, 0);
@@ -320,7 +328,8 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
     {
         $types = DB::table('crm_event_types')->where('slug', 'email_sent')->pluck('id');
 
-        return $this->totalsByUser(collect(['crm_events', 'crm_events_archive'])->flatMap(fn (string $table) => DB::table($table)
+        // One transaction, so an email moved to the archive in between is not seen twice.
+        return DB::transaction(fn () => $this->totalsByUser(collect(['crm_events', 'crm_events_archive'])->flatMap(fn (string $table) => DB::table($table)
             ->where('company_id', $companyId)
             ->whereIn('event_type_id', $types)
             ->where('generation_type', 'user_generated')
@@ -329,7 +338,7 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
             ->where('occurred_at', '<', $to->toDateTimeString())
             ->selectRaw('user_id, COUNT(*) as total')
             ->groupBy('user_id')
-            ->get()));
+            ->get())));
     }
 
     /**
@@ -341,13 +350,14 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         return $rows->groupBy('user_id')->map(fn (Collection $own) => (int) $own->sum('total'));
     }
 
-    /** New features announced in What's New, without those still switched off. */
+    /** New features announced in What's New, without those still switched off or yet to come. */
     private function newFeatures(CarbonImmutable $from, CarbonImmutable $to): int
     {
         return DB::table('feature_announcements')
             ->where('kind', 'new')
             ->where('published_at', '>=', $from->toDateTimeString())
             ->where('published_at', '<', $to->toDateTimeString())
+            ->where('published_at', '<=', now()->toDateTimeString())
             ->pluck('feature_flag')
             ->filter(fn (?string $flag) => ! $flag || FeatureFlags::enabled($flag))
             ->count();
