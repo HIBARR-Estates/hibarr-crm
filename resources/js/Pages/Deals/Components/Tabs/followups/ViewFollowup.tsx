@@ -539,17 +539,13 @@ const ViewFollowup: React.FC<Props> = ({
 
                         {/* Calendar Sync */}
                         {shouldShowCalendarSync && (
-                            <div className="flex items-center gap-3 px-4 py-3">
-                                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide w-24 shrink-0">
-                                    {td("Calendar Sync", { source: "en" })}
-                                </span>
-                                <CalendarSyncStatus
-                                    followup={followup}
-                                    featureEnabled={featureEnabled}
-                                    isCreator={isCreator}
-                                    currentUserId={currentUserId}
-                                />
-                            </div>
+                            <CalendarSyncStatus
+                                followup={followup}
+                                featureEnabled={featureEnabled}
+                                isCreator={isCreator}
+                                currentUserId={currentUserId}
+                                rowLabel={td("Calendar Sync", { source: "en" })}
+                            />
                         )}
 
                         {/* Scheduled by */}

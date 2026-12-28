@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Scopes\ActiveScope;
 use App\Services\DealMeetingLeadLinker;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -406,5 +407,42 @@ class DealFollowUp extends BaseModel
 
         // Otherwise, use the user's personal reminder preferences
         return UserReminderPreference::getRemindersForUser($userId, 'meeting');
+    }
+
+    /**
+     * Clears the Zoho Calendar sync state, but only if it is still what was
+     * loaded: a sync job saved meanwhile keeps its id and status. Returns
+     * false (and reloads the model) when the state had changed.
+     */
+    public function clearZohoCalendarSyncIfUnchanged(): bool
+    {
+        $query = static::query()->withoutGlobalScopes()->whereKey($this->getKey());
+        foreach (['zoho_calendar_job_id', 'zoho_calendar_sync_status'] as $column) {
+            $loaded = $this->getOriginal($column);
+            $loaded === null ? $query->whereNull($column) : $query->where($column, $loaded);
+        }
+
+        $cleared = [
+            'zoho_calendar_job_id' => null,
+            'zoho_calendar_sync_status' => null,
+            'zoho_calendar_sync_error' => null,
+        ];
+        if ($query->toBase()->update($cleared) === 0) {
+            // MySQL counts changed rows, not matched ones: a row another
+            // request already cleared also answers 0. That is not a newer sync.
+            // Deleted meanwhile: there is nothing left to show or clear.
+            try {
+                $this->refresh();
+            } catch (ModelNotFoundException) {
+                return true;
+            }
+
+            return $this->zoho_calendar_job_id === null
+                && $this->zoho_calendar_sync_status === null;
+        }
+
+        $this->forceFill($cleared)->syncOriginalAttributes(array_keys($cleared));
+
+        return true;
     }
 }
