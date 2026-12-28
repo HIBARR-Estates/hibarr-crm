@@ -93,6 +93,8 @@ export default function useCalendarSync(
     const [retrying, setRetrying] = useState(false);
     // The host has no Zoho Calendar connected: no sync state is shown.
     const [noZohoCalendar, setNoZohoCalendar] = useState(false);
+    // The one-off check of a stored state has answered (or failed).
+    const [storedChecked, setStoredChecked] = useState(false);
     // The meeting currently shown — a retry that resolves after a switch
     // must not write its result onto the next meeting.
     const activeFollowUpIdRef = useRef(followup.id);
@@ -108,6 +110,7 @@ export default function useCalendarSync(
         setError(followup.zoho_calendar_sync_error ?? null);
         setRetrying(false);
         setNoZohoCalendar(false);
+        setStoredChecked(false);
         // eslint-disable-next-line react-hooks/exhaustive-deps -- reseed per meeting, not per re-render
     }, [followup.id]);
 
@@ -146,12 +149,15 @@ export default function useCalendarSync(
         onStatus: applyStatus,
     });
 
-    // A stored failure is not polled. Ask once: the row disappears when it is
-    // only because the host has no Zoho Calendar, and otherwise shows the
-    // job's current state.
+    // A stored failure, or a Zoom meeting already synced, is not polled. Ask
+    // once: the row disappears when the host has no Zoho Calendar, and
+    // otherwise shows the job's current state. A synced Zoom meeting says
+    // nothing about a calendar, so its row waits for that answer.
     const storedStatus = followup.zoho_calendar_sync_status ?? null;
+    const checkStored =
+        storedStatus === "failed" || (zoomWork && storedStatus === "synced");
     useEffect(() => {
-        if (!enabled || storedStatus !== "failed") return;
+        if (!enabled || !checkStored) return;
         const requestFollowUpId = followup.id;
         const requestAttempt = attemptRef.current;
         service
@@ -166,11 +172,16 @@ export default function useCalendarSync(
                 }
             })
             .catch(() => {
-                // Keep showing the stored failure.
+                // Keep showing the stored state.
+            })
+            .finally(() => {
+                if (activeFollowUpIdRef.current === requestFollowUpId) {
+                    setStoredChecked(true);
+                }
             });
         // applyStatus is rebuilt each render; zoomWork is what it depends on.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [enabled, followup.id, storedStatus, service, zoomWork]);
+    }, [enabled, followup.id, checkStored, service, zoomWork]);
 
     const retry = useCallback(async () => {
         const requestFollowUpId = followup.id;
@@ -217,8 +228,18 @@ export default function useCalendarSync(
     const zoomOnly = noZohoCalendar && zoomWork;
     const zoomNeedsAction =
         status === "failed" || (status === "pending" && hasMaxAttempts);
+    // A synced Zoom meeting isn't called "Zoho Calendar: Synced" before the
+    // check says the host has a calendar.
+    const awaitingCalendarCheck =
+        zoomWork && status === "synced" && storedStatus === "synced" && !storedChecked;
     return {
-        status: noZohoCalendar ? (zoomOnly && zoomNeedsAction ? status : null) : status,
+        status: noZohoCalendar
+            ? zoomOnly && zoomNeedsAction
+                ? status
+                : null
+            : awaitingCalendarCheck
+              ? null
+              : status,
         zoomOnly,
         error,
         retry,

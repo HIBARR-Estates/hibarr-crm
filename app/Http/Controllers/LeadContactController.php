@@ -745,8 +745,8 @@ class LeadContactController extends AccountBaseController
                     'meetingType',
                     'meetingSummary',
                     'deal:id,name,lead_id',
-                    'deal.contact:id,client_name,mobile,cell,office',
-                    'lead:id,client_name,mobile,cell,office',
+                    'deal.contact:id,client_name,salutation,company_name,client_email,mobile,cell,office',
+                    'lead:id,client_name,salutation,company_name,client_email,mobile,cell,office',
                 ])
                     ->where('lead_id', $leadId)
                     ->orderBy('next_follow_up_date', 'desc');

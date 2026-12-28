@@ -1360,9 +1360,9 @@ class DealController extends AccountBaseController
             'outcomeLoggedBy:id,name,image',
             'meetingType',
             'meetingSummary',
-            'lead:id,client_name,mobile,cell,office',
+            'lead:id,client_name,salutation,company_name,client_email,mobile,cell,office',
             'deal:id,name,lead_id',
-            'deal.contact:id,client_name,mobile,cell,office',
+            'deal.contact:id,client_name,salutation,company_name,client_email,mobile,cell,office',
         ])
             ->where('deal_id', $id)
             ->orderBy('next_follow_up_date', 'desc')
@@ -3622,9 +3622,9 @@ class DealController extends AccountBaseController
             'outcomeLoggedBy:id,name,image',
             'meetingType',
             'meetingSummary',
-            'lead:id,client_name,mobile,cell,office',
+            'lead:id,client_name,salutation,company_name,client_email,mobile,cell,office',
             'deal:id,name,lead_id',
-            'deal.contact:id,client_name,mobile,cell,office',
+            'deal.contact:id,client_name,salutation,company_name,client_email,mobile,cell,office',
         ])->findOrFail($followUpId);
 
         $participantIds = collect($followUp->participants ?? []);
@@ -3672,15 +3672,27 @@ class DealController extends AccountBaseController
 
     public function updateFollow(FollowUpStoreRequest $request)
     {
-        $this->deal = Deal::findOrFail($request->deal_id);
-
         $followUp = DealFollowUp::findOrFail($request->id);
         $this->editPermission = user()->permission('edit_lead_follow_up');
 
         abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))));
 
-        if ($this->deal->next_follow_up != 'yes') {
-            return Reply::error(__('messages.leadFollowUpRestricted'));
+        // A meeting booked on a lead alone is edited through that lead, as it
+        // was created (followUpStore). With a deal it is edited through the deal.
+        $this->deal = $request->filled('deal_id') ? Deal::findOrFail($request->deal_id) : null;
+
+        if ($this->deal) {
+            if ($this->deal->next_follow_up != 'yes') {
+                return Reply::error(__('messages.leadFollowUpRestricted'));
+            }
+        } else {
+            $lead = Lead::findOrFail($request->lead_id);
+
+            abort_if((int) $followUp->lead_id !== (int) $lead->id, 404);
+
+            if (($lead->next_follow_up ?? 'yes') === 'no') {
+                return Reply::error(__('messages.leadFollowUpRestricted'));
+            }
         }
 
         // Prepare reminders data - combine defaults with custom reminders
@@ -3688,7 +3700,9 @@ class DealController extends AccountBaseController
         $customReminders = $request->reminders ?? [];
 
         // Update follow-up first, then try meeting generation
-        $followUp->deal_id = $request->deal_id;
+        if ($this->deal) {
+            $followUp->deal_id = $this->deal->id;
+        }
         $followUp->meeting_type_id = $request->meeting_type_id;
         $followUp->location = $request->location ?? 'office';
         $followUp->meeting_link = $request->meeting_link;

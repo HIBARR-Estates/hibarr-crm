@@ -56,13 +56,6 @@ export default function useLeadMeetingUpdate(lead: Lead) {
             onSuccess?: () => void,
             statusOverride?: string,
         ) => {
-            if (!input.dealId) {
-                setErrors([
-                    "This meeting must be linked to a deal before it can be edited.",
-                ]);
-                return;
-            }
-
             if (statusOverride !== "cancelled") {
                 const validationErrors: string[] = [];
                 if (
@@ -105,7 +98,8 @@ export default function useLeadMeetingUpdate(lead: Lead) {
             const payload: FollowUpUpdatePayload = {
                 id: followupId,
                 lead_id: lead.id,
-                deal_id: input.dealId,
+                // A meeting booked on the lead alone is saved through the lead.
+                deal_id: input.dealId ?? undefined,
                 next_follow_up_date: formatMeetingDateForApi(input.date),
                 start_time: formatMeetingTimeForApi(input.startTime),
                 meeting_type_id: input.meetingTypeId ?? undefined,

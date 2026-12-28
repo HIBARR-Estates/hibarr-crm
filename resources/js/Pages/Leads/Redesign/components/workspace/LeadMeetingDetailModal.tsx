@@ -33,9 +33,9 @@ function canEditMeeting(
     permissions: Record<string, string> | undefined,
     userId: number | undefined,
 ): boolean {
-    if (!permissions) return Boolean(followup.deal_id);
+    // A meeting on the lead alone is edited through the lead, like one with a deal.
+    if (!permissions) return true;
     if (permissions.edit_lead_follow_up === "none") return false;
-    if (!followup.deal_id) return false;
     return (
         permissions.edit_lead_follow_up === "all" ||
         (permissions.edit_lead_follow_up === "added" &&

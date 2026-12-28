@@ -183,17 +183,25 @@ class MyCalendarController extends AccountBaseController
 
                 if (in_array('follow_ups', $calendar_type_array)) {
                     // follow ups
-                    // Personal calendar: follow-ups on leads where I am the lead agent (unchanged by teams).
-                    $followUps = DealFollowUp::with('lead')->whereHas('lead.leadAgent', function ($query) {
-                        $query->where('user_id', user()->id);
-                    })
+                    // Personal calendar: meetings on deals where I am the lead
+                    // agent, and lead-only meetings on leads I own (unchanged by
+                    // teams). Leads have no lead agent of their own: asking for
+                    // one failed the whole calendar.
+                    $userId = user()->id;
+                    $followUps = DealFollowUp::with(['lead', 'deal:id,name'])
+                        ->where(function ($query) use ($userId) {
+                            $query->whereHas('deal.leadAgent', fn ($agent) => $agent->where('user_id', $userId))
+                                ->orWhere(fn ($leadOnly) => $leadOnly
+                                    ->whereNull('deal_id')
+                                    ->whereHas('lead', fn ($lead) => $lead->where('lead_owner', $userId)));
+                        })
                         ->whereBetween(DB::raw('DATE(next_follow_up_date)'), [$startDate->startOfDay()->toDateTimeString(), $endDate->endOfDay()->toDateTimeString()])
                         ->get();
 
                     foreach ($followUps as $followUp) {
                         $eventData[] = [
                             'id' => $followUp->deal_id,
-                            'title' => $followUp->lead->name,
+                            'title' => $followUp->lead?->client_name_salutation ?? $followUp->deal?->name ?? '',
                             'start' => $followUp->next_follow_up_date->timezone(company()->timezone),
                             'end' => $followUp->next_follow_up_date->timezone(company()->timezone),
                             'event_type' => 'follow_up',

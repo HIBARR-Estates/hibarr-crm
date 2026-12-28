@@ -64,12 +64,12 @@ export default function useMeetingsMeetingUpdate() {
             const dealId = meeting.deal?.id ?? meeting.deal_id ?? undefined;
             const leadId = meeting.lead?.id ?? meeting.lead_id ?? undefined;
 
-            // The endpoint writes through the deal; a lead-only meeting has
-            // nothing to write through, which is the same limit the lead
-            // workspace reports rather than failing silently in the backend.
-            if (!dealId) {
+            // The endpoint writes through the deal, or through the lead for a
+            // meeting booked on a lead alone. A meeting with neither can't be
+            // saved, so say so rather than failing silently in the backend.
+            if (!dealId && !leadId) {
                 setErrors([
-                    "This meeting must be linked to a deal before it can be edited.",
+                    "This meeting must be linked to a lead or a deal before it can be edited.",
                 ]);
                 return;
             }
