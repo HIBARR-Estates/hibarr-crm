@@ -745,8 +745,8 @@ class LeadContactController extends AccountBaseController
                     'meetingType',
                     'meetingSummary',
                     'deal:id,name,lead_id',
-                    'deal.contact:id,client_name,mobile,cell,office',
-                    'lead:id,client_name,mobile,cell,office',
+                    'deal.contact:id,client_name,salutation,company_name,client_email,mobile,cell,office',
+                    'lead:id,client_name,salutation,company_name,client_email,mobile,cell,office',
                 ])
                     ->where('lead_id', $leadId)
                     ->orderBy('next_follow_up_date', 'desc');
@@ -756,6 +756,17 @@ class LeadContactController extends AccountBaseController
                 }
 
                 $leadFollowUps = $leadFollowUpsQuery->get();
+
+                // The viewer may see this lead, not necessarily the contact of a
+                // deal on its meetings: while a deal is being re-linked its
+                // contact can already be another lead. Show that contact
+                // without its email address or phone numbers.
+                $leadFollowUps->each(function ($f) use ($leadId) {
+                    $contact = $f->deal?->contact;
+                    if ($contact && (int) $contact->id !== (int) $leadId) {
+                        $contact->makeHidden(['client_email', 'mobile', 'cell', 'office']);
+                    }
+                });
 
                 $allParticipantIds = $leadFollowUps->flatMap(fn ($f) => $f->participants ?? [])->unique()->values();
                 $participantUsersMap = $allParticipantIds->isEmpty()

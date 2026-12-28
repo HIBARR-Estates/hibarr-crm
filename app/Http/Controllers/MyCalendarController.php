@@ -183,17 +183,19 @@ class MyCalendarController extends AccountBaseController
 
                 if (in_array('follow_ups', $calendar_type_array)) {
                     // follow ups
-                    // Personal calendar: follow-ups on leads where I am the lead agent (unchanged by teams).
-                    $followUps = DealFollowUp::with('lead')->whereHas('lead.leadAgent', function ($query) {
-                        $query->where('user_id', user()->id);
-                    })
+                    // Personal calendar: meetings on deals where I am the lead
+                    // agent (unchanged by teams). The lead agent is the deal's:
+                    // asking a lead for one failed the whole calendar. Each
+                    // event opens its deal, so a lead-only meeting has no place here.
+                    $followUps = DealFollowUp::with(['lead', 'deal:id,name'])
+                        ->onDealsLedBy(user()->id)
                         ->whereBetween(DB::raw('DATE(next_follow_up_date)'), [$startDate->startOfDay()->toDateTimeString(), $endDate->endOfDay()->toDateTimeString()])
                         ->get();
 
                     foreach ($followUps as $followUp) {
                         $eventData[] = [
                             'id' => $followUp->deal_id,
-                            'title' => $followUp->lead->name,
+                            'title' => $followUp->lead?->client_name_salutation ?? $followUp->deal?->name ?? '',
                             'start' => $followUp->next_follow_up_date->timezone(company()->timezone),
                             'end' => $followUp->next_follow_up_date->timezone(company()->timezone),
                             'event_type' => 'follow_up',

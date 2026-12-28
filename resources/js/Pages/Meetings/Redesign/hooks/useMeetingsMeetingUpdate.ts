@@ -64,13 +64,11 @@ export default function useMeetingsMeetingUpdate() {
             const dealId = meeting.deal?.id ?? meeting.deal_id ?? undefined;
             const leadId = meeting.lead?.id ?? meeting.lead_id ?? undefined;
 
-            // The endpoint writes through the deal; a lead-only meeting has
-            // nothing to write through, which is the same limit the lead
-            // workspace reports rather than failing silently in the backend.
-            if (!dealId) {
-                setErrors([
-                    "This meeting must be linked to a deal before it can be edited.",
-                ]);
+            // The endpoint writes through the deal, or through the lead for a
+            // meeting booked on a lead alone. A meeting with neither can't be
+            // saved, so say so rather than failing silently in the backend.
+            if (!dealId && !leadId) {
+                setErrors([t("pages.meetings.contact.edit_needs_record")]);
                 return;
             }
 
@@ -106,6 +104,12 @@ export default function useMeetingsMeetingUpdate() {
             setErrors([]);
             mutate(payload, {
                 onSuccess: (response) => {
+                    // Reply::error answers 200 with status "fail": nothing was
+                    // saved, so keep the editor open with the reason.
+                    if (response?.status !== "success") {
+                        setErrors([response?.message || "Failed to update meeting"]);
+                        return;
+                    }
                     setErrors([]);
                     message.success(t("pages.meetings.ui.meeting_updated"));
                     onSuccess?.(response.data as DealFollowup);

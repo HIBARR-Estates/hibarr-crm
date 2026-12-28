@@ -3347,6 +3347,7 @@ return [
             'blocked_help' => 'Bu toplantıyı planlamak için potansiyel müşteriye bir tane ekleyin veya başka bir görüşme yöntemi seçin.',
             'open_lead' => 'Potansiyel müşteriyi aç',
             'detail_no_way' => 'Bu potansiyel müşteriye ulaşmanın bir yolu yok. Bir e-posta adresi veya telefon numarası ekleyin.',
+            'edit_needs_record' => 'Bu toplantının düzenlenebilmesi için bir potansiyel müşteriye veya fırsata bağlı olması gerekir.',
             'about_deal' => 'İlgili fırsat',
         ],
         'ui' => [

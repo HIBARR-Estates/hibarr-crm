@@ -37,6 +37,7 @@ use App\Models\DealHistory;
 use App\Models\DealNote;
 use App\Models\GdprSetting;
 use App\Models\Lead;
+use App\Services\Meetings\MeetingUpdateRoute;
 use App\Models\LeadAgent;
 use App\Models\LeadCategory;
 use App\Models\LeadPipeline;
@@ -1360,39 +1361,15 @@ class DealController extends AccountBaseController
             'outcomeLoggedBy:id,name,image',
             'meetingType',
             'meetingSummary',
-            'lead:id,client_name,mobile,cell,office',
+            'lead:id,client_name,salutation,company_name,client_email,mobile,cell,office',
             'deal:id,name,lead_id',
-            'deal.contact:id,client_name,mobile,cell,office',
+            'deal.contact:id,client_name,salutation,company_name,client_email,mobile,cell,office',
         ])
             ->where('deal_id', $id)
             ->orderBy('next_follow_up_date', 'desc')
             ->get();
 
-        // Someone who may see the deal but not a lead on it (the agent workspace's
-        // deal-only view) keeps the meetings, without that lead's phone numbers.
-        // Each lead is checked on its own: a meeting can keep a lead other than
-        // the deal's current one.
-        $leadIds = $dealFollowUps
-            ->flatMap(fn ($f) => [$f->lead?->id, $f->deal?->contact?->id])
-            ->filter()
-            ->unique()
-            ->values();
-        $hiddenLeadIds = $leadIds->isEmpty()
-            ? collect()
-            : Lead::query()->whereIn('id', $leadIds)->get()
-                ->reject(fn (Lead $lead) => LeadVisibility::canView(user(), $lead))
-                ->pluck('id');
-        if ($hiddenLeadIds->isNotEmpty()) {
-            $phoneFields = ['mobile', 'cell', 'office'];
-            $dealFollowUps->each(function ($f) use ($hiddenLeadIds, $phoneFields) {
-                if ($f->lead && $hiddenLeadIds->contains($f->lead->id)) {
-                    $f->lead->makeHidden($phoneFields);
-                }
-                if ($f->deal?->contact && $hiddenLeadIds->contains($f->deal->contact->id)) {
-                    $f->deal->contact->makeHidden($phoneFields);
-                }
-            });
-        }
+        $this->hideContactOfHiddenLeads($dealFollowUps);
 
         $allParticipantIds = $dealFollowUps->flatMap(fn ($f) => $f->participants ?? [])->unique()->values();
         $participantUsersMap = $allParticipantIds->isEmpty()
@@ -3614,6 +3591,41 @@ class DealController extends AccountBaseController
      * `participant_users` shape the show() deferred prop produces, so create/
      * update/reschedule responses can patch client state without a reload.
      */
+    /**
+     * Someone who may see the deal but not a lead on it (the agent workspace's
+     * deal-only view) keeps the meetings, without that lead's email address
+     * or phone numbers. Each lead is checked on its own: a meeting can keep a
+     * lead other than the deal's current one.
+     *
+     * @param  \Illuminate\Support\Collection<int, DealFollowUp>  $followUps
+     */
+    private function hideContactOfHiddenLeads($followUps): void
+    {
+        $leadIds = $followUps
+            ->flatMap(fn ($f) => [$f->lead?->id, $f->deal?->contact?->id])
+            ->filter()
+            ->unique()
+            ->values();
+        $hiddenLeadIds = $leadIds->isEmpty()
+            ? collect()
+            : Lead::query()->whereIn('id', $leadIds)->get()
+                ->reject(fn (Lead $lead) => LeadVisibility::canView(user(), $lead))
+                ->pluck('id');
+        if ($hiddenLeadIds->isEmpty()) {
+            return;
+        }
+
+        $contactFields = ['client_email', 'mobile', 'cell', 'office'];
+        $followUps->each(function ($f) use ($hiddenLeadIds, $contactFields) {
+            if ($f->lead && $hiddenLeadIds->contains($f->lead->id)) {
+                $f->lead->makeHidden($contactFields);
+            }
+            if ($f->deal?->contact && $hiddenLeadIds->contains($f->deal->contact->id)) {
+                $f->deal->contact->makeHidden($contactFields);
+            }
+        });
+    }
+
     private function loadFollowUpWithParticipants($followUpId): DealFollowUp
     {
         $followUp = DealFollowUp::with([
@@ -3622,10 +3634,12 @@ class DealController extends AccountBaseController
             'outcomeLoggedBy:id,name,image',
             'meetingType',
             'meetingSummary',
-            'lead:id,client_name,mobile,cell,office',
+            'lead:id,client_name,salutation,company_name,client_email,mobile,cell,office',
             'deal:id,name,lead_id',
-            'deal.contact:id,client_name,mobile,cell,office',
+            'deal.contact:id,client_name,salutation,company_name,client_email,mobile,cell,office',
         ])->findOrFail($followUpId);
+
+        $this->hideContactOfHiddenLeads(collect([$followUp]));
 
         $participantIds = collect($followUp->participants ?? []);
         $participantUsersMap = $participantIds->isEmpty()
@@ -3672,15 +3686,34 @@ class DealController extends AccountBaseController
 
     public function updateFollow(FollowUpStoreRequest $request)
     {
-        $this->deal = Deal::findOrFail($request->deal_id);
-
         $followUp = DealFollowUp::findOrFail($request->id);
         $this->editPermission = user()->permission('edit_lead_follow_up');
 
         abort_403(! ($this->editPermission == 'all' || ($this->editPermission == 'added' && \App\Services\Visibility\FollowUpAccess::ownsOrManages($followUp, user()))));
 
-        if ($this->deal->next_follow_up != 'yes') {
-            return Reply::error(__('messages.leadFollowUpRestricted'));
+        // A meeting booked on a lead alone is edited through that lead, as it
+        // was created (followUpStore). A meeting on a deal is edited through
+        // the deal, and its restriction applies even if no deal_id is sent.
+        [$route, $recordId] = MeetingUpdateRoute::resolve(
+            $request->filled('deal_id') ? (int) $request->deal_id : null,
+            $request->filled('lead_id') ? (int) $request->lead_id : null,
+            $followUp->deal_id ? (int) $followUp->deal_id : null,
+            $followUp->lead_id ? (int) $followUp->lead_id : null,
+        );
+        abort_if($route === MeetingUpdateRoute::MISMATCH, 404);
+
+        $this->deal = $route === MeetingUpdateRoute::DEAL ? Deal::findOrFail($recordId) : null;
+
+        if ($this->deal) {
+            if ($this->deal->next_follow_up != 'yes') {
+                return Reply::error(__('messages.leadFollowUpRestricted'));
+            }
+        } else {
+            $lead = Lead::findOrFail($recordId);
+
+            if (($lead->next_follow_up ?? 'yes') === 'no') {
+                return Reply::error(__('messages.leadFollowUpRestricted'));
+            }
         }
 
         // Prepare reminders data - combine defaults with custom reminders
@@ -3688,7 +3721,9 @@ class DealController extends AccountBaseController
         $customReminders = $request->reminders ?? [];
 
         // Update follow-up first, then try meeting generation
-        $followUp->deal_id = $request->deal_id;
+        if ($this->deal) {
+            $followUp->deal_id = $this->deal->id;
+        }
         $followUp->meeting_type_id = $request->meeting_type_id;
         $followUp->location = $request->location ?? 'office';
         $followUp->meeting_link = $request->meeting_link;

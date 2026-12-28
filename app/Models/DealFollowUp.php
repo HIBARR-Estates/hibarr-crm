@@ -128,6 +128,12 @@ class DealFollowUp extends BaseModel
         'summary_retry_count' => 'integer',
     ];
 
+    /** Meetings on deals whose lead agent is this user. */
+    public function scopeOnDealsLedBy(\Illuminate\Database\Eloquent\Builder $query, int $userId): \Illuminate\Database\Eloquent\Builder
+    {
+        return $query->whereHas('deal.leadAgent', fn ($agent) => $agent->where('user_id', $userId));
+    }
+
     protected static function booted(): void
     {
         // A deal's meetings always carry the deal's lead. Model-level so every
