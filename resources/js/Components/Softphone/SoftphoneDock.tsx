@@ -1,6 +1,6 @@
 import { playFallbackVoiceMessage } from "./playFallbackVoiceMessage";
 import { useTranslation } from "react-i18next";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, ExternalLink, Minus, Phone, PhoneForwarded, PhoneIncoming, PhoneOff, UserPlus, X } from "lucide-react";
 import useSoftphone from "@/Hooks/useSoftphone";
 import useCallSounds from "@/Hooks/useCallSounds";
@@ -195,16 +195,22 @@ export default function SoftphoneDock({
     const [callMinimized, setCallMinimized] = useState(readCallMinimized);
     // Whichever button switches the view: "minimise" in the popup, "open" in the bar.
     const callViewToggleRef = useRef<HTMLButtonElement | null>(null);
+    const moveFocusToToggleRef = useRef(false);
     // Each call opens the way the agent last left it, also when that was in another tab.
     useEffect(() => {
         if (activeCallId !== null) setCallMinimized(readCallMinimized());
     }, [activeCallId]);
     const changeCallView = (minimized: boolean) => {
+        moveFocusToToggleRef.current = true;
         setCallMinimized(minimized);
         saveCallMinimized(minimized);
-        // The clicked button is gone after the switch: keep keyboard focus on its counterpart.
-        window.requestAnimationFrame(() => callViewToggleRef.current?.focus());
     };
+    // The clicked button is gone after the switch: keep keyboard focus on its counterpart.
+    useLayoutEffect(() => {
+        if (!moveFocusToToggleRef.current) return;
+        moveFocusToToggleRef.current = false;
+        callViewToggleRef.current?.focus();
+    }, [callMinimized]);
     const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
     // Stable ref callback: an inline arrow would be re-run on every render, detaching/reattaching the audio element (and resetting playback).
     const remoteAudioCallback = useCallback(
@@ -2297,8 +2303,9 @@ export default function SoftphoneDock({
                     onEnd={() => void hangup()}
                 />
             )}
-            {liveCallInDock && inCall && activeCall && !callMinimized && (
-                <section className="sp sp--active" aria-label={td("Phone, in call", { source: "en" })}>
+            {/* Hidden, not removed, while minimised: the mic diagnostics inside keep their recording. */}
+            {liveCallInDock && inCall && activeCall && (
+                <section className="sp sp--active" hidden={callMinimized} aria-label={td("Phone, in call", { source: "en" })}>
                     <header className="sp__head">
                         <span className={statusDotClass} />
                         {headerTitle}
@@ -2342,7 +2349,7 @@ export default function SoftphoneDock({
                             <i />
                         </span>
                         <button
-                            ref={callViewToggleRef}
+                            ref={callMinimized ? undefined : callViewToggleRef}
                             type="button"
                             className="sp__minimize"
                             onClick={() => changeCallView(true)}
@@ -2353,7 +2360,7 @@ export default function SoftphoneDock({
                         </button>
                     </header>
                     <div className="sp__body">
-                        {callWaitingBanner}
+                        {!callMinimized && callWaitingBanner}
                         <CallIdentity name={titleName} peer={activeCall.peer} leadUrl={displayLeadUrl}>
                             {isAdmin && isForwarded && lastForwardedUser ? (
                                 <span className="sp__lead" data-forwarded="true">

@@ -549,7 +549,7 @@ return [
             ],
         ],
         'softphone-call-bar' => [
-            'title' => 'Keep working while you are on a call',
+            'title' => 'Keep working while on a call',
             'summary' => 'The call popup can now shrink to a slim bar.',
             'body' => 'Minimise the call popup to see the page behind it. The bar shows who you are talking to and how long, with mute and end one click away. Your next call opens the way you left it, in this browser.',
             'guide' => [

@@ -17,6 +17,14 @@ function useStorage(): Map<string, string> {
     return items;
 }
 
+/** Storage that refuses writes, and reads too unless a reader is given. */
+function blockStorage(getItem?: (key: string) => string | null): void {
+    const blocked = () => {
+        throw new Error("QuotaExceededError");
+    };
+    (globalThis as { window?: unknown }).window = { localStorage: { getItem: getItem ?? blocked, setItem: blocked } };
+}
+
 test("a call opens in full until the agent minimises one", () => {
     useStorage();
     assert.equal(readCallMinimized(), false);
@@ -35,11 +43,22 @@ test("an unknown stored value opens the full popup", () => {
     assert.equal(readCallMinimized(), false);
 });
 
-test("blocked storage neither breaks the call nor hides the popup", () => {
-    const blocked = () => {
-        throw new Error("SecurityError");
-    };
-    (globalThis as { window?: unknown }).window = { localStorage: { getItem: blocked, setItem: blocked } };
-    assert.doesNotThrow(() => saveCallMinimized(true));
+test("blocked storage opens the full popup", () => {
+    blockStorage();
     assert.equal(readCallMinimized(), false);
+});
+
+test("a choice that cannot be saved still applies to the next call", () => {
+    const items = useStorage();
+    saveCallMinimized(false);
+    blockStorage(() => items.get("softphone.dock.minimized") ?? null);
+    assert.doesNotThrow(() => saveCallMinimized(true));
+    assert.equal(readCallMinimized(), true);
+
+    // Storage works again: the saved value counts from the next choice on.
+    const restored = useStorage();
+    saveCallMinimized(false);
+    assert.equal(readCallMinimized(), false);
+    restored.set("softphone.dock.minimized", "true");
+    assert.equal(readCallMinimized(), true);
 });
