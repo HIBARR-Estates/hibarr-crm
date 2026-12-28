@@ -42,14 +42,25 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
             'timezone' => $timezone,
             'through' => $through,
             'callsComplete' => $calls['complete'],
-            'people' => $userIds->map(fn (int $userId) => [
-                'userId' => $userId,
-                'meetingsByMonth' => $this->months($meetings->get($userId, collect()), $timezone),
-                'callsByMonth' => $this->months($calls['rows']->get($userId, collect()), $timezone),
-                'clients' => $clients->get($userId)['total'] ?? 0,
-                'countries' => $clients->get($userId)['countries'] ?? [],
-                'homes' => (int) $homes->get($userId, 0),
-            ])->values()->all(),
+            'people' => $userIds->map(function (int $userId) use ($meetings, $calls, $clients, $homes, $timezone) {
+                $met = $meetings->get($userId, collect());
+                $called = $calls['rows']->get($userId, collect());
+
+                return [
+                    'userId' => $userId,
+                    'meetingsByMonth' => $this->months($met, $timezone),
+                    'callsByMonth' => $this->months($called, $timezone),
+                    'meetingsByWeekday' => $this->weekdays($met, $timezone),
+                    'callsByWeekday' => $this->weekdays($called, $timezone),
+                    // Measured by the phone system, never assumed.
+                    'callMinutes' => intdiv((int) $called->sum('seconds'), 60),
+                    'longestCallMinutes' => intdiv((int) $called->max('longest'), 60),
+                    'busiestDay' => $this->busiestDay($calls['complete'] ? $met->concat($called) : $met, $timezone),
+                    'clients' => $clients->get($userId)['total'] ?? 0,
+                    'countries' => $clients->get($userId)['countries'] ?? [],
+                    'homes' => (int) $homes->get($userId, 0),
+                ];
+            })->values()->all(),
         ];
     }
 
@@ -72,6 +83,8 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
             ->get(['lead_id', 'utm_source', 'utm_medium', 'utm_campaign', 'facebook_click_id', 'facebook_lead_id'])
             ->keyBy('lead_id');
 
+        [$isoByName, $names] = $this->countryLookup();
+
         $met = $this->heldMeetings($companyId, $from, $to)
             ->leftJoin('deals', 'deals.id', '=', 'lead_follow_up.deal_id')
             ->selectRaw('COALESCE(deals.lead_id, lead_follow_up.lead_id) as client_id')
@@ -88,8 +101,9 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
             'year' => $year,
             'timezone' => $timezone,
             'through' => $through,
-            'leads' => $leads->orderBy('id')->get(['id', 'source_id', 'created_at'])->map(function ($lead) use ($marketing, $met, $bought) {
+            'leads' => $leads->orderBy('id')->get(['id', 'source_id', 'country', 'created_at'])->map(function ($lead) use ($marketing, $met, $bought, $isoByName, $names) {
                 $row = $marketing->get($lead->id);
+                $iso = $isoByName[mb_strtolower(trim((string) $lead->country))] ?? null;
 
                 return [
                     'leadId' => (int) $lead->id,
@@ -100,6 +114,7 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
                     'utmCampaign' => $row->utm_campaign ?? null,
                     'facebookForm' => ($row->facebook_lead_id ?? '') !== '',
                     'facebookClickedAt' => $this->clickedAt($row->facebook_click_id ?? null),
+                    'country' => $iso !== null ? ['iso' => $iso, 'name' => $names[$iso] ?? $iso] : null,
                     'met' => $met->has($lead->id),
                     'homes' => (int) $bought->get($lead->id, 0),
                 ];
@@ -121,14 +136,15 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         }
 
         $perCall = $this->endedCalls('crm_events', $companyId, (int) $endedId, $from, $to)
-            ->whereNotNull('user_id')
-            ->selectRaw('user_id, '.self::ONE_CALL.', MIN(occurred_at) as ended_at')
+            ->whereNotNull('user_id');
+        $perCall
+            ->selectRaw('user_id, '.self::ONE_CALL.', MIN(occurred_at) as ended_at, '.$this->callSeconds($perCall, 'metadata').' as seconds')
             ->groupBy('user_id', 'call_key', 'unkeyed_id');
 
         return [
             'rows' => DB::query()
                 ->fromSub($perCall, 'calls')
-                ->selectRaw('user_id, SUBSTR(ended_at, 1, 13) as hour, COUNT(*) as total')
+                ->selectRaw('user_id, SUBSTR(ended_at, 1, 13) as hour, COUNT(*) as total, SUM(COALESCE(seconds, 0)) as seconds, MAX(seconds) as longest')
                 ->groupBy('user_id', 'hour')
                 ->get()
                 ->groupBy('user_id'),
@@ -194,6 +210,23 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         }
 
         return $months;
+    }
+
+    /**
+     * The one day with the most in it, in the company's time zone. Null when
+     * two days tie: neither of them was "the" busiest.
+     *
+     * @param  Collection<int, \stdClass>  $rows  `hour` as "Y-m-d H", `total`
+     * @return array{date: string, count: int}|null
+     */
+    private function busiestDay(Collection $rows, string $timezone): ?array
+    {
+        $days = $rows
+            ->groupBy(fn ($row) => CarbonImmutable::createFromFormat('Y-m-d H', (string) $row->hour, 'UTC')->setTimezone($timezone)->toDateString())
+            ->map(fn (Collection $day) => (int) $day->sum('total'));
+        $most = $days->filter(fn (int $count) => $count === $days->max());
+
+        return $most->count() === 1 ? ['date' => (string) $most->keys()->first(), 'count' => $most->first()] : null;
     }
 
     /** The click time inside a Facebook click id ("fb.1.<milliseconds>.<id>"); a bare id has none. */

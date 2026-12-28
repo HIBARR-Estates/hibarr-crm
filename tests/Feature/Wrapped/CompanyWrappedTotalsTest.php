@@ -187,7 +187,7 @@ class CompanyWrappedTotalsTest extends TestCase
         $lead = $this->lead('Germany');
         $foreignDeal = $this->deal(['company_id' => self::OTHER_COMPANY]);
 
-        // 22:30 UTC on Monday 7 September is already Tuesday in Nicosia.
+        // 22:30 UTC on Monday 7 September is already Tuesday in Nicosia. The other meeting has no saved length.
         $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-09-07 22:30:00', 'status' => 'completed', 'duration' => 45]);
         $this->meeting(['lead_id' => $lead, 'next_follow_up_date' => '2026-09-07 08:00:00', 'status' => 'completed']);
         $this->meeting(['deal_id' => $deal, 'next_follow_up_date' => '2026-09-08 08:00:00', 'status' => 'scheduled']);
@@ -201,7 +201,7 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->answeredCall('c', '2026-09-09 09:00:00', 60, self::OTHER_COMPANY);
 
         $this->totals()
-            ->assertJsonPath('data.meetings', ['held' => 2, 'minutes' => 75, 'byWeekday' => [1, 1, 0, 0, 0, 0, 0]])
+            ->assertJsonPath('data.meetings', ['held' => 2, 'minutes' => 45, 'byWeekday' => [1, 1, 0, 0, 0, 0, 0]])
             ->assertJsonPath('data.calls.answered', 2)
             ->assertJsonPath('data.calls.minutes', 6)
             ->assertJsonPath('data.calls.complete', true)
@@ -257,13 +257,20 @@ class CompanyWrappedTotalsTest extends TestCase
         // The call rang two phones and user 30 took it.
         $this->answeredCall('a', '2026-09-09 08:00:00', 300, self::COMPANY, 30);
         $this->answeredCall('b', '2026-09-09 08:00:00', 300, self::OTHER_COMPANY, 30);
+        // Late on 6 September in UTC, on the 7th in Nicosia: the same day as the meeting.
+        $this->answeredCall('d', '2026-09-06 21:30:00', 1500, self::COMPANY, 30);
 
         $response = $this->totals('2026', '?through=2026-12-26', 'people')->assertOk()->assertJsonPath('data.callsComplete', true);
         $people = collect($response->json('data.people'))->keyBy('userId');
 
         $this->assertSame([30, 40], $people->keys()->all());
         $this->assertSame([0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0], $people[30]['meetingsByMonth']);
-        $this->assertSame([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], $people[30]['callsByMonth']);
+        $this->assertSame([0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0], $people[30]['callsByMonth']);
+        $this->assertSame([2, 0, 0, 0, 0, 0, 0], $people[30]['meetingsByWeekday']);
+        $this->assertSame([1, 0, 1, 0, 0, 0, 0], $people[30]['callsByWeekday']);
+        $this->assertSame(30, $people[30]['callMinutes']);
+        $this->assertSame(25, $people[30]['longestCallMinutes']);
+        $this->assertSame(['date' => '2026-09-07', 'count' => 2], $people[30]['busiestDay']);
         $this->assertSame(1, $people[30]['clients']);
         $this->assertSame([['iso' => 'DE', 'name' => 'Germany', 'clients' => 1]], $people[30]['countries']);
         $this->assertSame(1, $people[30]['homes']);
@@ -271,11 +278,26 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->assertSame(0, $people[40]['homes']);
     }
 
+    public function test_two_equally_busy_days_are_no_busiest_day_and_archived_calls_do_not_make_one(): void
+    {
+        $lead = $this->lead('Germany');
+        foreach (['2026-03-02 08:00:00', '2026-03-03 08:00:00'] as $at) {
+            $this->meeting(['lead_id' => $lead, 'added_by' => 30, 'next_follow_up_date' => $at, 'status' => 'completed']);
+        }
+        $this->totals('2026', '', 'people')->assertJsonPath('data.people.0.busiestDay', null);
+
+        $this->answeredCall('a', '2026-03-03 08:00:00', 60, user: 30);
+        $this->totals('2026', '', 'people')->assertJsonPath('data.people.0.busiestDay', ['date' => '2026-03-03', 'count' => 2]);
+
+        DB::table('crm_events_archive')->insert(['company_id' => self::COMPANY, 'event_type_id' => self::CALL_ENDED, 'occurred_at' => '2026-03-01 08:00:00']);
+        $this->totals('2026', '', 'people')->assertJsonPath('data.people.0.busiestDay', null);
+    }
+
     public function test_lead_origins_carry_signals_but_no_personal_data(): void
     {
         DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
         $fromAd = $this->lead('Germany', ['source_id' => 10]);
-        $plain = $this->lead('Germany');
+        $plain = $this->lead('Atlantis');
         $this->lead('Germany', ['company_id' => self::OTHER_COMPANY]);
         DB::table('lead_marketing')->insert([
             'lead_id' => $fromAd, 'utm_source' => 'facebook', 'utm_medium' => 'paid', 'utm_campaign' => 'spring',
@@ -289,12 +311,13 @@ class CompanyWrappedTotalsTest extends TestCase
             [
                 'leadId' => $fromAd, 'createdAt' => '2026-05-01T10:00:00+00:00', 'sourceId' => 10,
                 'utmSource' => 'facebook', 'utmMedium' => 'paid', 'utmCampaign' => 'spring',
-                'facebookForm' => false, 'facebookClickedAt' => '2026-05-01T01:46:40+00:00', 'met' => true, 'homes' => 1,
+                'facebookForm' => false, 'facebookClickedAt' => '2026-05-01T01:46:40+00:00',
+                'country' => ['iso' => 'DE', 'name' => 'Germany'], 'met' => true, 'homes' => 1,
             ],
             [
                 'leadId' => $plain, 'createdAt' => '2026-05-01T10:00:00+00:00', 'sourceId' => null,
                 'utmSource' => null, 'utmMedium' => null, 'utmCampaign' => null,
-                'facebookForm' => false, 'facebookClickedAt' => null, 'met' => false, 'homes' => 0,
+                'facebookForm' => false, 'facebookClickedAt' => null, 'country' => null, 'met' => false, 'homes' => 0,
             ],
         ]);
     }
