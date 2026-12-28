@@ -293,6 +293,90 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->totals('2026', '', 'people')->assertJsonPath('data.people.0.busiestDay', null);
     }
 
+    public function test_first_contacts_are_counted_for_the_one_who_made_them(): void
+    {
+        $clock = fn (array $row) => DB::table('lead_contact_slas')->insert($row + [
+            'company_id' => self::COMPANY,
+            'status' => 'met',
+            'started_at' => '2026-11-30 08:00:00',
+            'contacted_at' => '2026-12-01 08:00:00',
+            'contacted_by_user_id' => 30,
+            'elapsed_working_seconds' => 720,
+            'met_in_time' => true,
+        ]);
+        $clock([]);
+        $clock(['elapsed_working_seconds' => 5]); // Too quick to be a real call.
+        $clock(['elapsed_working_seconds' => 90000, 'met_in_time' => false]);
+        $clock(['status' => 'running', 'contacted_at' => null, 'contacted_by_user_id' => null]);
+        $clock(['started_at' => null]);
+        $clock(['contacted_at' => '2026-12-27 08:00:00']);
+        $clock(['company_id' => self::OTHER_COMPANY, 'started_at' => '2026-01-01 08:00:00']);
+
+        $this->totals('2026', '?through=2026-12-26', 'people')->assertOk()
+            ->assertJsonPath('data.firstContactsSince', '2026-11-30')
+            ->assertJsonCount(1, 'data.people')
+            ->assertJsonPath('data.people.0.firstContacts', ['total' => 3, 'inTime' => 2, 'fastestMinutes' => 12]);
+    }
+
+    public function test_landed_clients_count_once_for_who_looks_after_them(): void
+    {
+        DB::table('lead_agents')->insert([['id' => 3, 'user_id' => 30], ['id' => 4, 'user_id' => 40]]);
+        $flight = fn (int $lead, string $at, array $extra = []) => DB::table('lead_flight_itineraries')->insert($extra + ['lead_id' => $lead, 'direction' => 'arrival', 'status' => 'arrived', 'flight_date' => $at]);
+        $first = $this->lead('Germany', ['agent_id' => 3]);
+        $flight($first, '2026-07-31 23:30:00');
+        $flight($first, '2026-09-01 12:00:00');
+        $second = $this->lead('Austria', ['agent_id' => 3]);
+        $flight($second, '2026-08-02 12:00:00', ['deal_id' => $this->deal(['lead_id' => $second, 'agent_id' => 4])]);
+        $flight($this->lead('Austria', ['agent_id' => 3]), '2026-08-02 12:00:00', ['status' => 'not arrived']);
+
+        $people = collect($this->totals('2026', '?through=2026-12-26', 'people')->assertOk()->json('data.people'))->keyBy('userId');
+
+        $this->assertSame([0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], $people[30]['tripsByMonth']);
+        $this->assertSame([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], $people[40]['tripsByMonth']);
+    }
+
+    public function test_notes_emails_and_the_longest_road_are_each_users_own(): void
+    {
+        DB::table('lead_agents')->insert(['id' => 3, 'user_id' => 30]);
+        DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
+        DB::table('crm_event_types')->insert(['id' => 11, 'company_id' => null, 'slug' => 'email_sent']);
+        $lead = $this->lead('Germany', ['created_at' => '2025-12-01 10:00:00']);
+        $dated = $this->deal(['lead_id' => $lead, 'agent_id' => 3, 'won_at' => '2026-03-11 10:00:00']);
+        // Its date is only a guess, so it makes no longest road.
+        $undated = $this->deal(['lead_id' => $lead, 'agent_id' => 3, 'updated_at' => '2026-12-01 10:00:00']);
+        DB::table('lead_products')->insert([['deal_id' => $dated, 'product_id' => 100], ['deal_id' => $undated, 'product_id' => 100]]);
+
+        $foreign = $this->lead('Germany', ['company_id' => self::OTHER_COMPANY]);
+        $note = ['added_by' => 30, 'integration_origin' => null, 'created_at' => '2026-05-01 10:00:00'];
+        DB::table('lead_notes')->insert([['lead_id' => $lead] + $note, ['lead_id' => $lead, 'integration_origin' => 'zoho'] + $note, ['lead_id' => $foreign] + $note]);
+        DB::table('deal_notes')->insert([['deal_id' => $dated] + $note, ['deal_id' => $dated, 'created_at' => '2025-05-01 10:00:00'] + $note]);
+
+        $email = ['company_id' => self::COMPANY, 'event_type_id' => 11, 'user_id' => 30, 'generation_type' => 'user_generated', 'occurred_at' => '2026-05-01 10:00:00'];
+        DB::table('crm_events')->insert([$email, ['generation_type' => 'system_generated'] + $email]);
+        DB::table('crm_events_archive')->insert($email);
+
+        $this->totals('2026', '?through=2026-12-26', 'people')->assertOk()
+            ->assertJsonPath('data.people.0.homes', 2)
+            ->assertJsonPath('data.people.0.longestRoadDays', 100)
+            ->assertJsonPath('data.people.0.notes', 2)
+            ->assertJsonPath('data.people.0.emails', 2);
+    }
+
+    public function test_new_features_leave_out_improvements_and_what_is_switched_off(): void
+    {
+        $this->setFeatureFlag('crm.off', false);
+        $row = ['kind' => 'new', 'feature_flag' => null, 'published_at' => '2026-12-02 10:00:00'];
+        DB::table('feature_announcements')->insert([
+            $row,
+            ['feature_flag' => 'crm.wrapped'] + $row,
+            ['feature_flag' => 'crm.off'] + $row,
+            ['kind' => 'improved'] + $row,
+            ['published_at' => '2026-12-27 10:00:00'] + $row,
+        ]);
+
+        $this->totals('2026', '?through=2026-12-26', 'people')->assertJsonPath('data.newFeatures', 2);
+    }
+
     public function test_lead_origins_carry_signals_but_no_personal_data(): void
     {
         DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);
@@ -478,17 +562,21 @@ class CompanyWrappedTotalsTest extends TestCase
             'companies' => fn (Blueprint $t) => [$t->increments('id'), $t->string('timezone')],
             'countries' => fn (Blueprint $t) => [$t->increments('id'), $t->string('iso'), $t->string('iso3')->nullable(), $t->string('name'), $t->string('nicename')],
             'api_tokens' => fn (Blueprint $t) => [$t->increments('id'), $t->string('token'), $t->unsignedInteger('company_id'), $t->text('permissions')->nullable(), $t->boolean('unrestricted'), $t->boolean('revoked'), $t->timestamp('last_used_at')->nullable(), $t->timestamps()],
-            'leads' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('country')->nullable(), $t->unsignedInteger('source_id')->nullable(), $t->timestamps(), $t->softDeletes()],
+            'leads' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('country')->nullable(), $t->unsignedInteger('source_id')->nullable(), $t->unsignedInteger('agent_id')->nullable(), $t->timestamps(), $t->softDeletes()],
             'deals' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('outcome_status')->nullable(), $t->unsignedInteger('lead_id')->nullable(), $t->unsignedInteger('agent_id')->nullable(), $t->timestamp('won_at')->nullable(), $t->timestamps()],
             'lead_products' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id'), $t->unsignedInteger('product_id')],
             'properties' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('product_id')],
             'lead_follow_up' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id')->nullable(), $t->unsignedInteger('lead_id')->nullable(), $t->unsignedInteger('host_id')->nullable(), $t->unsignedInteger('added_by')->nullable(), $t->dateTime('next_follow_up_date'), $t->string('status'), $t->integer('duration')->nullable()],
             'crm_event_types' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id')->nullable(), $t->string('slug')],
-            'crm_events' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->unsignedInteger('user_id')->nullable(), $t->string('call_key')->nullable(), $t->string('model_type')->nullable(), $t->unsignedInteger('model_id')->nullable(), $t->json('metadata')->nullable(), $t->timestamp('occurred_at')],
+            'crm_events' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->string('generation_type')->default('user_generated'), $t->unsignedInteger('user_id')->nullable(), $t->string('call_key')->nullable(), $t->string('model_type')->nullable(), $t->unsignedInteger('model_id')->nullable(), $t->json('metadata')->nullable(), $t->timestamp('occurred_at')],
             'lead_agents' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('user_id')],
-            'lead_flight_itineraries' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->string('direction'), $t->string('status'), $t->dateTime('flight_date')->nullable()],
+            'lead_flight_itineraries' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->unsignedInteger('deal_id')->nullable(), $t->string('direction'), $t->string('status'), $t->dateTime('flight_date')->nullable()],
             'lead_marketing' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->string('utm_source')->nullable(), $t->string('utm_medium')->nullable(), $t->string('utm_campaign')->nullable(), $t->string('facebook_click_id')->nullable(), $t->string('facebook_lead_id')->nullable()],
-            'crm_events_archive' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->timestamp('occurred_at')],
+            'crm_events_archive' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->unsignedInteger('event_type_id'), $t->string('generation_type')->default('user_generated'), $t->unsignedInteger('user_id')->nullable(), $t->timestamp('occurred_at')],
+            'lead_contact_slas' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('status'), $t->timestamp('started_at')->nullable(), $t->timestamp('contacted_at')->nullable(), $t->unsignedInteger('contacted_by_user_id')->nullable(), $t->unsignedInteger('elapsed_working_seconds')->nullable(), $t->boolean('met_in_time')->nullable()],
+            'lead_notes' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('lead_id'), $t->unsignedInteger('added_by')->nullable(), $t->string('integration_origin')->nullable(), $t->timestamps()],
+            'deal_notes' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id'), $t->unsignedInteger('added_by')->nullable(), $t->string('integration_origin')->nullable(), $t->timestamps()],
+            'feature_announcements' => fn (Blueprint $t) => [$t->increments('id'), $t->string('kind'), $t->string('feature_flag')->nullable(), $t->timestamp('published_at')],
         ];
 
         foreach ($tables as $name => $columns) {

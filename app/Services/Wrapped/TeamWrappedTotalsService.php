@@ -2,7 +2,10 @@
 
 namespace App\Services\Wrapped;
 
+use App\Models\LeadContactSla;
+use App\Support\FeatureFlags;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -34,17 +37,26 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         $calls = $this->callsByUser($companyId, $from, $to);
         $clients = $this->clientsByUser($companyId, $from, $to);
         $homes = $this->homesByUser($companyId, $from, $to);
+        $roads = $this->longestRoadByUser($companyId, $from, $to);
+        $greetings = $this->firstContactsByUser($companyId, $from, $to, $timezone);
+        $trips = $this->tripMonthsByUser($companyId, $from, $to, $timezone);
+        $notes = $this->notesByUser($companyId, $from, $to);
+        $emails = $this->emailsByUser($companyId, $from, $to);
 
-        $userIds = collect([$meetings, $calls['rows'], $clients, $homes])->flatMap(fn (Collection $rows) => $rows->keys())->unique()->sort();
+        $userIds = collect([$meetings, $calls['rows'], $clients, $homes, $greetings['rows'], $trips, $notes, $emails])->flatMap(fn (Collection $rows) => $rows->keys())->unique()->sort();
 
         return [
             'year' => $year,
             'timezone' => $timezone,
             'through' => $through,
             'callsComplete' => $calls['complete'],
-            'people' => $userIds->map(function (int $userId) use ($meetings, $calls, $clients, $homes, $timezone) {
+            // The first day anybody's first contact was timed.
+            'firstContactsSince' => $greetings['since'],
+            'newFeatures' => $this->newFeatures($from, $to),
+            'people' => $userIds->map(function (int $userId) use ($meetings, $calls, $clients, $homes, $roads, $greetings, $trips, $notes, $emails, $timezone) {
                 $met = $meetings->get($userId, collect());
                 $called = $calls['rows']->get($userId, collect());
+                $greeted = $greetings['rows']->get($userId);
 
                 return [
                     'userId' => $userId,
@@ -59,6 +71,15 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
                     'clients' => $clients->get($userId)['total'] ?? 0,
                     'countries' => $clients->get($userId)['countries'] ?? [],
                     'homes' => (int) $homes->get($userId, 0),
+                    'longestRoadDays' => (int) $roads->get($userId, 0),
+                    'firstContacts' => [
+                        'total' => (int) ($greeted->total ?? 0),
+                        'inTime' => (int) ($greeted->in_time ?? 0),
+                        'fastestMinutes' => intdiv((int) ($greeted->fastest ?? 0), 60),
+                    ],
+                    'tripsByMonth' => $trips->get($userId, array_fill(0, 12, 0)),
+                    'notes' => (int) $notes->get($userId, 0),
+                    'emails' => (int) $emails->get($userId, 0),
                 ];
             })->values()->all(),
         ];
@@ -192,6 +213,144 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
             ->get()
             ->whereNotNull('user_id')
             ->countBy('user_id');
+    }
+
+    /**
+     * Days from a client's first day in our records to their purchase, the most
+     * per user. Only a saved win date counts: an estimated one could be off by months.
+     *
+     * @return Collection<int, int>
+     */
+    private function longestRoadByUser(int $companyId, CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        return $this->homesOn($this->wonDeals($companyId, $from, $to))
+            ->whereNotNull('deals.won_at')
+            ->join('lead_agents', 'lead_agents.id', '=', 'deals.agent_id')
+            ->join('leads', 'leads.id', '=', 'deals.lead_id')
+            ->addSelect('lead_agents.user_id', 'deals.won_at', 'leads.created_at as known_since')
+            ->get()
+            ->whereNotNull('user_id')
+            ->whereNotNull('known_since')
+            ->groupBy('user_id')
+            ->map(fn (Collection $homes) => max(0, (int) $homes->max(
+                fn ($home) => (int) floor((strtotime($home->won_at) - strtotime($home->known_since)) / 86400),
+            )));
+    }
+
+    /**
+     * New leads each user was the first to contact, against the clock of the
+     * lead's entry channel. A clock that never started timed nobody. `fastest`
+     * is in working seconds; below a minute it is more likely a click than a call.
+     *
+     * @return array{rows: Collection<int, \stdClass>, since: string|null}
+     */
+    private function firstContactsByUser(int $companyId, CarbonImmutable $from, CarbonImmutable $to, string $timezone): array
+    {
+        $clocks = fn (): Builder => DB::table('lead_contact_slas')->where('company_id', $companyId)->whereNotNull('started_at');
+        $since = $clocks()->min('started_at');
+
+        return [
+            'rows' => $clocks()
+                ->where('status', LeadContactSla::STATUS_MET)
+                ->whereNotNull('contacted_by_user_id')
+                ->where('contacted_at', '>=', $from->toDateTimeString())
+                ->where('contacted_at', '<', $to->toDateTimeString())
+                ->selectRaw('contacted_by_user_id as user_id, COUNT(*) as total, SUM(CASE WHEN met_in_time = 1 THEN 1 ELSE 0 END) as in_time')
+                ->selectRaw('MIN(CASE WHEN elapsed_working_seconds >= 60 THEN elapsed_working_seconds END) as fastest')
+                ->groupBy('contacted_by_user_id')
+                ->get()
+                ->keyBy('user_id'),
+            'since' => $since !== null ? CarbonImmutable::parse($since, 'UTC')->setTimezone($timezone)->toDateString() : null,
+        ];
+    }
+
+    /**
+     * Clients who really landed, once each, in the month of their first arrival.
+     * They belong to whoever looks after the trip's deal, or else the client.
+     * Flight times are saved as local time.
+     *
+     * @return Collection<int, list<int>>
+     */
+    private function tripMonthsByUser(int $companyId, CarbonImmutable $from, CarbonImmutable $to, string $timezone): Collection
+    {
+        return DB::table('lead_flight_itineraries')
+            ->join('leads', 'leads.id', '=', 'lead_flight_itineraries.lead_id')
+            ->leftJoin('deals', 'deals.id', '=', 'lead_flight_itineraries.deal_id')
+            ->join('lead_agents', 'lead_agents.id', '=', DB::raw('COALESCE(deals.agent_id, leads.agent_id)'))
+            ->where('leads.company_id', $companyId)
+            ->whereNull('leads.deleted_at')
+            ->whereNotNull('lead_agents.user_id')
+            ->where('direction', 'arrival')
+            ->where('lead_flight_itineraries.status', 'arrived')
+            ->where('flight_date', '>=', $from->setTimezone($timezone)->toDateTimeString())
+            ->where('flight_date', '<', $to->setTimezone($timezone)->toDateTimeString())
+            ->groupBy('lead_agents.user_id', 'leads.id')
+            ->selectRaw('lead_agents.user_id as user_id, MIN(flight_date) as landed_at')
+            ->get()
+            ->groupBy('user_id')
+            ->map(function (Collection $clients) {
+                $months = array_fill(0, 12, 0);
+                foreach ($clients as $client) {
+                    $months[(int) substr($client->landed_at, 5, 2) - 1]++;
+                }
+
+                return $months;
+            });
+    }
+
+    /** @return Collection<int, int> notes each user wrote on leads and deals here, not those an integration brought in */
+    private function notesByUser(int $companyId, CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        $written = fn (string $notes, string $records, string $key): Collection => DB::table($notes)
+            ->join($records, "{$records}.id", '=', "{$notes}.{$key}")
+            ->where("{$records}.company_id", $companyId)
+            ->whereNull("{$notes}.integration_origin")
+            ->whereNotNull("{$notes}.added_by")
+            ->where("{$notes}.created_at", '>=', $from->toDateTimeString())
+            ->where("{$notes}.created_at", '<', $to->toDateTimeString())
+            ->selectRaw("{$notes}.added_by as user_id, COUNT(*) as total")
+            ->groupBy("{$notes}.added_by")
+            ->get();
+
+        return $this->totalsByUser($written('lead_notes', 'leads', 'lead_id')->concat($written('deal_notes', 'deals', 'deal_id')));
+    }
+
+    /** @return Collection<int, int> emails each user sent themselves; the archive keeps older ones */
+    private function emailsByUser(int $companyId, CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
+        $types = DB::table('crm_event_types')->where('slug', 'email_sent')->pluck('id');
+
+        return $this->totalsByUser(collect(['crm_events', 'crm_events_archive'])->flatMap(fn (string $table) => DB::table($table)
+            ->where('company_id', $companyId)
+            ->whereIn('event_type_id', $types)
+            ->where('generation_type', 'user_generated')
+            ->whereNotNull('user_id')
+            ->where('occurred_at', '>=', $from->toDateTimeString())
+            ->where('occurred_at', '<', $to->toDateTimeString())
+            ->selectRaw('user_id, COUNT(*) as total')
+            ->groupBy('user_id')
+            ->get()));
+    }
+
+    /**
+     * @param  Collection<int, \stdClass>  $rows  `user_id`, `total`
+     * @return Collection<int, int>
+     */
+    private function totalsByUser(Collection $rows): Collection
+    {
+        return $rows->groupBy('user_id')->map(fn (Collection $own) => (int) $own->sum('total'));
+    }
+
+    /** New features announced in What's New, without those still switched off. */
+    private function newFeatures(CarbonImmutable $from, CarbonImmutable $to): int
+    {
+        return DB::table('feature_announcements')
+            ->where('kind', 'new')
+            ->where('published_at', '>=', $from->toDateTimeString())
+            ->where('published_at', '<', $to->toDateTimeString())
+            ->pluck('feature_flag')
+            ->filter(fn (?string $flag) => ! $flag || FeatureFlags::enabled($flag))
+            ->count();
     }
 
     /**
