@@ -104,6 +104,12 @@ export default function useMeetingsMeetingUpdate() {
             setErrors([]);
             mutate(payload, {
                 onSuccess: (response) => {
+                    // Reply::error answers 200 with status "fail": nothing was
+                    // saved, so keep the editor open with the reason.
+                    if (response?.status !== "success") {
+                        setErrors([response?.message || "Failed to update meeting"]);
+                        return;
+                    }
                     setErrors([]);
                     message.success(t("pages.meetings.ui.meeting_updated"));
                     onSuccess?.(response.data as DealFollowup);

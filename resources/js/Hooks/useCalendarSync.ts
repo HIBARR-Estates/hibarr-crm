@@ -169,15 +169,13 @@ export default function useCalendarSync(
                     response.data
                 ) {
                     applyStatus(response.data);
+                    // Only a usable answer releases a synced Zoom meeting's row.
+                    setStoredChecked(true);
                 }
             })
             .catch(() => {
-                // Keep showing the stored state.
-            })
-            .finally(() => {
-                if (activeFollowUpIdRef.current === requestFollowUpId) {
-                    setStoredChecked(true);
-                }
+                // Keep showing a stored failure; a synced Zoom meeting's row
+                // stays hidden, since whether there is a calendar is unknown.
             });
         // applyStatus is rebuilt each render; zoomWork is what it depends on.
         // eslint-disable-next-line react-hooks/exhaustive-deps
