@@ -3443,6 +3443,7 @@ return [
             'blocked_help' => 'Add one to the lead to schedule this meeting, or choose another way to meet.',
             'open_lead' => 'Open the lead',
             'detail_no_way' => 'There is no way to reach this lead. Add an email address or phone number.',
+            'edit_needs_record' => 'This meeting must be linked to a lead or a deal before it can be edited.',
             'about_deal' => 'About deal',
         ],
         'ui' => [

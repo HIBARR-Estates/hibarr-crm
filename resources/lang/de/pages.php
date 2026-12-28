@@ -3369,6 +3369,7 @@ return [
             'blocked_help' => 'Tragen Sie beim Lead eine ein, um dieses Meeting zu planen, oder wählen Sie eine andere Art des Treffens.',
             'open_lead' => 'Lead öffnen',
             'detail_no_way' => 'Dieser Lead ist nicht erreichbar. Tragen Sie eine E-Mail-Adresse oder Telefonnummer ein.',
+            'edit_needs_record' => 'Dieses Meeting muss mit einem Lead oder Deal verknüpft sein, bevor es bearbeitet werden kann.',
             'about_deal' => 'Zum Deal',
         ],
         'ui' => [

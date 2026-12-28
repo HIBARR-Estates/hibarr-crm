@@ -68,9 +68,7 @@ export default function useMeetingsMeetingUpdate() {
             // meeting booked on a lead alone. A meeting with neither can't be
             // saved, so say so rather than failing silently in the backend.
             if (!dealId && !leadId) {
-                setErrors([
-                    "This meeting must be linked to a lead or a deal before it can be edited.",
-                ]);
+                setErrors([t("pages.meetings.contact.edit_needs_record")]);
                 return;
             }
 
