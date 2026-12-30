@@ -160,7 +160,7 @@ const BulkLeadActionSelector: React.FC<Props> = ({
                     fields={updateFields}
                     endpoint={route("lead-contact.apply_quick_action")}
                     entityLabel="lead"
-                    reloadOnly="leads"
+                    reloadOnly={["leads"]}
                     onCompleted={onCompleted}
                     optionsLoading={optionsLoading}
                 />

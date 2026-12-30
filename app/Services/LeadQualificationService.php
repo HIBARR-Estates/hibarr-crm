@@ -13,6 +13,7 @@ use App\Models\LeadQualificationActionRun;
 use App\Models\LeadQualificationAnswer;
 use App\Services\Qualification\LeadFieldCatalog;
 use App\Services\Qualification\QualificationActionCatalog;
+use App\Services\Qualification\QualificationDealFieldWriter;
 use App\Services\Qualification\QualificationLeadFieldWriter;
 use App\Services\Qualification\QualificationOutcomePolicy;
 use App\Traits\RecordsCrmEvents;
@@ -153,6 +154,7 @@ class LeadQualificationService
         // Write captured answers into the lead per the script's field mapping.
         $qualification->load('answers');
         $writtenFields = app(QualificationLeadFieldWriter::class)->apply($qualification, $lead);
+        $dealWrites = app(QualificationDealFieldWriter::class)->applyOnCallEnd($qualification);
 
         $this->recordCrmEvent('qualification_completed', $lead ?? $qualification, [
             'metadata' => [
@@ -165,6 +167,8 @@ class LeadQualificationService
                 'lifecycle_status_key' => $lifecycleKey,
                 'outcome_comment' => $qualification->outcome_comment,
                 'written_lead_fields' => $writtenFields,
+                // Fields only: the lead timeline is open to people who may not see the deal.
+                ...($dealWrites->isNotEmpty() ? ['written_deal_fields' => $dealWrites->flatMap->written_fields->unique()->values()->all()] : []),
                 'comment' => $this->outcomeComment($winner, $data),
             ],
         ]);
@@ -219,11 +223,13 @@ class LeadQualificationService
         foreach (array_unique($writtenFields) as $field) {
             if (LeadFieldCatalog::isCategoryField($field)) {
                 $wroteCategory = true;
+
                 continue;
             }
 
             if (LeadFieldCatalog::isCustomField($field)) {
                 $wroteCustom = true;
+
                 continue;
             }
 

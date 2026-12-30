@@ -6,6 +6,7 @@ import {
 import type { DealFollowup } from "@/Types/api/deal-followup";
 import useCalendarSync, { canManageCalendarSync } from "@/Hooks/useCalendarSync";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import type { ReactNode } from "react";
 
 type Props = {
     followup: DealFollowup;
@@ -13,6 +14,11 @@ type Props = {
     isCreator: boolean;
     /** Lets the meeting's host see it too — the sync endpoints answer creator or host. */
     currentUserId?: number | null;
+    /**
+     * Shown as a row heading beside the pill. Rendered here so the heading
+     * disappears with the pill (no sync to show, e.g. no Zoho Calendar).
+     */
+    rowLabel?: string;
 };
 
 /** Legacy (antd) sync pill — same state and retry as MeetingCalendarSyncRow. */
@@ -21,6 +27,7 @@ export default function CalendarSyncStatus({
     featureEnabled,
     isCreator,
     currentUserId,
+    rowLabel,
 }: Props) {
     const { td } = useTd();
     const show =
@@ -32,13 +39,27 @@ export default function CalendarSyncStatus({
         );
 
     // Hooks run unconditionally — the early return comes after them.
-    const { status, error, retry, retrying, hasMaxAttempts, refresh } =
+    const { status, error, retry, retrying, hasMaxAttempts, refresh, zoomOnly } =
         useCalendarSync(followup, show);
+    // No Zoho Calendar: only a Zoom meeting that failed is shown, under its own name.
+    const label = zoomOnly ? td("Zoom meeting", { source: "en" }) : rowLabel;
 
     if (!show || !status) return null;
 
+    const wrap = (pill: ReactNode) =>
+        label ? (
+            <div className="flex items-center gap-3 px-4 py-3">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide w-24 shrink-0">
+                    {label}
+                </span>
+                {pill}
+            </div>
+        ) : (
+            pill
+        );
+
     if (status === "synced") {
-        return (
+        return wrap(
             <span className="inline-flex items-center gap-2 text-[12px] font-medium rounded-full px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100">
                 <CheckCircleOutlined />
                 {td("Synced", { source: "en" })}
@@ -47,7 +68,7 @@ export default function CalendarSyncStatus({
     }
 
     if (status === "failed") {
-        return (
+        return wrap(
             <span
                 className="inline-flex items-center gap-2 text-[12px] font-medium rounded-full px-2 py-1 bg-red-50 text-red-700 border border-red-100"
                 title={error ?? undefined}
@@ -68,10 +89,16 @@ export default function CalendarSyncStatus({
         );
     }
 
-    return (
+    return wrap(
         <span className="inline-flex items-center gap-2 text-[12px] font-medium rounded-full px-2 py-1 bg-amber-50 text-amber-700 border border-amber-100">
             <Spin size="small" />
-            <span>{hasMaxAttempts ? "Sync pending" : "Syncing to calendar…"}</span>
+            <span>
+                {zoomOnly
+                    ? td("Still waiting for Zoom", { source: "en" })
+                    : hasMaxAttempts
+                      ? "Sync pending"
+                      : "Syncing to calendar…"}
+            </span>
             {hasMaxAttempts && (
                 <Button
                     type="link"

@@ -6,7 +6,6 @@ use App\Enums\FinancialAssessmentSource;
 use App\Models\Lead;
 use App\Models\LeadCategory;
 use App\Models\LeadQualification;
-use App\Models\LeadQualificationAnswer;
 use App\Models\QualificationFieldMapping;
 use App\Models\QualificationScriptSetting;
 use App\Services\FinancialAssessment\AmountParser;
@@ -25,7 +24,10 @@ class QualificationLeadFieldWriter
     /** Custom field types that store a list rather than a scalar. */
     private const MULTI_VALUE_TYPES = ['multiselect', 'checkbox'];
 
-    public function __construct(private LeadFieldCatalog $catalog) {}
+    public function __construct(
+        private LeadFieldCatalog $catalog,
+        private QualificationAnswerResolver $answers,
+    ) {}
 
     /**
      * @return list<string> lead fields actually written
@@ -63,7 +65,7 @@ class QualificationLeadFieldWriter
                 continue;
             }
 
-            $values = $this->resolveValues($answer, $mapping);
+            $values = $this->answers->resolve($answer, $mapping->option_map);
 
             if ($values === []) {
                 continue;
@@ -218,31 +220,6 @@ class QualificationLeadFieldWriter
         }
 
         return $written;
-    }
-
-    /** @return list<string> */
-    private function resolveValues(LeadQualificationAnswer $answer, QualificationFieldMapping $mapping): array
-    {
-        $optionMap = $mapping->option_map ?? [];
-        $answerValues = array_filter(
-            array_map('strval', $answer->answer_values ?? []),
-            fn (string $value) => $value !== ''
-        );
-
-        if ($optionMap !== [] && $answerValues !== []) {
-            return array_values(array_filter(
-                array_map(fn (string $key) => trim((string) ($optionMap[$key] ?? '')), $answerValues),
-                fn (string $value) => $value !== ''
-            ));
-        }
-
-        $text = trim((string) ($answer->answer_text ?? ''));
-
-        if ($text !== '') {
-            return [$text];
-        }
-
-        return array_values($answerValues);
     }
 
     /**

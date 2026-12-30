@@ -11,6 +11,7 @@ use App\Models\Package;
 use App\Models\Product;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\Qualification\QualificationDealFieldWriter;
 use App\Support\LeadSearchQuery;
 
 class DealGatheringService
@@ -186,6 +187,9 @@ class DealGatheringService
             'added_by' => user()->id,
             'close_date' => null,
         ]);
+
+        // The caller reloads the deal before returning it.
+        app(QualificationDealFieldWriter::class)->applyOnDealCreated($deal);
 
         return $deal;
     }

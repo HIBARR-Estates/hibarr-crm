@@ -22,6 +22,8 @@ return [
         // in place of the lifecycle banner. Off: the dropdown and banner stay.
         'crm.lead-status-strip',
         'crm.lead-merge',
+        // End-of-year Wrapped: the token-only endpoint the back office reads yearly company totals from. Off: 404.
+        'crm.wrapped',
         'crm.lead-automation-engine',
         'crm.notification-service-routing',
         'crm.notification-island-alerts',
@@ -76,6 +78,9 @@ return [
         'crm.mlm-tables-v2',
         // Additive lead financial assessments: Financials tab, settings, automations, filters, API (plan: .claude/briefs/lead-financial-assessments.md).
         'crm.lead-financial-assessments',
+        // Qualification script answers written to deals: per-pipeline rules, on call end and/or when a deal is
+        // created (plan: .claude/briefs/qualification-deal-mapping.md). Off: answers only reach the lead, as before.
+        'crm.qualification-deal-mapping',
         'crm.expose-share-links',
         'crm.deal-exposes-tab',
         'crm.tasks-workspace-redesign',
