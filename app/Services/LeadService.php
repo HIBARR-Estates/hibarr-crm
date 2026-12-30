@@ -630,22 +630,23 @@ class LeadService
     }
 
     /**
-     * Get dropdown leads (limited for performance). $search, when given,
-     * filters by name or email — a lighter-weight alternative to
-     * getPaginatedLeads()'s fuller filter set (which also matches phone
-     * numbers via LeadSearchQuery) for callers that just need a quick
-     * type-to-find picker.
+     * Get dropdown leads (limited for performance): only leads the user may
+     * see, matched like the Leads list search. A lighter-weight alternative
+     * to getPaginatedLeads() for callers that need no filters or relations.
      */
     public function getDropdownLeads(int $limit = 100, ?string $search = null): \Illuminate\Support\Collection
     {
-        return Lead::select('id', 'client_name', 'client_email', 'salutation', 'lead_owner')
-            ->where('company_id', company()->id)
-            ->when($search, function ($query, $search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('client_name', 'like', '%'.$search.'%')
-                        ->orWhere('client_email', 'like', '%'.$search.'%');
-                });
-            })
+        $query = Lead::select('id', 'client_name', 'client_email', 'salutation', 'lead_owner')
+            ->where('company_id', company()->id);
+
+        $this->applyPermissionScope($query, (string) user()->permission('view_lead'));
+
+        $search = $this->normalizeSearch($search);
+        if ($search !== '') {
+            $this->applySearch($query, $search);
+        }
+
+        return $query
             ->orderBy('client_name')
             ->limit($limit)
             ->get()

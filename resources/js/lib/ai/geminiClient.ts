@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getRuntimeApiConfig } from "@/lib/runtimeApiConfig";
 
 export interface GenerateDescriptionOptions {
     endpoint?: string;
@@ -7,9 +8,12 @@ export interface GenerateDescriptionOptions {
 
 /**
  * Check whether AI description generation is enabled.
- * Enabled by default and can be toggled off via AI_API_KEY.
+ * On when MIX_AI_API_KEY is set, at runtime or at build time.
  */
 export function isAiEnabled(): boolean {
+    const { aiEnabled } = getRuntimeApiConfig();
+    if (aiEnabled !== undefined) return aiEnabled;
+
     return (
         typeof process !== "undefined" &&
         !!process.env &&

@@ -62,7 +62,6 @@ const SaveDealModal: React.FC<SaveDealModalProps> = ({
     const formDataTypes = useMemo(
         () =>
             [
-                "leads",
                 "employees",
                 "lead-pipelines",
                 "lead-stages",
@@ -98,7 +97,6 @@ const SaveDealModal: React.FC<SaveDealModalProps> = ({
 
     const formReferenceData = useMemo(
         () => ({
-            leadContacts: pickFetchedArray("leads", props.leadContacts || []),
             employees: pickFetchedArray("employees", props.employees || []),
             leadPipelines: pickFetchedArray(
                 "lead-pipelines",
@@ -273,6 +271,7 @@ const SaveDealModal: React.FC<SaveDealModalProps> = ({
             ) : (
                 <DealForm
                     data={formData || undefined}
+                    currentLead={deal?.contact}
                     disableFields={disableFields}
                     visible={open}
                     onCancel={handleCancel}

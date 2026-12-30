@@ -29,4 +29,9 @@ class QualificationScriptSetting extends BaseModel
     {
         return $this->hasMany(QualificationFieldMapping::class, 'script_setting_id');
     }
+
+    public function dealRules(): HasMany
+    {
+        return $this->hasMany(QualificationDealRule::class, 'script_setting_id')->orderBy('sort_order')->orderBy('id');
+    }
 }

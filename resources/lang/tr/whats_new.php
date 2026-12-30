@@ -357,6 +357,15 @@ return [
                 '5' => 'Alıcı altında alıcıları işaretleyin ya da belirli kullanıcıları seçin veya @hibarr.de adresleri yazın, ardından kaydedin.',
             ],
         ],
+        'lead-dossier-engagement' => [
+            'title' => 'Potansiyel müşterilerde daha net pazarlama etkileşimi',
+            'summary' => 'Bir potansiyel müşterinin hangi pazarlama adımlarını attığını bir bakışta görün.',
+            'body' => 'Bir potansiyel müşterinin Dosyasında, Pazarlama etkileşimi artık en üstte iletişim puanını, altında da bir kontrol listesi gösteriyor: atılan her adım için yeşil bir onay işareti, diğerleri için boş bir daire. Genel bakış ve Pazarlama etkileşimi artık tek tek açılıyor ve sayfaya geldiğinizde Genel bakış açık oluyor.',
+            'guide' => [
+                '1' => 'Bir potansiyel müşteriyi açın ve sağdaki Dosyayı bulun.',
+                '2' => 'İletişim puanını ve kontrol listesini görmek için Pazarlama etkileşimi\'ne tıklayın. Geri dönmek için Genel bakış\'a tıklayın.',
+            ],
+        ],
         'automation-manual-run' => [
             'title' => 'Otomasyonu kendiniz çalıştırın',
             'summary' => 'Seçtiğiniz bir lead veya deal için istediğiniz otomasyonu istediğiniz zaman çalıştırın.',
@@ -507,6 +516,37 @@ return [
                 '1' => 'CRM menüsünden Integrations Hub\'ı açın ve Zoom\'u bağlayın.',
                 '2' => 'Bir toplantı planlayın, Zoom\'u seçin ve toplantı bağlantısını boş bırakın.',
                 '3' => 'Kaydedin. Zoom toplantıyı oluşturduğunda Katıl bağlantısı toplantıda görünür. İsterseniz yine kendi Zoom bağlantınızı yapıştırabilirsiniz.',
+            ],
+        ],
+        'deal-lead-search' => [
+            'title' => 'Anlaşmada istediğiniz adayı bulun',
+            'summary' => 'Anlaşma formlarındaki aday kutusu artık erişebildiğiniz tüm adaylarda arama yapar.',
+            'body' => 'Anlaşma oluştururken veya düzenlerken adayı bulmak için ad, e-posta, telefon numarası veya şirket yazın; adayın ne zaman eklendiği fark etmez. Yalnızca erişiminiz olan adayları görürsünüz.',
+            'guide' => [
+                '1' => 'Anlaşmalar sayfasını açın ve yeni bir anlaşma ekleyin ya da mevcut birini düzenleyin.',
+                '2' => 'Aday kutusuna adın, e-postanın, telefon numarasının veya şirketin bir bölümünü yazın ve adayı seçin.',
+            ],
+        ],
+        'qualification-deal-mapping' => [
+            'title' => 'Görüşme yanıtlarını anlaşmalara kaydedin',
+            'summary' => 'Nitelendirme görüşmesindeki yanıtlar artık yalnızca aday alanlarını değil, anlaşma alanlarını da doldurabilir.',
+            'body' => 'Nitelendirme görüşmesindeki yanıtlar, görüşme bittiğinde adayın tüm açık anlaşmalarına, anlaşma oluşturulduğunda yeni anlaşmaya veya her ikisine kaydedilebilir; kimse aynı bilgiyi iki kez yazmaz. Anlaşmalara kaydet ile biten bir görüşmeyi kendiniz de kaydedebilirsiniz: anlaşmaları seçin ve önce nelerin değişeceğini görün. Bu, betik için kurallar ayarlandıktan sonra çalışır.',
+            'guide' => [
+                '1' => 'Bir aday açın, Nitelendirme sekmesine gidin ve biten bir görüşmeyi açın.',
+                '2' => 'Anlaşmalara kaydet\'e tıklayın, bir veya daha fazla anlaşma seçin, değişiklikleri kontrol edin ve kaydedin.',
+                '3' => 'Kuralları ayarlamak için betik eşlemesini yönetme izniniz olmalıdır: Nitelendirme betiği alan eşlemesini açın, bir betik seçin ve Anlaşma alanları sekmesini açın.',
+                '4' => 'Kural ekle\'ye tıklayın ve Tüm satış hatları\'nı veya istediğiniz satış hatlarını seçin.',
+                '5' => 'Ne zaman kaydedileceğini seçin, her soru için bir anlaşma alanı belirleyin ve eşlemeyi kaydedin.',
+            ],
+        ],
+        'softphone-call-bar' => [
+            'title' => 'Görüşme sırasında çalışmaya devam edin',
+            'summary' => 'Arama penceresi artık ince bir çubuğa küçültülebilir.',
+            'body' => 'Arkadaki sayfayı görmek için arama penceresini küçültün. Çubuk kiminle ve ne kadar süredir görüştüğünüzü gösterir; sessize alma ve bitirme bir tık uzağınızdadır. Sonraki aramanız bu tarayıcıda en son kullandığınız görünümle açılır.',
+            'guide' => [
+                '1' => 'Görüşme sırasında arama penceresinin sağ üstündeki küçültme düğmesine tıklayın.',
+                '2' => 'Çubuktan aramayı sessize alın veya bitirin.',
+                '3' => 'Pencereyi yeniden tam açmak için çubuktaki isme tıklayın.',
             ],
         ],
     ],

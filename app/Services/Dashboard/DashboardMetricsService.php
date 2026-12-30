@@ -1019,7 +1019,7 @@ class DashboardMetricsService
         );
 
         $meetingsByDay = $this->countByDay(
-            $this->heldMeetings()->whereIn('lead_follow_up.added_by', $ownerIds ?: [0]),
+            self::heldMeetings()->whereIn('lead_follow_up.added_by', $ownerIds ?: [0]),
             'lead_follow_up.next_follow_up_date',
             $prevStart
         );
@@ -1430,7 +1430,7 @@ class DashboardMetricsService
             ])
             ->keyBy('agent_id');
 
-        $meetings = $this->heldMeetings()
+        $meetings = self::heldMeetings()
             ->whereIn('lead_follow_up.added_by', $ownerIds)
             ->where('lead_follow_up.next_follow_up_date', '>=', $since)
             ->groupBy('lead_follow_up.added_by')
@@ -2437,8 +2437,10 @@ class DashboardMetricsService
      *
      * `lead_follow_up` carries no CompanyScope, so callers must constrain it —
      * by owning user (visibleToUser / added_by) or by joining a scoped model.
+     *
+     * Public so the yearly Wrapped totals count meetings by the same rule.
      */
-    private function heldMeetings()
+    public static function heldMeetings()
     {
         return DealFollowUp::query()
             ->whereNotNull('lead_follow_up.next_follow_up_date')

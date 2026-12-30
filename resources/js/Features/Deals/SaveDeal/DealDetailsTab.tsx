@@ -21,6 +21,9 @@ import { formatCurrency } from "@/lib/utils";
 import CurrencyInput from "@/Components/CurrencyInput";
 import { useCurrencies } from "@/Hooks/useFormData";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import LeadSearchSelect, {
+    type LeadSearchOption,
+} from "@/Components/LeadSearchSelect";
 
 interface DealDetailsTabProps extends Pick<
     DealFormProps,
@@ -33,6 +36,7 @@ interface DealDetailsTabProps extends Pick<
     | "setErrors"
     | "onErrorsClear"
     | "formReferenceData"
+    | "currentLead"
 > {
     setDeal?: (deal: Deal | undefined) => void;
     disableFields?: string[];
@@ -54,6 +58,7 @@ const DealDetailsTab: React.FC<DealDetailsTabProps> = ({
     onPipelineChange,
     onStageChange,
     formReferenceData = {},
+    currentLead,
 }) => {
     const { td } = useTd();
     const [form] = Form.useForm();
@@ -63,7 +68,6 @@ const DealDetailsTab: React.FC<DealDetailsTabProps> = ({
     const defaultCurrencySymbol = props.default_currency_symbol || "£";
     const defaultCurrencyCode = props.default_currency_code || "TRY";
     const {
-        leadContacts = [],
         leadPipelines = [],
         categories = [],
         products = [],
@@ -89,6 +93,7 @@ const DealDetailsTab: React.FC<DealDetailsTabProps> = ({
     const shouldAutoPrefillAgent = data?.agent_id == null;
     const currentUserId = props.auth?.user?.id as number | undefined;
     const watchedLeadContactId = Form.useWatch("lead_contact", form);
+    const [pickedLead, setPickedLead] = useState<LeadSearchOption>();
 
     useEffect(() => {
         pipelineIdRef.current = pipelineId;
@@ -276,8 +281,11 @@ const DealDetailsTab: React.FC<DealDetailsTabProps> = ({
     ): number | undefined => {
         if (!leadContactId || leadAgents.length === 0) return undefined;
 
-        const lead = leadContacts.find((c: any) => c.id === leadContactId);
-        const ownerUserId = lead?.lead_owner as number | undefined;
+        const lead = [pickedLead, currentLead].find(
+            (item) => item?.id === leadContactId,
+        );
+        const owner = lead?.lead_owner;
+        const ownerUserId = typeof owner === "object" ? owner?.id : owner;
         const candidateUserIds = [ownerUserId, currentUserId].filter(
             (id): id is number => typeof id === "number" && id > 0,
         );
@@ -322,7 +330,8 @@ const DealDetailsTab: React.FC<DealDetailsTabProps> = ({
         data?.category_id,
         selectedCategoryId,
         leadAgents,
-        leadContacts,
+        pickedLead,
+        currentLead,
         uniqueAgents,
         currentUserId,
         form,
@@ -442,25 +451,14 @@ const DealDetailsTab: React.FC<DealDetailsTabProps> = ({
                                 },
                             ]}
                         >
-                            <Select
+                            <LeadSearchSelect
                                 // Disabled if "lead_contact" is in the disableFields array
                                 disabled={disableFields.includes(
                                     "lead_contact",
                                 )}
-                                placeholder={td("Select Lead Contact", { source: "en" })}
-                                allowClear
-                                showSearch
-                                optionFilterProp="children"
-                            >
-                                {leadContacts.map((contact: any) => (
-                                    <Select.Option
-                                        key={contact.id}
-                                        value={contact.id}
-                                    >
-                                        {contact.client_name_salutation}
-                                    </Select.Option>
-                                ))}
-                            </Select>
+                                currentLead={currentLead}
+                                onLeadChange={setPickedLead}
+                            />
                         </Form.Item>
                     </Col>
 

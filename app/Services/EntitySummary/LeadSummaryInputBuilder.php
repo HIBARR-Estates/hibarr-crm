@@ -708,7 +708,6 @@ class LeadSummaryInputBuilder
         $engagement = $marketing ? array_values(array_filter([
             $marketing->has_registered_for_the_webinar ? 'registered for webinar' : null,
             $marketing->has_attended_the_webinar ? 'attended webinar' : null,
-            $marketing->registered_for_zoom_meeting ? 'registered for Zoom meeting' : null,
             $marketing->has_downloaded_the_ebook ? 'downloaded ebook' : null,
             $marketing->has_joined_the_whatsapp_group ? 'joined WhatsApp group' : null,
             $marketing->has_joined_the_facebook_group ? 'joined Facebook group' : null,

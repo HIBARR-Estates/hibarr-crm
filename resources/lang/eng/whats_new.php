@@ -366,6 +366,15 @@ return [
                 '5' => 'Under Send to, tick who should get it, or pick specific users or type @hibarr.de addresses, then save.',
             ],
         ],
+        'lead-dossier-engagement' => [
+            'title' => 'Clearer marketing engagement on leads',
+            'summary' => 'See at a glance which marketing steps a lead has taken.',
+            'body' => 'In the Dossier on a lead, Marketing engagement now shows the contact score on top and a checklist below it: a green tick for each step the lead has taken and an empty circle for the rest. Overview and Marketing engagement now open one at a time, and Overview is open when you arrive.',
+            'guide' => [
+                '1' => 'Open a lead and find the Dossier on the right.',
+                '2' => 'Click Marketing engagement to see the contact score and the checklist. Click Overview to go back.',
+            ],
+        ],
         'automation-manual-run' => [
             'title' => 'Run an automation yourself',
             'summary' => 'Run any automation on a lead or deal you pick, whenever you want.',
@@ -516,6 +525,37 @@ return [
                 '1' => 'Open the Integrations Hub from the CRM menu and connect Zoom.',
                 '2' => 'Schedule a meeting, choose Zoom and leave the meeting link empty.',
                 '3' => 'Save. The Join link appears on the meeting once Zoom has created it. You can still paste your own Zoom link instead.',
+            ],
+        ],
+        'deal-lead-search' => [
+            'title' => 'Find any lead when you work on a deal',
+            'summary' => 'The lead box in the deal forms now searches every lead you can access.',
+            'body' => 'When you create or edit a deal, type a name, email, phone number or company to find the lead, however long ago it was added. You only see leads you have access to.',
+            'guide' => [
+                '1' => 'Open Deals and add a new deal, or edit an existing one.',
+                '2' => 'Type part of the name, email, phone number or company in the lead box and pick the lead.',
+            ],
+        ],
+        'qualification-deal-mapping' => [
+            'title' => 'Save call answers to deals',
+            'summary' => 'Answers from a qualification call can now fill deal fields, not only lead fields.',
+            'body' => 'Answers from a qualification call can be saved to all of the lead\'s open deals when the call ends, to new deals when they are created, or both, so nobody types them twice. With Save to deals you can also save a finished call yourself: pick the deals and see what will change first. This works once rules are set up for the script.',
+            'guide' => [
+                '1' => 'Open a lead, go to the Qualification tab and open a finished call.',
+                '2' => 'Click Save to deals, pick one or more deals, check what will change and save.',
+                '3' => 'To set up the rules, you need permission to manage the script mapping: open Qualification script field mapping, choose a script and open the Deal fields tab.',
+                '4' => 'Click Add rule and choose All pipelines or the pipelines you want.',
+                '5' => 'Choose when to save, pick a deal field for each question and click Save mapping.',
+            ],
+        ],
+        'softphone-call-bar' => [
+            'title' => 'Keep working while on a call',
+            'summary' => 'The call popup can now shrink to a slim bar.',
+            'body' => 'Minimise the call popup to see the page behind it. The bar shows who you are talking to and how long, with mute and end one click away. Your next call opens the way you left it, in this browser.',
+            'guide' => [
+                '1' => 'During a call, click the minimise button at the top right of the call popup.',
+                '2' => 'Mute or end the call from the bar.',
+                '3' => 'Click the name in the bar to open the full popup again.',
             ],
         ],
     ],

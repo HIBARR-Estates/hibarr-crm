@@ -13,6 +13,7 @@ import {
     useDealFieldViewMode,
 } from "@/Features/Deals/useDealFieldViewMode";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import type { LeadSearchOption } from "@/Components/LeadSearchSelect";
 
 export interface DealFormProps {
     data?: CreateDealFormData;
@@ -28,6 +29,8 @@ export interface DealFormProps {
     visible?: boolean;
     disableFields?: string[];
     formReferenceData?: Record<string, any>;
+    /** The lead the deal is already on: shown by name without a search. */
+    currentLead?: LeadSearchOption | null;
 }
 
 const DealForm: React.FC<DealFormProps> = ({
@@ -44,6 +47,7 @@ const DealForm: React.FC<DealFormProps> = ({
     visible,
     disableFields = [],
     formReferenceData = {},
+    currentLead,
 }) => {
     const { td } = useTd();
     const [activeTab, setActiveTab] = useState("deal");
@@ -166,6 +170,7 @@ const DealForm: React.FC<DealFormProps> = ({
                     onErrorsClear={onErrorsClear}
                     setErrors={setErrors}
                     formReferenceData={formReferenceData}
+                    currentLead={currentLead}
                     onPipelineChange={(pipelineId) => {
                         setSelectedPipelineId(pipelineId);
                         setSelectedStageId(undefined);

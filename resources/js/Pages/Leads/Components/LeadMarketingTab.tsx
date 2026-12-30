@@ -170,11 +170,6 @@ const LeadMarketingTab: React.FC<Props> = ({ lead }) => {
                         <Descriptions.Item label={t("pages.leads.marketing.downloaded_ebook")}>
                             {renderBoolean(marketing.has_downloaded_the_ebook)}
                         </Descriptions.Item>
-                        <Descriptions.Item label={t("pages.leads.marketing.registered_for_zoom")}>
-                            {renderBoolean(
-                                marketing.registered_for_zoom_meeting
-                            )}
-                        </Descriptions.Item>
                     </Descriptions>
                 </Card>
             </div>

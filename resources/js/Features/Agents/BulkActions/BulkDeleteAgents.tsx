@@ -3,10 +3,10 @@ import { IModalProps } from "@/Types/common";
 import { router } from "@inertiajs/react";
 import { message } from "antd";
 import { DeleteOutlined } from "@ant-design/icons";
-import { pluralOrSingular, isLoading as getLoadingStatus } from "@/lib/utils";
-import { useApiMutate } from "@/lib/api/client";
-import { ApiResponse } from "@/lib/api/types";
+import { pluralOrSingular } from "@/lib/utils";
 import { useTd } from "@/Hooks/useDynamicTranslation";
+import { useBulkRunner } from "@/Features/BulkActions/useBulkRunner";
+import useTranslation from "@/Hooks/useTranslation";
 
 interface Props extends IModalProps {
     ids: number[];
@@ -14,32 +14,32 @@ interface Props extends IModalProps {
 
 const BulkDeleteAgents: React.FC<Props> = ({ open, onClose, ids }) => {
     const { td } = useTd();
-    const { mutate: bulkDelete, status } = useApiMutate<
-        { row_ids: string; action_type: string },
-        any,
-        ApiResponse<any>
-    >(route("agents.apply_quick_action"), "POST");
+    const { t } = useTranslation();
+    const { run, running, withProgress, describeFailure } = useBulkRunner(
+        route("agents.apply_quick_action"),
+        { resolve: false },
+    );
 
-    const handleBulkDelete = () => {
-        bulkDelete(
-            {
-                row_ids: ids.join(","),
-                action_type: "delete",
-            },
-            {
-                onSuccess: () => {
-                    message.success(td("Agents deleted successfully", { source: "en" }));
-                    onClose(true);
-                    router.reload();
-                },
-                onError: () => {
-                    message.error(td("Failed to delete agents", { source: "en" }));
-                },
-            },
+    const handleBulkDelete = async () => {
+        const result = await run(
+            { mode: "ids", ids, count: ids.length },
+            { action_type: "delete" },
         );
-    };
+        if (!result) return;
 
-    const loading = getLoadingStatus({ status });
+        if (result.error) {
+            message.error(
+                describeFailure(result, td("Failed to delete agents", { source: "en" })),
+                10,
+            );
+            if (result.processed === 0) return;
+        } else {
+            message.success(td("Agents deleted successfully", { source: "en" }));
+        }
+
+        onClose(true);
+        router.reload();
+    };
 
     return (
         <ConfirmationModal
@@ -47,7 +47,7 @@ const BulkDeleteAgents: React.FC<Props> = ({ open, onClose, ids }) => {
             onClose={() => onClose()}
             onSubmit={{
                 fn: handleBulkDelete,
-                loading: loading,
+                loading: running,
             }}
             title={td("Delete Selected Agents", { source: "en" })}
             description={`Are you sure you want to delete ${pluralOrSingular(
@@ -56,7 +56,11 @@ const BulkDeleteAgents: React.FC<Props> = ({ open, onClose, ids }) => {
                 "agents",
             )}? This action cannot be undone.`}
             icon={<DeleteOutlined className="text-red-500 text-3xl" />}
-            confirmText={td("Yes, Delete All", { source: "en" })}
+            confirmText={
+                running
+                    ? withProgress(t("pages.bulk_actions.deleting"))
+                    : td("Yes, Delete All", { source: "en" })
+            }
             cancelText={td("Cancel", { source: "en" })}
             confirmType="primary"
             confirmDanger={true}

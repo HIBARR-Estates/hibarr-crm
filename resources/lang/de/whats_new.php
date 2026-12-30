@@ -357,6 +357,15 @@ return [
                 '5' => 'Wählen Sie unter „Senden an“ die Empfänger aus oder wählen Sie bestimmte Benutzer bzw. geben Sie @hibarr.de-Adressen ein und speichern Sie.',
             ],
         ],
+        'lead-dossier-engagement' => [
+            'title' => 'Übersichtlicheres Marketing-Engagement bei Leads',
+            'summary' => 'Sehen Sie auf einen Blick, welche Marketing-Schritte ein Lead gemacht hat.',
+            'body' => 'Im Dossier eines Leads zeigt „Marketing-Engagement“ jetzt oben den Kontakt-Score und darunter eine Checkliste: ein grüner Haken für jeden Schritt, den der Lead gemacht hat, und ein leerer Kreis für die übrigen. „Übersicht“ und „Marketing-Engagement“ öffnen sich jetzt nacheinander, und beim Öffnen des Leads ist „Übersicht“ aufgeklappt.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead und suchen Sie rechts das Dossier.',
+                '2' => 'Klicken Sie auf „Marketing-Engagement“, um den Kontakt-Score und die Checkliste zu sehen. Mit „Übersicht“ kehren Sie zurück.',
+            ],
+        ],
         'automation-manual-run' => [
             'title' => 'Automatisierung selbst ausführen',
             'summary' => 'Führen Sie jede Automatisierung für einen Lead oder Deal Ihrer Wahl aus, wann immer Sie möchten.',
@@ -507,6 +516,37 @@ return [
                 '1' => 'Öffnen Sie den Integrations Hub über das CRM-Menü und verbinden Sie Zoom.',
                 '2' => 'Planen Sie ein Meeting, wählen Sie Zoom und lassen Sie den Meeting-Link leer.',
                 '3' => 'Speichern Sie. Der Beitrittslink erscheint am Meeting, sobald Zoom es erstellt hat. Sie können weiterhin Ihren eigenen Zoom-Link einfügen.',
+            ],
+        ],
+        'deal-lead-search' => [
+            'title' => 'Jeden Lead im Deal finden',
+            'summary' => 'Das Lead-Feld in den Deal-Formularen durchsucht jetzt alle Leads, auf die Sie Zugriff haben.',
+            'body' => 'Geben Sie beim Anlegen oder Bearbeiten eines Deals einen Namen, eine E-Mail, eine Telefonnummer oder eine Firma ein, um den Lead zu finden, egal wann er angelegt wurde. Sie sehen nur Leads, auf die Sie Zugriff haben.',
+            'guide' => [
+                '1' => 'Öffnen Sie Deals und legen Sie einen neuen Deal an oder bearbeiten Sie einen vorhandenen.',
+                '2' => 'Geben Sie im Lead-Feld einen Teil des Namens, der E-Mail, der Telefonnummer oder der Firma ein und wählen Sie den Lead aus.',
+            ],
+        ],
+        'qualification-deal-mapping' => [
+            'title' => 'Anrufantworten in Deals speichern',
+            'summary' => 'Antworten aus einem Qualifizierungsanruf füllen jetzt auch Deal-Felder, nicht nur Lead-Felder.',
+            'body' => 'Antworten aus einem Qualifizierungsanruf können bei Anrufende in allen offenen Deals des Leads gespeichert werden, beim Erstellen in neuen Deals oder in beiden Fällen, sodass niemand sie doppelt eintippt. Mit In Deals speichern können Sie einen beendeten Anruf auch selbst speichern: Wählen Sie die Deals und sehen Sie vorher, was sich ändert. Das funktioniert, sobald Regeln für das Skript eingerichtet sind.',
+            'guide' => [
+                '1' => 'Öffnen Sie einen Lead, gehen Sie zum Tab Qualifizierung und öffnen Sie einen beendeten Anruf.',
+                '2' => 'Klicken Sie auf In Deals speichern, wählen Sie einen oder mehrere Deals, prüfen Sie die Änderungen und speichern Sie.',
+                '3' => 'Zum Einrichten der Regeln benötigen Sie die Berechtigung für die Skriptzuordnung: Öffnen Sie die Feldzuordnung für Qualifizierungsskripte, wählen Sie ein Skript und öffnen Sie den Tab Deal-Felder.',
+                '4' => 'Klicken Sie auf Regel hinzufügen und wählen Sie Alle Pipelines oder die gewünschten Pipelines.',
+                '5' => 'Legen Sie fest, wann gespeichert wird, wählen Sie für jede Frage ein Deal-Feld und speichern Sie die Zuordnung.',
+            ],
+        ],
+        'softphone-call-bar' => [
+            'title' => 'Während eines Anrufs weiterarbeiten',
+            'summary' => 'Das Anruffenster lässt sich jetzt zu einer schmalen Leiste verkleinern.',
+            'body' => 'Minimieren Sie das Anruffenster, um die Seite dahinter zu sehen. Die Leiste zeigt, mit wem und wie lange Sie sprechen; Stummschalten und Beenden sind einen Klick entfernt. Ihr nächster Anruf öffnet sich in diesem Browser so, wie Sie die Ansicht zuletzt verwendet haben.',
+            'guide' => [
+                '1' => 'Klicken Sie während eines Anrufs oben rechts im Anruffenster auf die Schaltfläche zum Minimieren.',
+                '2' => 'Schalten Sie den Anruf in der Leiste stumm oder beenden Sie ihn.',
+                '3' => 'Klicken Sie in der Leiste auf den Namen, um das ganze Anruffenster wieder zu öffnen.',
             ],
         ],
     ],

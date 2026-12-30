@@ -8,6 +8,8 @@
     <link rel="icon" type="image/png" sizes="16x16" href="{{ companyOrGlobalSetting()->favicon_url }}">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
+    @include('layouts.partials.browser_api_config')
+
     {{-- ✅ React Fast Refresh preamble must come first --}}
     @viteReactRefresh
 

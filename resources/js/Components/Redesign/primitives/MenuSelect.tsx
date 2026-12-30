@@ -1,6 +1,7 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Icon from "./Icon";
+import useFloatingMenuFocus from "../hooks/useFloatingMenuFocus";
 import useFloatingMenuPosition from "../hooks/useFloatingMenuPosition";
 import { REDESIGN_TOKENS as T } from "../tokens";
 import useTranslation from "@/Hooks/useTranslation";
@@ -65,6 +66,18 @@ export default function MenuSelect({
         align,
         maxHeight: searchable ? 320 : 260,
     });
+    const onMenuKeyDown = useFloatingMenuFocus(
+        open && floatStyle !== null,
+        btnRef,
+        menuRef,
+        () => setOpen(false),
+        !searchable,
+    );
+
+    // An open menu must not outlive its trigger being disabled.
+    useEffect(() => {
+        if (isDisabled) setOpen(false);
+    }, [isDisabled]);
 
     useEffect(() => {
         if (!open) {
@@ -78,7 +91,10 @@ export default function MenuSelect({
             setOpen(false);
         };
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") setOpen(false);
+            if (e.key !== "Escape") return;
+            // Closes the menu only, not a modal around it (which listens on window).
+            e.stopPropagation();
+            setOpen(false);
         };
         document.addEventListener("mousedown", onDoc);
         document.addEventListener("keydown", onKey);
@@ -197,6 +213,7 @@ export default function MenuSelect({
                             padding: searchable ? 6 : undefined,
                         }}
                         onClick={(e) => e.stopPropagation()}
+                        onKeyDown={onMenuKeyDown}
                     >
                         {searchable ? (
                             <input
@@ -211,6 +228,9 @@ export default function MenuSelect({
                                     // Keep typing from bubbling to page shortcuts /
                                     // closing the menu via Escape handled above.
                                     e.stopPropagation();
+                                    if (e.key === "ArrowDown") {
+                                        onMenuKeyDown(e);
+                                    }
                                     if (e.key === "Escape") {
                                         setOpen(false);
                                     }

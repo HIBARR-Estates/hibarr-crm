@@ -37,6 +37,8 @@ export interface DealFollowup {
     next_follow_up_date: string;
     duration?: number | null; // Meeting duration in minutes
     meeting_link: string;
+    /** "zoom" when OL made the meeting's Zoom link. */
+    meeting_provider?: string | null;
     status: string;
     location: string;
     created_at: string;

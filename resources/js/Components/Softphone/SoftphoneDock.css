@@ -1043,3 +1043,162 @@
 .sp--waiting .sp__waiting {
     margin: 0;
 }
+
+/* minimised live call ----------------------------------------------------- */
+
+.sp__minimize {
+    width: 32px;
+    height: 32px;
+    margin: -8px -8px -8px 0;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.sp__minimize:hover {
+    background: var(--brand-soft);
+    color: var(--brand);
+}
+
+.sp__minimize:focus-visible,
+.sp-bar button:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+}
+
+/* Only the anchor: the bar and the call-waiting card carry their own surface. */
+.sp--mini {
+    width: 320px;
+    max-width: calc(100vw - 40px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.sp--mini .sp__waiting {
+    margin: 0;
+    box-shadow: var(--shadow);
+}
+
+.sp-bar {
+    --stage: var(--pending);
+    --stage-bg: var(--pending-bg);
+    --stage-line: var(--pending-line);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 60px;
+    padding: 0 10px;
+    background: var(--surface);
+    border: 1px solid var(--stage-line);
+    border-radius: 30px;
+    box-shadow: var(--shadow);
+}
+
+.sp-bar[data-stage="connected"] {
+    --stage: var(--ok);
+    --stage-bg: var(--ok-soft);
+    --stage-line: var(--ok);
+}
+
+.sp-bar__open {
+    flex: 1;
+    min-width: 0;
+    height: 48px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 24px;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.sp-bar__open svg {
+    flex: none;
+}
+
+.sp-bar__avatar {
+    width: 38px;
+    height: 38px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--stage-bg);
+    color: var(--stage);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.sp-bar__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.sp-bar__name,
+.sp-bar__status {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.35;
+}
+
+.sp-bar__name {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.sp-bar__status {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--stage);
+    font-variant-numeric: tabular-nums;
+}
+
+.sp-bar__status--error {
+    color: var(--danger);
+}
+
+.sp-bar__btn {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ctl);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.sp-bar__btn[aria-pressed="true"] {
+    background: var(--ctl-on);
+    color: var(--ctl-on-ink);
+}
+
+.sp-bar__btn--end {
+    background: var(--danger);
+    color: var(--danger-ink);
+}
+
+/* A handset laid down, as on the popup's End button. */
+.sp-bar__btn--end svg {
+    transform: rotate(135deg);
+}
