@@ -5,43 +5,58 @@ namespace App\Services\Wrapped;
 use App\Models\LeadContactSla;
 use App\Support\FeatureFlags;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * The counts behind the team stories of the end-of-year Wrapped: what each CRM
  * user did, and where the year's leads came from.
  *
- * People and leads are ids only. The back office matches them to its own
+ * People and leads are ids only. The backend matches them to its own
  * records and decides who may read what.
  */
 class TeamWrappedTotalsService extends CompanyWrappedTotalsService
 {
     /**
-     * @return array{year: int, timezone: string, through: string, callsComplete: bool, people: list<array<string, mixed>>}
+     * @return array{year: int, timezone: string, through: string, callsComplete: bool, failedParts: list<array{part: string, code: string|null}>, people: list<array<string, mixed>>}
      */
     public function people(int $companyId, int $year, string $through): array
     {
         [$timezone, $from, $to] = $this->period($companyId, $year, $through);
 
         // The host held the meeting; older rows only know who added it.
-        $meetings = $this->heldMeetings($companyId, $from, $to)
+        $meetings = $this->part('meetings', fn () => $this->heldMeetings($companyId, $from, $to)
             ->whereRaw('COALESCE(lead_follow_up.host_id, lead_follow_up.added_by) IS NOT NULL')
             ->selectRaw('COALESCE(lead_follow_up.host_id, lead_follow_up.added_by) as user_id')
             ->selectRaw('SUBSTR(lead_follow_up.next_follow_up_date, 1, 13) as hour, COUNT(*) as total')
             ->groupBy('user_id', 'hour')
             ->get()
-            ->groupBy('user_id');
+            ->groupBy('user_id'));
+        $calls = $this->part('calls', fn () => $this->callsByUser($companyId, $from, $to));
+        $clients = $this->part('clients', fn () => $this->clientsByUser($companyId, $from, $to));
+        $homes = $this->part('homes', fn () => $this->homesByUser($companyId, $from, $to));
 
-        $calls = $this->callsByUser($companyId, $from, $to);
-        $clients = $this->clientsByUser($companyId, $from, $to);
-        $homes = $this->homesByUser($companyId, $from, $to);
-        $roads = $this->longestRoadByUser($companyId, $from, $to);
-        $greetings = $this->firstContactsByUser($companyId, $from, $to, $timezone);
-        $trips = $this->tripMonthsByUser($companyId, $from, $to, $timezone);
-        $notes = $this->notesByUser($companyId, $from, $to);
-        $emails = $this->emailsByUser($companyId, $from, $to);
+        // A story can do without each of these, so one that fails is left out and named.
+        $failed = [];
+        $optional = function (string $field, Closure $count, mixed $without) use (&$failed) {
+            try {
+                return $count();
+            } catch (Throwable $e) {
+                report($e);
+                $failed[$field] = ['part' => $field, 'code' => WrappedCountFailed::codeOf($e)];
+
+                return $without;
+            }
+        };
+        $roads = $optional('longestRoadDays', fn () => $this->longestRoadByUser($companyId, $from, $to), collect());
+        $greetings = $optional('firstContacts', fn () => $this->firstContactsByUser($companyId, $from, $to, $timezone), ['rows' => collect(), 'since' => null]);
+        $trips = $optional('tripsByMonth', fn () => $this->tripMonthsByUser($companyId, $from, $to, $timezone), collect());
+        $notes = $optional('notes', fn () => $this->notesByUser($companyId, $from, $to), collect());
+        $emails = $optional('emails', fn () => $this->emailsByUser($companyId, $from, $to), collect());
+        $newFeatures = $optional('newFeatures', fn () => $this->newFeatures($from, $to), null);
 
         $userIds = collect([$meetings, $calls['rows'], $clients, $homes, $greetings['rows'], $trips, $notes, $emails])->flatMap(fn (Collection $rows) => $rows->keys())->unique()->sort();
 
@@ -52,13 +67,15 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
             'callsComplete' => $calls['complete'],
             // The first day anybody's first contact was timed.
             'firstContactsSince' => $greetings['since'],
-            'newFeatures' => $this->newFeatures($from, $to),
-            'people' => $userIds->map(function (int $userId) use ($meetings, $calls, $clients, $homes, $roads, $greetings, $trips, $notes, $emails, $timezone) {
+            ...($newFeatures === null ? [] : ['newFeatures' => $newFeatures]),
+            'failedParts' => array_values($failed),
+            'people' => $userIds->map(function (int $userId) use ($meetings, $calls, $clients, $homes, $roads, $greetings, $trips, $notes, $emails, $timezone, $failed) {
                 $met = $meetings->get($userId, collect());
                 $called = $calls['rows']->get($userId, collect());
                 $greeted = $greetings['rows']->get($userId);
 
-                return [
+                // A failed count is left out: a zero would be read as "none".
+                return array_diff_key([
                     'userId' => $userId,
                     'meetingsByMonth' => $this->months($met, $timezone),
                     'callsByMonth' => $this->months($called, $timezone),
@@ -80,7 +97,7 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
                     'tripsByMonth' => $trips->get($userId, array_fill(0, 12, 0)),
                     'notes' => (int) $notes->get($userId, 0),
                     'emails' => (int) $emails->get($userId, 0),
-                ];
+                ], $failed);
             })->values()->all(),
         ];
     }
