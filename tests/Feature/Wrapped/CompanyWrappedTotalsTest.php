@@ -328,12 +328,12 @@ class CompanyWrappedTotalsTest extends TestCase
     {
         DB::table('lead_agents')->insert([['id' => 3, 'user_id' => 30], ['id' => 4, 'user_id' => 40]]);
         $flight = fn (int $lead, string $at, array $extra = []) => DB::table('lead_flight_itineraries')->insert($extra + ['lead_id' => $lead, 'direction' => 'arrival', 'status' => 'arrived', 'flight_date' => $at]);
-        $first = $this->lead('Germany', ['agent_id' => 3]);
+        $first = $this->lead('Germany', ['lead_owner' => 30]);
         $flight($first, '2026-07-31 23:30:00');
         $flight($first, '2026-09-01 12:00:00');
-        $second = $this->lead('Austria', ['agent_id' => 3]);
+        $second = $this->lead('Austria', ['lead_owner' => 30]);
         $flight($second, '2026-08-02 12:00:00', ['deal_id' => $this->deal(['lead_id' => $second, 'agent_id' => 4])]);
-        $flight($this->lead('Austria', ['agent_id' => 3]), '2026-08-02 12:00:00', ['status' => 'not arrived']);
+        $flight($this->lead('Austria', ['lead_owner' => 30]), '2026-08-02 12:00:00', ['status' => 'not arrived']);
 
         // A later trip looked after by somebody else is still the same client.
         $flight($first, '2026-10-01 12:00:00', ['deal_id' => $this->deal(['lead_id' => $first, 'agent_id' => 4])]);
@@ -596,7 +596,7 @@ class CompanyWrappedTotalsTest extends TestCase
             'companies' => fn (Blueprint $t) => [$t->increments('id'), $t->string('timezone')],
             'countries' => fn (Blueprint $t) => [$t->increments('id'), $t->string('iso'), $t->string('iso3')->nullable(), $t->string('name'), $t->string('nicename')],
             'api_tokens' => fn (Blueprint $t) => [$t->increments('id'), $t->string('token'), $t->unsignedInteger('company_id'), $t->text('permissions')->nullable(), $t->boolean('unrestricted'), $t->boolean('revoked'), $t->timestamp('last_used_at')->nullable(), $t->timestamps()],
-            'leads' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('country')->nullable(), $t->unsignedInteger('source_id')->nullable(), $t->unsignedInteger('agent_id')->nullable(), $t->timestamps(), $t->softDeletes()],
+            'leads' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('country')->nullable(), $t->unsignedInteger('source_id')->nullable(), $t->unsignedInteger('lead_owner')->nullable(), $t->timestamps(), $t->softDeletes()],
             'deals' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('company_id'), $t->string('outcome_status')->nullable(), $t->unsignedInteger('lead_id')->nullable(), $t->unsignedInteger('agent_id')->nullable(), $t->timestamp('won_at')->nullable(), $t->timestamps()],
             'lead_products' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('deal_id'), $t->unsignedInteger('product_id')],
             'properties' => fn (Blueprint $t) => [$t->increments('id'), $t->unsignedInteger('product_id')],

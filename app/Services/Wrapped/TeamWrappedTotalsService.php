@@ -289,7 +289,7 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
 
     /**
      * Clients who really landed, once each, in the month of their first arrival.
-     * They belong to whoever looks after the trip's deal, or else the client.
+     * They belong to the agent of the trip's deal, or else the client's owner.
      * Flight times are saved as local time.
      *
      * @return Collection<int, list<int>>
@@ -299,7 +299,7 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
         return DB::table('lead_flight_itineraries')
             ->join('leads', 'leads.id', '=', 'lead_flight_itineraries.lead_id')
             ->leftJoin('deals', 'deals.id', '=', 'lead_flight_itineraries.deal_id')
-            ->leftJoin('lead_agents', 'lead_agents.id', '=', DB::raw('COALESCE(deals.agent_id, leads.agent_id)'))
+            ->leftJoin('lead_agents', 'lead_agents.id', '=', 'deals.agent_id')
             ->where('leads.company_id', $companyId)
             ->whereNull('leads.deleted_at')
             ->where('direction', 'arrival')
@@ -308,7 +308,7 @@ class TeamWrappedTotalsService extends CompanyWrappedTotalsService
             ->where('flight_date', '<', $to->setTimezone($timezone)->toDateTimeString())
             ->orderBy('flight_date')
             ->orderBy('lead_flight_itineraries.id')
-            ->get(['leads.id as lead_id', 'lead_agents.user_id', 'flight_date as landed_at'])
+            ->get(['leads.id as lead_id', DB::raw('COALESCE(lead_agents.user_id, leads.lead_owner) as user_id'), 'flight_date as landed_at'])
             // The first arrival only, before anybody is credited: a later trip may be somebody else's.
             ->unique('lead_id')
             ->whereNotNull('user_id')
