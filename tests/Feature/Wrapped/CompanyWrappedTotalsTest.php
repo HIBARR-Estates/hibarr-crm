@@ -390,6 +390,27 @@ class CompanyWrappedTotalsTest extends TestCase
         $this->totals('2026', '', 'people')->assertJsonPath('data.newFeatures', 0);
     }
 
+    public function test_a_count_that_fails_is_left_out_and_named(): void
+    {
+        $this->answeredCall('a', '2026-03-03 10:00:00', 60, user: 30);
+        Schema::drop('lead_notes');
+
+        $response = $this->totals('2026', '', 'people')->assertOk()->assertJsonPath('data.people.0.emails', 0);
+        $this->assertSame(['notes'], $response->json('data.failedParts.*.part'));
+        $this->assertNotNull($response->json('data.failedParts.0.code'));
+        $this->assertArrayNotHasKey('notes', $response->json('data.people.0'));
+    }
+
+    public function test_a_failure_that_stops_the_answer_says_where_but_not_the_query(): void
+    {
+        Schema::drop('lead_products');
+
+        foreach (['company' => 'deals', 'people' => 'homes'] as $kind => $part) {
+            $response = $this->totals('2026', '', $kind)->assertStatus(500)->assertJsonPath('failedParts.0.part', $part);
+            $this->assertStringNotContainsStringIgnoringCase('select', $response->getContent());
+        }
+    }
+
     public function test_lead_origins_carry_signals_but_no_personal_data(): void
     {
         DB::table('properties')->insert(['id' => 1, 'product_id' => 100]);

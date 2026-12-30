@@ -5,9 +5,11 @@ namespace App\Services\Wrapped;
 use App\Services\CallLog\CallKey;
 use App\Services\Dashboard\DashboardMetricsService;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * One company's year in counts, for the end-of-year Wrapped story.
@@ -62,11 +64,28 @@ class CompanyWrappedTotalsService
             // False until the last day is over: the numbers will move.
             'periodClosed' => now()->greaterThanOrEqualTo($to),
             'generatedAt' => now()->toIso8601String(),
-            'countries' => $this->countries($companyId, $from, $to),
-            'deals' => $this->deals($companyId, $from, $to),
-            'meetings' => $this->meetings($companyId, $from, $to, $timezone),
-            'calls' => $this->calls($companyId, $from, $to, $timezone),
+            'countries' => $this->part('countries', fn () => $this->countries($companyId, $from, $to)),
+            'deals' => $this->part('deals', fn () => $this->deals($companyId, $from, $to)),
+            'meetings' => $this->part('meetings', fn () => $this->meetings($companyId, $from, $to, $timezone)),
+            'calls' => $this->part('calls', fn () => $this->calls($companyId, $from, $to, $timezone)),
         ];
+    }
+
+    /**
+     * Runs one count, so that a failure names it.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $count
+     * @return T
+     */
+    protected function part(string $name, Closure $count): mixed
+    {
+        try {
+            return $count();
+        } catch (Throwable $e) {
+            throw new WrappedCountFailed($name, $e);
+        }
     }
 
     /** @return array{0: string, 1: CarbonImmutable, 2: CarbonImmutable} time zone, first moment, first moment after the last day */

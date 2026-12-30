@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Wrapped\ClientWrappedTotalsService;
 use App\Services\Wrapped\CompanyWrappedTotalsService;
 use App\Services\Wrapped\TeamWrappedTotalsService;
+use App\Services\Wrapped\WrappedCountFailed;
 use App\Support\FeatureFlags;
 use App\Support\RequestCompany;
 use Closure;
@@ -13,7 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Yearly totals for the end-of-year Wrapped stories, read by the back office.
+ * Yearly totals for the end-of-year Wrapped stories, read by the backend.
  * Counts, country names and record ids only: no name, contact detail, price or
  * note leaves here.
  */
@@ -54,7 +55,7 @@ class WrappedInternalController extends Controller
     private function respond(Request $request, string $year, Closure $totals): JsonResponse
     {
         // The route group also lets a signed-in browser through. This endpoint
-        // is for the back office's token only, so the token's company is required.
+        // is for the backend's token only, so the token's company is required.
         $companyId = (int) $request->attributes->get(RequestCompany::TOKEN_COMPANY_ATTRIBUTE);
 
         if ($companyId === 0 || ! FeatureFlags::enabled('crm.wrapped')) {
@@ -72,10 +73,21 @@ class WrappedInternalController extends Controller
             return response()->json(['status' => 'error', 'message' => 'The last day must be a date in that year.'], 422);
         }
 
-        return response()->json([
-            'status' => 'success',
-            'data' => $totals($companyId, (int) $year, $through),
-        ]);
+        try {
+            return response()->json([
+                'status' => 'success',
+                'data' => $totals($companyId, (int) $year, $through),
+            ]);
+        } catch (WrappedCountFailed $e) {
+            report($e);
+
+            // The part and the code tell the backend's reader where to look; the query itself stays in our log.
+            return response()->json([
+                'status' => 'error',
+                'message' => $e->getMessage(),
+                'failedParts' => [['part' => $e->part, 'code' => WrappedCountFailed::codeOf($e->getPrevious())]],
+            ], 500);
+        }
     }
 
     private function isDayIn(string $year, mixed $day): bool

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * What the CRM knows of each client's own year, for the customer Wrapped
- * stories: ids, counts and dates only. The back office adds the rest and
+ * stories: ids, counts and dates only. The backend adds the rest and
  * decides who gets a story at all.
  */
 class ClientWrappedTotalsService extends CompanyWrappedTotalsService
@@ -19,7 +19,7 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
 
     /**
      * Clients who met us, spoke to us or flew over in the period, and everyone who ever
-     * bought: the back office must know them even when only a webinar brings them up.
+     * bought: the backend must know them even when only a webinar brings them up.
      *
      * @return array{year: int, timezone: string, through: string, callsComplete: bool, clients: list<array<string, mixed>>}
      */
@@ -28,10 +28,10 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
         [$timezone, $from, $to] = $this->period($companyId, $year, $through);
         $day = fn (?string $moment): ?string => $moment !== null ? CarbonImmutable::parse($moment, 'UTC')->setTimezone($timezone)->toDateString() : null;
 
-        $meetings = $this->meetingsByLead($companyId, $from, $to);
-        $calls = $this->callsByLead($companyId, $from, $to);
-        $purchases = $this->purchasesByLead($companyId, $from, $to);
-        $trips = $this->tripsByLead($companyId, $from, $to, $timezone);
+        $meetings = $this->part('meetings', fn () => $this->meetingsByLead($companyId, $from, $to));
+        $calls = $this->part('calls', fn () => $this->callsByLead($companyId, $from, $to));
+        $purchases = $this->part('homes', fn () => $this->purchasesByLead($companyId, $from, $to));
+        $trips = $this->part('trip', fn () => $this->tripsByLead($companyId, $from, $to, $timezone));
 
         $leadIds = collect([$meetings, $calls['rows'], $purchases['now'], $purchases['otherwise'], $trips])->flatMap(fn (Collection $rows) => $rows->keys())->unique()->sort()->values();
         // Merged and deleted clients are out.
@@ -43,8 +43,8 @@ class ClientWrappedTotalsService extends CompanyWrappedTotalsService
             ->pluck('id'));
 
         $beginning = CarbonImmutable::parse(self::THE_BEGINNING, 'UTC');
-        $firstMeetings = $this->meetingsByLead($companyId, $beginning, $to);
-        $everyCall = $this->callsByLead($companyId, $beginning, $to);
+        $firstMeetings = $this->part('firstMetOn', fn () => $this->meetingsByLead($companyId, $beginning, $to));
+        $everyCall = $this->part('firstCalledOn', fn () => $this->callsByLead($companyId, $beginning, $to));
         // Once older calls are archived, the first one on record may not be the first.
         $firstCalls = $everyCall['complete'] ? $everyCall['rows'] : collect();
 
